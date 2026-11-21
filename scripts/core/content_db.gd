@@ -19,6 +19,7 @@ const BALANCE_PATH := "res://content/balance.json"
 
 var data: Dictionary = {}
 var balance: Dictionary = {}
+var narrative: Dictionary = {}
 var _index: Dictionary = {}
 var load_errors: Array[String] = []
 
@@ -42,6 +43,8 @@ func reload() -> void:
 		else:
 			data[category] = []
 			_index[category] = {}
+	var narrative_data: Variant = _read_json("res://content/narrative/narrative.json")
+	narrative = narrative_data if narrative_data is Dictionary else {}
 	balance = _read_json(BALANCE_PATH)
 	if not (balance is Dictionary):
 		balance = {}
@@ -115,6 +118,16 @@ func upgrade(id: String) -> Dictionary:
 
 func event(id: String) -> Dictionary:
 	return get_entry("events", id)
+
+
+func chapter_narrative(chapter_id: String) -> Dictionary:
+	var chapters: Dictionary = narrative.get("chapters", {})
+	return chapters.get(chapter_id, {})
+
+
+func support_copy(id: String) -> Dictionary:
+	var support: Dictionary = narrative.get("support", {})
+	return support.get(id, {})
 
 
 func tech(id: String) -> Dictionary:

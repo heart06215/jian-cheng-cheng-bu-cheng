@@ -69,6 +69,18 @@ func _build() -> void:
 	))
 	root.add_child(UIKit.spacer(16))
 
+	var narrative_text := String(result.get("narrative", ""))
+	if narrative_text != "":
+		var narrative_panel := UIKit.panel(UIKit.COL_PANEL)
+		narrative_panel.custom_minimum_size = Vector2(720, 0)
+		root.add_child(narrative_panel)
+		var narrative_box := UIKit.vbox(4)
+		narrative_panel.add_child(narrative_box)
+		narrative_box.add_child(UIKit.label("战局纪事", 15, UIKit.COL_GOLD))
+		var narrative_label := UIKit.label(narrative_text, 16)
+		narrative_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		narrative_box.add_child(narrative_label)
+
 	var advice := _advice(result)
 	var advice_panel := UIKit.panel(UIKit.COL_PANEL)
 	advice_panel.custom_minimum_size = Vector2(720, 0)

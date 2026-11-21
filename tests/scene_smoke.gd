@@ -82,6 +82,8 @@ func _test_battle() -> void:
 	check(battle.defense.regen_per_sec > 0.0, "科技解锁后城墙被动回血生效")
 	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
+	check(battle.far_horde != null and battle.far_horde.count == 320, "远景视觉人群已生成")
+	check(not Content.chapter_narrative("ch01").is_empty(), "章节纪事文案存在")
 	check(not battle.allies.is_empty(), "友军已出城部署")
 	var model_ally: AllyUnit = battle.allies[0] as AllyUnit
 	check(model_ally.model_instance != null, "友军使用体素模型")
@@ -118,6 +120,17 @@ func _test_battle() -> void:
 		check(absf(battle.allies[0].max_hp - base_hp * 1.2) < 0.01, "友军生命强化只乘一次（不重复叠乘）")
 		battle.apply_upgrade({"effects": {"ally_hp": 0.2}})
 		check(absf(battle.allies[0].max_hp - base_hp * 1.4) < 0.01, "追加同卡只增加声明效果")
+
+	# 辅助流派与跨流派副技能
+	battle.apply_upgrade({"id": "support_banner", "support": "banner", "effects": {}})
+	battle.apply_upgrade({"id": "support_heal", "support": "heal", "effects": {}})
+	battle.apply_upgrade({"id": "support_firepot", "support": "firepot", "effects": {}})
+	check(Run.support_abilities.has("banner"), "战旗光环已解锁")
+	check(Run.support_abilities.has("heal"), "治疗光环已解锁")
+	check(battle.hero_unit.has_secondary(), "跨流派副技能已解锁")
+	battle.hero_unit.secondary_cd = 0.0
+	battle.hero_unit.try_secondary()
+	check(battle.hero_unit.secondary_cd > 0.0, "副技能释放后进入冷却")
 
 	# MECH-04：强化阈值消费 + 暂停守卫
 	battle.kills_per_upgrade = 18

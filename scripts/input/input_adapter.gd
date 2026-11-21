@@ -8,6 +8,7 @@ const ACTIONS := {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"dodge": [KEY_SPACE],
 	"skill": [KEY_E],
+	"secondary": [KEY_R],
 	"toggle_strategy": [KEY_TAB],
 	"cancel": [KEY_ESCAPE],
 }

@@ -35,6 +35,8 @@ func _ready() -> void:
 		return
 	_build()
 	_refresh()
+	if not Meta.qa_mode and not Meta.has_flag("chapter_intro_" + Run.chapter_id):
+		_show_chapter_intro(true)
 
 
 func _build() -> void:
@@ -63,6 +65,7 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(gap)
+	header.add_child(UIKit.button("章节纪事", _show_chapter_intro, 120))
 	header.add_child(UIKit.button("查看图鉴", func() -> void: CodexPanel.open(self), 120))
 	header.add_child(UIKit.button("返回章节", _confirm_leave, 120))
 	var start_button := UIKit.button("开始决战", _start_battle, 200)
@@ -525,6 +528,43 @@ func _resolve_event(event: Dictionary, option: Dictionary, overlay: Control) -> 
 	modal_open = false
 	_show_toast("已应对天灾：%s" % String(event.get("name", "")))
 	_refresh()
+
+
+func _show_chapter_intro(mark_seen: bool = false) -> void:
+	var narrative: Dictionary = Content.chapter_narrative(Run.chapter_id)
+	if narrative.is_empty():
+		return
+	if mark_seen:
+		Meta.set_flag("chapter_intro_" + Run.chapter_id, true)
+	modal_open = true
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	UIKit.full_rect(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.74)
+	overlay.add_child(dim)
+	UIKit.full_rect(dim)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	UIKit.full_rect(center)
+	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	panel.custom_minimum_size = Vector2(780, 0)
+	center.add_child(panel)
+	var box := UIKit.vbox(10)
+	panel.add_child(box)
+	box.add_child(UIKit.label("章节纪事 · " + String(narrative.get("title", "")), 26, UIKit.COL_GOLD))
+	var intro := UIKit.label(String(narrative.get("intro", "")), 17)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(intro)
+	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 14, UIKit.COL_RED)
+	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(disclaimer)
+	box.add_child(UIKit.label("文案为初稿，待文案工作流润色；史实表述以图鉴来源为准。", 13, UIKit.COL_MUTED))
+	box.add_child(UIKit.button("开始备战", func() -> void:
+		overlay.queue_free()
+		modal_open = false
+	, 180))
 
 
 func _show_toast(text: String) -> void:

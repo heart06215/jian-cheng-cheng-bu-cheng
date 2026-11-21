@@ -21,6 +21,8 @@ var dodge_time: float = 0.0
 var dodge_dir: Vector3 = Vector3.ZERO
 var skill_cd: float = 0.0
 var skill_cd_total: float = 9.0
+var secondary_cd: float = 0.0
+var secondary_cd_total: float = 12.0
 
 var dead: bool = false
 var revive_timer: float = 0.0
@@ -73,6 +75,7 @@ func think(d: float) -> void:
 		return
 	skill_cd = maxf(0.0, skill_cd - d)
 	dodge_cd = maxf(0.0, dodge_cd - d)
+	secondary_cd = maxf(0.0, secondary_cd - d)
 	if camera != null:
 		_update_aim()
 
@@ -128,6 +131,8 @@ func _manual_think() -> void:
 		try_dodge()
 	if InputAdapter.action_just_pressed("skill"):
 		try_skill()
+	if InputAdapter.action_just_pressed("secondary"):
+		try_secondary()
 
 
 func _auto_think() -> void:
@@ -158,6 +163,8 @@ func _auto_think() -> void:
 		try_skill()
 	if dodge_cd <= 0.0 and battlefield.count_enemies_near(position, 2.6) >= 3:
 		try_dodge()
+	if secondary_cd <= 0.0 and battlefield.count_enemies_near(aim_point, 4.0) >= 3:
+		try_secondary()
 
 
 func _update_aim() -> void:
@@ -217,6 +224,23 @@ func try_dodge() -> void:
 	dodge_cd = dodge_cd_total * maxf(0.3, 1.0 + Run.modifier("dodge_cooldown"))
 	invuln_until = GameClock.game_seconds + maxf(0.25, 0.45 + Run.modifier("dodge_invuln"))
 	dodge_state.emit(dodge_cd, dodge_cd_total)
+
+
+func has_secondary() -> bool:
+	return Run.support_abilities.has("firepot")
+
+
+func try_secondary() -> void:
+	if not has_secondary() or secondary_cd > 0.0 or dead:
+		return
+	secondary_cd = secondary_cd_total
+	var power := 70.0 * (1.0 + Run.modifier("hero_damage"))
+	battlefield.aoe_damage(team, aim_point, power, 4.5, self)
+	battlefield.spawn_aoe_effect(aim_point, 4.5, Color(1.0, 0.55, 0.2))
+	battlefield.add_shake(0.2)
+	AudioManager.play_sfx("skill", -3.0)
+	if model_instance != null:
+		model_instance.play("attack", true)
 
 
 func try_skill() -> void:

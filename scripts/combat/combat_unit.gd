@@ -34,6 +34,7 @@ var _desired_dir: Vector3 = Vector3.ZERO
 var _facing: float = 0.0
 var is_strategy_ai: bool = false
 var speed_mult: float = 1.0
+var aura_damage_bonus: float = 0.0
 
 var _beat_phase: float = 0.0
 
@@ -210,10 +211,11 @@ func attack_if_ready() -> void:
 		return
 	if model_instance != null:
 		model_instance.play("attack", true)
+	var final_damage := attack_damage * (1.0 + aura_damage_bonus)
 	if is_ranged:
-		battlefield.spawn_projectile(self, target, attack_damage, 0.0, projectile_speed, _projectile_color())
+		battlefield.spawn_projectile(self, target, final_damage, 0.0, projectile_speed, _projectile_color())
 	else:
-		battlefield.apply_damage(self, target, attack_damage)
+		battlefield.apply_damage(self, target, final_damage)
 	_attack_animation()
 
 

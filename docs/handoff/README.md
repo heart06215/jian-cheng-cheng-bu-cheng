@@ -6,7 +6,7 @@
 |---|---|---|---|
 | UI、玩法机制和首局易上手性优化 | DeepSeek（主开发） | [`deepseek_gameplay_polish.md`](deepseek_gameplay_polish.md) | 已初评，待优化与复核 |
 | 体素美术（角色/敌人/Boss/城墙/塔/道具） | GPT-6.2 Astra | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **待开工（A 包 11/26）** |
-| 历史文案、章节开场、图鉴、UI 短文案 | Google Antigravity / Flash | [`flash_copywriting.md`](flash_copywriting.md) | 待开工（依赖来源清单） |
+| 历史文案、章节开场、图鉴、UI 短文案 | Gemini / Flash | [`flash_copywriting.md`](flash_copywriting.md) | 初稿已写：`narrative_copy_gemini.md` |
 | 音效/音乐（已完成自制） + ≤5 分钟演示视频 | 视频待指派 | [`audio_and_trailer.md`](audio_and_trailer.md) | 音频已内置；视频未做 |
 | 独立审查（规则/性能/许可/历史表达） | 独立 AI 审查者 | 见 `docs/qa/test_matrix.md` | 待开工 |
 

@@ -57,6 +57,10 @@ var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
 var vfx_budget: int = 10
 var pending_aoe: Array = []
+var far_horde: FarHorde = null
+var support_heal_tick: float = 0.0
+var support_ring_tick: float = 0.0
+var shown_milestones: Array[int] = []
 var rng := RandomNumberGenerator.new()
 
 
@@ -82,6 +86,7 @@ func _ready() -> void:
 			Engine.time_scale = 2.0
 	_setup_environment()
 	_setup_world()
+	_setup_far_horde()
 	_setup_roots()
 	_setup_defense()
 	_setup_camera()
@@ -158,6 +163,13 @@ func _setup_world() -> void:
 	fort.name = "Fort"
 	add_child(fort)
 	fort.build()
+
+
+func _setup_far_horde() -> void:
+	far_horde = FarHorde.new()
+	far_horde.name = "FarHorde"
+	add_child(far_horde)
+	far_horde.setup(320, Run.seed_value)
 
 
 func _setup_roots() -> void:
@@ -310,6 +322,8 @@ func _process(delta: float) -> void:
 	if d <= 0.0:
 		return
 	battle_time += d
+	_update_narrative_milestones()
+	_apply_support_auras(d)
 	Economy.production_tick(d)
 	defense.tick(d)
 	_update_construction_state()
@@ -627,6 +641,46 @@ func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> vo
 		tween.tween_callback(cube.queue_free)
 
 
+func _update_narrative_milestones() -> void:
+	var narrative: Dictionary = Content.chapter_narrative(Run.chapter_id)
+	var milestones: Array = narrative.get("milestones", [])
+	for index in milestones.size():
+		if shown_milestones.has(index):
+			continue
+		var milestone: Dictionary = milestones[index]
+		if battle_time >= float(milestone.get("at", 0.0)):
+			shown_milestones.append(index)
+			if hud != null:
+				hud.show_narrative(String(milestone.get("title", "")), String(milestone.get("text", "")))
+			break
+
+
+func _apply_support_auras(d: float) -> void:
+	for ally: CombatUnit in allies:
+		if is_instance_valid(ally):
+			ally.aura_damage_bonus = 0.0
+	if hero_unit == null or hero_unit.dead:
+		return
+	if Run.support_abilities.has("banner"):
+		for ally: CombatUnit in allies:
+			if is_instance_valid(ally) and ally.alive and ally.global_position.distance_to(hero_unit.global_position) <= 9.0:
+				ally.aura_damage_bonus = 0.12
+	if Run.support_abilities.has("heal"):
+		support_heal_tick -= d
+		if support_heal_tick <= 0.0:
+			support_heal_tick = 0.5
+			for ally: CombatUnit in allies:
+				if is_instance_valid(ally) and ally.alive and ally.global_position.distance_to(hero_unit.global_position) <= 9.0:
+					ally.heal(1.0)
+			hero_unit.heal(1.0)
+	if Run.support_abilities.has("banner") or Run.support_abilities.has("heal"):
+		support_ring_tick -= d
+		if support_ring_tick <= 0.0:
+			support_ring_tick = 2.5
+			var color_value := Color(0.95, 0.78, 0.35) if Run.support_abilities.has("banner") else Color(0.45, 0.85, 0.55)
+			spawn_aoe_effect(hero_unit.global_position, 9.0, color_value)
+
+
 func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, team: int, source: Node) -> void:
 	pending_aoe.append({
 		"point": point,
@@ -802,6 +856,11 @@ func _offer_upgrade() -> void:
 	var rng := Run.rng_tag("upgrade_%d" % kills)
 	var picks: Array = []
 	var remaining: Array = pool.duplicate()
+	for entry: Variant in remaining.duplicate():
+		if entry is Dictionary:
+			var support_id := String(entry.get("support", ""))
+			if support_id != "" and Run.support_abilities.has(support_id):
+				remaining.erase(entry)
 	while picks.size() < 3 and not remaining.is_empty():
 		var index := rng.randi_range(0, remaining.size() - 1)
 		picks.append(remaining[index])
@@ -834,6 +893,9 @@ func apply_upgrade(card: Dictionary) -> void:
 	for key: String in effects.keys():
 		Run.add_modifier(key, float(effects[key]))
 	upgrades_taken += 1
+	var support_id := String(card.get("support", ""))
+	if support_id != "" and not Run.support_abilities.has(support_id):
+		Run.support_abilities.append(support_id)
 	Run.taken_upgrades.append({
 		"phase": "combat",
 		"id": String(card.get("id", "")),
@@ -1000,6 +1062,7 @@ func end_battle(victory: bool, reason: String) -> void:
 		"base_score": score,
 		"growth_points": growth,
 		"elapsed": battle_time,
+		"narrative": String(Content.chapter_narrative(Run.chapter_id).get("victory" if victory else "defeat", "")),
 		"boss_name": boss_name,
 		"chapter_id": Run.chapter_id,
 		"seed": Run.seed_value,

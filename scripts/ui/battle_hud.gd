@@ -20,6 +20,7 @@ var hero_bar: ProgressBar
 var hero_label: Label
 var skill_label: Label
 var dodge_label: Label
+var secondary_label: Label
 var revive_button: Button
 var tower_labels: Array[Label] = []
 var tower_buttons: Array = []
@@ -33,6 +34,7 @@ var info_open: bool = false
 var info_overlay: Control = null
 var abandon_armed: bool = false
 var abandon_button: Button = null
+var narrative_panel: PanelContainer = null
 var toast_left: float = 0.0
 var _upgrade_callback: Callable = Callable()
 
@@ -131,6 +133,8 @@ func _build() -> void:
 	hero_state.add_child(skill_label)
 	dodge_label = UIKit.label("", 14, UIKit.COL_MUTED)
 	hero_state.add_child(dodge_label)
+	secondary_label = UIKit.label("", 14, UIKit.COL_MUTED)
+	hero_state.add_child(secondary_label)
 	revive_button = UIKit.button("快速复活", _revive_hero)
 	revive_button.visible = false
 	hero_state.add_child(revive_button)
@@ -285,6 +289,11 @@ func refresh() -> void:
 		revive_button.visible = false
 	skill_label.text = "技能(E) " + ("就绪" if hero.skill_cd <= 0.01 else "%.1fs" % hero.skill_cd)
 	dodge_label.text = "闪避(Space) " + ("就绪" if hero.dodge_cd <= 0.01 else "%.1fs" % hero.dodge_cd)
+	if hero.has_secondary():
+		secondary_label.visible = true
+		secondary_label.text = "副技能(R) " + ("就绪" if hero.secondary_cd <= 0.01 else "%.1fs" % hero.secondary_cd)
+	else:
+		secondary_label.visible = false
 
 	for i in tower_labels.size():
 		if i >= battle.towers.size():
@@ -441,6 +450,31 @@ func _confirm_abandon() -> void:
 		return
 	if battle != null:
 		battle.abandon_battle()
+
+
+func show_narrative(title: String, text: String) -> void:
+	if narrative_panel != null and is_instance_valid(narrative_panel):
+		narrative_panel.queue_free()
+	var panel := UIKit.panel(UIKit.COL_PANEL)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.offset_left = -360
+	panel.offset_right = 360
+	panel.offset_top = 150
+	panel.offset_bottom = 150
+	var box := UIKit.vbox(4)
+	panel.add_child(box)
+	box.add_child(UIKit.label(title, 20, UIKit.COL_GOLD))
+	var body := UIKit.label(text, 16)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(body)
+	narrative_panel = panel
+	var timer := get_tree().create_timer(7.0)
+	timer.timeout.connect(func() -> void:
+		if is_instance_valid(panel):
+			panel.queue_free()
+	)
 
 
 func show_toast(text: String) -> void:

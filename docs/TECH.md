@@ -114,6 +114,9 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 动画名：`idle / walk / attack / hit / death`；Boss 额外 `skill_a / skill_b`；塔 `idle / fire`。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
+- 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
+- 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗。
+- 性能基准：`tests/benchmark.tscn` + `docs/qa/performance_results.md`。
 - 完整规范：`docs/contracts/asset_contract.md`。
 
 ## 9. 已知缺口 / 未实现（与比赛排期对应）
