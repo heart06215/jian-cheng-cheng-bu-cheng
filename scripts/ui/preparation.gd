@@ -61,7 +61,7 @@ func _build() -> void:
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(gap)
 	header.add_child(UIKit.button("查看图鉴", func() -> void: CodexPanel.open(self), 120))
-	header.add_child(UIKit.button("返回章节", func() -> void: Flow.to_chapter_select(), 120))
+	header.add_child(UIKit.button("返回章节", _confirm_leave, 120))
 	var start_button := UIKit.button("开始决战", _start_battle, 200)
 	start_button.add_theme_font_size_override("font_size", 20)
 	header.add_child(start_button)
@@ -115,6 +115,15 @@ func _build() -> void:
 	var mid_box := UIKit.vbox(6)
 	middle.add_child(mid_box)
 	mid_box.add_child(UIKit.label("兵营招募（战前自由招募，开战后不可补兵）", 18, UIKit.COL_GOLD))
+	var hint_panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	var hint_box := UIKit.vbox(4)
+	hint_panel.add_child(hint_box)
+	hint_box.add_child(UIKit.label("首局三步：招长枪 → 招弓手 → 选武器，然后开始决战。", 13, UIKit.COL_GOLD))
+	var hint_row := UIKit.hbox(8)
+	hint_box.add_child(hint_row)
+	hint_row.add_child(UIKit.button("一键推荐编成", _recommend_build, 150))
+	hint_row.add_child(UIKit.label("长枪 10（人海）+ 弓手 8（精兵）+ 腰刀", 12, UIKit.COL_MUTED))
+	mid_box.add_child(hint_panel)
 	roster_label = UIKit.label("", 14, UIKit.COL_BLUE)
 	mid_box.add_child(roster_label)
 	mid_box.add_child(UIKit.label("同一基础兵种可独立选择人海或精兵路线；路线在开战前锁定。", 13, UIKit.COL_MUTED))
@@ -203,9 +212,11 @@ func _make_recruit_row(entry: Dictionary) -> Control:
 	top_row.add_child(label)
 	var route_button := UIKit.button("", func() -> void:
 		var next_route := "elite" if Run.route_of(unit_id) == "horde" else "horde"
-		Run.set_route(unit_id, next_route)
+		if not Run.set_route(unit_id, next_route):
+			_show_toast("该兵种已有兵力，路线已锁定；如需改线请先减少到 0 人")
+			return
 		_refresh()
-	, 96)
+	, 116)
 	top_row.add_child(route_button)
 	var add_one := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 52)
 	top_row.add_child(add_one)
@@ -300,16 +311,24 @@ func _refresh() -> void:
 		var route := Run.route_of(unit_id)
 		var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
 		var cost := Run.unit_cost(unit_id)
+		var cost5 := Run.total_cost_for(unit_id, route, 5)
 		var count := Run.count_of(unit_id)
-		(data["label"] as Label).text = "%s ×%d ｜ %s ｜ 单价 %s" % [
+		var space := Run.capacity() - Run.total_units()
+		(data["label"] as Label).text = "%s ×%d ｜ %s ｜ 单价 %s ｜ +5 共 %s" % [
 			String(entry.get("name", unit_id)),
 			count,
 			String(route_cfg.get("name", route)),
 			UIKit.cost_text(cost),
+			UIKit.cost_text(cost5),
 		]
-		(data["route"] as Button).text = "路线：" + String(route_cfg.get("name", route))
-		(data["add1"] as Button).disabled = not Economy.can_afford(cost) or Run.total_units() >= Run.capacity()
-		(data["add5"] as Button).disabled = not Economy.can_afford(cost) or Run.total_units() >= Run.capacity()
+		var locked := not Run.can_change_route(unit_id)
+		(data["route"] as Button).text = "路线：%s%s" % [
+			String(route_cfg.get("name", route)),
+			"（锁定）" if locked else "",
+		]
+		(data["route"] as Button).disabled = locked
+		(data["add1"] as Button).disabled = space < 1 or not Economy.can_afford(cost)
+		(data["add5"] as Button).disabled = space < 5 or not Economy.can_afford(cost5)
 
 	for i in tower_labels.size():
 		if i >= Run.tower_slots.size():
@@ -354,13 +373,14 @@ func _update_weapon_desc() -> void:
 
 
 func _recruit(unit_id: String, amount: int) -> void:
-	if Run.total_units() + amount > Run.capacity():
-		_show_toast("超过兵力上限")
+	var space := Run.capacity() - Run.total_units()
+	if amount > space:
+		_show_toast("兵力上限不足：只能再招 %d 人" % maxi(space, 0))
 		return
-	var cost := Run.unit_cost(unit_id)
-	var total := {}
-	for key: String in cost.keys():
-		total[key] = int(cost[key]) * amount
+	var total := Run.total_cost_for(unit_id, Run.route_of(unit_id), amount)
+	if not Economy.can_afford(total):
+		_show_toast("资源不足：需要 " + UIKit.cost_text(total))
+		return
 	if not Economy.try_spend(total):
 		_show_toast("资源不足")
 		return
@@ -428,4 +448,92 @@ func _show_toast(text: String) -> void:
 func _start_battle() -> void:
 	if modal_open:
 		return
+	if Run.total_units() == 0:
+		_confirm(
+			"零友军出战？",
+			"没有友军时，敌军会直接冲击城墙，失败风险很高。仍要开战吗？",
+			func() -> void: Flow.begin_battle()
+		)
+		return
 	Flow.begin_battle()
+
+
+func _confirm_leave() -> void:
+	if Run.total_units() == 0 and prep_cards_taken == 0:
+		Flow.to_chapter_select()
+		return
+	_confirm(
+		"离开备战？",
+		"当前招募、塔型、主武器与已使用的整军议事都会丢失，无法撤销。",
+		func() -> void: Flow.to_chapter_select()
+	)
+
+
+func _recommend_build() -> void:
+	var plan := [
+		{"id": "spear", "route": "horde", "count": 10},
+		{"id": "archer", "route": "elite", "count": 8},
+	]
+	var total_cost := {}
+	var additions := {}
+	for item: Dictionary in plan:
+		var unit_id := String(item["id"])
+		var route := String(item["route"])
+		var wanted := int(item["count"]) - Run.count_of(unit_id)
+		if wanted <= 0:
+			continue
+		if not Run.can_change_route(unit_id):
+			_show_toast("%s 已有兵力，路线已锁定" % String(Content.unit(unit_id).get("name", unit_id)))
+			return
+		additions[unit_id] = {"count": wanted, "route": route}
+		var cost := Run.total_cost_for(unit_id, route, wanted)
+		for key: String in cost.keys():
+			total_cost[key] = int(total_cost.get(key, 0)) + int(cost[key])
+	var needed := 0
+	for unit_id: String in additions.keys():
+		needed += int(additions[unit_id]["count"])
+	if Run.total_units() + needed > Run.capacity():
+		_show_toast("推荐编成超出兵力上限")
+		return
+	if not Economy.can_afford(total_cost):
+		_show_toast("资源不足：推荐编成需要 " + UIKit.cost_text(total_cost))
+		return
+	if not Economy.try_spend(total_cost):
+		return
+	for unit_id: String in additions.keys():
+		Run.set_route(unit_id, String(additions[unit_id]["route"]))
+		Run.roster[unit_id]["count"] = Run.count_of(unit_id) + int(additions[unit_id]["count"])
+	Run.hero_weapon = "sword"
+	_update_weapon_desc()
+	_refresh()
+	_show_toast("已按推荐编成招募：长枪 10（人海）+ 弓手 8（精兵）")
+
+
+func _confirm(title: String, body: String, on_yes: Callable) -> void:
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	UIKit.full_rect(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	overlay.add_child(dim)
+	UIKit.full_rect(dim)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	UIKit.full_rect(center)
+	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	center.add_child(panel)
+	var box := UIKit.vbox(10)
+	panel.add_child(box)
+	box.add_child(UIKit.label(title, 24, UIKit.COL_GOLD))
+	var text := UIKit.label(body, 16)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(460, 0)
+	box.add_child(text)
+	var row := UIKit.hbox(10)
+	box.add_child(row)
+	row.add_child(UIKit.button("确认", func() -> void:
+		overlay.queue_free()
+		on_yes.call()
+	, 140))
+	row.add_child(UIKit.button("取消", func() -> void: overlay.queue_free(), 140))

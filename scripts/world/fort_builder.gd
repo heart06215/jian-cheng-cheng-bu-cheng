@@ -122,6 +122,22 @@ func _build_gate() -> void:
 		_box(Vector3(8.6, 0.35, 0.35), Vector3(0, 1.4 + i * 1.8, WALL_Z + 1.35), Color(0.20, 0.16, 0.12))
 	# 门楼屋檐
 	_box(Vector3(11.5, 0.5, 3.6), Vector3(0, WALL_HEIGHT + 1.3, WALL_Z), Color(0.36, 0.30, 0.24))
+	# 内侧门洞：从堡内看时，城门在画面下方仍有可辨认的深色门扇
+	_box(Vector3(7.2, 4.4, 0.25), Vector3(0, 2.2, WALL_Z - 1.35), Color(0.14, 0.11, 0.09))
+	for i in 4:
+		_box(Vector3(0.28, 4.4, 0.3), Vector3(-2.4 + i * 1.6, 2.2, WALL_Z - 1.5), Color(0.24, 0.18, 0.13))
+	_box(Vector3(8.2, 0.4, 0.35), Vector3(0, 4.55, WALL_Z - 1.5), Color(0.30, 0.23, 0.17))
+	# 门额
+	var board := Label3D.new()
+	board.text = "永昌堡"
+	board.font_size = 64
+	board.pixel_size = 0.004
+	board.position = Vector3(0, 8.05, WALL_Z - 1.55)
+	board.rotation.y = PI
+	board.modulate = Color(0.92, 0.82, 0.52)
+	board.outline_size = 12
+	board.outline_modulate = Color(0.12, 0.10, 0.08, 1.0)
+	add_child(board)
 
 
 func _build_bastions() -> void:
@@ -147,7 +163,7 @@ func _build_city() -> void:
 
 
 func _build_flags() -> void:
-	for x: float in [-18.0, 0.0, 18.0]:
+	for x: float in [-22.0, -8.0, 8.0, 22.0]:
 		_box(Vector3(0.16, 4.5, 0.16), Vector3(x, WALL_HEIGHT + 2.2, WALL_Z - 0.8), Color(0.30, 0.25, 0.18))
 		_box(Vector3(1.9, 1.2, 0.08), Vector3(x + 1.0, WALL_HEIGHT + 3.6, WALL_Z - 0.8), Color(0.62, 0.18, 0.16))
 

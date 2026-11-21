@@ -14,6 +14,7 @@ const COL_GREEN := Color(0.37, 0.62, 0.40)
 const COL_BLUE := Color(0.36, 0.56, 0.72)
 
 static var _font: Font
+static var _title_font: Font
 static var _theme: Theme
 
 
@@ -26,6 +27,23 @@ static func font() -> Font:
 		])
 		_font = sf
 	return _font
+
+
+static func title_font() -> Font:
+	if _title_font == null:
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray([
+			"STKaiti", "KaiTi", "Kaiti SC", "SimSun", "Songti SC",
+			"Microsoft YaHei UI", "Microsoft YaHei",
+		])
+		_title_font = sf
+	return _title_font
+
+
+static func title(text: String, size: int = 44, color: Color = COL_GOLD) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", title_font())
+	return l
 
 
 static func theme() -> Theme:

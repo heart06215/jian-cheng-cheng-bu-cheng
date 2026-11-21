@@ -62,6 +62,11 @@ func _make_card(chapter: Dictionary) -> Control:
 	desc.custom_minimum_size = Vector2(820, 0)
 	info.add_child(desc)
 
+	if String(chapter.get("objective", "")) != "":
+		var objective := UIKit.label("目标：" + String(chapter.get("objective", "")), 16, UIKit.COL_BLUE)
+		objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		objective.custom_minimum_size = Vector2(820, 0)
+		info.add_child(objective)
 	info.add_child(UIKit.label(String(chapter.get("season_note", "")), 14, UIKit.COL_MUTED))
 	info.add_child(UIKit.label(
 		"决战时长 %.0f 秒（游戏时间）　击杀死线 %d　主将保底 %.0f 秒" % [

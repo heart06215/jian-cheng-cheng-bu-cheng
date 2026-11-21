@@ -17,6 +17,12 @@ func _build() -> void:
 	UIKit.background(self, Color("0d1016"))
 	var result: Dictionary = Flow.results
 	var victory := bool(result.get("victory", false))
+	var reason := String(result.get("reason", ""))
+	var title := "城 防 失 守"
+	if reason.begins_with("斩将"):
+		title = "斩 将 成 功"
+	elif reason.begins_with("坚守"):
+		title = "守 城 成 功"
 
 	var margin := UIKit.margin(64)
 	add_child(margin)
@@ -25,8 +31,12 @@ func _build() -> void:
 	margin.add_child(root)
 
 	root.add_child(UIKit.spacer(28))
-	root.add_child(UIKit.label("守 城 成 功" if victory else "城 防 失 守", 52, UIKit.COL_GOLD if victory else UIKit.COL_RED))
-	root.add_child(UIKit.label(String(result.get("reason", "")), 20, UIKit.COL_MUTED))
+	root.add_child(UIKit.label(title, 52, UIKit.COL_GOLD if victory else UIKit.COL_RED))
+	root.add_child(UIKit.label(reason, 20, UIKit.COL_MUTED))
+	root.add_child(UIKit.label("本局种子 %s ｜ 章节 %s" % [
+		str(result.get("seed", 0)),
+		String(result.get("chapter_id", "")),
+	], 14, UIKit.COL_MUTED))
 	root.add_child(UIKit.spacer(18))
 
 	var stats := UIKit.panel(UIKit.COL_PANEL_LIGHT)
@@ -49,6 +59,7 @@ func _build() -> void:
 
 	if result.has("boss_name"):
 		_add_row(grid, "本局主将", String(result.get("boss_name", "")))
+	_add_row(grid, "英雄倒地次数", "%d" % int(result.get("hero_deaths", 0)))
 
 	root.add_child(UIKit.spacer(12))
 	root.add_child(UIKit.label(
@@ -58,10 +69,25 @@ func _build() -> void:
 	))
 	root.add_child(UIKit.spacer(16))
 
+	var advice := _advice(result)
+	var advice_panel := UIKit.panel(UIKit.COL_PANEL)
+	advice_panel.custom_minimum_size = Vector2(720, 0)
+	root.add_child(advice_panel)
+	var advice_box := UIKit.vbox(4)
+	advice_panel.add_child(advice_box)
+	advice_box.add_child(UIKit.label("下一局建议", 15, UIKit.COL_GOLD))
+	var advice_label := UIKit.label(advice, 16)
+	advice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	advice_box.add_child(advice_label)
+
 	var buttons := UIKit.hbox(12)
 	root.add_child(buttons)
-	buttons.add_child(UIKit.button("再战一章", func() -> void: Flow.to_chapter_select(), 200))
-	buttons.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 200))
+	var seed_value := int(result.get("seed", 0))
+	var chapter_id := String(result.get("chapter_id", ""))
+	if seed_value != 0 and chapter_id != "":
+		buttons.add_child(UIKit.button("同种子重开", func() -> void: Flow.start_chapter(chapter_id, seed_value), 180))
+	buttons.add_child(UIKit.button("再战一章", func() -> void: Flow.to_chapter_select(), 180))
+	buttons.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 180))
 
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -76,3 +102,17 @@ func _add_row(parent: VBoxContainer, title: String, value: String) -> void:
 	left.custom_minimum_size = Vector2(430, 0)
 	row.add_child(left)
 	row.add_child(UIKit.label(value, 18, UIKit.COL_TEXT))
+
+
+func _advice(result: Dictionary) -> String:
+	var victory := bool(result.get("victory", false))
+	var wall_ratio := float(result.get("wall_ratio", 0.0))
+	var kills := int(result.get("kills", 0))
+	var kill_reference := maxi(1, int(result.get("kill_reference", 300)))
+	if not victory:
+		return "城防归零：下一局优先保证一队近战顶在前排，并把建材留给维修；资源紧张时少换塔、多补兵。"
+	if wall_ratio < 0.35:
+		return "城防吃紧：下一局可多带刀盾兵、提前选择“修城良法”，并优先升级火炮塔清理攻城单位。"
+	if kills < int(kill_reference * 0.55):
+		return "击杀偏少：试试精兵远程 + 火铳塔，把火力集中在敌军进入塔射程的入口。"
+	return "守得很稳：可以尝试更激进的高经济开局，用局外发展点数滚雪球，再挑战更高难度章节。"

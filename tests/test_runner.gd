@@ -7,6 +7,7 @@ var failed: int = 0
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
+	Meta.qa_mode = true
 	Content.reload()
 	_test_content()
 	_test_industry()
@@ -17,6 +18,8 @@ func _ready() -> void:
 	_test_run_routes()
 	_test_clock()
 	_test_boss_director()
+	_test_reserve_seeds()
+	_test_camera_relative_movement()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -176,6 +179,42 @@ func _test_clock() -> void:
 	GameClock.set_modal_pause(false)
 	almost(GameClock.time_scale(), 0.25, "从战略模式暂停后恢复 0.25")
 	GameClock.stop()
+
+
+func _test_reserve_seeds() -> void:
+	var chapter := _chapter()
+	Run.start(chapter, 4242)
+	Economy.setup(chapter, 0.0, 0.0)
+	var first := Economy.reserves.duplicate()
+	Run.start(chapter, 4242)
+	Economy.setup(chapter, 0.0, 0.0)
+	check(first == Economy.reserves, "同种子储量完全一致")
+	Run.start(chapter, 4243)
+	Economy.setup(chapter, 0.0, 0.0)
+	var second := Economy.reserves.duplicate()
+	var differs := false
+	for key: String in first.keys():
+		if first[key] != second[key]:
+			differs = true
+	check(differs, "不同种子储量发生变化")
+	var base: Dictionary = chapter.get("reserves", {})
+	var floor_ratio := float(Content.balance_value("reserves.floor", 0.85))
+	for key: String in base.keys():
+		check(float(Economy.reserves.get(key, 0)) >= float(base[key]) * floor_ratio - 1.0, "储量不低于保底: " + key)
+
+
+func _test_camera_relative_movement() -> void:
+	# 镜头看向 +Z（本项目战场朝向）：屏幕右方是世界 -X
+	var facing_positive_z := Basis(Vector3.UP, PI)
+	var right_press := HeroUnit.camera_relative_dir(Vector2(1, 0), facing_positive_z)
+	almost(right_press.x, -1.0, "镜头朝 +Z 时按 D 向右移动")
+	almost(right_press.z, 0.0, "向右移动不产生前后位移")
+	var forward_press := HeroUnit.camera_relative_dir(Vector2(0, 1), facing_positive_z)
+	almost(forward_press.z, 1.0, "按 W 朝屏幕前方移动")
+	# 镜头看向 -Z 时恢复常规方向
+	var facing_negative_z := Basis.IDENTITY
+	var right_press_b := HeroUnit.camera_relative_dir(Vector2(1, 0), facing_negative_z)
+	almost(right_press_b.x, 1.0, "镜头朝 -Z 时按 D 向右移动")
 
 
 class MockBattle:

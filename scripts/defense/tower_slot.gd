@@ -29,15 +29,23 @@ func _build() -> void:
 	body = Node3D.new()
 	add_child(body)
 	var model_path := String(cfg.get("model_path", ""))
+	var tower_color := Color(String(cfg.get("color", "#9a9a9a")))
+	var height := float(cfg.get("height", 5.0))
+	var loaded_model := false
 	if model_path != "" and ResourceLoader.exists(model_path):
 		var model := VoxelModel.new()
 		body.add_child(model)
 		if model.setup(model_path):
-			return
-		model.queue_free()
-	var tower_color := Color(String(cfg.get("color", "#9a9a9a")))
-	var height := float(cfg.get("height", 5.0))
+			loaded_model = true
+		else:
+			model.queue_free()
 
+	if not loaded_model:
+		_build_boxes(tower_color, height)
+	_add_label(height)
+
+
+func _build_boxes(tower_color: Color, height: float) -> void:
 	var base := MeshInstance3D.new()
 	var base_mesh := BoxMesh.new()
 	base_mesh.size = Vector3(3.0, 1.0, 3.0)
@@ -156,3 +164,16 @@ func _recoil() -> void:
 	var t := create_tween()
 	t.tween_property(body, "position", Vector3(0, 0, -0.18), 0.05)
 	t.tween_property(body, "position", Vector3.ZERO, 0.12)
+
+
+func _add_label(height: float) -> void:
+	var label := Label3D.new()
+	label.text = "塔%d" % (slot_index + 1)
+	label.font_size = 40
+	label.pixel_size = 0.009
+	label.position = Vector3(0, height + 2.2, 0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.95, 0.9, 0.72)
+	label.outline_size = 10
+	label.outline_modulate = Color(0.08, 0.07, 0.05, 0.9)
+	body.add_child(label)

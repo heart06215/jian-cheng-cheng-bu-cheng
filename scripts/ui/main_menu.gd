@@ -10,6 +10,7 @@ func _ready() -> void:
 func _build() -> void:
 	UIKit.background(self, Color("0d1016"))
 	_add_vignette()
+	_add_gate_art()
 
 	var margin := UIKit.margin(64)
 	add_child(margin)
@@ -18,7 +19,7 @@ func _build() -> void:
 	margin.add_child(root)
 
 	root.add_child(UIKit.spacer(60))
-	root.add_child(UIKit.label("永 昌 堡", 76, UIKit.COL_GOLD))
+	root.add_child(UIKit.title("永 昌 堡", 84, UIKit.COL_GOLD))
 	root.add_child(UIKit.label("守城 Roguelite · 历史背景下的模拟守城", 24, UIKit.COL_MUTED))
 	root.add_child(UIKit.spacer(6))
 
@@ -64,6 +65,49 @@ func _add_vignette() -> void:
 	accent.offset_top = 118
 	accent.offset_bottom = 122
 	add_child(accent)
+
+
+func _add_gate_art() -> void:
+	var art := Control.new()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(art)
+	art.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	art.offset_left = -740
+	art.offset_right = -30
+	art.offset_top = -400
+	art.offset_bottom = -24
+
+	var stone := Color(0.52, 0.49, 0.43, 0.55)
+	var dark_stone := Color(0.34, 0.32, 0.28, 0.65)
+	var wood := Color(0.20, 0.14, 0.10, 0.85)
+	var banner := Color(0.62, 0.20, 0.17, 0.85)
+	var gold := Color(0.85, 0.70, 0.36, 0.5)
+
+	# 城墙与城垛
+	_box(art, 0, 210, 710, 160, stone)
+	for i in 7:
+		_box(art, 12 + i * 100, 172, 58, 40, stone)
+	# 城门洞与门楼
+	_box(art, 262, 250, 190, 120, dark_stone)
+	_box(art, 278, 262, 158, 96, wood)
+	_box(art, 250, 238, 214, 16, dark_stone)
+	_box(art, 238, 204, 238, 26, dark_stone)
+	_box(art, 258, 178, 198, 26, stone)
+	# 布旗
+	for x: int in [150, 500]:
+		_box(art, x, 226, 38, 112, banner)
+		_box(art, x, 226, 38, 12, gold)
+	# 城门金边
+	_box(art, 262, 242, 190, 6, gold)
+
+
+func _box(parent: Control, x: int, y: int, width: int, height: int, color_value: Color) -> void:
+	var rect := ColorRect.new()
+	rect.color = color_value
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.position = Vector2(x, y)
+	rect.size = Vector2(width, height)
+	parent.add_child(rect)
 
 
 func _meta_text() -> String:

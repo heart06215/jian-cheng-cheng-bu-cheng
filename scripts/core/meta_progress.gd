@@ -14,6 +14,7 @@ var battles_played: int = 0
 var victories: int = 0
 var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
 var log_entries: Array = []
+var qa_mode: bool = false
 
 
 func _ready() -> void:
@@ -42,6 +43,8 @@ func load_meta() -> void:
 
 
 func save_meta() -> void:
+	if qa_mode:
+		return
 	var payload := {
 		"version": SAVE_VERSION,
 		"growth_points": growth_points,

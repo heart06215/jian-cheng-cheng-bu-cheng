@@ -118,7 +118,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 正式体素美术 | 未接入 | 已留好路径，等 Astra A 包 |
+| 正式体素美术 | A 包已接入 | Blender 5.3 参数化生成；`art_source/asset_manifest.csv`；B/C 包待做 |
 | 音效/音乐 | 未实现 | 见 `docs/handoff/audio_and_trailer.md` |
 | 第二/三章内容 | 占位锁定 | 章节数据已建，文案与战况待史料核查 |
 | 天灾预警与抉择 | 未实现 | 数值结构可复用 `upgrades/industries` 模式 |

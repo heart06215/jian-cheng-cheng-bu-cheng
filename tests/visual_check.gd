@@ -4,6 +4,7 @@ extends Node
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://.screenshots")
+	Meta.qa_mode = true
 	await _shot_menu()
 	await _shot_chapters()
 	await _shot_prep()
@@ -61,7 +62,9 @@ func _shot_prep() -> void:
 func _shot_battle() -> void:
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
-	await _frames(700)
+	await _frames(40)
+	await _capture("04a_battle_start.png")
+	await _frames(1460)
 	await _capture("04_battle_hero.png")
 	GameClock.set_strategy(true)
 	await _frames(150)

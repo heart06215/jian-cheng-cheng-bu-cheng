@@ -5,7 +5,7 @@ const ARENA_X := 34.0
 const ARENA_Z_MIN := -17.0
 const ARENA_Z_MAX := 34.0
 const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
-const HERO_SPAWN := Vector3(0.0, 0.0, 2.0)
+const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -46,12 +46,18 @@ var camera_layer: CanvasLayer
 var _look_point: Vector3 = Vector3(0, 0, -6)
 var _smoke: bool = false
 var _smoke_elapsed: float = 0.0
-var _end_notice_sent: bool = false
+var _wall_broken_end: bool = false
+var _boss_killed_end: bool = false
+var _timeout_end: bool = false
+var _end_resolved: bool = false
+var hero_deaths: int = 0
+var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_ensure_run_ready()
 	_smoke = "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args()
+	Meta.qa_mode = true
 	var wall_test := "--walltest" in OS.get_cmdline_args()
 	if wall_test:
 		Run.roster.clear()
@@ -82,6 +88,7 @@ func _ready() -> void:
 	boss_director = BossDirector.new()
 	boss_director.setup(Run.seed_value)
 	boss_name = String(boss_director.boss_cfg.get("name", ""))
+	rng.seed = hash(str(Run.seed_value) + "|battle")
 	GameClock.reset()
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
@@ -207,8 +214,8 @@ func _setup_allies() -> void:
 		for i in count:
 			var row := slot_index / 10
 			var col := slot_index % 10
-			var base_z := 0.0 if is_ranged else 8.0
-			var anchor := Vector3((col - 4.5) * 1.75, 0, base_z - row * 1.7)
+			var base_z := -9.0 if is_ranged else -2.0
+			var anchor := Vector3((col - 4.5) * 1.75, 0, maxf(base_z - row * 1.7, -17.4))
 			_spawn_ally(unit_id, anchor)
 			slot_index += 1
 
@@ -217,12 +224,15 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	var unit_cfg: Dictionary = Content.unit(unit_id)
 	var route := Run.route_of(unit_id)
 	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
-	var hp_mult := float(route_cfg.get("hp_mult", 1.0)) * (1.0 + Run.modifier("ally_hp"))
-	var dmg_mult := float(route_cfg.get("damage_mult", 1.0)) * (1.0 + Run.modifier("ally_damage"))
+	var route_hp := float(route_cfg.get("hp_mult", 1.0))
+	var route_dmg := float(route_cfg.get("damage_mult", 1.0))
+	# base_* 只含兵种基础值 × 路线倍率；局内强化只乘一次，避免刷新时重复叠乘
+	var base_hp := float(unit_cfg.get("hp", 50.0)) * route_hp
+	var base_damage := float(unit_cfg.get("damage", 8.0)) * route_dmg
 	var stats := {
 		"name": String(unit_cfg.get("name", unit_id)),
-		"hp": float(unit_cfg.get("hp", 50.0)) * hp_mult,
-		"damage": float(unit_cfg.get("damage", 8.0)) * dmg_mult,
+		"hp": base_hp * (1.0 + Run.modifier("ally_hp")),
+		"damage": base_damage * (1.0 + Run.modifier("ally_damage")),
 		"range": float(unit_cfg.get("range", 2.0)),
 		"interval": float(unit_cfg.get("interval", 1.0)),
 		"speed": float(unit_cfg.get("speed", 3.0)),
@@ -236,10 +246,10 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.configure(stats, CombatUnit.Team.ALLY)
 	ally.unit_id = unit_id
 	ally.route = route
-	ally.base_hp = float(stats["hp"])
-	ally.base_damage = float(stats["damage"])
+	ally.base_hp = base_hp
+	ally.base_damage = base_damage
 	ally.anchor = anchor
-	ally.position = GATE_SPAWN + Vector3(randf_range(-3.5, 3.5), 0, randf_range(-1.0, 1.5))
+	ally.position = GATE_SPAWN + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-1.0, 1.5))
 	allies_root.add_child(ally)
 	allies.append(ally)
 
@@ -290,8 +300,9 @@ func _process(delta: float) -> void:
 	fort.set_damage_ratio(defense.hp_ratio())
 	if hud != null:
 		hud.refresh()
-	if battle_time >= battle_duration:
-		end_battle(true, "坚守：城防坚持到决战结束")
+	if battle_time >= battle_duration and not _timeout_end:
+		_timeout_end = true
+		_resolve_end.call_deferred()
 
 
 func _update_camera(delta: float) -> void:
@@ -300,20 +311,48 @@ func _update_camera(delta: float) -> void:
 	var target_pos: Vector3
 	var look: Vector3
 	if GameClock.is_strategy():
-		target_pos = Vector3(0, 66, 30)
-		look = Vector3(0, 0, 2)
+		# 从堡内后上方俯视：城门与城墙在屏幕下方，敌军从上方进入
+		target_pos = Vector3(0, 60, -55)
+		look = Vector3(0, 0, 5)
 	else:
 		var focus: Vector3 = hero_unit.global_position
 		if hero_unit.dead:
-			focus = Vector3(0, 0, -8)
-		target_pos = focus + Vector3(0, 9.5, -11)
-		look = focus + Vector3(0, 1.5, 5.5)
-		target_pos.z = maxf(target_pos.z, -17.2)
+			focus = Vector3(0, 0, -10)
+		target_pos = focus + Vector3(0, 14, -16)
+		look = focus + Vector3(0, 2.0, 4.0)
 	var weight := 1.0 - exp(-7.0 * delta)
 	camera.global_position = camera.global_position.lerp(target_pos, weight)
 	_look_point = _look_point.lerp(look, weight)
 	if camera.global_position.distance_to(_look_point) > 0.5:
 		camera.look_at(_look_point, Vector3.UP)
+	_update_gate_marker()
+
+
+func _update_gate_marker() -> void:
+	if hud == null or camera == null or hero_unit == null:
+		return
+	var gate_pos := Vector3(0, 4, FortBuilder.WALL_Z)
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var rect := viewport.get_visible_rect()
+	var behind := camera.is_position_behind(gate_pos)
+	var screen := camera.unproject_position(gate_pos)
+	var in_view := not behind and rect.has_point(screen)
+	if in_view:
+		hud.set_gate_marker("", false)
+		return
+	var text := "▼ 城门在身后"
+	if not behind:
+		if screen.y >= rect.size.y:
+			text = "▼ 城门在下方"
+		elif screen.y < 0.0:
+			text = "▲ 城门在上方"
+		elif screen.x < 0.0:
+			text = "◀ 城门"
+		elif screen.x > rect.size.x:
+			text = "城门 ▶"
+	hud.set_gate_marker(text, true)
 
 
 func _update_construction_state() -> void:
@@ -565,7 +604,7 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.special = bool(cfg.get("special", false))
 	enemy.loot = cfg.get("loot", {})
 	enemy.wall_point = fort.wall_attack_point(world_pos.x)
-	enemy.speed_mult = randf_range(0.94, 1.06)
+	enemy.speed_mult = rng.randf_range(0.94, 1.06)
 	enemies_root.add_child(enemy)
 	enemy.global_position = world_pos
 	enemies.append(enemy)
@@ -611,6 +650,7 @@ func _offer_upgrade() -> void:
 		var index := rng.randi_range(0, remaining.size() - 1)
 		picks.append(remaining[index])
 		remaining.remove_at(index)
+	kills_since_offer = maxi(0, kills_since_offer - kills_per_upgrade)
 	upgrade_open = true
 	if _smoke:
 		apply_upgrade(picks[0])
@@ -626,6 +666,8 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 	hud.hide_upgrade()
 	upgrade_open = false
 	GameClock.set_modal_pause(false)
+	if kills_since_offer >= kills_per_upgrade and not ended:
+		_offer_upgrade.call_deferred()
 
 
 func apply_upgrade(card: Dictionary) -> void:
@@ -659,7 +701,51 @@ func _on_wall_hp_changed(_hp: float, _max_hp: float) -> void:
 
 
 func _on_wall_broken() -> void:
-	end_battle(false, "城防耐久归零")
+	if _wall_broken_end:
+		return
+	_wall_broken_end = true
+	_resolve_end.call_deferred()
+
+
+func _end_decision() -> String:
+	if _end_resolved or ended:
+		return ""
+	if _wall_broken_end:
+		return "wall"
+	if _boss_killed_end:
+		return "boss"
+	if _timeout_end:
+		return "timeout"
+	return ""
+
+
+func _resolve_end() -> void:
+	var decision := _end_decision()
+	if decision == "":
+		return
+	_end_resolved = true
+	match decision:
+		"wall":
+			end_battle(false, "城防耐久归零")
+		"boss":
+			end_battle(true, "斩将：击败本局主将「%s」" % boss_name)
+		_:
+			end_battle(true, "坚守：城防坚持到决战结束")
+
+
+func try_repair_wall() -> bool:
+	if ended or upgrade_open or GameClock.is_modal_paused():
+		return false
+	return defense.repair()
+
+
+func can_accept_combat_input() -> bool:
+	if ended or upgrade_open or GameClock.is_modal_paused():
+		return false
+	var viewport := get_viewport()
+	if viewport == null:
+		return true
+	return viewport.gui_get_hovered_control() == null
 
 
 func _on_hero_hp_changed(_hp: float, _max_hp: float) -> void:
@@ -667,6 +753,7 @@ func _on_hero_hp_changed(_hp: float, _max_hp: float) -> void:
 
 
 func _on_hero_died() -> void:
+	hero_deaths += 1
 	if hud != null:
 		hud.show_toast("主将战败：可花资源快速复活，或等待自动复活")
 
@@ -676,6 +763,8 @@ func fast_revive_cost() -> Dictionary:
 
 
 func fast_revive() -> bool:
+	if ended or upgrade_open or GameClock.is_modal_paused():
+		return false
 	if not hero_unit.dead:
 		return false
 	if not Economy.try_spend(fast_revive_cost()):
@@ -685,6 +774,8 @@ func fast_revive() -> bool:
 
 
 func request_tower_conversion(index: int, type_id: String) -> bool:
+	if ended or upgrade_open or GameClock.is_modal_paused():
+		return false
 	if index < 0 or index >= towers.size():
 		return false
 	return towers[index].request_conversion(type_id)
@@ -700,18 +791,20 @@ func on_construction_finished() -> void:
 		hud.show_toast("改造完成")
 
 
-func on_boss_killed(unit: Node) -> void:
-	if ended:
+func on_boss_killed(_unit: Node) -> void:
+	if ended or _boss_killed_end:
 		return
+	_boss_killed_end = true
 	boss = null
 	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
-	end_battle(true, "斩将：击败本局主将「%s」" % boss_name)
+	_resolve_end.call_deferred()
 
 
 func end_battle(victory: bool, reason: String) -> void:
 	if ended:
 		return
 	ended = true
+	_end_resolved = true
 	GameClock.set_modal_pause(false)
 	GameClock.stop()
 	var score := ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
@@ -728,6 +821,9 @@ func end_battle(victory: bool, reason: String) -> void:
 		"elapsed": battle_time,
 		"boss_name": boss_name,
 		"chapter_id": Run.chapter_id,
+		"seed": Run.seed_value,
+		"kill_reference": kill_reference,
+		"hero_deaths": hero_deaths,
 	}
 	if hud != null:
 		hud.show_end_notice(victory, reason)

@@ -92,15 +92,36 @@ func think(d: float) -> void:
 		dodge_state.emit(dodge_cd, dodge_cd_total)
 
 
+static func camera_relative_dir(mv: Vector2, cam_basis: Basis) -> Vector3:
+	# 镜头可能朝向 +Z：屏幕右方 = 镜头局部 +X，屏幕前方 = 镜头局部 -Z
+	var forward := -cam_basis.z
+	forward.y = 0.0
+	var right := cam_basis.x
+	right.y = 0.0
+	if forward.length() > 0.01:
+		forward = forward.normalized()
+	if right.length() > 0.01:
+		right = right.normalized()
+	return right * mv.x + forward * mv.y
+
+
 func _manual_think() -> void:
 	var mv := InputAdapter.get_move_vector()
-	_desired_dir = Vector3(mv.x, 0.0, mv.y)
+	var basis := Basis.IDENTITY
+	if camera != null:
+		basis = camera.global_transform.basis
+	_desired_dir = camera_relative_dir(mv, basis)
 	if _desired_dir.length() > 1.0:
 		_desired_dir = _desired_dir.normalized()
 	if _desired_dir.length() > 0.1:
 		_face_toward(position + _desired_dir)
 	if aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
+	var can_act := true
+	if battlefield != null and battlefield.has_method("can_accept_combat_input"):
+		can_act = battlefield.can_accept_combat_input()
+	if not can_act:
+		return
 	if InputAdapter.attack_held():
 		attack_if_ready()
 	if InputAdapter.action_just_pressed("dodge"):

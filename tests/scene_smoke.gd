@@ -8,6 +8,7 @@ var failed: int = 0
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
+	Meta.qa_mode = true
 	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
@@ -34,14 +35,25 @@ func _test_prep() -> void:
 	check(prep.industry_rows.size() == 4, "产业行构建完成")
 	check(prep.recruit_rows.size() == 4, "招募行构建完成")
 	check(prep.tower_labels.size() == 4, "塔位行构建完成")
+	check(Run.can_change_route("spear"), "未招兵时路线可改")
+	check(Run.set_route("spear", "horde"), "空编队可设置路线")
 	var food_before := Economy.amount("food")
 	prep._recruit("spear", 5)
 	check(Run.count_of("spear") == 5, "招募 5 名长枪兵")
 	check(Economy.amount("food") < food_before, "招募扣除食物")
-	prep._recruit("spear", 99)
-	check(Run.count_of("spear") <= Run.capacity(), "招募不会超过兵力上限")
-	Run.set_route("spear", "elite")
-	check(Run.route_of("spear") == "elite", "兵种路线可切换")
+	check(not Run.set_route("spear", "elite"), "已有兵力后路线锁定")
+	var space := Run.capacity() - Run.total_units()
+	prep._recruit("spear", space + 1)
+	check(Run.total_units() <= Run.capacity(), "招募不会超过兵力上限")
+	# +5 可用性必须按 5 人总价与 5 个空位判断
+	var one_cost := Run.total_cost_for("spear", Run.route_of("spear"), 1)
+	var food_one := int(one_cost.get("food", 0))
+	Economy.stock["food"] = float(food_one)
+	prep._recruit("spear", 0)
+	prep._refresh()
+	check(not prep.recruit_rows["spear"]["add1"].disabled, "恰好够 1 人时 +1 可用")
+	check(prep.recruit_rows["spear"]["add5"].disabled, "只够 1 人时 +5 不可用")
+	Economy.stock["food"] = 9000.0
 	prep._set_weapon("bow")
 	check(Run.hero_weapon == "bow", "主武器可选")
 	prep._set_tower(1, "cannon_tower")
@@ -87,6 +99,29 @@ func _test_battle() -> void:
 	battle.apply_upgrade({"effects": {"ally_damage": 0.25}})
 	if not battle.allies.is_empty():
 		check(battle.allies[0].attack_damage > ally_before, "友军伤害强化对现存友军生效")
+		var base_hp: float = battle.allies[0].base_hp
+		battle.apply_upgrade({"effects": {"ally_hp": 0.2}})
+		check(absf(battle.allies[0].max_hp - base_hp * 1.2) < 0.01, "友军生命强化只乘一次（不重复叠乘）")
+		battle.apply_upgrade({"effects": {"ally_hp": 0.2}})
+		check(absf(battle.allies[0].max_hp - base_hp * 1.4) < 0.01, "追加同卡只增加声明效果")
+
+	# MECH-04：强化阈值消费 + 暂停守卫
+	battle.kills_per_upgrade = 18
+	battle.kills_since_offer = 20
+	battle._offer_upgrade()
+	check(GameClock.is_modal_paused(), "强化弹窗暂停全局")
+	var food_paused := Economy.amount("food")
+	battle.defense.apply_damage(200.0)
+	check(not battle.try_repair_wall(), "暂停时拒绝修复")
+	check(absf(Economy.amount("food") - food_paused) < 0.001, "暂停时修复不扣资源")
+	battle._on_upgrade_picked({})
+	check(battle.kills_since_offer == 2, "强化触发后消费阈值并保留余数")
+	check(not GameClock.is_modal_paused(), "选择后恢复时间")
+
+	# 同帧裁决：城防归零优先于斩将
+	battle._wall_broken_end = true
+	battle._boss_killed_end = true
+	check(battle._end_decision() == "wall", "同帧城防归零优先于斩将")
 
 	battle.spawn_enemy_at("grunt", Vector3(0, 0, 12), 0.0)
 	await get_tree().process_frame

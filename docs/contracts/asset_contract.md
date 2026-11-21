@@ -12,7 +12,7 @@
 |---|---|
 | 单位 | 1 Blender Unit = 1 m（导出后 1 Godot Unit = 1 m） |
 | 上方向 | Y+（glTF / Godot 约定） |
-| 正面 | Godot 中 **−Z**；Blender 建模时正面朝 **+Y** |
+| 正面 | Godot 中 **+Z**；Blender 建模时正面朝 **−Y**（代码用 `rotation.y = atan2(dir.x, dir.z)`，即模型 +Z 为前） |
 | 原点 | 角色：脚底中心；建筑/塔：底面中心；武器：握把中心 |
 | 变换 | 导出前 Apply Scale/Rotation（Scale = 1,1,1） |
 | 网格 | 单一 Mesh、三角面、外法线、无重叠共面闪烁 |

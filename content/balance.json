@@ -62,5 +62,9 @@
     "reserve_bonus_per_point": 0.012,
     "start_bonus_per_point": 0.008,
     "max_points_for_bonus": 60
+  },
+  "reserves": {
+    "jitter": 0.25,
+    "floor": 0.85
   }
 }

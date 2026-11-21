@@ -70,8 +70,15 @@ func think(d: float) -> void:
 func _summon() -> void:
 	var unit_type := String(boss_cfg.get("summon_type", "grunt"))
 	var count := int(boss_cfg.get("summon_count", 5))
+	var rng: RandomNumberGenerator = null
+	if battlefield != null and battlefield.get("rng") != null:
+		rng = battlefield.rng
 	for i in count:
-		var offset := Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-3.0, 3.0))
+		var offset := Vector3.ZERO
+		if rng != null:
+			offset = Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-3.0, 3.0))
+		else:
+			offset = Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-3.0, 3.0))
 		battlefield.spawn_enemy_at(unit_type, position + offset)
 
 

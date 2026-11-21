@@ -27,6 +27,7 @@ var card_box: HBoxContainer
 var upgrade_title: Label
 var toast_label: Label
 var end_label: Label
+var gate_marker: Label
 var toast_left: float = 0.0
 var _upgrade_callback: Callable = Callable()
 
@@ -153,6 +154,17 @@ func _build() -> void:
 			buttons.append(b)
 		tower_buttons.append(buttons)
 
+	gate_marker = UIKit.label("", 16, UIKit.COL_GOLD)
+	gate_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gate_marker.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	gate_marker.offset_left = -90
+	gate_marker.offset_right = 90
+	gate_marker.offset_top = -40
+	gate_marker.offset_bottom = -12
+	gate_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_marker.visible = false
+	add_child(gate_marker)
+
 	toast_label = UIKit.label("", 17, UIKit.COL_GOLD)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.visible = false
@@ -277,6 +289,14 @@ func refresh() -> void:
 		toast_label.visible = toast_left > 0.0
 
 
+func set_gate_marker(text: String, show: bool) -> void:
+	if gate_marker == null:
+		return
+	gate_marker.visible = show
+	if show:
+		gate_marker.text = text
+
+
 func show_toast(text: String) -> void:
 	if toast_label == null:
 		return
@@ -338,8 +358,8 @@ func _repair_wall() -> void:
 		return
 	if battle.upgrade_open:
 		return
-	if not battle.defense.repair():
-		show_toast("修复失败：资源不足或城防已满")
+	if not battle.try_repair_wall():
+		show_toast("修复失败：资源不足、城防已满或正在选择强化")
 
 
 func _revive_hero() -> void:

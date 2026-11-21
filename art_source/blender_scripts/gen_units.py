@@ -1,0 +1,249 @@
+"""生成 A 包角色与武器（TASK-ART-001）。
+
+运行：
+    blender --background --python art_source/blender_scripts/gen_units.py
+
+输出：assets/glb/units/*.glb、assets/glb/enemies/*.glb、assets/glb/bosses/*.glb、assets/glb/weapons/*.glb
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+import bpy
+
+from voxel_common import (  # noqa: E402
+    PALETTE, VoxelBuilder, build_armature, color, export_asset,
+    human_bones, humanoid_actions, make_action, reset_scene,
+)
+
+P = PALETTE
+
+
+def add_weapon(builder: VoxelBuilder, kind: str, scale: float, bone: str = "arm_r") -> None:
+    s = scale
+    if kind == "sword":
+        x = -0.45 * s
+        builder.box((x, -0.55 * s, 1.0 * s), (0.07 * s, 0.95 * s, 0.12 * s), color(P["stone"]), bone)
+        builder.box((x, -0.05 * s, 1.0 * s), (0.22 * s, 0.08 * s, 0.08 * s), color(P["gold"]), bone)
+        builder.box((x, 0.06 * s, 1.0 * s), (0.09 * s, 0.16 * s, 0.12 * s), color(P["leather"]), bone)
+    elif kind == "spear":
+        x = -0.45 * s
+        builder.box((x, -0.65 * s, 1.0 * s), (0.06 * s, 2.5 * s, 0.06 * s), color(P["wood"]), bone)
+        builder.box((x, -1.97 * s, 1.0 * s), (0.1 * s, 0.22 * s, 0.1 * s), color(P["iron"]), bone)
+        builder.box((x, -0.1 * s, 1.0 * s), (0.1 * s, 0.3 * s, 0.1 * s), color(P["leather"]), bone)
+    elif kind == "bow":
+        x = 0.45 * s
+        builder.box((x, -0.28 * s, 1.32 * s), (0.07 * s, 0.1 * s, 0.5 * s), color(P["wood"]), bone)
+        builder.box((x, -0.28 * s, 0.82 * s), (0.07 * s, 0.1 * s, 0.5 * s), color(P["wood"]), bone)
+        builder.box((x - 0.03 * s, -0.22 * s, 1.07 * s), (0.03 * s, 0.03 * s, 1.1 * s), color(P["cloth"]), bone)
+    elif kind == "firelance":
+        x = -0.45 * s
+        builder.box((x, -0.5 * s, 1.03 * s), (0.12 * s, 0.95 * s, 0.14 * s), color(P["iron"]), bone)
+        builder.box((x, 0.15 * s, 1.0 * s), (0.14 * s, 0.35 * s, 0.18 * s), color(P["darkwood"]), bone)
+        builder.box((x, -1.0 * s, 1.03 * s), (0.16 * s, 0.1 * s, 0.18 * s), color(P["gold"]), bone)
+    elif kind == "axe":
+        x = -0.55 * s
+        builder.box((x, -0.45 * s, 1.15 * s), (0.09 * s, 1.5 * s, 0.09 * s), color(P["darkwood"]), bone)
+        builder.box((x, -1.2 * s, 1.45 * s), (0.16 * s, 0.42 * s, 0.55 * s), color(P["iron"]), bone)
+        builder.box((x, -1.2 * s, 1.75 * s), (0.2 * s, 0.5 * s, 0.12 * s), color(P["gold"]), bone)
+
+
+def build_human(
+    asset_id: str,
+    category: str,
+    target_dir: str,
+    scale: float,
+    body_color: str,
+    arm_color: str,
+    leg_color: str,
+    trim_color: str,
+    helmet_color: str,
+    weapon: str,
+    bone_weapon: str = "arm_r",
+    shield: bool = False,
+    cape: bool = False,
+    horns: bool = False,
+    boss: bool = False,
+    notes: str = "",
+) -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    s = scale
+    skin = color(P["skin"])
+    trim = color(trim_color)
+    # 腿与靴
+    for side, bone in ((-1, "leg_r"), (1, "leg_l")):
+        b.box((side * 0.15 * s, 0.0, 0.42 * s), (0.22 * s, 0.26 * s, 0.72 * s), color(leg_color), bone)
+        b.box((side * 0.15 * s, -0.03 * s, 0.08 * s), (0.25 * s, 0.34 * s, 0.14 * s), color(P["darkwood"]), bone)
+    # 腰带 / 躯干 / 胸饰
+    b.box((0.0, 0.0, 0.86 * s), (0.56 * s, 0.36 * s, 0.12 * s), color(P["leather"]), "hips")
+    b.box((0.0, 0.0, 1.12 * s), (0.62 * s, 0.34 * s, 0.5 * s), color(body_color), "spine")
+    b.box((0.0, -0.18 * s, 1.22 * s), (0.4 * s, 0.05 * s, 0.14 * s), trim, "spine")
+    if shield:
+        b.box((0.52 * s, -0.12 * s, 1.05 * s), (0.07 * s, 0.44 * s, 0.62 * s), color(P["wood"]), "arm_l")
+        b.box((0.55 * s, -0.12 * s, 1.05 * s), (0.03 * s, 0.3 * s, 0.34 * s), trim, "arm_l")
+    if cape:
+        b.box((0.0, 0.22 * s, 1.05 * s), (0.5 * s, 0.06 * s, 0.75 * s), trim, "spine")
+    # 头
+    b.box((0.0, 0.0, 1.56 * s), (0.4 * s, 0.4 * s, 0.36 * s), skin, "head")
+    b.box((0.0, 0.0, 1.78 * s), (0.46 * s, 0.44 * s, 0.14 * s), color(helmet_color), "head")
+    b.box((0.0, -0.2 * s, 1.72 * s), (0.4 * s, 0.06 * s, 0.16 * s), color(helmet_color), "head")
+    if horns:
+        b.box((-0.28 * s, 0.0, 1.94 * s), (0.08 * s, 0.08 * s, 0.28 * s), color(P["gold"]), "head")
+        b.box((0.28 * s, 0.0, 1.94 * s), (0.08 * s, 0.08 * s, 0.28 * s), color(P["gold"]), "head")
+    # 手臂
+    for side, bone in ((-1, "arm_r"), (1, "arm_l")):
+        b.box((side * 0.42 * s, 0.0, 1.06 * s), (0.18 * s, 0.24 * s, 0.5 * s), color(arm_color), bone)
+        b.box((side * 0.42 * s, 0.0, 0.82 * s), (0.16 * s, 0.2 * s, 0.16 * s), skin, bone)
+        if boss:
+            b.box((side * 0.44 * s, 0.0, 1.3 * s), (0.3 * s, 0.32 * s, 0.18 * s), color(P["iron"]), bone)
+    add_weapon(b, weapon, s, bone_weapon)
+
+    mesh = b.build(asset_id)
+    armature = build_armature(asset_id, human_bones(s), mesh)
+    humanoid_actions(armature, scale=s, boss=boss)
+    if asset_id == "hero":
+        make_action(armature, "dodge", [
+            (1, {}),
+            (5, {"spine": (0.6, 0.0, 0.0), "root": (-0.2, 0.0, 0.0)}),
+            (10, {}),
+        ])
+    animations = ["idle", "walk", "attack", "hit", "death"]
+    if boss:
+        animations += ["skill_a", "skill_b"]
+    if asset_id == "hero":
+        animations.append("dodge")
+    export_asset(
+        asset_id, category, "gen_units.py", [mesh, armature], animations,
+        f"assets/glb/{target_dir}/{asset_id}.glb", notes,
+    )
+
+
+def build_ram() -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    # 车体
+    b.box((0.0, 0.0, 0.95), (2.4, 2.8, 0.9), color(P["wood"]), "body")
+    b.box((0.0, 0.0, 1.7), (2.6, 3.0, 0.3), color(P["darkwood"]), "body")
+    b.box((0.0, 0.0, 2.15), (1.9, 2.2, 0.7), color(P["leather"]), "body")
+    # 轮子
+    for x in (-1.05, 1.05):
+        for y in (-0.95, 0.95):
+            b.box((x, y, 0.45), (0.28, 0.7, 0.7), color(P["darkwood"]), "body")
+    # 撞木
+    b.box((0.0, -0.9, 1.05), (0.5, 2.6, 0.5), color(P["iron"]), "ram")
+    b.box((0.0, -2.25, 1.05), (0.75, 0.5, 0.75), color(P["darkstone"]), "ram")
+    # 顶棚支柱
+    for x in (-1.0, 1.0):
+        b.box((x, 0.0, 1.5), (0.16, 0.16, 1.0), color(P["wood"]), "body")
+    mesh = b.build("enemy_ram")
+    bones = [
+        ("root", (0, 0, 0), (0, 0, 0.2), None),
+        ("body", (0, 0, 0.5), (0, 0, 1.2), "root"),
+        ("ram", (0, -0.4, 1.05), (0, -2.2, 1.05), "body"),
+    ]
+    armature = build_armature("enemy_ram", bones, mesh)
+    make_action(armature, "idle", [(1, {}), (30, {"ram": (0.02, 0.0, 0.0)}), (60, {})])
+    make_action(armature, "walk", [
+        (1, {}),
+        (10, {"body": (0.04, 0.0, 0.02)}),
+        (20, {"body": (-0.02, 0.0, -0.02)}),
+        (30, {}),
+    ])
+    make_action(armature, "attack", [
+        (1, {}),
+        (8, {"ram": (0.18, 0.0, 0.0)}),
+        (14, {"ram": (-0.12, 0.0, 0.0)}),
+        (24, {}),
+    ])
+    make_action(armature, "hit", [(1, {}), (5, {"body": (-0.15, 0.0, 0.0)}), (10, {})])
+    make_action(armature, "death", [(1, {}), (24, {"root": (1.2, 0.0, 0.0)})])
+    export_asset(
+        "enemy_ram", "enemy", "gen_units.py", [mesh, armature],
+        ["idle", "walk", "attack", "hit", "death"],
+        "assets/glb/enemies/enemy_ram.glb", "攻城槌：撞木为独立骨骼",
+    )
+
+
+def build_weapon(asset_id: str, kind: str) -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    add_weapon(b, kind, 1.0, "root")
+    mesh = b.build(asset_id)
+    export_asset(
+        asset_id, "weapon", "gen_units.py", [mesh], [],
+        f"assets/glb/weapons/{asset_id}.glb", "握把在原点，刃/杆朝 -Y（Blender）",
+    )
+
+
+def main() -> None:
+    build_human(
+        "hero", "character", "units", 1.05,
+        body_color=P["cloth"], arm_color=P["cloth"], leg_color=P["darkstone"],
+        trim_color=P["gold"], helmet_color=P["gold"], weapon="sword",
+        cape=True, notes="主将：金饰、披风、腰刀",
+    )
+    build_human(
+        "unit_spear", "character", "units", 1.0,
+        body_color=P["earth"], arm_color=P["earth"], leg_color=P["leather"],
+        trim_color=P["gold"], helmet_color=P["iron"], weapon="spear",
+        notes="长枪兵：长杆武器",
+    )
+    build_human(
+        "unit_sword", "character", "units", 1.0,
+        body_color=P["stone"], arm_color=P["stone"], leg_color=P["iron"],
+        trim_color=P["banner"], helmet_color=P["iron"], weapon="sword", shield=True,
+        notes="刀盾兵：盾牌在左臂",
+    )
+    build_human(
+        "unit_archer", "character", "units", 1.0,
+        body_color=P["darkgreen"], arm_color=P["darkgreen"], leg_color=P["leather"],
+        trim_color=P["earth"], helmet_color=P["field"], weapon="bow", bone_weapon="arm_l",
+        notes="弓箭手：弓在左手",
+    )
+    build_human(
+        "unit_gunner", "character", "units", 1.0,
+        body_color=P["iron"], arm_color=P["leather"], leg_color=P["darkstone"],
+        trim_color=P["gold"], helmet_color=P["iron"], weapon="firelance",
+        notes="火器手：火铳",
+    )
+    build_human(
+        "enemy_grunt", "enemy", "enemies", 1.0,
+        body_color=P["enemy"], arm_color=P["enemy"], leg_color=P["darkwood"],
+        trim_color=P["iron"], helmet_color=P["ink"], weapon="sword",
+        notes="海寇杂兵（虚构）",
+    )
+    build_human(
+        "enemy_raider", "enemy", "enemies", 1.08,
+        body_color=P["enemy_light"], arm_color=P["iron"], leg_color=P["darkwood"],
+        trim_color=P["gold"], helmet_color=P["iron"], weapon="sword",
+        notes="精锐倭刀手（虚构）",
+    )
+    build_human(
+        "enemy_bowman", "enemy", "enemies", 1.0,
+        body_color=P["leather"], arm_color=P["leather"], leg_color=P["darkstone"],
+        trim_color=P["iron"], helmet_color=P["cloth"], weapon="bow", bone_weapon="arm_l",
+        notes="敌弓手（虚构）",
+    )
+    build_human(
+        "boss_warlord_feng", "boss", "bosses", 1.72,
+        body_color=P["ink"], arm_color=P["enemy"], leg_color=P["darkwood"],
+        trim_color=P["banner"], helmet_color=P["iron"], weapon="axe",
+        cape=True, horns=True, boss=True,
+        notes="海寇首领·冯三（虚构）：角盔、巨斧、披风",
+    )
+    build_ram()
+    for weapon_id, kind in (
+        ("hero_sword", "sword"), ("hero_spear", "spear"),
+        ("hero_bow", "bow"), ("hero_firelance", "firelance"),
+    ):
+        build_weapon(weapon_id, kind)
+    print("[gen_units] done")
+
+
+if __name__ == "__main__":
+    main()

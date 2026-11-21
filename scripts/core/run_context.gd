@@ -61,12 +61,19 @@ func count_of(unit_id: String) -> int:
 	return int(entry.get("count", 0))
 
 
-func set_route(unit_id: String, route: String) -> void:
+func can_change_route(unit_id: String) -> bool:
+	return count_of(unit_id) == 0
+
+
+func set_route(unit_id: String, route: String) -> bool:
 	if not roster.has(unit_id):
-		return
+		return false
 	if route != "horde" and route != "elite":
-		return
+		return false
+	if count_of(unit_id) > 0:
+		return false
 	roster[unit_id]["route"] = route
+	return true
 
 
 func total_units() -> int:
@@ -81,14 +88,25 @@ func capacity() -> int:
 
 
 func unit_cost(unit_id: String) -> Dictionary:
+	return unit_cost_for_route(unit_id, route_of(unit_id))
+
+
+func unit_cost_for_route(unit_id: String, route: String) -> Dictionary:
 	var unit: Dictionary = Content.unit(unit_id)
 	var base_cost: Dictionary = unit.get("cost", {})
-	var route := route_of(unit_id)
 	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
 	var mult := float(route_cfg.get("cost_mult", 1.0))
 	var result := {}
 	for key: String in base_cost.keys():
 		result[key] = int(ceil(float(base_cost[key]) * mult))
+	return result
+
+
+func total_cost_for(unit_id: String, route: String, amount: int) -> Dictionary:
+	var unit_cost_value := unit_cost_for_route(unit_id, route)
+	var result := {}
+	for key: String in unit_cost_value.keys():
+		result[key] = int(unit_cost_value[key]) * amount
 	return result
 
 

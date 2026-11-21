@@ -36,9 +36,18 @@ func setup(chapter: Dictionary, reserve_bonus: float = 0.0, start_bonus: float =
 	var start: Dictionary = chapter.get("start", {})
 	var base_reserves: Dictionary = chapter.get("reserves", {})
 	season_mult = chapter.get("season_mult", {}).duplicate()
+	var reserve_cfg: Dictionary = Content.balance.get("reserves", {})
+	var jitter := float(reserve_cfg.get("jitter", 0.0))
+	var floor_ratio := float(reserve_cfg.get("floor", 0.85))
+	var reserve_rng := RandomNumberGenerator.new()
+	reserve_rng.seed = hash(str(Run.seed_value) + "|reserves|" + String(chapter.get("id", "")))
 	for key: String in RES_KEYS:
 		stock[key] = int(round(float(start.get(key, 0)) * (1.0 + start_bonus)))
-		reserves[key] = int(round(float(base_reserves.get(key, 0)) * (1.0 + reserve_bonus)))
+		var base_value := float(base_reserves.get(key, 0))
+		var jitter_mult := 1.0
+		if jitter > 0.0:
+			jitter_mult = maxf(floor_ratio, 1.0 + reserve_rng.randf_range(-jitter, jitter))
+		reserves[key] = int(round(base_value * jitter_mult * (1.0 + reserve_bonus)))
 	active = true
 	changed.emit()
 

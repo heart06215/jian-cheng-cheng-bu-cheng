@@ -40,6 +40,8 @@ func begin_battle() -> void:
 
 
 func finish_battle(result: Dictionary) -> void:
+	if state == State.RESULTS:
+		return
 	results = result
 	var victory := bool(result.get("victory", false))
 	var score := float(result.get("base_score", 0.0))

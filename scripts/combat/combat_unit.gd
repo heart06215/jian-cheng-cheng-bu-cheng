@@ -77,6 +77,7 @@ func _build_body(stats: Dictionary) -> void:
 		visual.add_child(model)
 		if model.setup(model_path):
 			model_instance = model
+			visual.scale = Vector3.ONE
 			return
 		model.queue_free()
 	var color := Color(String(stats.get("color", "#c8c8c8")))
