@@ -71,7 +71,7 @@ assets/glb/props/      tree_a.glb, rock_a.glb, barricade.glb, banner.glb, cart.g
 
 ## 6. 游戏侧加载规则
 
-1. `content/**/*.json` 的 `model_path` 指向模型；文件不存在时回退灰盒，不报错。
+1. `content/**/*.json` 的 `model_path` 指向模型；角色/敌人/Boss/塔/英雄文件不存在时回退灰盒，不报错。场景/道具模型在 P2 接入。
 2. `VoxelModel` 会在模型内递归查找 `AnimationPlayer`。
 3. 若动作缺失：不播放对应动作并静默降级，不崩溃。
 4. 单位由代码生成胶囊碰撞：英雄/步兵半径 0.45、高 1.6；攻城槌 0.9 / 1.6；Boss 1.1 / 3.0。
