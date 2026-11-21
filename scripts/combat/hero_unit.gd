@@ -211,6 +211,8 @@ func try_dodge() -> void:
 		dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 	dodge_dir = dir.normalized()
 	dodge_time = 0.2
+	if model_instance != null:
+		model_instance.play("dodge", true)
 	dodge_cd = dodge_cd_total * maxf(0.3, 1.0 + Run.modifier("dodge_cooldown"))
 	invuln_until = GameClock.game_seconds + maxf(0.25, 0.45 + Run.modifier("dodge_invuln"))
 	dodge_state.emit(dodge_cd, dodge_cd_total)
@@ -239,6 +241,11 @@ func try_skill() -> void:
 		_:
 			var point := aim_point if weapon_id == "firelance" else position
 			battlefield.aoe_damage(team, point, power, radius, self)
+	var effect_point := position
+	if skill_type == "rain" or weapon_id == "firelance":
+		effect_point = aim_point
+	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
+	battlefield.add_shake(0.12)
 	skill_state.emit(skill_cd, skill_cd_total)
 
 

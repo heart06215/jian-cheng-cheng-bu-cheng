@@ -209,7 +209,7 @@ func attack_if_ready() -> void:
 	if target == null or not is_instance_valid(target):
 		return
 	if model_instance != null:
-		model_instance.play("attack")
+		model_instance.play("attack", true)
 	if is_ranged:
 		battlefield.spawn_projectile(self, target, attack_damage, 0.0, projectile_speed, _projectile_color())
 	else:
@@ -236,6 +236,8 @@ func receive_damage(amount: float, _source: Node = null) -> void:
 		return
 	hp -= amount
 	_hit_flash()
+	if model_instance != null:
+		model_instance.play("hit", true)
 	if hp <= 0.0:
 		hp = 0.0
 		die()

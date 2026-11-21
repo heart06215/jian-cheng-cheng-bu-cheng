@@ -9,6 +9,7 @@ var rate_label: Label
 var wall_bar: ProgressBar
 var wall_label: Label
 var timer_label: Label
+var stats_label: Label
 var mode_label: Label
 var strategy_button: Button
 var repair_button: Button
@@ -76,6 +77,8 @@ func _build() -> void:
 	wall_row.add_child(timer_label)
 	wall_bar = UIKit.bar(UIKit.COL_RED, 20.0)
 	wall_box.add_child(wall_bar)
+	stats_label = UIKit.label("", 13, UIKit.COL_MUTED)
+	wall_box.add_child(stats_label)
 
 	boss_panel = UIKit.panel(UIKit.COL_PANEL)
 	boss_panel.visible = false
@@ -234,6 +237,11 @@ func refresh() -> void:
 	]
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
 	timer_label.text = "决战剩余 %.0f 秒" % remain
+	var ally_count: int = battle.allies.size()
+	var enemy_count: int = battle.enemies.size()
+	stats_label.text = "友军 %d ｜ 敌军 %d ｜ 击杀 %d ｜ 出兵上限 %d" % [
+		ally_count, enemy_count, int(battle.kills), int(battle.enemy_alive_cap)
+	]
 
 	if GameClock.is_strategy():
 		mode_label.text = "战略模式 ×0.25"

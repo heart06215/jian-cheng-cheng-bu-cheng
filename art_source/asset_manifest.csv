@@ -1,4 +1,11 @@
 asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materials,animations,author_ai,human_edits,license,prompt_ref,status,notes
+wall_kit,fort,gen_structures.py,art_source/blend_files/wall_kit.blend,assets/glb/fort/wall_kit.glb,8.00,6.90,2.30,132,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,8×6×2.2 m 可拼接墙段
+gate,fort,gen_structures.py,art_source/blend_files/gate.blend,assets/glb/fort/gate.glb,10.40,10.90,4.00,216,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,城门与门楼，正面 -Y
+bastion,fort,gen_structures.py,art_source/blend_files/bastion.blend,assets/glb/fort/bastion.glb,4.40,1.33,4.40,24,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,敌台/塔基座
+ground_tile,fort,gen_structures.py,art_source/blend_files/ground_tile.blend,assets/glb/fort/ground_tile.glb,4.00,0.22,4.00,24,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,4×4 m 地面地块
+tower_bow,tower,gen_structures.py,art_source/blend_files/tower_bow.blend,assets/glb/towers/tower_bow.glb,3.75,7.00,3.00,108,1,idle|fire,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,bow 塔，含 fire 动作
+tower_cannon,tower,gen_structures.py,art_source/blend_files/tower_cannon.blend,assets/glb/towers/tower_cannon.glb,3.20,3.17,4.07,84,1,idle|fire,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,cannon 塔，含 fire 动作
+tower_firelance,tower,gen_structures.py,art_source/blend_files/tower_firelance.blend,assets/glb/towers/tower_firelance.glb,3.25,6.00,3.55,84,1,idle|fire,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,firelance 塔，含 fire 动作
 hero,character,gen_units.py,art_source/blend_files/hero.blend,assets/glb/units/hero.glb,1.12,1.93,1.34,216,1,idle|walk|attack|hit|death|dodge,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,主将：金饰、披风、腰刀
 unit_spear,character,gen_units.py,art_source/blend_files/unit_spear.blend,assets/glb/units/unit_spear.glb,1.02,1.84,2.68,204,1,idle|walk|attack|hit|death,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,长枪兵：长杆武器
 unit_sword,character,gen_units.py,art_source/blend_files/unit_sword.blend,assets/glb/units/unit_sword.glb,1.12,1.84,1.25,228,1,idle|walk|attack|hit|death,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,刀盾兵：盾牌在左臂
@@ -13,10 +20,15 @@ hero_sword,weapon,gen_units.py,art_source/blend_files/hero_sword.blend,assets/gl
 hero_spear,weapon,gen_units.py,art_source/blend_files/hero_spear.blend,assets/glb/weapons/hero_spear.glb,0.10,0.10,2.68,36,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,握把在原点，刃/杆朝 -Y（Blender）
 hero_bow,weapon,gen_units.py,art_source/blend_files/hero_bow.blend,assets/glb/weapons/hero_bow.glb,0.08,1.10,0.13,36,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,握把在原点，刃/杆朝 -Y（Blender）
 hero_firelance,weapon,gen_units.py,art_source/blend_files/hero_firelance.blend,assets/glb/weapons/hero_firelance.glb,0.16,0.21,1.38,36,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,握把在原点，刃/杆朝 -Y（Blender）
-wall_kit,fort,gen_structures.py,art_source/blend_files/wall_kit.blend,assets/glb/fort/wall_kit.glb,8.00,6.90,2.30,132,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,8×6×2.2 m 可拼接墙段
-gate,fort,gen_structures.py,art_source/blend_files/gate.blend,assets/glb/fort/gate.glb,10.40,10.90,4.00,216,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,城门与门楼，正面 -Y
-bastion,fort,gen_structures.py,art_source/blend_files/bastion.blend,assets/glb/fort/bastion.glb,4.40,1.33,4.40,24,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,敌台/塔基座
-ground_tile,fort,gen_structures.py,art_source/blend_files/ground_tile.blend,assets/glb/fort/ground_tile.glb,4.00,0.22,4.00,24,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,4×4 m 地面地块
-tower_bow,tower,gen_structures.py,art_source/blend_files/tower_bow.blend,assets/glb/towers/tower_bow.glb,3.75,7.00,3.00,108,1,idle|fire,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,bow 塔，含 fire 动作
-tower_cannon,tower,gen_structures.py,art_source/blend_files/tower_cannon.blend,assets/glb/towers/tower_cannon.glb,3.20,3.17,4.07,84,1,idle|fire,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,cannon 塔，含 fire 动作
-tower_firelance,tower,gen_structures.py,art_source/blend_files/tower_firelance.blend,assets/glb/towers/tower_firelance.glb,3.25,6.00,3.55,84,1,idle|fire,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,firelance 塔，含 fire 动作
+house_a,prop,gen_props.py,art_source/blend_files/house_a.blend,assets/glb/fort/house_a.glb,5.30,4.28,5.30,144,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,民居
+house_b,prop,gen_props.py,art_source/blend_files/house_b.blend,assets/glb/fort/house_b.glb,5.30,4.28,5.30,144,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,民居
+house_c,prop,gen_props.py,art_source/blend_files/house_c.blend,assets/glb/fort/house_c.glb,5.90,3.97,4.90,144,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,民居
+city_hall,prop,gen_props.py,art_source/blend_files/city_hall.blend,assets/glb/fort/city_hall.glb,10.20,5.43,7.00,132,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,宗祠/大堂（游戏化）
+tree_a,prop,gen_props.py,art_source/blend_files/tree_a.blend,assets/glb/props/tree_a.glb,2.40,4.70,2.40,48,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,树
+tree_b,prop,gen_props.py,art_source/blend_files/tree_b.blend,assets/glb/props/tree_b.glb,2.40,5.20,2.40,48,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,树
+rock_a,prop,gen_props.py,art_source/blend_files/rock_a.blend,assets/glb/props/rock_a.glb,1.70,1.25,1.30,36,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,岩石
+barricade,prop,gen_props.py,art_source/blend_files/barricade.blend,assets/glb/props/barricade.glb,2.40,1.50,0.20,72,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,拒马
+banner,prop,gen_props.py,art_source/blend_files/banner.blend,assets/glb/props/banner.glb,1.33,3.21,0.13,48,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,战旗
+cart,prop,gen_props.py,art_source/blend_files/cart.blend,assets/glb/props/cart.glb,2.10,1.20,1.65,60,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,粮车
+well,prop,gen_props.py,art_source/blend_files/well.blend,assets/glb/props/well.glb,1.80,2.05,1.80,84,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,水井
+field_patch,prop,gen_props.py,art_source/blend_files/field_patch.blend,assets/glb/props/field_patch.glb,4.00,0.34,4.00,72,1,,DeepSeek + Blender 5.3,参数化脚本生成,项目自制,TASK-ART-001,delivered,城内农田

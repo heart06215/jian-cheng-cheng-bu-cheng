@@ -13,6 +13,8 @@ var construction_total: float = 8.0
 var pending_type: String = ""
 var body: Node3D
 var muzzle_timer: float = 0.0
+var model: VoxelModel = null
+var range_ring: MeshInstance3D = null
 
 
 func setup(bf: Node, index: int, initial_type: String) -> void:
@@ -32,13 +34,15 @@ func _build() -> void:
 	var tower_color := Color(String(cfg.get("color", "#9a9a9a")))
 	var height := float(cfg.get("height", 5.0))
 	var loaded_model := false
+	model = null
 	if model_path != "" and ResourceLoader.exists(model_path):
-		var model := VoxelModel.new()
-		body.add_child(model)
-		if model.setup(model_path):
+		var loaded := VoxelModel.new()
+		body.add_child(loaded)
+		if loaded.setup(model_path):
 			loaded_model = true
+			model = loaded
 		else:
-			model.queue_free()
+			loaded.queue_free()
 
 	if not loaded_model:
 		_build_boxes(tower_color, height)
@@ -129,6 +133,8 @@ func cancel_construction() -> void:
 
 
 func _process(delta: float) -> void:
+	if range_ring != null:
+		range_ring.visible = GameClock.is_strategy()
 	var d := GameClock.game_delta(delta)
 	if d <= 0.0:
 		return
@@ -155,6 +161,8 @@ func _fire() -> void:
 		return
 	cooldown = maxf(0.12, float(cfg.get("interval", 0.6)))
 	battlefield.spawn_projectile(self, enemy, damage_value(), float(cfg.get("aoe", 0.0)), 34.0, Color(String(cfg.get("color", "#e8d8a0"))))
+	if model != null:
+		model.play("fire", true)
 	_recoil()
 
 
@@ -177,3 +185,19 @@ func _add_label(height: float) -> void:
 	label.outline_size = 10
 	label.outline_modulate = Color(0.08, 0.07, 0.05, 0.9)
 	body.add_child(label)
+	var ring := MeshInstance3D.new()
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = range_value()
+	ring_mesh.bottom_radius = range_value()
+	ring_mesh.height = 0.05
+	ring_mesh.radial_segments = 32
+	ring.mesh = ring_mesh
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(0.9, 0.75, 0.4, 0.07)
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = ring_material
+	ring.position.y = 0.04
+	ring.visible = false
+	add_child(ring)
+	range_ring = ring

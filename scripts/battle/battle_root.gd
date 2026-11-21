@@ -52,6 +52,9 @@ var _timeout_end: bool = false
 var _end_resolved: bool = false
 var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
+var charge_warning: MeshInstance3D = null
+var charge_warning_material: StandardMaterial3D = null
+var shake_amount: float = 0.0
 var rng := RandomNumberGenerator.new()
 
 
@@ -93,7 +96,7 @@ func _ready() -> void:
 	GameClock.reset()
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
-	if not _smoke and not Meta.has_flag("tutorial_controls"):
+	if not _smoke and not Meta.qa_mode and not Meta.has_flag("tutorial_controls"):
 		hud.show_hint_panel(
 			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Space 闪避 ｜ E 技能 ｜ Tab 切换战略模式
 "
@@ -327,14 +330,22 @@ func _update_camera(delta: float) -> void:
 		var focus: Vector3 = hero_unit.global_position
 		if hero_unit.dead:
 			focus = Vector3(0, 0, -10)
-		target_pos = focus + Vector3(0, 14, -16)
-		look = focus + Vector3(0, 2.0, 4.0)
+		target_pos = focus + Vector3(0, 17, -15)
+		look = focus + Vector3(0, 2.0, 3.5)
 	var weight := 1.0 - exp(-7.0 * delta)
 	camera.global_position = camera.global_position.lerp(target_pos, weight)
 	_look_point = _look_point.lerp(look, weight)
 	if camera.global_position.distance_to(_look_point) > 0.5:
 		camera.look_at(_look_point, Vector3.UP)
+	if shake_amount > 0.005:
+		var shake := Vector3(
+			randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)
+		) * shake_amount
+		camera.global_position += shake
+		shake_amount = lerpf(shake_amount, 0.0, 1.0 - exp(-7.0 * delta))
 	_update_gate_marker()
+	if charge_warning_material != null:
+		charge_warning_material.albedo_color.a = 0.22 + 0.16 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
 
 
 func _update_gate_marker() -> void:
@@ -537,9 +548,67 @@ func wall_plane_z() -> float:
 	return FortBuilder.WALL_Z + 1.2
 
 
+func add_shake(amount: float) -> void:
+	shake_amount = maxf(shake_amount, amount)
+
+
+func show_charge_warning(origin: Vector3, direction: Vector3, radius: float, length: float) -> void:
+	clear_charge_warning()
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(radius * 2.0, 0.06, length)
+	node.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.28, 0.2, 0.3)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.no_depth_test = true
+	node.material_override = material
+	var dir := direction
+	dir.y = 0.0
+	if dir.length() < 0.01:
+		dir = Vector3(0, 0, 1)
+	dir = dir.normalized()
+	node.position = origin + dir * (length * 0.5)
+	node.position.y = 0.08
+	node.rotation.y = atan2(dir.x, dir.z)
+	add_child(node)
+	charge_warning = node
+	charge_warning_material = material
+
+
+func clear_charge_warning() -> void:
+	if charge_warning != null and is_instance_valid(charge_warning):
+		charge_warning.queue_free()
+	charge_warning = null
+	charge_warning_material = null
+
+
+func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = 0.08
+	mesh.radial_segments = 24
+	ring.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(effect_color.r, effect_color.g, effect_color.b, 0.5)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = material
+	ring.position = point + Vector3(0, 0.12, 0)
+	add_child(ring)
+	var tween := create_tween()
+	tween.tween_property(ring, "scale", Vector3(1.25, 1.0, 1.25), 0.3)
+	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.32)
+	tween.tween_callback(ring.queue_free)
+
+
 func damage_wall(amount: float) -> void:
 	if ended:
 		return
+	add_shake(minf(0.35, amount * 0.012))
 	defense.apply_damage(amount)
 
 
@@ -769,6 +838,7 @@ func _on_hero_hp_changed(_hp: float, _max_hp: float) -> void:
 
 func _on_hero_died() -> void:
 	hero_deaths += 1
+	add_shake(0.3)
 	if hud != null:
 		hud.show_toast("主将战败：可花资源快速复活，或等待自动复活")
 

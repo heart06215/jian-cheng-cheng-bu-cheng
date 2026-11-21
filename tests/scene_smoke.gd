@@ -77,6 +77,14 @@ func _test_battle() -> void:
 	check(battle.defense.max_hp > 0.0, "共享城防已初始化")
 	check(battle.hud != null, "HUD 构建完成")
 	check(not battle.allies.is_empty(), "友军已出城部署")
+	var model_ally: AllyUnit = battle.allies[0] as AllyUnit
+	check(model_ally.model_instance != null, "友军使用体素模型")
+	if model_ally.model_instance != null and model_ally.model_instance.animation_player != null:
+		check(model_ally.model_instance.animation_player.current_animation != "", "模型动画已开始播放")
+		GameClock.set_strategy(true)
+		await get_tree().process_frame
+		check(absf(model_ally.model_instance.animation_player.speed_scale - 0.25) < 0.001, "战略模式动画速度 0.25")
+		GameClock.set_strategy(false)
 	var melee_z := -100.0
 	var ranged_z := -100.0
 	for ally: CombatUnit in battle.allies:

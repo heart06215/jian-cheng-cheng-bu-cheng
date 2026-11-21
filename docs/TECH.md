@@ -112,6 +112,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 所有数值在 `content/**/*.json`；代码只通过 `Content` 读取。
 - 单位/敌人/塔/Boss/英雄的模型路径为 JSON 字段 `model_path`；`VoxelModel` 加载失败时静默回退灰盒。
 - 动画名：`idle / walk / attack / hit / death`；Boss 额外 `skill_a / skill_b`；塔 `idle / fire`。
+- 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
+- 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
 - 完整规范：`docs/contracts/asset_contract.md`。
 
 ## 9. 已知缺口 / 未实现（与比赛排期对应）
