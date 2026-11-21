@@ -218,8 +218,8 @@ func attack_if_ready() -> void:
 					pending_melee.append({"targets": [candidate], "damage": attack_damage * 0.55, "time": 0.12})
 					break
 		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
-		battlefield.spawn_slash(position, rotation.y, reach, Color(0.95, 0.82, 0.45), 8 if arc >= 350.0 else 5, arc)
-		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(0.9, 0.8, 0.55), 0.12)
+		battlefield.spawn_slash(position, rotation.y, reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
+		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(1.0, 0.62, 0.24), 0.12)
 		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * 1.2
 		_attack_animation()
 		return

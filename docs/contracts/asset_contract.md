@@ -2,7 +2,7 @@
 
 > 适用范围：所有进入游戏的 3D 体素模型、动画与素材清单。
 > 变更流程：先改本文并通知代码侧，再改资产；违者返工。
-> 关联任务：`TASK-ART-001`（见 `docs/handoff/astra_voxel_assets.md`）。
+> 关联任务：`TASK-ART-002`（见 `docs/handoff/astra_voxel_assets.md`）。
 
 ---
 

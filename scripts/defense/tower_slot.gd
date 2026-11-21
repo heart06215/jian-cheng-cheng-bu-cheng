@@ -197,8 +197,6 @@ func _fire() -> void:
 	)
 	if model != null:
 		model.play("fire", true)
-	battlefield.spawn_impact(global_position + Vector3(0, 5.0, 0), Color(1.0, 0.8, 0.45), 0.22)
-	AudioManager.play_sfx("tower_fire", -12.0)
 	_recoil()
 
 

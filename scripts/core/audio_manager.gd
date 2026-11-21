@@ -21,7 +21,11 @@ const MUSIC_PATHS := {
 	"boss": "res://assets/audio/bgm/bgm_boss.wav",
 }
 const SFX_PLAYER_COUNT := 8
-const RATE_LIMITED := ["hit_melee", "hit_ranged", "tower_fire", "wall_hit"]
+const RATE_LIMITS := {
+	"hit_melee": 0.14,
+	"hit_ranged": 0.14,
+	"wall_hit": 0.65,
+}
 
 var sfx_volume: float = 0.8
 var music_volume: float = 0.6
@@ -29,7 +33,7 @@ var sfx_players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var current_music: String = ""
 var stream_cache: Dictionary = {}
-var _last_rate_limit_ms: int = 0
+var _last_played_ms: Dictionary = {}
 var _next_player: int = 0
 
 
@@ -66,10 +70,11 @@ func play_sfx(sound_name: String, volume_db: float = 0.0) -> void:
 	if sfx_volume <= 0.001 or not SFX_PATHS.has(sound_name):
 		return
 	var now := Time.get_ticks_msec()
-	if RATE_LIMITED.has(sound_name):
-		if now - _last_rate_limit_ms < 45:
+	if RATE_LIMITS.has(sound_name):
+		var cooldown_ms := int(float(RATE_LIMITS[sound_name]) * 1000.0)
+		if now - int(_last_played_ms.get(sound_name, 0)) < cooldown_ms:
 			return
-		_last_rate_limit_ms = now
+		_last_played_ms[sound_name] = now
 	var stream := _stream(String(SFX_PATHS[sound_name]))
 	if stream == null:
 		return

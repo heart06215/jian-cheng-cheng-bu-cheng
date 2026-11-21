@@ -41,7 +41,6 @@ func _build() -> void:
 	sfx.custom_minimum_size = Vector2(460, 0)
 	sfx.value_changed.connect(func(value: float) -> void:
 		AudioManager.set_sfx_volume(value)
-		AudioManager.play_sfx("ui_click", -2.0)
 	)
 	box.add_child(sfx)
 

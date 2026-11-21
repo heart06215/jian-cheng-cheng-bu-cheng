@@ -47,6 +47,10 @@ var knockback_velocity: Vector3 = Vector3.ZERO
 var pending_melee: Array = []
 
 var _beat_phase: float = 0.0
+var status_ring: MeshInstance3D
+var status_material: StandardMaterial3D
+var _flash_materials: Array[StandardMaterial3D] = []
+var _flash_tween: Tween
 
 
 func configure(stats: Dictionary, team_value: int) -> void:
@@ -64,6 +68,44 @@ func configure(stats: Dictionary, team_value: int) -> void:
 	_beat_phase = randf() * TAU
 	_build_body(stats)
 	_build_collision()
+
+
+func _collect_flash_materials(root: Node3D) -> void:
+	# 只给英雄/Boss/攻城槌等少数大体型单位做材质闪光，避免 300 个杂兵各复制一份材质
+	if max_hp < 100.0:
+		return
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface: int in mesh_instance.mesh.get_surface_count():
+			var source := mesh_instance.get_active_material(surface)
+			if source is StandardMaterial3D:
+				var copy := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
+				copy.emission_enabled = true
+				copy.emission = Color(1.0, 0.74, 0.4)
+				copy.emission_energy_multiplier = 0.0
+				mesh_instance.set_surface_override_material(surface, copy)
+				_flash_materials.append(copy)
+
+
+func _build_status_ring() -> void:
+	status_ring = MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = body_radius * 1.05
+	mesh.bottom_radius = body_radius * 1.05
+	mesh.height = 0.018
+	mesh.radial_segments = 20
+	status_ring.mesh = mesh
+	status_material = StandardMaterial3D.new()
+	status_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	status_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	status_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	status_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	status_ring.material_override = status_material
+	status_ring.position.y = 0.035
+	status_ring.visible = false
+	add_child(status_ring)
 
 
 func _build_collision() -> void:
@@ -102,6 +144,7 @@ func _build_body(stats: Dictionary) -> void:
 		visual.add_child(model)
 		if model.setup(model_path):
 			model_instance = model
+			# _collect_flash_materials(model)
 			visual.scale = Vector3.ONE
 			return
 		model.queue_free()
@@ -191,6 +234,7 @@ func _physics_process(delta: float) -> void:
 				battlefield.apply_damage(null, self, burn_dps * tick, true)
 				if battlefield.has_method("spawn_impact"):
 					battlefield.spawn_impact(global_position, Color(1.0, 0.45, 0.15), 0.07)
+	_update_status_ring()
 	move_and_slide()
 	if _desired_dir.length() > 0.05:
 		_face_toward(position + _desired_dir)
@@ -238,6 +282,27 @@ func _face_toward(point: Vector3) -> void:
 		return
 	_facing = atan2(dir.x, dir.z)
 	rotation.y = _facing
+
+
+func _update_status_ring() -> void:
+	var burning := GameClock.game_seconds < burn_until and burn_dps > 0.0
+	var slowed := GameClock.game_seconds < slow_until and slow_factor < 0.99
+	if not burning and not slowed:
+		if status_ring != null:
+			status_ring.visible = false
+		return
+	if status_ring == null:
+		_build_status_ring()
+	status_ring.visible = true
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012 + _beat_phase)
+	var color := Color(1.0, 0.42, 0.12, 0.28 + 0.1 * pulse)
+	if slowed and not burning:
+		color = Color(0.45, 0.72, 1.0, 0.22 + 0.08 * pulse)
+	elif slowed and burning:
+		color = Color(0.95, 0.62, 0.38, 0.26 + 0.1 * pulse)
+	status_material.albedo_color = color
+	var ring_scale := 1.0 + 0.06 * pulse
+	status_ring.scale = Vector3(ring_scale, 1.0, ring_scale)
 
 
 func _animate_walk(d: float) -> void:
@@ -297,16 +362,27 @@ func receive_damage(amount: float, _source: Node = null) -> void:
 
 
 func _hit_flash() -> void:
-	if visual == null or model_instance != null:
-		return
-	var t := create_tween()
-	t.tween_property(visual, "scale", visual.scale * Vector3(1.12, 0.9, 1.12), 0.05)
-	t.tween_property(visual, "scale", visual.scale, 0.09)
+	if visual != null:
+		var t := create_tween()
+		t.tween_property(visual, "scale", visual.scale * Vector3(1.12, 0.9, 1.12), 0.05)
+		t.tween_property(visual, "scale", visual.scale, 0.09)
+	if not _flash_materials.is_empty():
+		if _flash_tween != null and _flash_tween.is_valid():
+			_flash_tween.kill()
+		for material: StandardMaterial3D in _flash_materials:
+			material.emission_energy_multiplier = 1.5
+		_flash_tween = create_tween()
+		_flash_tween.tween_method(func(value: float) -> void:
+			for material: StandardMaterial3D in _flash_materials:
+				material.emission_energy_multiplier = value
+		, 1.5, 0.0, 0.18)
 
 
 func die() -> void:
 	if is_dead:
 		return
+	if status_ring != null:
+		status_ring.visible = false
 	pending_melee.clear()
 	alive = false
 	is_dead = true

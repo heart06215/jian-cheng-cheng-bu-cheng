@@ -85,6 +85,7 @@ func _shot_battle() -> void:
 	battle.hero_unit.auto_mode = true
 	await _frames(40)
 	await _capture("04a_battle_start.png")
+	await _fx_showcase(battle)
 	await _frames(1460)
 	await _capture("04_battle_hero.png")
 	GameClock.set_strategy(true)
@@ -103,6 +104,29 @@ func _shot_battle() -> void:
 	battle.queue_free()
 	await _frames(2)
 	GameClock.stop()
+
+
+func _fx_showcase(battle: Node3D) -> void:
+	GameClock.set_modal_pause(true)
+	var p: Vector3 = battle.hero_unit.global_position
+	var facing: float = battle.hero_unit.rotation.y
+	battle.hero_unit.apply_burn(0.1, 2.0)
+	battle.hero_unit.apply_slow(0.55, 2.0)
+	battle.hero_unit._hit_flash()
+	battle.spawn_slash(p, facing, 2.6, Color(1.0, 0.62, 0.18), 5, 100.0)
+	battle.spawn_impact(p + Vector3(1.6, 0, 1.4), Color(1.0, 0.55, 0.2), 0.24)
+	for i in 2:
+		battle.spawn_damage_number(p + Vector3(randf_range(-0.9, 0.9), 0, randf_range(-0.9, 1.2)), randf_range(8, 22), Color(1.0, 0.84, 0.45))
+	await _frames(3)
+	await _capture("09_fx_showcase.png")
+	await get_tree().create_timer(0.1).timeout
+	battle.spawn_aoe_effect(p + Vector3(0, 0, 4.0), 3.4, Color(1.0, 0.36, 0.12))
+	battle.spawn_death_burst(p + Vector3(-2.2, 0, 1.8), Color(0.9, 0.5, 0.4))
+	battle.spawn_muzzle_flash(p + Vector3(0.4, 1.2, 0.2), Color(1.0, 0.9, 0.55), 1.2)
+	battle.spawn_wall_dust(p + Vector3(-1.4, 1.2, 2.0))
+	await _frames(3)
+	await _capture("09b_fx_showcase.png")
+	GameClock.set_modal_pause(false)
 
 
 func _shot_results() -> void:

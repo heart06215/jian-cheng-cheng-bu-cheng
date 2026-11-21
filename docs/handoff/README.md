@@ -6,9 +6,9 @@
 |---|---|---|---|
 | 战斗、弹道、局内强化和战斗特效 | DeepSeek（主开发） | [执行指南](deepseek_combat_upgrade_guide.md) · [独立复核](../qa/deepseek_combat_review.md) | 已复核当前实现，待修复和扩展 |
 | UI、玩法机制和首局易上手性优化 | DeepSeek（主开发） | [`deepseek_gameplay_polish.md`](deepseek_gameplay_polish.md) | 已初评，待优化与复核 |
-| 体素美术（角色/敌人/Boss/城墙/塔/道具） | GPT-6.2 Astra | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **待开工（A 包 11/26）** |
+| 体素美术（角色/敌人/Boss/城墙/塔/道具） | GPT-6.2 Astra | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **进行中：A/B 基线已接入，Astra 接手精修/替换（P0 11/25）** |
 | 历史文案、章节开场、图鉴、UI 短文案 | Gemini / Flash | [`flash_copywriting.md`](flash_copywriting.md) | 初稿已写：`narrative_copy_gemini.md` |
-| 音效/音乐（已完成自制） + ≤5 分钟演示视频 | 视频待指派 | [`audio_and_trailer.md`](audio_and_trailer.md) | 音频已内置；视频未做 |
+| 音效（后续换开源库） + ≤5 分钟演示视频 | 视频待指派 | [`audio_and_trailer.md`](audio_and_trailer.md) | 音效已降密度；视频未做 |
 | 独立审查（规则/性能/许可/历史表达） | 独立 AI 审查者 | 见 `docs/qa/test_matrix.md` | 待开工 |
 
 ## 交接规则（所有工作包通用）
@@ -23,4 +23,4 @@
 
 - 游戏已可完整游玩一场：章节 → 备战（产业/招募/路线/塔型/武器）→ 决战（英雄/战略双模式、敌潮、Boss、三选一强化）→ 结算 → 局外成长。
 - 角色/敌人/Boss/塔/英雄的模型路径已接入，`.glb` 放入即自动替换灰盒；场景与道具模型待 P2 集成。
-- 音效与音乐**尚未实现**，这是当前最大完成度缺口之一，见音视频任务书。
+- 音效/音乐已内置原型；为避免战斗过密，已删除每小兵/每塔/每按钮触发，只保留关键反馈。后续统一替换为开源音效库，见音视频任务书与 `docs/qa/vfx_sfx_pass.md`。

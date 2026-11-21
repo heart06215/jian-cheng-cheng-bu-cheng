@@ -68,6 +68,9 @@ var _upgrade_due: bool = false
 var _resolution_queued: bool = false
 var _last_hitstop_ms: int = 0
 var reroll_count: int = 0
+var _fx_box_mesh: BoxMesh
+var _fx_sphere_mesh: SphereMesh
+var _fx_arc_cache: Dictionary = {}
 var damage_number_budget: int = 12
 var waves_enabled: bool = true
 
@@ -173,6 +176,11 @@ func _setup_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.06
 	env.adjustment_contrast = 1.04
+	env.glow_enabled = Meta.quality != "low"
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.05
 	if Meta.quality == "low":
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
@@ -660,9 +668,10 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	if lost <= 0.001:
 		return 0.0
 	if not silent:
-		if source is CombatUnit:
+		if source == hero_unit or target == hero_unit:
 			var attacker := source as CombatUnit
-			AudioManager.play_sfx("hit_ranged" if attacker.is_ranged else "hit_melee", -10.0)
+			var hit_sound := "hit_ranged" if attacker != null and attacker.is_ranged else "hit_melee"
+			AudioManager.play_sfx(hit_sound, -12.0)
 		spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
 		if source == hero_unit:
 			spawn_damage_number(target.global_position, lost, Color(0.95, 0.82, 0.45))
@@ -680,6 +689,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 		if steal > 0.0:
 			hero_unit.heal(lost * steal)
 			spawn_damage_number(hero_unit.global_position, lost * steal, Color(0.55, 0.9, 0.55))
+	if lost >= 12.0:
+		add_shake(minf(0.12, lost * 0.004))
 	if target.team == CombatUnit.Team.ALLY and source is EnemyUnit and Run.grants.has("thorns"):
 		var thorns := float(Run.grants.get("thorns", 0.0))
 		if thorns > 0.0 and source is CombatUnit:
@@ -769,47 +780,102 @@ func spawn_damage_number(point: Vector3, amount: float, effect_color: Color) -> 
 	damage_number_budget -= 1
 	var label := Label3D.new()
 	label.text = str(int(round(amount))) if amount >= 1.0 else "%.1f" % amount
-	label.font_size = 44
+	label.font_size = 56 if amount >= 20.0 else 44
 	label.pixel_size = 0.012
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.outline_size = 8
+	label.outline_size = 10
 	label.outline_modulate = Color(0.08, 0.05, 0.03, 0.95)
 	label.modulate = effect_color
 	label.position = point + Vector3(randf_range(-0.35, 0.35), 1.7, randf_range(-0.35, 0.35))
+	label.scale = Vector3(0.72, 0.72, 0.72)
 	add_child(label)
 	var tween := create_tween()
-	tween.tween_property(label, "position:y", label.position.y + 1.0, 0.65)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.65)
+	tween.tween_property(label, "position:y", label.position.y + 1.05, 0.7)
+	tween.parallel().tween_property(label, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.32).set_delay(0.34)
 	tween.tween_callback(label.queue_free)
+
+
+func _fx_box() -> BoxMesh:
+	if _fx_box_mesh == null:
+		_fx_box_mesh = BoxMesh.new()
+		_fx_box_mesh.size = Vector3.ONE
+	return _fx_box_mesh
+
+
+func _fx_sphere() -> SphereMesh:
+	if _fx_sphere_mesh == null:
+		_fx_sphere_mesh = SphereMesh.new()
+		_fx_sphere_mesh.radius = 1.0
+		_fx_sphere_mesh.height = 2.0
+		_fx_sphere_mesh.radial_segments = 12
+		_fx_sphere_mesh.rings = 6
+	return _fx_sphere_mesh
+
+
+func _fx_material(color: Color, alpha: float, additive: bool = true) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color.r, color.g, color.b, alpha)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if additive:
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 1.25
+	return material
+
+
+func _arc_mesh(reach: float, arc: float, inner_ratio: float, outer_ratio: float) -> ImmediateMesh:
+	var key := "%.2f_%.2f_%.2f_%.2f" % [reach, arc, inner_ratio, outer_ratio]
+	if _fx_arc_cache.has(key):
+		return _fx_arc_cache[key]
+	var mesh := ImmediateMesh.new()
+	var segments := maxi(10, int(absf(arc) / 0.11))
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in segments + 1:
+		var t := float(i) / float(segments)
+		var angle := -arc * 0.5 + arc * t
+		# 月牙形：起手厚、收尾薄，避免看起来像一圈光环
+		var inner := inner_ratio + (outer_ratio - inner_ratio - 0.08) * t
+		for ratio: float in [inner, outer_ratio]:
+			var radius := reach * ratio
+			mesh.surface_set_normal(Vector3.UP)
+			mesh.surface_add_vertex(Vector3(sin(angle) * radius, 0.92, cos(angle) * radius))
+	mesh.surface_end()
+	_fx_arc_cache[key] = mesh
+	return mesh
 
 
 func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Color, count: int = 5, spread_deg: float = 90.0) -> void:
 	var holder := Node3D.new()
 	add_child(holder)
-	holder.position = origin
-	holder.rotation.y = facing
-	var spread := deg_to_rad(spread_deg)
-	if Meta.reduced_vfx:
-		count = maxi(2, count / 2)
-	for i in count:
-		var angle := -spread * 0.5 + spread * (float(i) / maxf(1.0, float(count - 1)))
-		var blade := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.05, 0.06, reach * 0.6)
-		blade.mesh = mesh
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(effect_color.r, effect_color.g, effect_color.b, 0.45)
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.emission_enabled = true
-		material.emission = effect_color
-		blade.material_override = material
-		blade.position = Vector3(sin(angle), 0.0, cos(angle)) * reach * 0.55 + Vector3(0, 0.9, 0)
-		blade.rotation.y = angle
-		holder.add_child(blade)
+	holder.position = origin + Vector3(0, 0.18, 0)
+	if spread_deg < 300.0:
+		holder.rotation = Vector3(-0.34, facing, 0.0)
+	else:
+		holder.rotation.y = facing
+	var arc := deg_to_rad(spread_deg)
+	var outer_material := _fx_material(Color(0.94, 0.2, 0.03), 0.58, false)
+	var outer := MeshInstance3D.new()
+	outer.mesh = _arc_mesh(reach, arc, 0.5, 1.0)
+	outer.material_override = outer_material
+	holder.add_child(outer)
+	var inner: MeshInstance3D = null
+	if not Meta.reduced_vfx:
+		var inner_material := _fx_material(Color(1.0, 0.86, 0.5), 0.95)
+		inner = MeshInstance3D.new()
+		inner.mesh = _arc_mesh(reach, arc, 0.72, 0.89)
+		inner.material_override = inner_material
+		holder.add_child(inner)
+	holder.scale = Vector3(0.82, 1.0, 0.82)
 	var tween := create_tween()
-	tween.tween_property(holder, "scale", Vector3(1.2, 1.0, 1.2), 0.18)
+	tween.tween_property(holder, "scale", Vector3(1.1, 1.0, 1.1), 0.2)
+	tween.parallel().tween_property(outer_material, "albedo_color:a", 0.0, 0.26)
+	if inner != null:
+		tween.parallel().tween_property(inner.material_override, "albedo_color:a", 0.0, 0.2)
 	tween.tween_callback(holder.queue_free)
 
 
@@ -817,26 +883,169 @@ func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> vo
 	if vfx_budget <= 0:
 		return
 	vfx_budget -= 1
-	var pieces := 1 if Meta.reduced_vfx else 3
-	for i in pieces:
-		var cube := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3.ONE * size
-		cube.mesh = mesh
-		var material := StandardMaterial3D.new()
-		material.albedo_color = effect_color
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.emission_enabled = true
-		material.emission = effect_color
-		material.emission_energy_multiplier = 0.8
-		cube.material_override = material
-		cube.position = point + Vector3(0, 0.9, 0)
-		add_child(cube)
-		var direction := Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.0), randf_range(-1.0, 1.0)).normalized()
+	var strength := clampf(size / 0.15, 0.7, 2.2)
+	var root := Node3D.new()
+	root.position = point + Vector3(0, 0.05, 0)
+	add_child(root)
+
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = (0.32 + 0.34 * strength) * 0.9
+	ring_mesh.outer_radius = 0.32 + 0.34 * strength
+	ring_mesh.rings = 6
+	ring_mesh.ring_segments = 24
+	ring.mesh = ring_mesh
+	var ring_material := _fx_material(effect_color.darkened(0.18), 0.5, false)
+	ring.material_override = ring_material
+	ring.position.y = 0.03
+	root.add_child(ring)
+	var ring_tween := create_tween()
+	ring_tween.tween_property(ring, "scale", Vector3(1.85, 1.0, 1.85), 0.22)
+	ring_tween.parallel().tween_property(ring_material, "albedo_color:a", 0.0, 0.22)
+
+	var core := MeshInstance3D.new()
+	core.mesh = _fx_sphere()
+	core.material_override = _fx_material(effect_color, 0.55)
+	core.position = Vector3(0, 0.82, 0)
+	core.scale = Vector3.ONE * (0.055 + 0.06 * strength)
+	root.add_child(core)
+	var core_material: StandardMaterial3D = core.material_override
+	var core_tween := create_tween()
+	core_tween.tween_property(core, "scale", Vector3.ONE * 0.02, 0.16)
+	core_tween.parallel().tween_property(core_material, "albedo_color:a", 0.0, 0.16)
+
+	var spark_count := 3 if Meta.reduced_vfx else 6
+	var spark_material := _fx_material(effect_color, 0.9)
+	for i in spark_count:
+		var spark := MeshInstance3D.new()
+		spark.mesh = _fx_box()
+		spark.material_override = spark_material
+		spark.position = Vector3(0, 0.78, 0)
+		var direction := Vector3(randf_range(-1.0, 1.0), randf_range(0.2, 1.0), randf_range(-1.0, 1.0)).normalized()
+		spark.scale = Vector3(0.025, 0.025, randf_range(0.16, 0.34))
+		root.add_child(spark)
+		spark.basis = Basis.looking_at(direction, Vector3.UP)
+		var flight := direction * randf_range(0.5, 1.2) * strength
+		var spark_tween := create_tween()
+		spark_tween.tween_property(spark, "position", spark.position + flight, 0.28).set_ease(Tween.EASE_OUT)
+		spark_tween.parallel().tween_property(spark, "scale", Vector3.ONE * 0.01, 0.28)
+
+	if size >= 0.22:
+		add_shake(minf(0.09, size * 0.32))
+	var kill := create_tween()
+	kill.tween_interval(0.4)
+	kill.tween_callback(root.queue_free)
+
+
+func spawn_muzzle_flash(point: Vector3, effect_color: Color, flare: float = 1.0) -> void:
+	if vfx_budget <= 0:
+		return
+	vfx_budget -= 1
+	var flash := MeshInstance3D.new()
+	flash.mesh = _fx_sphere()
+	var material := _fx_material(effect_color.lightened(0.3), 0.85)
+	flash.material_override = material
+	flash.position = point
+	flash.scale = Vector3.ONE * 0.08 * flare
+	add_child(flash)
+	var tween := create_tween()
+	tween.tween_property(flash, "scale", Vector3.ONE * 0.45 * flare, 0.1)
+	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.12)
+	tween.tween_callback(flash.queue_free)
+
+
+func spawn_wall_dust(point: Vector3) -> void:
+	if vfx_budget <= 0:
+		return
+	vfx_budget -= 1
+	var root := Node3D.new()
+	root.position = point
+	add_child(root)
+	var material := _fx_material(Color(0.68, 0.62, 0.5), 0.75, false)
+	for i in (2 if Meta.reduced_vfx else 6):
+		var chunk := MeshInstance3D.new()
+		chunk.mesh = _fx_box()
+		chunk.material_override = material
+		chunk.position = Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.4), 0)
+		chunk.scale = Vector3.ONE * randf_range(0.07, 0.17)
+		root.add_child(chunk)
 		var tween := create_tween()
-		tween.tween_property(cube, "position", cube.position + direction * randf_range(0.35, 0.8), 0.18)
-		tween.parallel().tween_property(cube, "scale", Vector3.ONE * 0.1, 0.2)
-		tween.tween_callback(cube.queue_free)
+		tween.tween_property(chunk, "position", chunk.position + Vector3(randf_range(-0.8, 0.8), randf_range(0.2, 0.8), randf_range(-0.5, 0.5)), 0.42)
+		tween.parallel().tween_property(chunk, "scale", Vector3.ONE * 0.01, 0.42)
+	var kill := create_tween()
+	kill.tween_interval(0.5)
+	kill.tween_callback(root.queue_free)
+
+
+func spawn_death_burst(point: Vector3, effect_color: Color, boss: bool = false) -> void:
+	if vfx_budget <= 0:
+		return
+	vfx_budget -= 1
+	var root := Node3D.new()
+	root.position = point
+	add_child(root)
+	var count := 18 if boss else 7
+	var material := _fx_material(effect_color.darkened(0.22), 0.92, false)
+	material.emission_enabled = true
+	material.emission = effect_color.darkened(0.1)
+	material.emission_energy_multiplier = 0.12
+	for i in count:
+		var cube := MeshInstance3D.new()
+		cube.mesh = _fx_box()
+		cube.material_override = material
+		cube.position = Vector3(randf_range(-0.4, 0.4), randf_range(0.2, 1.3), randf_range(-0.4, 0.4))
+		cube.scale = Vector3.ONE * randf_range(0.08, 0.2)
+		cube.basis = Basis.looking_at(Vector3(randf_range(-1, 1), randf_range(0.2, 1), randf_range(-1, 1)).normalized(), Vector3.UP)
+		root.add_child(cube)
+		var direction := Vector3(randf_range(-1, 1), randf_range(0.15, 1), randf_range(-1, 1)).normalized()
+		var tween := create_tween()
+		tween.tween_property(cube, "position", cube.position + direction * randf_range(0.7, 2.2), 0.5).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(cube, "rotation", Vector3(randf_range(-4, 4), randf_range(-4, 4), randf_range(-4, 4)), 0.5)
+		tween.parallel().tween_property(cube, "scale", Vector3.ONE * 0.01, 0.5)
+	if boss:
+		add_shake(0.24)
+		spawn_aoe_effect(point, 4.0, effect_color)
+	var kill := create_tween()
+	kill.tween_interval(0.65 if boss else 0.52)
+	kill.tween_callback(root.queue_free)
+
+
+func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
+	var root := Node3D.new()
+	root.position = point + Vector3(0, 0.08, 0)
+	add_child(root)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius * 0.86
+	torus.outer_radius = radius
+	torus.rings = 8
+	torus.ring_segments = 36
+	ring.mesh = torus
+	var material := _fx_material(effect_color.darkened(0.3), 0.62, false)
+	ring.material_override = material
+	ring.position.y = 0.06
+	root.add_child(ring)
+	root.scale = Vector3(0.55, 1.0, 0.55)
+	var tween := create_tween()
+	tween.tween_property(root, "scale", Vector3(1.18, 1.0, 1.18), 0.42).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.46)
+	if not Meta.reduced_vfx:
+		for i in 8:
+			var angle := TAU * float(i) / 8.0
+			var dust := MeshInstance3D.new()
+			dust.mesh = _fx_box()
+			dust.material_override = _fx_material(effect_color.darkened(0.15), 0.42, false)
+			dust.position = Vector3(sin(angle) * radius * 0.55, 0.15, cos(angle) * radius * 0.55)
+			dust.scale = Vector3.ONE * randf_range(0.1, 0.22)
+			root.add_child(dust)
+			var dust_tween := create_tween()
+			dust_tween.tween_property(dust, "position", Vector3(sin(angle) * radius, 0.6, cos(angle) * radius), 0.38)
+			dust_tween.parallel().tween_property(dust, "scale", Vector3.ONE * 0.01, 0.38)
+	if radius >= 3.5:
+		add_shake(0.12)
+	var kill := create_tween()
+	kill.tween_interval(0.55)
+	kill.tween_callback(root.queue_free)
 
 
 func _update_narrative_milestones() -> void:
@@ -851,7 +1060,6 @@ func _update_narrative_milestones() -> void:
 			if hud != null:
 				hud.show_narrative(String(milestone.get("title", "")), String(milestone.get("text", "")))
 			break
-
 
 func _apply_support_auras(d: float) -> void:
 	for ally: CombatUnit in allies:
@@ -878,7 +1086,6 @@ func _apply_support_auras(d: float) -> void:
 			var color_value := Color(0.95, 0.78, 0.35) if Run.support_abilities.has("banner") else Color(0.45, 0.85, 0.55)
 			spawn_aoe_effect(hero_unit.global_position, 9.0, color_value)
 
-
 func _warning_ring(point: Vector3, radius: float) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
@@ -897,7 +1104,6 @@ func _warning_ring(point: Vector3, radius: float) -> MeshInstance3D:
 	add_child(ring)
 	return ring
 
-
 func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, team: int, source: Node) -> void:
 	var warning := _warning_ring(point, radius)
 	pending_aoe.append({
@@ -909,7 +1115,6 @@ func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, tea
 		"source": source,
 		"node": warning,
 	})
-
 
 func _tick_pending_aoe(d: float) -> void:
 	if pending_aoe.is_empty() or d <= 0.0:
@@ -925,7 +1130,6 @@ func _tick_pending_aoe(d: float) -> void:
 			remaining.append(entry)
 	pending_aoe = remaining
 
-
 func clear_pending_aoe(source: Node) -> void:
 	var remaining: Array = []
 	for entry: Dictionary in pending_aoe:
@@ -936,33 +1140,12 @@ func clear_pending_aoe(source: Node) -> void:
 			remaining.append(entry)
 	pending_aoe = remaining
 
-
-func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
-	var ring := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = 0.08
-	mesh.radial_segments = 24
-	ring.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(effect_color.r, effect_color.g, effect_color.b, 0.5)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring.material_override = material
-	ring.position = point + Vector3(0, 0.12, 0)
-	add_child(ring)
-	var tween := create_tween()
-	tween.tween_property(ring, "scale", Vector3(1.25, 1.0, 1.25), 0.3)
-	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.32)
-	tween.tween_callback(ring.queue_free)
-
-
 func damage_wall(amount: float) -> void:
 	if ended:
 		return
 	add_shake(minf(0.35, amount * 0.012))
-	AudioManager.play_sfx("wall_hit", -7.0)
+	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
+	AudioManager.play_sfx("wall_hit", -13.0)
 	defense.apply_damage(amount)
 
 
@@ -984,9 +1167,9 @@ func _handle_kill(unit: CombatUnit) -> void:
 		elif kills_since_offer >= kills_per_upgrade and not upgrade_open and not ended:
 			_upgrade_due = true
 			_queue_resolution()
-		spawn_impact(unit.global_position, Color(0.9, 0.5, 0.4), 0.28)
+		spawn_death_burst(unit.global_position, Color(0.9, 0.5, 0.4), unit is BossUnit)
 	else:
-		spawn_impact(unit.global_position, Color(0.7, 0.8, 0.9), 0.22)
+		spawn_death_burst(unit.global_position, Color(0.62, 0.78, 0.92))
 		allies.erase(unit)
 
 
@@ -1044,6 +1227,7 @@ func spawn_projectile_ray(
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null
+	spawn_muzzle_flash(origin, color, 1.35 if source is TowerSlot else 0.85)
 	var node := Projectile.new()
 	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio)
 	projectiles_root.add_child(node)

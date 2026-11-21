@@ -86,6 +86,36 @@ func _build_mesh() -> void:
 	mesh.material_override = material
 	add_child(mesh)
 
+	var halo := MeshInstance3D.new()
+	var halo_mesh := BoxMesh.new()
+	halo_mesh.size = Vector3(width * (4.2 if is_heavy else 3.0), width * 3.0, length * 2.2)
+	halo.mesh = halo_mesh
+	var halo_material := StandardMaterial3D.new()
+	halo_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.18 if not is_heavy else 0.26)
+	halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	halo.material_override = halo_material
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(halo)
+
+	if not Meta.reduced_vfx:
+		var trail := MeshInstance3D.new()
+		var trail_mesh := BoxMesh.new()
+		trail_mesh.size = Vector3(width * 1.35, width * 1.35, length * 2.4)
+		trail.mesh = trail_mesh
+		var trail_material := StandardMaterial3D.new()
+		trail_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.12)
+		trail_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		trail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		trail_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		trail_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		trail.material_override = trail_material
+		trail.position.z = length * 1.35
+		trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(trail)
+
 
 func _physics_process(delta: float) -> void:
 	var d := GameClock.game_delta(delta)
@@ -106,6 +136,8 @@ func _physics_process(delta: float) -> void:
 	var wall_point: Variant = _segment_wall_hit(from, to)
 	if wall_point != null:
 		global_position = wall_point
+		if battlefield != null and battlefield.has_method("spawn_wall_dust"):
+			battlefield.spawn_wall_dust(wall_point)
 		_finish(true)
 		return
 
