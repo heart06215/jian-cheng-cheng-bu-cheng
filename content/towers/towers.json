@@ -12,7 +12,10 @@
     "interval": 0.55,
     "color": "#c9b27a",
     "height": 5.4,
-    "model_path": "res://assets/glb/towers/tower_bow.glb"
+    "model_path": "res://assets/glb/towers/tower_bow.glb",
+    "projectile_speed": 34.0,
+    "projectile_radius": 0.3,
+    "penetration": 1
   },
   {
     "id": "cannon_tower",

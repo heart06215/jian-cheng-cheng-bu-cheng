@@ -35,6 +35,7 @@ var _facing: float = 0.0
 var is_strategy_ai: bool = false
 var speed_mult: float = 1.0
 var aura_damage_bonus: float = 0.0
+var combat_offset: Vector3 = Vector3.ZERO
 
 var _beat_phase: float = 0.0
 
@@ -101,6 +102,10 @@ func _build_body(stats: Dictionary) -> void:
 	visual.add_child(head)
 
 
+static func clear_material_cache() -> void:
+	_material_cache.clear()
+
+
 static func _material(color: Color) -> StandardMaterial3D:
 	var key := color.to_html(false)
 	if _material_cache.has(key):
@@ -155,7 +160,7 @@ func think(_d: float) -> void:
 		_desired_dir = Vector3.ZERO
 		attack_if_ready()
 	else:
-		_desired_dir = _dir_to(target.position)
+		_desired_dir = _dir_to(target.position + combat_offset)
 
 
 func acquire_target() -> void:

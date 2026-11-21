@@ -19,6 +19,7 @@ var flags: Dictionary = {}
 var music_volume: float = 0.6
 var sfx_volume: float = 0.8
 var fullscreen: bool = false
+var save_path_override: String = ""
 
 
 func _ready() -> void:
@@ -28,9 +29,10 @@ func _ready() -> void:
 
 
 func load_meta() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var path := save_path_override if save_path_override != "" else SAVE_PATH
+	if not FileAccess.file_exists(path):
 		return
-	var text := FileAccess.get_file_as_string(SAVE_PATH)
+	var text := FileAccess.get_file_as_string(path)
 	var parsed: Variant = JSON.parse_string(text)
 	if not (parsed is Dictionary):
 		push_warning("局外存档损坏，使用默认值")
@@ -70,9 +72,10 @@ func save_meta() -> void:
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var path := save_path_override if save_path_override != "" else SAVE_PATH
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		push_error("无法写入存档: %s" % SAVE_PATH)
+		push_error("无法写入存档: %s" % path)
 		return
 	file.store_string(JSON.stringify(payload, "\t"))
 	file.close()

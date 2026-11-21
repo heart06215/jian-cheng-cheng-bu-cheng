@@ -17,7 +17,7 @@ import bpy
 
 from voxel_common import (  # noqa: E402
     PALETTE, VoxelBuilder, build_armature, color, export_asset,
-    human_bones, humanoid_actions, make_action, reset_scene,
+    human_bones, humanoid_actions, make_action, reset_scene, shade,
 )
 
 P = PALETTE
@@ -26,30 +26,31 @@ P = PALETTE
 def add_weapon(builder: VoxelBuilder, kind: str, scale: float, bone: str = "arm_r") -> None:
     s = scale
     if kind == "sword":
-        x = -0.45 * s
-        builder.box((x, -0.55 * s, 1.0 * s), (0.07 * s, 0.95 * s, 0.12 * s), color(P["stone"]), bone)
-        builder.box((x, -0.05 * s, 1.0 * s), (0.22 * s, 0.08 * s, 0.08 * s), color(P["gold"]), bone)
-        builder.box((x, 0.06 * s, 1.0 * s), (0.09 * s, 0.16 * s, 0.12 * s), color(P["leather"]), bone)
+        x = -0.55 * s
+        builder.box((x, -0.1 * s, 1.12 * s), (0.1 * s, 0.12 * s, 0.18 * s), color(P["leather"]), bone)
+        builder.box((x, -0.12 * s, 1.03 * s), (0.24 * s, 0.08 * s, 0.06 * s), color(P["gold"]), bone)
+        builder.box((x, -0.12 * s, 0.7 * s), (0.08 * s, 0.11 * s, 0.64 * s), color(P["iron"]), bone)
+        builder.box((x, -0.12 * s, 0.35 * s), (0.05 * s, 0.08 * s, 0.12 * s), color(P["stone"]), bone)
     elif kind == "spear":
-        x = -0.45 * s
-        builder.box((x, -0.65 * s, 1.0 * s), (0.06 * s, 2.5 * s, 0.06 * s), color(P["wood"]), bone)
-        builder.box((x, -1.97 * s, 1.0 * s), (0.1 * s, 0.22 * s, 0.1 * s), color(P["iron"]), bone)
-        builder.box((x, -0.1 * s, 1.0 * s), (0.1 * s, 0.3 * s, 0.1 * s), color(P["leather"]), bone)
+        x = -0.56 * s
+        builder.box((x, -0.12 * s, 1.1 * s), (0.05 * s, 0.05 * s, 2.15 * s), color(P["wood"]), bone)
+        builder.box((x, -0.12 * s, 2.26 * s), (0.09 * s, 0.09 * s, 0.22 * s), color(P["iron"]), bone)
+        builder.box((x, -0.12 * s, 1.0 * s), (0.09 * s, 0.09 * s, 0.22 * s), color(P["leather"]), bone)
     elif kind == "bow":
         x = 0.45 * s
-        builder.box((x, -0.28 * s, 1.32 * s), (0.07 * s, 0.1 * s, 0.5 * s), color(P["wood"]), bone)
-        builder.box((x, -0.28 * s, 0.82 * s), (0.07 * s, 0.1 * s, 0.5 * s), color(P["wood"]), bone)
-        builder.box((x - 0.03 * s, -0.22 * s, 1.07 * s), (0.03 * s, 0.03 * s, 1.1 * s), color(P["cloth"]), bone)
+        builder.box((x, -0.16 * s, 1.32 * s), (0.06 * s, 0.09 * s, 0.5 * s), color(P["wood"]), bone)
+        builder.box((x, -0.16 * s, 0.86 * s), (0.06 * s, 0.09 * s, 0.46 * s), color(P["wood"]), bone)
+        builder.box((x - 0.03 * s, -0.09 * s, 1.09 * s), (0.02 * s, 0.02 * s, 1.05 * s), color(P["cloth"]), bone)
     elif kind == "firelance":
         x = -0.45 * s
-        builder.box((x, -0.5 * s, 1.03 * s), (0.12 * s, 0.95 * s, 0.14 * s), color(P["iron"]), bone)
-        builder.box((x, 0.15 * s, 1.0 * s), (0.14 * s, 0.35 * s, 0.18 * s), color(P["darkwood"]), bone)
-        builder.box((x, -1.0 * s, 1.03 * s), (0.16 * s, 0.1 * s, 0.18 * s), color(P["gold"]), bone)
+        builder.box((x, -0.55 * s, 1.02 * s), (0.1 * s, 0.8 * s, 0.12 * s), color(P["iron"]), bone)
+        builder.box((x, -0.05 * s, 1.0 * s), (0.13 * s, 0.3 * s, 0.16 * s), color(P["darkwood"]), bone)
+        builder.box((x, -1.0 * s, 1.02 * s), (0.14 * s, 0.1 * s, 0.16 * s), color(P["gold"]), bone)
     elif kind == "axe":
-        x = -0.55 * s
-        builder.box((x, -0.45 * s, 1.15 * s), (0.09 * s, 1.5 * s, 0.09 * s), color(P["darkwood"]), bone)
-        builder.box((x, -1.2 * s, 1.45 * s), (0.16 * s, 0.42 * s, 0.55 * s), color(P["iron"]), bone)
-        builder.box((x, -1.2 * s, 1.75 * s), (0.2 * s, 0.5 * s, 0.12 * s), color(P["gold"]), bone)
+        x = -0.5 * s
+        builder.box((x, -0.12 * s, 1.18 * s), (0.07 * s, 0.07 * s, 1.3 * s), color(P["darkwood"]), bone)
+        builder.box((x, -0.12 * s, 1.62 * s), (0.3 * s, 0.14 * s, 0.36 * s), color(P["iron"]), bone)
+        builder.box((x, -0.12 * s, 1.84 * s), (0.34 * s, 0.18 * s, 0.08 * s), color(P["gold"]), bone)
 
 
 def build_human(
@@ -75,32 +76,49 @@ def build_human(
     s = scale
     skin = color(P["skin"])
     trim = color(trim_color)
-    # 腿与靴
+    body = color(body_color)
+    arm = color(arm_color)
+    leg = color(leg_color)
+    helmet = color(helmet_color)
+
+    # 腿：分段 + 靴 + 护膝，留出站立间隙
     for side, bone in ((-1, "leg_r"), (1, "leg_l")):
-        b.box((side * 0.15 * s, 0.0, 0.42 * s), (0.22 * s, 0.26 * s, 0.72 * s), color(leg_color), bone)
-        b.box((side * 0.15 * s, -0.03 * s, 0.08 * s), (0.25 * s, 0.34 * s, 0.14 * s), color(P["darkwood"]), bone)
-    # 腰带 / 躯干 / 胸饰
-    b.box((0.0, 0.0, 0.86 * s), (0.56 * s, 0.36 * s, 0.12 * s), color(P["leather"]), "hips")
-    b.box((0.0, 0.0, 1.12 * s), (0.62 * s, 0.34 * s, 0.5 * s), color(body_color), "spine")
-    b.box((0.0, -0.18 * s, 1.22 * s), (0.4 * s, 0.05 * s, 0.14 * s), trim, "spine")
-    if shield:
-        b.box((0.52 * s, -0.12 * s, 1.05 * s), (0.07 * s, 0.44 * s, 0.62 * s), color(P["wood"]), "arm_l")
-        b.box((0.55 * s, -0.12 * s, 1.05 * s), (0.03 * s, 0.3 * s, 0.34 * s), trim, "arm_l")
+        b.box((side * 0.14 * s, 0.0, 0.43 * s), (0.2 * s, 0.24 * s, 0.7 * s), leg, bone)
+        b.box((side * 0.14 * s, -0.13 * s, 0.45 * s), (0.18 * s, 0.05 * s, 0.12 * s), trim, bone)
+        b.box((side * 0.14 * s, -0.02 * s, 0.08 * s), (0.24 * s, 0.32 * s, 0.14 * s), color(P["darkwood"]), bone)
+    # 腰、下摆、躯干、胸甲
+    b.box((0.0, 0.0, 0.86 * s), (0.42 * s, 0.3 * s, 0.16 * s), color(P["leather"]), "hips")
+    b.box((0.0, 0.0, 0.76 * s), (0.46 * s, 0.27 * s, 0.2 * s), shade(body, 0.85), "hips")
+    b.box((0.0, 0.0, 1.12 * s), (0.5 * s, 0.3 * s, 0.5 * s), body, "spine")
+    b.box((0.0, -0.17 * s, 1.22 * s), (0.36 * s, 0.04 * s, 0.2 * s), trim, "spine")
+    b.box((0.0, 0.17 * s, 1.12 * s), (0.44 * s, 0.04 * s, 0.42 * s), shade(body, 0.9), "spine")
     if cape:
-        b.box((0.0, 0.22 * s, 1.05 * s), (0.5 * s, 0.06 * s, 0.75 * s), trim, "spine")
-    # 头
-    b.box((0.0, 0.0, 1.56 * s), (0.4 * s, 0.4 * s, 0.36 * s), skin, "head")
-    b.box((0.0, 0.0, 1.78 * s), (0.46 * s, 0.44 * s, 0.14 * s), color(helmet_color), "head")
-    b.box((0.0, -0.2 * s, 1.72 * s), (0.4 * s, 0.06 * s, 0.16 * s), color(helmet_color), "head")
-    if horns:
-        b.box((-0.28 * s, 0.0, 1.94 * s), (0.08 * s, 0.08 * s, 0.28 * s), color(P["gold"]), "head")
-        b.box((0.28 * s, 0.0, 1.94 * s), (0.08 * s, 0.08 * s, 0.28 * s), color(P["gold"]), "head")
-    # 手臂
+        # 窄披风：不遮住手臂与腿，背面用深红与金边提高辨识度
+        b.box((0.0, 0.21 * s, 1.06 * s), (0.34 * s, 0.05 * s, 0.6 * s), color(P["banner"]), "spine")
+        b.box((0.0, 0.235 * s, 1.34 * s), (0.36 * s, 0.03 * s, 0.07 * s), trim, "spine")
+        b.box((0.0, 0.245 * s, 1.06 * s), (0.12 * s, 0.02 * s, 0.12 * s), trim, "spine")
+    if shield:
+        b.box((0.3 * s, 0.03 * s, 1.02 * s), (0.07 * s, 0.46 * s, 0.66 * s), color(P["wood"]), "arm_l")
+        b.box((0.34 * s, 0.03 * s, 1.02 * s), (0.03 * s, 0.32 * s, 0.38 * s), trim, "arm_l")
+    # 肩甲 + 手臂（上臂/前臂/手套）
     for side, bone in ((-1, "arm_r"), (1, "arm_l")):
-        b.box((side * 0.42 * s, 0.0, 1.06 * s), (0.18 * s, 0.24 * s, 0.5 * s), color(arm_color), bone)
-        b.box((side * 0.42 * s, 0.0, 0.82 * s), (0.16 * s, 0.2 * s, 0.16 * s), skin, bone)
-        if boss:
-            b.box((side * 0.44 * s, 0.0, 1.3 * s), (0.3 * s, 0.32 * s, 0.18 * s), color(P["iron"]), bone)
+        b.box((side * 0.34 * s, 0.0, 1.36 * s), (0.2 * s, 0.28 * s, 0.14 * s), trim, bone)
+        b.box((side * 0.37 * s, 0.0, 1.16 * s), (0.14 * s, 0.2 * s, 0.28 * s), arm, bone)
+        b.box((side * 0.37 * s, -0.01 * s, 0.96 * s), (0.12 * s, 0.18 * s, 0.2 * s), shade(arm, 0.92), bone)
+        b.box((side * 0.37 * s, -0.02 * s, 0.83 * s), (0.13 * s, 0.16 * s, 0.1 * s), color(P["leather"]), bone)
+    # 颈、头、面部、头盔
+    b.box((0.0, 0.0, 1.42 * s), (0.16 * s, 0.16 * s, 0.1 * s), skin, "head")
+    b.box((0.0, 0.0, 1.56 * s), (0.32 * s, 0.32 * s, 0.3 * s), skin, "head")
+    b.box((0.0, -0.165 * s, 1.58 * s), (0.22 * s, 0.02 * s, 0.05 * s), color(P["ink"]), "head")
+    b.box((0.0, -0.16 * s, 1.47 * s), (0.12 * s, 0.02 * s, 0.03 * s), color(P["leather"]), "head")
+    b.box((0.0, 0.0, 1.73 * s), (0.36 * s, 0.36 * s, 0.1 * s), helmet, "head")
+    b.box((0.0, -0.17 * s, 1.68 * s), (0.3 * s, 0.06 * s, 0.14 * s), helmet, "head")
+    b.box((0.0, -0.19 * s, 1.62 * s), (0.06 * s, 0.03 * s, 0.1 * s), shade(helmet, 0.85), "head")
+    if horns:
+        b.box((-0.2 * s, 0.0, 1.88 * s), (0.08 * s, 0.08 * s, 0.26 * s), color(P["gold"]), "head")
+        b.box((0.2 * s, 0.0, 1.88 * s), (0.08 * s, 0.08 * s, 0.26 * s), color(P["gold"]), "head")
+    if asset_id == "hero":
+        b.box((0.0, 0.0, 1.82 * s), (0.07 * s, 0.3 * s, 0.12 * s), color(P["banner"]), "head")
     add_weapon(b, weapon, s, bone_weapon)
 
     mesh = b.build(asset_id)
@@ -183,9 +201,9 @@ def build_weapon(asset_id: str, kind: str) -> None:
 def main() -> None:
     build_human(
         "hero", "character", "units", 1.05,
-        body_color=P["cloth"], arm_color=P["cloth"], leg_color=P["darkstone"],
+        body_color=P["cloth"], arm_color=P["iron"], leg_color=P["tile"],
         trim_color=P["gold"], helmet_color=P["gold"], weapon="sword",
-        cape=True, notes="主将：金饰、披风、腰刀",
+        cape=True, notes="主将：金盔红披风、深色护臂、腰刀",
     )
     build_human(
         "unit_spear", "character", "units", 1.0,

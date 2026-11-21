@@ -159,8 +159,36 @@ func _fire() -> void:
 	var enemy: CombatUnit = battlefield.find_nearest_enemy_to(global_position, range_value())
 	if enemy == null:
 		return
-	cooldown = maxf(0.12, float(cfg.get("interval", 0.6)))
-	battlefield.spawn_projectile(self, enemy, damage_value(), float(cfg.get("aoe", 0.0)), 34.0, Color(String(cfg.get("color", "#e8d8a0"))))
+	var interval := float(cfg.get("interval", 0.6))
+	var damage := damage_value()
+	var speed := float(cfg.get("projectile_speed", 34.0))
+	var penetration := 1
+	var size_mult := 1.0
+	var heavy := false
+	if type_id == "bow_tower":
+		match Run.tower_bow_tier:
+			1:
+				penetration = 2
+			2:
+				penetration = 3
+			3:
+				heavy = true
+				damage *= 1.55
+				speed *= 0.80
+				interval *= 1.35
+				size_mult = 1.5
+	cooldown = maxf(0.12, interval)
+	if type_id == "bow_tower":
+		var origin := global_position + Vector3(0, 5.0, 0)
+		var direction: Vector3 = battlefield.lead_point(enemy, origin, speed) - origin
+		battlefield.spawn_projectile_ray(
+			self, origin, direction, damage, speed, range_value(), float(cfg.get("projectile_radius", 0.3)) * size_mult,
+			penetration, 0.0,
+			Color(0.72, 0.58, 0.34) if heavy else Color(0.95, 0.88, 0.62),
+			size_mult, [1.0, 0.65, 0.45], heavy
+		)
+	else:
+		battlefield.spawn_projectile(self, enemy, damage, float(cfg.get("aoe", 0.0)), 34.0, Color(String(cfg.get("color", "#e8d8a0"))))
 	if model != null:
 		model.play("fire", true)
 	battlefield.spawn_impact(global_position + Vector3(0, 5.0, 0), Color(1.0, 0.8, 0.45), 0.22)

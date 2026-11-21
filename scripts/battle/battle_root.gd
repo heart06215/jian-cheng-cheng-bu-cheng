@@ -62,12 +62,19 @@ var support_heal_tick: float = 0.0
 var support_ring_tick: float = 0.0
 var shown_milestones: Array[int] = []
 var rng := RandomNumberGenerator.new()
+var projectile_limit: int = 220
+var _projectile_cleanup: float = 0.0
+var _upgrade_due: bool = false
+var _resolution_queued: bool = false
+var _last_hitstop_ms: int = 0
+var waves_enabled: bool = true
 
 
 func _ready() -> void:
 	_ensure_run_ready()
 	_smoke = "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args()
-	Meta.qa_mode = true
+	if _smoke or "--qa" in OS.get_cmdline_args():
+		Meta.qa_mode = true
 	var wall_test := "--walltest" in OS.get_cmdline_args()
 	if wall_test:
 		Run.roster.clear()
@@ -134,25 +141,43 @@ func _ensure_run_ready() -> void:
 	kill_reference = int(chapter.get("kill_reference", 300))
 	enemy_alive_cap = int(Content.balance.get("enemy_alive_cap", 150))
 	kills_per_upgrade = int(Content.balance_value("battle.kills_per_upgrade", 18))
+	projectile_limit = int(Content.balance_value("battle.projectile_limit", 220))
 
 
 func _setup_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.42, 0.50, 0.60)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.66, 0.72)
-	env.ambient_light_energy = 0.5
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.28, 0.42, 0.62)
+	sky_material.sky_horizon_color = Color(0.72, 0.76, 0.74)
+	sky_material.sky_curve = 0.12
+	sky_material.ground_bottom_color = Color(0.18, 0.20, 0.17)
+	sky_material.ground_horizon_color = Color(0.56, 0.58, 0.54)
+	sky_material.sun_angle_max = 18.0
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.ssao_enabled = true
+	env.ssao_radius = 2.2
+	env.ssao_intensity = 1.6
+	env.ssao_power = 1.4
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.58, 0.64, 0.70)
-	env.fog_density = 0.0035
+	env.fog_light_color = Color(0.62, 0.67, 0.70)
+	env.fog_density = 0.0028
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.04
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-46.0, -34.0, 0.0)
-	sun.light_energy = 1.35
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.light_energy = 1.55
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
@@ -278,6 +303,9 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.base_hp = base_hp
 	ally.base_damage = base_damage
 	ally.anchor = anchor
+	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
+	if ally.visual != null:
+		ally.visual.scale *= rng.randf_range(0.95, 1.05)
 	ally.position = GATE_SPAWN + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-1.0, 1.5))
 	allies_root.add_child(ally)
 	allies.append(ally)
@@ -309,14 +337,22 @@ func _process(delta: float) -> void:
 		return
 	vfx_budget = 10
 	var d := GameClock.game_delta(delta)
+	_projectile_cleanup -= delta
+	if _projectile_cleanup <= 0.0:
+		_projectile_cleanup = 0.5
+		var alive: Array[Node] = []
+		for node: Node in projectiles:
+			if is_instance_valid(node):
+				alive.append(node)
+		projectiles = alive
 	_tick_pending_aoe(d)
 	_update_camera(delta)
 	if _smoke:
 		_smoke_elapsed += delta
 		if _smoke_elapsed > 5.0:
 			_smoke_elapsed = 0.0
-			print("[冒烟] t=%.0f 击杀=%d 敌数=%d 友军=%d 城防=%.0f/%.0f boss=%s" % [
-				battle_time, kills, enemies.size(), allies.size(), defense.hp, defense.max_hp,
+			print("[冒烟] t=%.0f 击杀=%d 敌数=%d 友军=%d 弹体=%d 城防=%.0f/%.0f boss=%s" % [
+				battle_time, kills, enemies.size(), allies.size(), projectiles.size(), defense.hp, defense.max_hp,
 				"有" if boss != null and is_instance_valid(boss) else "无"
 			])
 	if d <= 0.0:
@@ -327,7 +363,8 @@ func _process(delta: float) -> void:
 	Economy.production_tick(d)
 	defense.tick(d)
 	_update_construction_state()
-	wave_director.tick(d, self)
+	if waves_enabled:
+		wave_director.tick(d, self)
 	boss_director.tick(d, self)
 	hero_unit.tick_revive(d)
 	fort.set_damage_ratio(defense.hp_ratio())
@@ -335,7 +372,7 @@ func _process(delta: float) -> void:
 		hud.refresh()
 	if battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
-		_resolve_end.call_deferred()
+		_queue_resolution()
 
 
 func _update_camera(delta: float) -> void:
@@ -441,6 +478,33 @@ func find_nearest_enemy(from_unit: Node3D, max_dist: float) -> CombatUnit:
 	return best
 
 
+func find_ally_target(from_unit: Node3D, max_dist: float) -> CombatUnit:
+	var origin: Vector3 = from_unit.global_position
+	var candidates: Array = []
+	for unit: CombatUnit in allies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var dist := origin.distance_to(unit.global_position)
+		if dist <= max_dist:
+			candidates.append({"unit": unit, "dist": dist})
+	if candidates.is_empty():
+		return null
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["dist"] < b["dist"])
+	var shortlist: Array = candidates.slice(0, mini(3, candidates.size()))
+	var best: CombatUnit = null
+	var best_load := 1 << 30
+	for entry: Dictionary in shortlist:
+		var ally: CombatUnit = entry["unit"]
+		var load := 0
+		for enemy: CombatUnit in enemies:
+			if enemy.target == ally:
+				load += 1
+		if load < best_load:
+			best_load = load
+			best = ally
+	return best
+
+
 func find_nearest_ally(_from_unit: Node3D, max_dist: float) -> CombatUnit:
 	var origin: Vector3 = _from_unit.global_position
 	var best: CombatUnit = null
@@ -524,41 +588,48 @@ func separation_for(unit: CombatUnit) -> Vector3:
 		var offset := unit.global_position - other.global_position
 		offset.y = 0.0
 		var dist := offset.length()
-		var min_dist := unit.body_radius + other.body_radius + 0.35
+		var min_dist := unit.body_radius + other.body_radius + 0.7
 		if dist < min_dist and dist > 0.001:
-			push += offset.normalized() * (min_dist - dist) * 1.8
-	if unit.team == CombatUnit.Team.ALLY and hero_unit != null and hero_unit.alive and hero_unit != unit:
+			push += offset.normalized() * (min_dist - dist) * 2.2
+	if hero_unit != null and hero_unit.alive and hero_unit != unit:
 		var ho := unit.global_position - hero_unit.global_position
 		ho.y = 0.0
 		var hd := ho.length()
-		var hmin := unit.body_radius + hero_unit.body_radius + 0.3
+		var hmin := unit.body_radius + hero_unit.body_radius + 0.35
 		if hd < hmin and hd > 0.001:
-			push += ho.normalized() * (hmin - hd) * 1.8
-	if push.length() > 1.35:
-		push = push.normalized() * 1.35
+			push += ho.normalized() * (hmin - hd) * 2.0
+	if push.length() > 2.4:
+		push = push.normalized() * 2.4
 	return push
 
 
 # ---------------------------------------------------------------- 伤害结算
 
-func apply_damage(source: Node, target: CombatUnit, amount: float) -> void:
+func apply_damage(source: Node, target: CombatUnit, amount: float) -> float:
 	if ended or target == null or not is_instance_valid(target) or not target.alive:
-		return
+		return 0.0
 	if source == hero_unit:
 		notify_hero_attack()
+	var before := target.hp
+	target.receive_damage(amount, source)
+	var lost := before - target.hp
+	if lost <= 0.001:
+		return 0.0
 	if source is CombatUnit:
 		var attacker := source as CombatUnit
 		AudioManager.play_sfx("hit_ranged" if attacker.is_ranged else "hit_melee", -10.0)
-	target.receive_damage(amount, source)
 	spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
-	if source == hero_unit and not GameClock.is_strategy():
-		GameClock.hitstop(0.04)
-	if target.alive:
-		return
-	if target is HeroUnit:
-		_on_hero_died()
-		return
-	_handle_kill(target)
+	if source == hero_unit and source is CombatUnit and not (source as CombatUnit).is_ranged and not GameClock.is_strategy():
+		var now := Time.get_ticks_msec()
+		if now - _last_hitstop_ms > 120:
+			_last_hitstop_ms = now
+			GameClock.hitstop(0.04)
+	if not target.alive:
+		if not (target is HeroUnit):
+			_handle_kill(target)
+		_queue_resolution()
+	return lost
+
 
 
 func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node) -> void:
@@ -681,7 +752,27 @@ func _apply_support_auras(d: float) -> void:
 			spawn_aoe_effect(hero_unit.global_position, 9.0, color_value)
 
 
+func _warning_ring(point: Vector3, radius: float) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = 0.06
+	mesh.radial_segments = 32
+	ring.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.95, 0.25, 0.18, 0.28)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.no_depth_test = true
+	ring.material_override = material
+	ring.position = point + Vector3(0, 0.1, 0)
+	add_child(ring)
+	return ring
+
+
 func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, team: int, source: Node) -> void:
+	var warning := _warning_ring(point, radius)
 	pending_aoe.append({
 		"point": point,
 		"radius": radius,
@@ -689,8 +780,8 @@ func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, tea
 		"time": delay,
 		"team": team,
 		"source": source,
+		"node": warning,
 	})
-	spawn_aoe_effect(point, radius, Color(0.95, 0.3, 0.22))
 
 
 func _tick_pending_aoe(d: float) -> void:
@@ -700,7 +791,20 @@ func _tick_pending_aoe(d: float) -> void:
 	for entry: Dictionary in pending_aoe:
 		entry["time"] = float(entry["time"]) - d
 		if float(entry["time"]) <= 0.0:
+			if entry.get("node") != null and is_instance_valid(entry["node"]):
+				entry["node"].queue_free()
 			aoe_damage(int(entry["team"]), entry["point"], float(entry["damage"]), float(entry["radius"]), entry["source"])
+		else:
+			remaining.append(entry)
+	pending_aoe = remaining
+
+
+func clear_pending_aoe(source: Node) -> void:
+	var remaining: Array = []
+	for entry: Dictionary in pending_aoe:
+		if entry.get("source") == source:
+			if entry.get("node") != null and is_instance_valid(entry["node"]):
+				entry["node"].queue_free()
 		else:
 			remaining.append(entry)
 	pending_aoe = remaining
@@ -751,27 +855,98 @@ func _handle_kill(unit: CombatUnit) -> void:
 		if unit is BossUnit and unit == boss:
 			on_boss_killed(unit)
 		elif kills_since_offer >= kills_per_upgrade and not upgrade_open and not ended:
-			_offer_upgrade()
+			_upgrade_due = true
+			_queue_resolution()
 		spawn_impact(unit.global_position, Color(0.9, 0.5, 0.4), 0.28)
 	else:
 		spawn_impact(unit.global_position, Color(0.7, 0.8, 0.9), 0.22)
 		allies.erase(unit)
 
 
-func spawn_projectile(source: Node, target: CombatUnit, damage: float, aoe: float, speed: float, color: Color) -> void:
+func units_on_segment(team: int, from: Vector3, to: Vector3, radius: float, exclude: Dictionary) -> Array:
+	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
+	var result: Array = []
+	for unit: CombatUnit in pool:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		if exclude.has(unit.get_instance_id()):
+			continue
+		var center := unit.global_position + Vector3(0, 0.9, 0)
+		var closest := Geometry3D.get_closest_point_to_segment(center, from, to)
+		var distance := center.distance_to(closest)
+		if distance <= radius + unit.body_radius:
+			result.append({"unit": unit, "distance": from.distance_to(closest), "point": closest})
+	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive and not exclude.has(hero_unit.get_instance_id()):
+		var hero_center := hero_unit.global_position + Vector3(0, 0.9, 0)
+		var hero_closest := Geometry3D.get_closest_point_to_segment(hero_center, from, to)
+		if hero_center.distance_to(hero_closest) <= radius + hero_unit.body_radius:
+			result.append({"unit": hero_unit, "distance": from.distance_to(hero_closest), "point": hero_closest})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if absf(a["distance"] - b["distance"]) < 0.001:
+			return a["unit"].get_instance_id() < b["unit"].get_instance_id()
+		return a["distance"] < b["distance"]
+	)
+	return result
+
+
+func projectile_muzzle(source: Node) -> Vector3:
+	if source is TowerSlot:
+		return (source as TowerSlot).global_position + Vector3(0, 5.0, 0)
+	if source is Node3D:
+		return (source as Node3D).global_position + Vector3(0, 1.2, 0)
+	return Vector3.ZERO
+
+
+func spawn_projectile_ray(
+	source: Node,
+	origin: Vector3,
+	direction: Vector3,
+	damage: float,
+	speed: float,
+	max_distance: float,
+	radius: float,
+	penetration: int,
+	aoe: float,
+	color: Color,
+	visual_size: float = 1.0,
+	falloff_value: Array = [],
+	heavy: bool = false
+) -> Projectile:
+	if projectiles.size() >= projectile_limit:
+		return null
+	var node := Projectile.new()
+	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy)
+	projectiles_root.add_child(node)
+	projectiles.append(node)
+	return node
+
+
+func lead_point(target: CombatUnit, origin: Vector3, speed: float) -> Vector3:
+	var center := target.global_position + Vector3(0, 0.9, 0)
+	var distance := origin.distance_to(center)
+	var travel := distance / maxf(speed, 1.0)
+	return center + target.velocity * travel
+
+
+func spawn_projectile(source: Node, target: CombatUnit, damage: float, aoe: float, speed: float, color: Color) -> Projectile:
 	if not is_instance_valid(target):
-		return
-	var node := Projectile.new()
-	node.setup(self, source, source_team(source), target, target.global_position + Vector3(0, 0.9, 0), damage, aoe, speed, color)
-	projectiles_root.add_child(node)
-	projectiles.append(node)
+		return null
+	var origin := projectile_muzzle(source)
+	var max_distance := 44.0
+	if source is CombatUnit:
+		max_distance = (source as CombatUnit).attack_range + 3.0
+	var aim := lead_point(target, origin, speed) - origin
+	return spawn_projectile_ray(
+		source, origin, aim, damage, speed, max_distance, 0.36, 1, aoe, color
+	)
 
 
-func spawn_projectile_at(source: Node, point: Vector3, damage: float, aoe: float, speed: float, color: Color) -> void:
-	var node := Projectile.new()
-	node.setup(self, source, source_team(source), null, point, damage, aoe, speed, color)
-	projectiles_root.add_child(node)
-	projectiles.append(node)
+func spawn_projectile_at(source: Node, point: Vector3, damage: float, aoe: float, speed: float, color: Color) -> Projectile:
+	var origin := projectile_muzzle(source)
+	var to_point := point - origin
+	return spawn_projectile_ray(
+		source, origin, to_point, damage, speed, maxf(to_point.length() + 2.0, 5.0), 0.32, 1, aoe, color
+	)
 
 
 func source_team(source: Node) -> int:
@@ -784,6 +959,12 @@ func source_team(source: Node) -> int:
 
 func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) -> void:
 	if ended:
+		return
+	var normal_count := 0
+	for existing: CombatUnit in enemies:
+		if is_instance_valid(existing) and existing.alive and not (existing is BossUnit):
+			normal_count += 1
+	if normal_count >= enemy_alive_cap:
 		return
 	var cfg: Dictionary = Content.enemy(type_id)
 	if cfg.is_empty():
@@ -811,6 +992,9 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.loot = cfg.get("loot", {})
 	enemy.wall_point = fort.wall_attack_point(world_pos.x)
 	enemy.speed_mult = rng.randf_range(0.94, 1.06)
+	enemy.combat_offset = Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
+	if enemy.visual != null:
+		enemy.visual.scale *= rng.randf_range(0.95, 1.05)
 	enemies_root.add_child(enemy)
 	enemy.global_position = world_pos
 	enemies.append(enemy)
@@ -847,6 +1031,45 @@ func spawn_boss(cfg: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 升级
 
+func _taken_card_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for entry: Variant in Run.taken_upgrades:
+		if entry is Dictionary:
+			ids.append(String(entry.get("id", "")))
+	return ids
+
+
+func _card_available(card: Dictionary) -> bool:
+	var taken := _taken_card_ids()
+	if card.has("requires_weapon") and String(card["requires_weapon"]) != Run.hero_weapon:
+		return false
+	if card.has("requires_tower"):
+		var needed := String(card["requires_tower"])
+		var found := false
+		for slot: TowerSlot in towers:
+			if slot.type_id == needed and not slot.is_constructing():
+				found = true
+				break
+		if not found:
+			return false
+	if card.has("requires_card") and not taken.has(String(card["requires_card"])):
+		return false
+	for conflict: Variant in card.get("conflicts_with", []):
+		if taken.has(String(conflict)):
+			return false
+	if card.has("exclusive_group"):
+		var group := String(card["exclusive_group"])
+		var required := String(card.get("requires_card", ""))
+		for card_id: String in taken:
+			var previous := Content.upgrade(card_id)
+			if String(previous.get("exclusive_group", "")) == group and card_id != required:
+				return false
+	var support_id := String(card.get("support", ""))
+	if support_id != "" and Run.support_abilities.has(support_id):
+		return false
+	return true
+
+
 func _offer_upgrade() -> void:
 	if ended or upgrade_open:
 		return
@@ -855,12 +1078,22 @@ func _offer_upgrade() -> void:
 		return
 	var rng := Run.rng_tag("upgrade_%d" % kills)
 	var picks: Array = []
-	var remaining: Array = pool.duplicate()
-	for entry: Variant in remaining.duplicate():
-		if entry is Dictionary:
-			var support_id := String(entry.get("support", ""))
-			if support_id != "" and Run.support_abilities.has(support_id):
-				remaining.erase(entry)
+	var remaining: Array = []
+	for entry: Variant in pool:
+		if entry is Dictionary and _card_available(entry):
+			remaining.append(entry)
+	if remaining.is_empty():
+		kills_since_offer = maxi(0, kills_since_offer - kills_per_upgrade)
+		push_warning("强化池无可用卡牌")
+		return
+	var specialization: Array = []
+	for entry: Variant in remaining:
+		if entry is Dictionary and (entry.has("requires_weapon") or entry.has("requires_tower")):
+			specialization.append(entry)
+	if not specialization.is_empty() and rng.randf() < 0.8:
+		var spec_index := rng.randi_range(0, specialization.size() - 1)
+		picks.append(specialization[spec_index])
+		remaining.erase(specialization[spec_index])
 	while picks.size() < 3 and not remaining.is_empty():
 		var index := rng.randi_range(0, remaining.size() - 1)
 		picks.append(remaining[index])
@@ -896,6 +1129,11 @@ func apply_upgrade(card: Dictionary) -> void:
 	var support_id := String(card.get("support", ""))
 	if support_id != "" and not Run.support_abilities.has(support_id):
 		Run.support_abilities.append(support_id)
+	var special: Dictionary = card.get("special", {})
+	if special.has("hero_bow_tier"):
+		Run.hero_bow_tier = int(special["hero_bow_tier"])
+	if special.has("tower_bow_tier"):
+		Run.tower_bow_tier = int(special["tower_bow_tier"])
 	Run.taken_upgrades.append({
 		"phase": "combat",
 		"id": String(card.get("id", "")),
@@ -934,7 +1172,7 @@ func _on_wall_broken() -> void:
 	if _wall_broken_end:
 		return
 	_wall_broken_end = true
-	_resolve_end.call_deferred()
+	_queue_resolution()
 
 
 func _end_decision() -> String:
@@ -947,6 +1185,26 @@ func _end_decision() -> String:
 	if _timeout_end:
 		return "timeout"
 	return ""
+
+
+func _queue_resolution() -> void:
+	if _resolution_queued:
+		return
+	_resolution_queued = true
+	_resolve_frame.call_deferred()
+
+
+func _resolve_frame() -> void:
+	_resolution_queued = false
+	if ended:
+		return
+	if _end_decision() != "":
+		_resolve_end()
+		return
+	if _upgrade_due and not upgrade_open:
+		_upgrade_due = false
+		if kills_since_offer >= kills_per_upgrade:
+			_offer_upgrade()
 
 
 func _resolve_end() -> void:
@@ -974,6 +1232,7 @@ func abandon_battle() -> void:
 		return
 	ended = true
 	_end_resolved = true
+	_upgrade_due = false
 	GameClock.set_modal_pause(false)
 	GameClock.stop()
 	Flow.to_chapter_select()
@@ -1034,13 +1293,15 @@ func on_construction_finished() -> void:
 		hud.show_toast("改造完成")
 
 
-func on_boss_killed(_unit: Node) -> void:
+func on_boss_killed(unit: Node) -> void:
 	if ended or _boss_killed_end:
 		return
+	clear_pending_aoe(unit)
+	clear_charge_warning()
 	_boss_killed_end = true
 	boss = null
 	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
-	_resolve_end.call_deferred()
+	_queue_resolution()
 
 
 func end_battle(victory: bool, reason: String) -> void:

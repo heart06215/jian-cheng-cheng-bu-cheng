@@ -15,6 +15,8 @@ var capacity_bonus: int = 0
 var prep_card_limit: int = 3
 var regen_unlocked: bool = false
 var support_abilities: Array[String] = []
+var hero_bow_tier: int = 0
+var tower_bow_tier: int = 0
 var taken_upgrades: Array = []
 var event_queue: Array[String] = []
 var events_resolved: int = 0
@@ -35,6 +37,8 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	prep_card_limit = 3
 	regen_unlocked = false
 	support_abilities.clear()
+	hero_bow_tier = 0
+	tower_bow_tier = 0
 	taken_upgrades.clear()
 	event_queue.clear()
 	events_resolved = 0

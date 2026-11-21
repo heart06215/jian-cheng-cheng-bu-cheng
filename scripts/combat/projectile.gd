@@ -1,59 +1,80 @@
 class_name Projectile
 extends Node3D
-## 通用弹道：伤害在命中时由 Battlefield 统一结算。
+## 快照式弹道：发射时锁定方向、伤害与射程；沿实际线段逐段检测，命中后按穿透次数递减。
+## 不再追踪目标：目标移动后可能射空，这是武器手感的一部分。
 
 var battlefield: Node = null
 var source_node: Node = null
 var team: int = CombatUnit.Team.ALLY
+var direction: Vector3 = Vector3(0, 0, 1)
 var damage: float = 1.0
-var aoe_radius: float = 0.0
-var target: CombatUnit = null
-var target_point: Vector3 = Vector3.ZERO
 var speed: float = 26.0
-var life: float = 4.0
+var max_distance: float = 24.0
+var traveled: float = 0.0
+var hit_radius: float = 0.28
+var penetration: int = 1
+var falloff: Array = [1.0, 0.65, 0.45]
+var aoe_radius: float = 0.0
+var hit_count: int = 0
+var life: float = 6.0
 var mesh: MeshInstance3D
+var visual_scale: float = 1.0
+var tint: Color = Color(0.95, 0.9, 0.7)
+var hit_ids: Dictionary = {}
+var is_heavy: bool = false
 
 
-func setup(
+func setup_ray(
 	bf: Node,
 	source: Node,
 	team_value: int,
-	target_unit: CombatUnit,
-	point: Vector3,
+	origin: Vector3,
+	direction_value: Vector3,
 	damage_value: float,
-	aoe: float,
 	speed_value: float,
-	color: Color
+	max_distance_value: float,
+	radius: float,
+	penetration_value: int,
+	aoe: float,
+	color_value: Color,
+	visual_size: float = 1.0,
+	falloff_value: Array = [],
+	heavy: bool = false
 ) -> void:
 	battlefield = bf
 	source_node = source
 	team = team_value
-	target = target_unit
-	target_point = point
+	position = origin
+	direction = direction_value.normalized()
+	if direction.length() < 0.01:
+		direction = Vector3(0, 0, 1)
 	damage = damage_value
-	aoe_radius = aoe
-	speed = speed_value
-	position = _start_position()
-	_build_mesh(color)
+	speed = maxf(speed_value, 1.0)
+	max_distance = maxf(max_distance_value, 0.5)
+	hit_radius = maxf(radius, 0.05)
+	penetration = maxi(penetration_value, 1)
+	aoe_radius = maxf(aoe, 0.0)
+	visual_scale = maxf(visual_size, 0.5)
+	is_heavy = heavy
+	tint = color_value
+	if not falloff_value.is_empty():
+		falloff = falloff_value
+	_build_mesh()
 
 
-func _start_position() -> Vector3:
-	if source_node is Node3D:
-		return (source_node as Node3D).global_position + Vector3(0, 1.2, 0)
-	return target_point
-
-
-func _build_mesh(color: Color) -> void:
+func _build_mesh() -> void:
 	mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(0.14, 0.14, 0.75)
+	var width := 0.12 * visual_scale * (1.5 if is_heavy else 1.0)
+	var length := 0.8 * visual_scale * (1.25 if is_heavy else 1.0)
+	box.size = Vector3(width, width, length)
 	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 0.6
-	mesh.material_override = mat
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.emission_enabled = true
+	material.emission = tint
+	material.emission_energy_multiplier = 0.9 if is_heavy else 0.55
+	mesh.material_override = material
 	add_child(mesh)
 
 
@@ -61,26 +82,81 @@ func _physics_process(delta: float) -> void:
 	var d := GameClock.game_delta(delta)
 	if d <= 0.0:
 		return
-	if target != null and is_instance_valid(target) and target.alive:
-		target_point = target.global_position + Vector3(0, 0.9, 0)
-	var to := target_point - global_position
-	var dist := to.length()
-	var step := speed * d
 	life -= d
-	if dist <= maxf(step, 0.5) or life <= 0.0:
-		_impact()
+	if life <= 0.0:
+		_finish(false)
 		return
-	global_position += to.normalized() * step
-	if to.length() > 0.15:
-		look_at(target_point, Vector3.UP)
-
-
-func _impact() -> void:
-	if battlefield == null or not is_instance_valid(battlefield):
-		queue_free()
+	var remaining := max_distance - traveled
+	if remaining <= 0.001:
+		_finish(true)
 		return
+	var step := minf(speed * d, remaining)
+	var from := global_position
+	var to := from + direction * step
+
+	var wall_point: Variant = _segment_wall_hit(from, to)
+	if wall_point != null:
+		global_position = wall_point
+		_finish(true)
+		return
+
+	var candidates: Array = battlefield.units_on_segment(team, from, to, hit_radius, hit_ids)
 	if aoe_radius > 0.0:
-		battlefield.aoe_damage(team, target_point, damage, aoe_radius, source_node)
-	elif target != null and is_instance_valid(target) and target.alive:
-		battlefield.apply_damage(source_node, target, damage)
+		if not candidates.is_empty():
+			global_position = candidates[0]["point"]
+			_finish(true)
+			return
+	else:
+		for entry: Dictionary in candidates:
+			if hit_count >= penetration:
+				break
+			var unit: CombatUnit = entry["unit"]
+			var point: Vector3 = entry["point"]
+			hit_ids[unit.get_instance_id()] = true
+			var factor := float(falloff[mini(hit_count, falloff.size() - 1)])
+			battlefield.apply_damage(source_node, unit, damage * factor)
+			hit_count += 1
+			if hit_count >= penetration:
+				global_position = point
+				_finish(true)
+				return
+
+	global_position = to
+	traveled += step
+	if direction.length() > 0.01:
+		look_at(to + direction, Vector3.UP)
+	if traveled >= max_distance - 0.001:
+		_finish(true)
+
+
+func battle_damage_enabled() -> bool:
+	return aoe_radius <= 0.0
+
+
+func _segment_wall_hit(from: Vector3, to: Vector3) -> Variant:
+	if from.z >= -18.8 and to.z >= -18.8:
+		return null
+	if from.z <= -21.2 and to.z <= -21.2:
+		return null
+	if absf(from.x) > 32.0 and absf(to.x) > 32.0:
+		return null
+	var denom := to.z - from.z
+	if absf(denom) < 0.0001:
+		return null
+	var t := (-18.9 - from.z) / denom
+	if t < 0.0 or t > 1.0:
+		return null
+	var point := from.lerp(to, t)
+	if point.y > 6.2:
+		return null
+	return point
+
+
+func _finish(at_destination: bool) -> void:
+	if battlefield != null and is_instance_valid(battlefield):
+		if aoe_radius > 0.0:
+			battlefield.aoe_damage(team, global_position, damage, aoe_radius, source_node)
+		elif not at_destination and hit_count == 0:
+			# 超距/过期：只在真实位置清理，不结算伤害
+			battlefield.spawn_impact(global_position, tint, 0.08)
 	queue_free()

@@ -149,5 +149,85 @@
     "phase": "combat",
     "effects": {},
     "support": "firepot"
+  },
+  {
+    "id": "bow_pierce_1",
+    "name": "贯阵箭 I",
+    "desc": "英雄弓普攻 · 命中上限 1 → 2 · 第二名 65%。",
+    "phase": "combat",
+    "effects": {},
+    "requires_weapon": "bow",
+    "exclusive_group": "hero_bow",
+    "special": {
+      "hero_bow_tier": 1
+    }
+  },
+  {
+    "id": "bow_pierce_2",
+    "name": "贯阵箭 II",
+    "desc": "英雄弓普攻 · 命中上限 2 → 3 · 第三名 45%（需贯阵箭 I）。",
+    "phase": "combat",
+    "effects": {},
+    "requires_weapon": "bow",
+    "requires_card": "bow_pierce_1",
+    "exclusive_group": "hero_bow",
+    "special": {
+      "hero_bow_tier": 2
+    }
+  },
+  {
+    "id": "bow_heavy",
+    "name": "重矢",
+    "desc": "英雄弓普攻 · 单发 ×1.38 · 弹速 ×0.82 · 间隔 ×1.22 · 只命中单个目标。",
+    "phase": "combat",
+    "effects": {},
+    "requires_weapon": "bow",
+    "exclusive_group": "hero_bow",
+    "conflicts_with": [
+      "bow_pierce_1"
+    ],
+    "special": {
+      "hero_bow_tier": 3
+    }
+  },
+  {
+    "id": "tower_pierce_1",
+    "name": "连贯弩 I",
+    "desc": "所有弓弩塔 · 命中上限 1 → 2 · 第二名 65%。",
+    "phase": "combat",
+    "effects": {},
+    "requires_tower": "bow_tower",
+    "exclusive_group": "tower_bow",
+    "special": {
+      "tower_bow_tier": 1
+    }
+  },
+  {
+    "id": "tower_pierce_2",
+    "name": "连贯弩 II",
+    "desc": "所有弓弩塔 · 命中上限 2 → 3 · 第三名 45%（需连贯弩 I）。",
+    "phase": "combat",
+    "effects": {},
+    "requires_tower": "bow_tower",
+    "requires_card": "tower_pierce_1",
+    "exclusive_group": "tower_bow",
+    "special": {
+      "tower_bow_tier": 2
+    }
+  },
+  {
+    "id": "tower_heavy",
+    "name": "重弩矢",
+    "desc": "弓弩塔 · 单发 ×1.55 · 弹速 ×0.80 · 间隔 ×1.35 · 只命中单个目标。",
+    "phase": "combat",
+    "effects": {},
+    "requires_tower": "bow_tower",
+    "exclusive_group": "tower_bow",
+    "conflicts_with": [
+      "tower_pierce_1"
+    ],
+    "special": {
+      "tower_bow_tier": 3
+    }
   }
 ]

@@ -18,6 +18,7 @@ func _ready() -> void:
 	await _test_tech_scene()
 	await _test_settings_panel()
 	AudioManager.shutdown()
+	CombatUnit.clear_material_cache()
 	print("场景冒烟：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 

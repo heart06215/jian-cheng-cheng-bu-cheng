@@ -26,6 +26,7 @@ func _ready() -> void:
 	_test_boss_pool()
 	_test_audio_assets()
 	AudioManager.shutdown()
+	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 

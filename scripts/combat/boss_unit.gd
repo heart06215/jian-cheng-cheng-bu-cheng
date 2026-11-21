@@ -15,6 +15,7 @@ var mechanics: Array = []
 var charge_dir: Vector3 = Vector3.ZERO
 var _charge_tick: float = 0.0
 var telegraph_node: Node3D = null
+var charge_length: float = 12.0
 
 
 func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void:
@@ -35,15 +36,10 @@ func think(d: float) -> void:
 		_desired_dir = Vector3.ZERO
 		if state_timer <= 0.0:
 			state = State.CHARGING
-			state_timer = 0.75
+			state_timer = 1.1
+			speed_mult = 2.4
 			_charge_tick = 0.0
-			var aim_target: Node3D = target
-			if aim_target == null or not is_instance_valid(aim_target) or not aim_target.alive:
-				aim_target = battlefield.find_nearest_ally(self, 40.0)
-			if aim_target != null:
-				charge_dir = _dir_to(aim_target.position)
-			else:
-				charge_dir = Vector3(0, 0, -1)
+			# 冲锋方向在前摇开始时已锁定，出招时不再重算
 		return
 
 	if state == State.CHARGING:
@@ -57,6 +53,7 @@ func think(d: float) -> void:
 		if state_timer <= 0.0:
 			state = State.NORMAL
 			charge_cd = float(boss_cfg.get("charge_interval", 9.0))
+			speed_mult = 1.0
 			battlefield.clear_charge_warning()
 		return
 
@@ -71,7 +68,10 @@ func think(d: float) -> void:
 			charge_dir = _dir_to(target.position)
 			if charge_dir.length() < 0.01:
 				charge_dir = Vector3(0, 0, 1)
-			battlefield.show_charge_warning(position, charge_dir, float(boss_cfg.get("charge_radius", 3.0)), 12.0)
+			var warning_radius := float(boss_cfg.get("charge_radius", 3.0))
+			var warning_length := move_speed * 2.4 * 1.1 + warning_radius
+			battlefield.show_charge_warning(position, charge_dir, warning_radius, warning_length)
+			charge_length = warning_length
 			if model_instance != null:
 				model_instance.play("skill_a", true)
 			visual.scale = visual.scale * 1.18
@@ -96,8 +96,11 @@ func think(d: float) -> void:
 
 func die() -> void:
 	super.die()
-	if battlefield != null and battlefield.has_method("clear_charge_warning"):
-		battlefield.clear_charge_warning()
+	if battlefield != null:
+		if battlefield.has_method("clear_charge_warning"):
+			battlefield.clear_charge_warning()
+		if battlefield.has_method("clear_pending_aoe"):
+			battlefield.clear_pending_aoe(self)
 
 
 func _volley() -> void:

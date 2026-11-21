@@ -77,6 +77,12 @@ def srgb_to_linear(value: float) -> float:
     return ((value + 0.055) / 1.055) ** 2.4
 
 
+def shade(value, factor: float) -> tuple[float, float, float, float]:
+    return (min(1.0, max(0.0, value[0] * factor)),
+            min(1.0, max(0.0, value[1] * factor)),
+            min(1.0, max(0.0, value[2] * factor)), 1.0)
+
+
 def color(hex_value: str) -> tuple[float, float, float, float]:
     value = hex_value.lstrip("#")
     return (

@@ -189,24 +189,57 @@ func _update_aim() -> void:
 func attack_if_ready() -> void:
 	if attack_cd > 0.0 or dead:
 		return
-	attack_cd = attack_interval
-	last_attack_time = GameClock.game_seconds
-	battlefield.notify_hero_attack()
 	if String(weapon.get("type", "melee")) == "melee":
+		attack_cd = attack_interval
+		last_attack_time = GameClock.game_seconds
+		battlefield.notify_hero_attack()
 		var arc := float(weapon.get("arc", 90.0))
 		var hits: Array = battlefield.enemies_in_arc(position, attack_range, rotation.y, arc)
 		for enemy: Variant in hits:
 			if enemy is CombatUnit:
 				battlefield.apply_damage(self, enemy, attack_damage)
-	else:
-		var max_angle := 24.0
-		var enemy_target: CombatUnit = battlefield.find_enemy_near_ray(
-			position + Vector3(0, 1.0, 0), aim_dir, attack_range, max_angle
-		)
-		if enemy_target != null:
-			battlefield.spawn_projectile(self, enemy_target, attack_damage, 0.0, projectile_speed, Color(1.0, 0.9, 0.55))
-		else:
-			battlefield.spawn_projectile_at(self, aim_point, attack_damage, 0.0, projectile_speed, Color(1.0, 0.9, 0.55))
+		_attack_animation()
+		return
+
+	var tier := Run.hero_bow_tier
+	var damage_mult := 1.0
+	var speed_mult := 1.0
+	var interval_mult := 1.0
+	var penetration := 1
+	var size_mult := 1.0
+	var heavy := false
+	match tier:
+		1:
+			penetration = 2
+		2:
+			penetration = 3
+		3:
+			heavy = true
+			damage_mult = 1.38
+			speed_mult = 0.82
+			interval_mult = 1.22
+			size_mult = 1.35
+	var direction := aim_dir
+	if auto_mode:
+		var auto_target: CombatUnit = target
+		if auto_target == null or not is_instance_valid(auto_target) or not auto_target.alive:
+			auto_target = battlefield.find_nearest_enemy(self, attack_range)
+		if auto_target == null:
+			return
+		var auto_origin := position + Vector3(0, 1.2, 0)
+		direction = (battlefield.lead_point(auto_target, auto_origin, projectile_speed * speed_mult) - auto_origin).normalized()
+	if direction.length() < 0.01:
+		direction = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	attack_cd = attack_interval * interval_mult
+	last_attack_time = GameClock.game_seconds
+	battlefield.notify_hero_attack()
+	var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
+	battlefield.spawn_projectile_ray(
+		self, origin, direction, attack_damage * damage_mult, projectile_speed * speed_mult,
+		attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
+		Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
+		size_mult, [1.0, 0.65, 0.45], heavy
+	)
 	_attack_animation()
 
 
@@ -235,12 +268,32 @@ func try_secondary() -> void:
 		return
 	secondary_cd = secondary_cd_total
 	var power := 70.0 * (1.0 + Run.modifier("hero_damage"))
-	battlefield.aoe_damage(team, aim_point, power, 4.5, self)
-	battlefield.spawn_aoe_effect(aim_point, 4.5, Color(1.0, 0.55, 0.2))
+	var cast_point := _cast_point(15.0)
+	battlefield.aoe_damage(team, cast_point, power, 4.5, self)
+	battlefield.spawn_aoe_effect(cast_point, 4.5, Color(1.0, 0.55, 0.2))
 	battlefield.add_shake(0.2)
 	AudioManager.play_sfx("skill", -3.0)
 	if model_instance != null:
 		model_instance.play("attack", true)
+
+
+func _cast_point(max_range: float) -> Vector3:
+	var point := aim_point
+	if auto_mode:
+		var auto_target: CombatUnit = battlefield.find_nearest_enemy(self, max_range)
+		if auto_target != null:
+			point = auto_target.global_position
+		else:
+			point = position + Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * minf(max_range, 8.0)
+	var offset := point - position
+	offset.y = 0.0
+	if offset.length() > max_range:
+		offset = offset.normalized() * max_range
+	point = position + offset
+	point.x = clampf(point.x, -34.0, 34.0)
+	point.z = clampf(point.z, -16.0, 34.0)
+	point.y = 0.4
+	return point
 
 
 func try_skill() -> void:
@@ -262,13 +315,13 @@ func try_skill() -> void:
 			battlefield.aoe_damage(team, position, power, radius, self)
 			invuln_until = GameClock.game_seconds + 0.2
 		"rain":
-			battlefield.aoe_damage(team, aim_point, power, radius, self)
+			battlefield.aoe_damage(team, _cast_point(18.0), power, radius, self)
 		_:
-			var point := aim_point if weapon_id == "firelance" else position
+			var point := _cast_point(18.0) if weapon_id == "firelance" else position
 			battlefield.aoe_damage(team, point, power, radius, self)
 	var effect_point := position
 	if skill_type == "rain" or weapon_id == "firelance":
-		effect_point = aim_point
+		effect_point = _cast_point(18.0)
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
 	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)

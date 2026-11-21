@@ -1,0 +1,271 @@
+extends Node
+## 战斗规则专项回归：弹道线段命中、穿透、过期、暂停、AI 瞄准、卡牌互斥、活体预算、英雄倒地计数。
+## godot --headless --path . --quit-after 1200 res://tests/combat_rules.tscn
+
+var battle: Node3D
+var passed: int = 0
+var failed: int = 0
+var targets: Array[CombatUnit] = []
+
+
+func _ready() -> void:
+	Engine.time_scale = 1.0
+	Meta.qa_mode = true
+	Run.start(Content.chapter("ch01"), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Run.roster.clear()
+	Run.hero_weapon = "bow"
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	battle = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await get_tree().process_frame
+	battle.enemy_alive_cap = 50
+	battle.boss_director.spawned = true
+	battle.waves_enabled = false
+	await _test_cards()
+	await _test_profiles()
+	await _test_normal_mode_and_save()
+	await _clear_battlefield()
+	await _test_projectile_hits()
+	await _test_pause()
+	await _test_ai_aim()
+	await _test_cap()
+	await _test_hero_death()
+	await _test_same_frame_order()
+	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
+	battle.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	AudioManager.shutdown()
+	CombatUnit.clear_material_cache()
+	get_tree().quit(1 if failed > 0 else 0)
+
+
+func check(condition: bool, message: String) -> void:
+	if condition:
+		passed += 1
+	else:
+		failed += 1
+		print("  [失败] " + message)
+
+
+func almost(a: float, b: float, message: String, tolerance: float = 0.05) -> void:
+	check(absf(a - b) <= tolerance, "%s（实际 %.3f，期望 %.3f）" % [message, a, b])
+
+
+func _clear_battlefield() -> void:
+	for ally: CombatUnit in battle.allies.duplicate():
+		ally.queue_free()
+	battle.allies.clear()
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	for tower: TowerSlot in battle.towers.duplicate():
+		tower.queue_free()
+	battle.towers.clear()
+	await get_tree().process_frame
+
+
+func _spawn_targets() -> void:
+	targets.clear()
+	for projectile: Node in battle.projectiles.duplicate():
+		if is_instance_valid(projectile):
+			projectile.queue_free()
+	battle.projectiles.clear()
+	await _clear_battlefield()
+	await get_tree().process_frame
+	var positions := [Vector3(0, 0, 10), Vector3(0, 0, 12), Vector3(0, 0, 14)]
+	for position: Vector3 in positions:
+		battle.spawn_enemy_at("grunt", position, 0.0)
+		var unit: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+		unit.move_speed = 0.0
+		unit.attack_cd = 9999.0
+		unit.attack_interval = 9999.0
+		targets.append(unit)
+	await get_tree().process_frame
+
+
+func _fire(damage: float, penetration: int, max_distance: float = 20.0, speed: float = 40.0) -> Projectile:
+	return battle.spawn_projectile_ray(
+		battle.hero_unit, Vector3(0, 1.2, 4), Vector3(0, 0, 1), damage, speed,
+		max_distance, 0.3, penetration, 0.0, Color(1, 1, 1), 1.0, [1.0, 0.65, 0.45]
+	)
+
+
+func _test_projectile_hits() -> void:
+	await _spawn_targets()
+	var before := []
+	for unit: CombatUnit in targets:
+		before.append(unit.hp)
+	_fire(5.0, 1)
+	await get_tree().create_timer(0.45).timeout
+	almost(targets[0].hp, before[0] - 5.0, "基础箭只命中第一个目标")
+	almost(targets[1].hp, before[1], "基础箭不会伤到第二个目标")
+	almost(targets[2].hp, before[2], "基础箭不会伤到第三个目标")
+
+	for unit: CombatUnit in targets:
+		unit.hp = unit.max_hp
+	_fire(5.0, 2)
+	await get_tree().create_timer(0.45).timeout
+	almost(targets[0].hp, before[0] - 5.0, "穿透 I 命中第一人满伤")
+	almost(targets[1].hp, before[1] - 3.25, "穿透 I 第二人 65%")
+	almost(targets[2].hp, before[2], "穿透 I 不伤第三人")
+
+	for unit: CombatUnit in targets:
+		unit.hp = unit.max_hp
+	_fire(5.0, 3)
+	await get_tree().create_timer(0.45).timeout
+	almost(targets[0].hp, before[0] - 5.0, "穿透 II 第一人满伤")
+	almost(targets[1].hp, before[1] - 3.25, "穿透 II 第二人 65%")
+	almost(targets[2].hp, before[2] - 2.25, "穿透 II 第三人 45%")
+
+	for unit: CombatUnit in targets:
+		unit.hp = unit.max_hp
+	_fire(5.0, 1, 2.0)
+	await get_tree().create_timer(0.4).timeout
+	almost(targets[0].hp, before[0], "超距箭不造成伤害")
+
+
+func _test_pause() -> void:
+	for unit: CombatUnit in targets:
+		unit.hp = unit.max_hp
+	var projectile := _fire(1.0, 1, 20.0, 2.0)
+	await get_tree().create_timer(0.2).timeout
+	var z_before := projectile.global_position.z
+	GameClock.set_modal_pause(true)
+	await get_tree().create_timer(0.35).timeout
+	almost(projectile.global_position.z, z_before, "暂停时弹体不移动")
+	GameClock.set_modal_pause(false)
+	await get_tree().create_timer(0.25).timeout
+	check(projectile.global_position.z > z_before + 0.05, "恢复后弹体继续飞行")
+
+
+func _test_ai_aim() -> void:
+	for unit: CombatUnit in targets:
+		unit.hp = unit.max_hp
+	battle.hero_unit.global_position = Vector3(0, 0, -2)
+	battle.hero_unit.aim_dir = Vector3(0, 0, -1)
+	battle.hero_unit.auto_mode = true
+	battle.hero_unit.attack_cd = 0.0
+	var count_before: int = battle.projectiles.size()
+	battle.hero_unit.attack_if_ready()
+	await get_tree().process_frame
+	check(battle.projectiles.size() > count_before, "战略 AI 在鼠标反方向仍能出手")
+	if battle.projectiles.size() > count_before:
+		var projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+		check(projectile.direction.z > 0.8, "AI 弹道朝合法目标而非鼠标方向")
+	battle.hero_unit.auto_mode = false
+
+
+func _test_cards() -> void:
+	Run.hero_weapon = "bow"
+	check(battle._card_available(Content.upgrade("bow_pierce_1")), "弓专精在弓箭局可用")
+	check(not battle._card_available(Content.upgrade("bow_pierce_2")), "贯阵箭 II 需要前置")
+	check(battle._card_available(Content.upgrade("tower_pierce_1")), "弩车专精在有弓弩塔时可用")
+	battle.apply_upgrade(Content.upgrade("bow_pierce_1"))
+	check(Run.hero_bow_tier == 1, "贯阵箭 I 写入专精层数")
+	check(battle._card_available(Content.upgrade("bow_pierce_2")), "贯阵箭 II 前置满足后可抽")
+	check(not battle._card_available(Content.upgrade("bow_heavy")), "贯阵箭与重矢互斥")
+	battle.apply_upgrade(Content.upgrade("bow_pierce_2"))
+	check(Run.hero_bow_tier == 2, "贯阵箭 II 升到第 2 层")
+	battle.apply_upgrade(Content.upgrade("tower_pierce_1"))
+	check(Run.tower_bow_tier == 1, "弩车专精写入层数")
+	check(not battle._card_available(Content.upgrade("tower_heavy")), "连贯弩与重弩矢互斥")
+
+
+func _test_normal_mode_and_save() -> void:
+	Meta.qa_mode = false
+	var normal_battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(normal_battle)
+	await get_tree().process_frame
+	check(not Meta.qa_mode, "普通战斗不会强制打开 QA 模式")
+	normal_battle.queue_free()
+	await get_tree().process_frame
+	var temp_path := "user://qa_meta_test.json"
+	Meta.save_path_override = temp_path
+	Meta.growth_points = 0
+	Meta.battles_played = 0
+	Meta.unlocked_tech = []
+	Meta.grant_battle_result(0.5, 7, true)
+	Meta.growth_points = 0
+	Meta.battles_played = 0
+	Meta.load_meta()
+	check(Meta.growth_points == 7, "普通存档重启后发展点仍在")
+	check(Meta.battles_played == 1, "普通存档重启后场次仍在")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	Meta.save_path_override = ""
+	Meta.qa_mode = true
+
+
+func _test_profiles() -> void:
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	for tier in [1, 2, 3]:
+		Run.hero_bow_tier = tier
+		battle.hero_unit.attack_cd = 0.0
+		battle.hero_unit.attack_if_ready()
+		var projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+		if tier == 1:
+			check(projectile.penetration == 2, "英雄贯阵箭 I 命中上限 2")
+		elif tier == 2:
+			check(projectile.penetration == 3, "英雄贯阵箭 II 命中上限 3")
+		else:
+			check(projectile.is_heavy, "英雄重矢为重型弹体")
+			almost(projectile.damage, 21.0 * 1.38, "重矢伤害 ×1.38", 0.2)
+			check(projectile.speed < 34.0, "重矢弹速下降")
+			check(battle.hero_unit.attack_cd > battle.hero_unit.attack_interval, "重矢出手间隔变长")
+	# 弩塔重弩矢
+	var tower: TowerSlot = battle.towers[0]
+	battle.spawn_enemy_at("grunt", Vector3(tower.global_position.x, 0, -4), 0.0)
+	Run.tower_bow_tier = 3
+	tower.cooldown = 0.0
+	tower._fire()
+	var tower_projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	check(tower_projectile.is_heavy, "重弩矢为重型弹体")
+	almost(tower_projectile.damage, 7.0 * 1.55, "重弩矢伤害 ×1.55", 0.2)
+
+
+func _test_cap() -> void:
+	await _clear_battlefield()
+	targets.clear()
+	battle.enemy_alive_cap = 1
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 10), 0.0)
+	battle.spawn_enemy_at("grunt", Vector3(2, 0, 10), 0.0)
+	check(battle.enemies.size() == 1, "活体上限为 1 时只生成一个普通敌人")
+	battle.enemy_alive_cap = 50
+
+
+func _test_same_frame_order() -> void:
+	await _clear_battlefield()
+	targets.clear()
+	battle.kills_per_upgrade = 1
+	battle.kills_since_offer = 0
+	battle.upgrade_open = false
+	battle.enemy_alive_cap = 10
+	battle.defense.hp = 1.0
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 8), 0.0)
+	var victim: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	victim.hp = 1.0
+	battle.apply_damage(battle.hero_unit, victim, 999.0)
+	battle.damage_wall(999.0)
+	await get_tree().create_timer(0.25).timeout
+	check(battle.ended, "同帧破城与击杀后立即结束")
+	check(not battle.upgrade_open, "终局帧不会先弹出强化")
+	check(battle._wall_broken_end, "同帧裁决记录城防归零")
+
+
+func _test_hero_death() -> void:
+	await _clear_battlefield()
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	var before: int = battle.hero_deaths
+	battle.apply_damage(null, battle.hero_unit, 99999.0)
+	await get_tree().process_frame
+	battle.apply_damage(null, battle.hero_unit, 1.0)
+	await get_tree().process_frame
+	check(battle.hero_deaths == before + 1, "一次倒地只计一次")
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.apply_damage(null, battle.hero_unit, 99999.0)
+	await get_tree().process_frame
+	check(battle.hero_deaths == before + 2, "复活后再次倒地正常计数")

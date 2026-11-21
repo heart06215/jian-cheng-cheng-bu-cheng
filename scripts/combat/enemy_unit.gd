@@ -22,7 +22,7 @@ func acquire_target() -> void:
 	if siege:
 		target = battlefield.find_nearest_ally(self, 3.2)
 		return
-	target = battlefield.find_nearest_ally(self, 42.0)
+	target = battlefield.find_ally_target(self, 42.0)
 
 
 func think(d: float) -> void:

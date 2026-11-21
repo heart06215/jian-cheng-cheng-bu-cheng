@@ -26,6 +26,7 @@
 - 🔊 **项目自制音频**：11 个音效 + 3 段循环音乐，设置页可调音量。
 - 📖 **章节纪事**：每章开场纪事 + 战斗中里程碑叙事，文案为初稿（待润色）。
 - 🏹 **辅助流派**：战旗/治疗光环脱手生效，火油罐 `R` 键跨流派副技能。
+- 🎯 **弓弩专精**：英雄弓「贯阵箭 / 重矢」与弓弩塔「连贯弩 / 重弩矢」互斥分支，快照弹道、穿透递减与重箭代价。
 - 👥 **远景千军**：320 个 MultiMesh 远景士兵，与 100–300 真实敌人叠加。
 - 📜 **战况面板**：Esc 随时暂停查看关卡目标、种子、剩余时间、击杀、城防与本局强化清单。
 
@@ -139,15 +140,21 @@ graph TD
    Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 900 res://tests/scene_smoke.tscn
    ```
    期望输出：`场景冒烟：26 通过，0 失败`
-3. 战斗全流程冒烟（自动选择强化、自动复活、跑完整场并进入结算）：
+3. 战斗规则专项（弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 2500 res://tests/combat_rules.tscn
+   ```
+   期望输出：`战斗规则回归：40 通过，0 失败`
+
+4. 战斗全流程冒烟（自动选择强化、自动复活、跑完整场并进入结算）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke
    ```
-4. 阈值/性能观察（加速 6 倍跑 4 分钟本局）：
+5. 阈值/性能观察（加速 6 倍跑 4 分钟本局）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 30000 res://scenes/battle/battle.tscn --smoke --long
    ```
-5. 界面截图（需要显卡/窗口环境）：
+6. 界面截图（需要显卡/窗口环境）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --path . --resolution 1600x900 res://tests/visual_check.tscn
    ```

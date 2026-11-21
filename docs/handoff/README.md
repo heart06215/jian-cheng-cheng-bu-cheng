@@ -4,6 +4,7 @@
 
 | 工作包 | 接收方 | 文件 | 状态 |
 |---|---|---|---|
+| 战斗、弹道、局内强化和战斗特效 | DeepSeek（主开发） | [执行指南](deepseek_combat_upgrade_guide.md) · [独立复核](../qa/deepseek_combat_review.md) | 已复核当前实现，待修复和扩展 |
 | UI、玩法机制和首局易上手性优化 | DeepSeek（主开发） | [`deepseek_gameplay_polish.md`](deepseek_gameplay_polish.md) | 已初评，待优化与复核 |
 | 体素美术（角色/敌人/Boss/城墙/塔/道具） | GPT-6.2 Astra | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **待开工（A 包 11/26）** |
 | 历史文案、章节开场、图鉴、UI 短文案 | Gemini / Flash | [`flash_copywriting.md`](flash_copywriting.md) | 初稿已写：`narrative_copy_gemini.md` |

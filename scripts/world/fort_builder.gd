@@ -7,7 +7,7 @@ const WALL_Z := -20.0
 const WALL_HEIGHT := 6.0
 const WALL_HALF_WIDTH := 32.0
 const TOWER_X := [-25.0, -10.0, 10.0, 25.0]
-const TOWER_Z := -17.6
+const TOWER_Z := -16.2
 
 const WALL_KIT := "res://assets/glb/fort/wall_kit.glb"
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
@@ -58,15 +58,50 @@ func _mat(color_value: Color) -> StandardMaterial3D:
 	return mat
 
 
-func _box(size: Vector3, pos: Vector3, color_value: Color, parent: Node3D = self) -> MeshInstance3D:
+func _box(size: Vector3, pos: Vector3, color_value: Color, parent: Node3D = self, material: Material = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mi.mesh = mesh
 	mi.position = pos
-	mi.material_override = _mat(color_value)
+	mi.material_override = material if material != null else _mat(color_value)
 	parent.add_child(mi)
 	return mi
+
+
+func _ground_material(base_color: Color, alt_color: Color, noise_scale: float) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec3 base_color : source_color;
+uniform vec3 alt_color : source_color;
+uniform float noise_scale = 0.12;
+varying vec3 world_pos;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash(i); float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0)); float d = hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() { world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float n = noise(world_pos.xz * noise_scale);
+	float m = noise(world_pos.xz * noise_scale * 4.3);
+	vec3 c = mix(base_color, alt_color, smoothstep(0.25, 0.8, n));
+	c *= 0.9 + 0.2 * m;
+	ALBEDO = c;
+	ROUGHNESS = 0.98;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("base_color", base_color)
+	material.set_shader_parameter("alt_color", alt_color)
+	material.set_shader_parameter("noise_scale", noise_scale)
+	return material
 
 
 func _spawn_model(relative_path: String, pos: Vector3, rotation_y: float = 0.0, model_scale: float = 1.0) -> Node3D:
@@ -89,13 +124,61 @@ func _spawn_model(relative_path: String, pos: Vector3, rotation_y: float = 0.0, 
 
 
 func _build_ground() -> void:
-	_box(Vector3(150, 0.2, 150), Vector3(0, -0.1, 0), Color(0.26, 0.33, 0.22))
-	_box(Vector3(38, 0.04, 60), Vector3(0, 0.02, 8), Color(0.43, 0.41, 0.34))
+	_box(Vector3(220, 0.2, 220), Vector3(0, -0.1, 0), Color(0.24, 0.31, 0.21), self,
+		_ground_material(Color(0.22, 0.30, 0.19), Color(0.31, 0.38, 0.23), 0.10))
+	_box(Vector3(38, 0.04, 60), Vector3(0, 0.02, 8), Color(0.44, 0.41, 0.33), self,
+		_ground_material(Color(0.41, 0.38, 0.30), Color(0.50, 0.47, 0.38), 0.55))
+	for x: float in [-19.2, 19.2]:
+		_box(Vector3(0.5, 0.08, 58), Vector3(x, 0.05, 8), Color(0.5, 0.48, 0.42))
+	for x: float in [-2.2, 2.2]:
+		_box(Vector3(0.5, 0.03, 54), Vector3(x, 0.05, 8), Color(0.33, 0.30, 0.25))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9911
+	for i in 40:
+		var x := rng.randf_range(-64.0, 64.0)
+		var z := rng.randf_range(-8.0, 64.0)
+		if absf(x) < 21.5:
+			continue
+		var tuft := _box(Vector3(0.55, 0.28, 0.55), Vector3(x, 0.14, z), Color(0.20, 0.30, 0.17))
+		tuft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if i % 3 == 0:
+			var flower := _box(Vector3(0.12, 0.1, 0.12), Vector3(x + 0.15, 0.32, z - 0.1), Color(0.72, 0.62, 0.30))
+			flower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x: float in [-70.0, 0.0, 70.0]:
+		_box(Vector3(70.0, 8.0, 24.0), Vector3(x, 2.0, 96.0), Color(0.18, 0.25, 0.18))
+	_box(Vector3(6.0, 0.05, 26.0), Vector3(0, 0.04, -34.0), Color(0.48, 0.46, 0.40))
+	# 少量真实几何细节：车辙边的碎石与掉落的木片，避免整块地板漂浮
+	var stone_rng := RandomNumberGenerator.new()
+	stone_rng.seed = 4242
+	for i in 10:
+		var x := stone_rng.randf_range(-18.0, 18.0)
+		var z := stone_rng.randf_range(-8.0, 30.0)
+		var pebble := _box(Vector3(stone_rng.randf_range(0.25, 0.5), 0.12, stone_rng.randf_range(0.2, 0.45)),
+			Vector3(x, 0.05, z), Color(0.34, 0.32, 0.27))
+		pebble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 6:
+		var x := stone_rng.randf_range(-16.0, 16.0)
+		var z := stone_rng.randf_range(2.0, 28.0)
+		var stick := _box(Vector3(0.1, 0.08, stone_rng.randf_range(0.6, 1.2)),
+			Vector3(x, 0.08, z), Color(0.35, 0.27, 0.18))
+		stick.rotation.y = stone_rng.randf_range(0.0, 3.14)
+	# 敌军营地：帐篷与火堆（纯装饰）
+	for i in 4:
+		var x := -30.0 + i * 20.0
+		var z := 44.0 + (i % 2) * 5.0
+		_box(Vector3(4.4, 2.2, 4.0), Vector3(x, 1.1, z), Color(0.34, 0.26, 0.22))
+		_box(Vector3(5.0, 0.3, 4.6), Vector3(x, 2.35, z), Color(0.22, 0.18, 0.15))
+		_box(Vector3(0.2, 3.4, 0.2), Vector3(x + 2.6, 1.7, z), Color(0.3, 0.24, 0.18))
+		_box(Vector3(1.4, 0.8, 0.06), Vector3(x + 3.3, 3.0, z), Color(0.62, 0.18, 0.16))
+	_box(Vector3(1.6, 0.25, 1.6), Vector3(0, 0.12, 40.0), Color(0.30, 0.22, 0.16))
+	_box(Vector3(0.6, 0.5, 0.6), Vector3(0, 0.4, 40.0), Color(1.0, 0.5, 0.15))
+	for i in 9:
+		_box(Vector3(0.35, 0.08, 0.35), Vector3(-2.6 + i * 0.65, 0.08, -22.0 - i * 0.1), Color(0.40, 0.38, 0.33))
 	var ground_body := StaticBody3D.new()
 	ground_body.position = Vector3(0, -0.2, 0)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(150, 0.2, 150)
+	box.size = Vector3(220, 0.2, 220)
 	shape.shape = box
 	ground_body.add_child(shape)
 	add_child(ground_body)
@@ -114,6 +197,9 @@ func _build_wall() -> void:
 
 	var loaded := 0
 	for i in 8:
+		if i == 3 or i == 4:
+			# 中央留给城门模型，避免墙段与门楼互相穿插
+			continue
 		var x := -28.0 + i * 8.0
 		if _spawn_model(WALL_KIT, Vector3(x, 0, WALL_Z)) != null:
 			loaded += 1
@@ -201,8 +287,11 @@ func _build_bastions() -> void:
 
 
 func _build_city() -> void:
-	_box(Vector3(50, 0.06, 2.6), Vector3(0, 0.03, -29.0), Color(0.16, 0.30, 0.36))
-	_box(Vector3(50, 0.06, 2.6), Vector3(0, 0.03, -36.0), Color(0.16, 0.30, 0.36))
+	# 城内两条纵向河渠，避开民居与中央街道
+	for x: float in [-7.5, 7.5]:
+		_box(Vector3(2.4, 0.05, 22.0), Vector3(x, 0.03, -33.0), Color(0.16, 0.30, 0.36))
+		for edge: float in [-1.5, 1.5]:
+			_box(Vector3(0.4, 0.08, 22.0), Vector3(x + edge, 0.06, -33.0), Color(0.44, 0.42, 0.37))
 
 	var house_slots := [
 		Vector3(-23, 0, -27), Vector3(-12, 0, -28.5), Vector3(11, 0, -27.5), Vector3(23, 0, -28),
@@ -229,44 +318,58 @@ func _build_city() -> void:
 		_box(Vector3(12, 0.6, 8.4), Vector3(0, 5.3, -45), Color(0.30, 0.25, 0.21))
 
 	# 城内农田与生活道具
-	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(-21, 0, -24.5))
-	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(21, 0, -24.5))
+	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(-20, 0, -30.0))
+	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(20, 0, -30.0))
 	_spawn_model("res://assets/glb/props/well.glb", Vector3(-4, 0, -31))
 	_spawn_model("res://assets/glb/props/cart.glb", Vector3(4, 0, -31.5))
-	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(-9, 0, -22.5))
-	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(9, 0, -22.5))
-	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-13, 0, -22.5))
-	_spawn_model("res://assets/glb/props/banner.glb", Vector3(13, 0, -22.5))
+	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(-11.5, 0, -22.5))
+	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(11.5, 0, -22.5))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-16, 0, -22.5))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(16, 0, -22.5))
 
 
 func _build_flags() -> void:
 	if _loaded_models > 0:
 		return
-	for x: float in [-22.0, -8.0, 8.0, 22.0]:
-		_box(Vector3(0.16, 4.5, 0.16), Vector3(x, WALL_HEIGHT + 2.2, WALL_Z - 0.8), Color(0.30, 0.25, 0.18))
-		_box(Vector3(1.9, 1.2, 0.08), Vector3(x + 1.0, WALL_HEIGHT + 3.6, WALL_Z - 0.8), Color(0.62, 0.18, 0.16))
+	for x: float in [-18.0, -8.0, 8.0, 18.0]:
+		_box(Vector3(0.16, 0.16, 1.4), Vector3(x, 3.4, WALL_Z + 1.2), Color(0.28, 0.22, 0.15))
+		var flame := _box(Vector3(0.3, 0.4, 0.3), Vector3(x, 4.2, WALL_Z + 1.2), Color(1.0, 0.55, 0.2))
+		var flame_material := StandardMaterial3D.new()
+		flame_material.albedo_color = Color(1.0, 0.5, 0.15)
+		flame_material.emission_enabled = true
+		flame_material.emission = Color(1.0, 0.45, 0.12)
+		flame_material.emission_energy_multiplier = 1.6
+		flame.material_override = flame_material
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-14, WALL_HEIGHT, WALL_Z - 0.9))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(14, WALL_HEIGHT, WALL_Z - 0.9))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-27, WALL_HEIGHT, WALL_Z - 0.9))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(27, WALL_HEIGHT, WALL_Z - 0.9))
 
 
 func _build_field_decor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1559
 	var loaded := 0
-	for i in 6:
+	for i in 8:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := side * rng.randf_range(33.0, 40.0)
-		var z := rng.randf_range(-8.0, 26.0)
+		var x := side * rng.randf_range(38.0, 46.0)
+		var z := rng.randf_range(-8.0, 30.0)
 		var tree_path: String = TREE_MODELS[i % TREE_MODELS.size()]
-		if _spawn_model(tree_path, Vector3(x, 0, z)) != null:
+		if _spawn_model(tree_path, Vector3(x, 0, z), 0.0, 1.15) != null:
+			loaded += 1
+	for i in 11:
+		var x := -60.0 + i * 12.0
+		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 0, 88.0 + (i % 2) * 4.0), 0.0, 1.5) != null:
 			loaded += 1
 	for i in 4:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := side * rng.randf_range(28.0, 34.0)
+		var x := side * rng.randf_range(36.0, 42.0)
 		var z := rng.randf_range(-4.0, 18.0)
 		if _spawn_model("res://assets/glb/props/rock_a.glb", Vector3(x, 0, z)) != null:
 			loaded += 1
 	# 城门外的拒马
-	for x: float in [-9.0, 9.0]:
-		if _spawn_model("res://assets/glb/props/barricade.glb", Vector3(x, 0, -14.5)) != null:
+	for x: float in [-16.0, 16.0]:
+		if _spawn_model("res://assets/glb/props/barricade.glb", Vector3(x, 0, -12.5)) != null:
 			loaded += 1
 	if loaded >= 6:
 		return
