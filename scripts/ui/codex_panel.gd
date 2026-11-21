@@ -79,7 +79,9 @@ func _make_card(entry: Dictionary) -> Control:
 		ex.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(ex)
 
-	var meta_line := "可信度：%s" % String(entry.get("confidence", "待核"))
+	var confidence_map := {"high": "高", "medium": "中", "low": "低"}
+	var confidence_raw := String(entry.get("confidence", "待核"))
+	var meta_line := "可信度：%s" % String(confidence_map.get(confidence_raw, confidence_raw))
 	if bool(entry.get("excerpt_is_paraphrase", false)):
 		meta_line += "　（引文为转述，正式文案需逐字核对原文）"
 	box.add_child(UIKit.label(meta_line, 14, UIKit.COL_MUTED))

@@ -42,7 +42,8 @@ func _build() -> void:
 		int(round(float(result.get("wall_ratio", 0.0)) * 100.0)),
 	])
 	_add_row(grid, "基础评分（击杀 70% / 城防 30%）", "%d%%" % int(round(float(result.get("base_score", 0.0)) * 100.0)))
-	_add_row(grid, "胜利额外加成", "已计入" if victory else "无（失败仍按战绩结算）")
+	var bonus := int(Content.balance_value("score.victory_bonus", 25))
+	_add_row(grid, "胜利额外加成", ("+%d 发展点" % bonus) if victory else "无（失败仍按战绩结算）")
 	_add_row(grid, "获得永久发展点数", "%d" % int(result.get("growth_points", 0)))
 	_add_row(grid, "出战时长（游戏时间）", "%.0f 秒" % float(result.get("elapsed", 0.0)))
 

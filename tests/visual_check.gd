@@ -48,8 +48,8 @@ func _shot_prep() -> void:
 	Run.start(Content.chapter("ch01"), 20261121)
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	Economy.stock = {"food": 1200.0, "materials": 1200.0, "gold": 400.0}
-	Run.roster["spear"] = {"count": 8, "route": "horde"}
-	Run.roster["archer"] = {"count": 6, "route": "elite"}
+	Run.roster["spear"] = {"count": 12, "route": "horde"}
+	Run.roster["archer"] = {"count": 10, "route": "elite"}
 	var prep: Control = load("res://scenes/prep/preparation.tscn").instantiate()
 	add_child(prep)
 	await _frames(20)
@@ -61,11 +61,16 @@ func _shot_prep() -> void:
 func _shot_battle() -> void:
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
-	await _frames(240)
+	await _frames(700)
 	await _capture("04_battle_hero.png")
 	GameClock.set_strategy(true)
-	await _frames(120)
+	await _frames(150)
 	await _capture("05_battle_strategy.png")
+	battle._offer_upgrade()
+	await _frames(20)
+	await _capture("06_upgrade_picker.png")
+	battle.hud.hide_upgrade()
+	GameClock.set_modal_pause(false)
 	battle.queue_free()
 	await _frames(2)
 	GameClock.stop()
@@ -87,6 +92,6 @@ func _shot_results() -> void:
 	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
 	add_child(results)
 	await _frames(12)
-	await _capture("06_results.png")
+	await _capture("07_results.png")
 	results.queue_free()
 	await _frames(2)

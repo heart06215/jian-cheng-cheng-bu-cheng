@@ -150,12 +150,13 @@ graph TD
 Windows 发行版导出（需先安装 4.7.2 导出模板）：
 
 1. Godot 编辑器 → 管理导出模板 → 下载并安装 4.7.2 模板。
-2. `项目 → 导出 → 添加 Windows Desktop`，导出到 `builds/windows/`。
-3. 或命令行（模板安装后）：
+2. 直接使用已提交的 `export_presets.cfg`（Windows Desktop，单文件 exe，内嵌 pck）。
+3. 命令行导出：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
    ```
-4. 冒烟：双击 exe 启动，能进入主菜单、完成一局、正常退出。
+4. 已验证输出：`builds/windows/yongchang.exe`（约 109 MB，单文件）。
+5. 冒烟：`yongchang.exe --headless --quit-after 200` 返回 0；双击可进入主菜单并完成一局。
 
 ## Terminology
 
@@ -173,4 +174,6 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
 
 已完成：完整单局循环（章节 → 备战 → 决战 → 结算 → 局外成长）、双模式时间系统、共享城防、经济与有限储量、兵种路线、塔位改造与施工、随机主将、战前/战中三选一、历史图鉴、逻辑与场景测试。
 
-未完成（按比赛排期推进）：正式体素美术（等待 Astra A 包）、音效与音乐、第二/三章内容、局外科技树界面、天灾事件、Windows 发行包最终导出与三篇开发日志定稿。详见 `docs/TECH.md` 与 `docs/handoff/`。
+已完成（2026-11-21）：Windows 单文件发行包可导出并启动（`builds/windows/yongchang.exe`，109 MB）。
+
+未完成（按比赛排期推进）：正式体素美术（等待 Astra A 包）、音效与音乐、第二/三章内容、局外科技树界面、天灾事件，以及三篇开发日志的定稿。详见 `docs/TECH.md` 与 `docs/handoff/`。

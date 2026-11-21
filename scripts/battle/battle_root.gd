@@ -55,6 +55,11 @@ func _ready() -> void:
 	var wall_test := "--walltest" in OS.get_cmdline_args()
 	if wall_test:
 		Run.roster.clear()
+	if "--fullarmy" in OS.get_cmdline_args():
+		for unit_id: String in Run.roster.keys():
+			Run.roster[unit_id]["count"] = 0
+		Run.roster["spear"] = {"count": 18, "route": "horde"}
+		Run.roster["archer"] = {"count": 18, "route": "elite"}
 	if _smoke:
 		if "--long" in OS.get_cmdline_args():
 			Engine.time_scale = 6.0
@@ -301,8 +306,8 @@ func _update_camera(delta: float) -> void:
 		var focus: Vector3 = hero_unit.global_position
 		if hero_unit.dead:
 			focus = Vector3(0, 0, -8)
-		target_pos = focus + Vector3(0, 13, -11)
-		look = focus + Vector3(0, 2.0, 2.5)
+		target_pos = focus + Vector3(0, 9.5, -11)
+		look = focus + Vector3(0, 1.5, 5.5)
 		target_pos.z = maxf(target_pos.z, -17.2)
 	var weight := 1.0 - exp(-7.0 * delta)
 	camera.global_position = camera.global_position.lerp(target_pos, weight)

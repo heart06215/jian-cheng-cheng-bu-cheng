@@ -46,7 +46,7 @@
 ## 5. 历史表达
 
 - `content/historical_codex/codex.json` 中每条记录包含 `claim`、`source_name`、`source_url`、`source_excerpt`、`confidence`、`is_fictional`。
-- 当前引文为**转述**（`excerpt_is_paraphrase=true`），尚未逐字核对原文；正式提交前必须由人工核对温州博物馆与温州市地方志原文并替换。
+- 2026-11-21 已抓取温州博物馆与温州市地方志页面原文，图鉴中的史实条目改为逐字引文（`excerpt_is_paraphrase=false`），核对记录见 `docs/history/sources.md`；正式提交前仍建议人工再复核一次链接可用性。
 - 第一章守城战、英雄技能、塔型数值、Boss 名称（如“海寇首领·冯三”）均为虚构演绎，界面与图鉴中标注。
 - 不将游戏机制包装为史料；不使用“据史书记载”描述无来源内容。
 

@@ -24,8 +24,8 @@ func tick(d: float, bf: Node) -> void:
 	spawn_timer -= d
 	if spawn_timer > 0.0:
 		return
-	spawn_timer = lerpf(0.55, 0.18, progress)
-	var group_size := 2 + int(progress * 5.0)
+	spawn_timer = lerpf(0.32, 0.10, progress)
+	var group_size := 3 + int(progress * 7.0)
 	var cap: int = int(bf.enemy_alive_cap)
 	for i in group_size:
 		if bf.enemies.size() >= cap:

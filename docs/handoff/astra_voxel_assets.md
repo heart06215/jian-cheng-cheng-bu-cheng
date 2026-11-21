@@ -279,6 +279,7 @@ unit_spear,character,gen_allies.py,allies.blend,assets/glb/units/unit_spear.glb,
 - [ ] 导入 Godot 4.7 后无报错、无材质丢失、无动画丢失
 - [ ] `asset_manifest.csv` 行完整，`glb` 路径可直接打开
 - [ ] 同一脚本重新运行能复现同一 GLB（三角面数一致）
+- [ ] 在项目根目录运行 `python scripts_tooling/validate_assets.py` 无错误（只允许“A 包未齐”类警告）
 
 验收不过的常见原因：正面朝 +Z（背对镜头）、原点在腰部、每个体素一个 Object、动画名写成 `Walk`、材质 5 个、把像素画 PNG 当模型交。
 

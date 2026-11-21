@@ -124,7 +124,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 天灾预警与抉择 | 未实现 | 数值结构可复用 `upgrades/industries` 模式 |
 | 局外科技树界面 | 未实现 | 目前发展点数自动加成 |
 | 被动回血科技 | 逻辑已具备 | `DefenseService.set_regen()` 可用，未接科技购买入口 |
-| Windows 发行包 | 待导出 | 需安装 4.7.2 导出模板后执行 README 步骤 |
+| Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（109 MB，内嵌 pck，已验证启动） |
 | 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作 |
 
 ## 10. 测试
