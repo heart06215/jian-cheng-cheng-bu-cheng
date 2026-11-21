@@ -4,6 +4,13 @@ extends Node
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://.screenshots")
+	for argument: String in OS.get_cmdline_args():
+		if argument.begins_with("--shot-res="):
+			var parts := argument.split("=")[1].split("x")
+			if parts.size() == 2:
+				get_window().size = Vector2i(int(parts[0]), int(parts[1]))
+				await get_tree().process_frame
+				await get_tree().process_frame
 	Meta.qa_mode = true
 	await _shot_menu()
 	await _shot_chapters()

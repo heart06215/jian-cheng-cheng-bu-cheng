@@ -67,6 +67,7 @@ var _projectile_cleanup: float = 0.0
 var _upgrade_due: bool = false
 var _resolution_queued: bool = false
 var _last_hitstop_ms: int = 0
+var reroll_count: int = 0
 var damage_number_budget: int = 12
 var waves_enabled: bool = true
 
@@ -162,7 +163,7 @@ func _setup_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.ssao_enabled = true
+	env.ssao_enabled = Meta.quality != "low"
 	env.ssao_radius = 2.2
 	env.ssao_intensity = 1.6
 	env.ssao_power = 1.4
@@ -172,6 +173,8 @@ func _setup_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.06
 	env.adjustment_contrast = 1.04
+	if Meta.quality == "low":
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
 	add_child(world_env)
 
@@ -179,9 +182,10 @@ func _setup_environment() -> void:
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_color = Color(1.0, 0.94, 0.82)
 	sun.light_energy = 1.55
-	sun.shadow_enabled = true
+	sun.shadow_enabled = Meta.quality != "low"
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
+	_setup_weather(env)
 
 
 func _setup_world() -> void:
@@ -189,6 +193,42 @@ func _setup_world() -> void:
 	fort.name = "Fort"
 	add_child(fort)
 	fort.build()
+	get_tree().create_timer(0.7).timeout.connect(func() -> void:
+		if is_instance_valid(fort) and fort.has_method("open_gate"):
+			fort.open_gate()
+	)
+
+
+func _setup_weather(env: Environment) -> void:
+	var weather := String(chapter.get("weather", "clear"))
+	if weather == "rain":
+		var rain := CPUParticles3D.new()
+		rain.amount = 120 if Meta.quality == "low" else 360
+		rain.lifetime = 1.6
+		rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		rain.emission_box_extents = Vector3(45.0, 2.0, 45.0)
+		rain.position = Vector3(0, 22, 5)
+		rain.direction = Vector3(0, -1, 0)
+		rain.spread = 2.0
+		rain.gravity = Vector3(0, -38, 0)
+		rain.initial_velocity_min = 0.0
+		rain.initial_velocity_max = 0.0
+		rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var drop := BoxMesh.new()
+		drop.size = Vector3(0.025, 0.5, 0.025)
+		var drop_material := StandardMaterial3D.new()
+		drop_material.albedo_color = Color(0.62, 0.72, 0.82, 0.45)
+		drop_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		drop_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		drop.material = drop_material
+		rain.mesh = drop
+		add_child(rain)
+		env.fog_density = 0.0045
+		env.fog_light_color = Color(0.52, 0.58, 0.64)
+	elif weather == "wind":
+		env.fog_density = 0.005
+		env.ambient_light_energy = 0.4
+		env.fog_light_color = Color(0.5, 0.53, 0.56)
 
 
 func _setup_far_horde() -> void:
@@ -196,6 +236,7 @@ func _setup_far_horde() -> void:
 	far_horde.name = "FarHorde"
 	add_child(far_horde)
 	far_horde.setup(320, Run.seed_value)
+	far_horde.visible = Meta.quality != "low"
 
 
 func _setup_roots() -> void:
@@ -634,6 +675,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 				GameClock.hitstop(0.04)
 	if source == hero_unit and hero_unit != null and hero_unit.alive:
 		var steal := float(Run.grants.get("lifesteal", 0.0))
+		if Run.grants.has("blood_whirl"):
+			steal = maxf(steal, 0.25)
 		if steal > 0.0:
 			hero_unit.heal(lost * steal)
 			spawn_damage_number(hero_unit.global_position, lost * steal, Color(0.55, 0.9, 0.55))
@@ -652,9 +695,9 @@ func apply_on_hit(target: CombatUnit, effects: Dictionary, source: Node) -> void
 	if target == null or not is_instance_valid(target) or not target.alive:
 		return
 	if bool(effects.get("frost", false)):
-		target.apply_slow(0.65, 2.5)
+		target.apply_slow(0.5 if Run.grants.has("frost_fan") else 0.65, 2.5)
 	if bool(effects.get("burn", false)):
-		target.apply_burn(3.0, 4.0)
+		target.apply_burn(4.5 if Run.grants.has("flame_pierce") else 3.0, 4.0)
 	if effects.has("knockback") and source is Node3D:
 		var direction := target.global_position - (source as Node3D).global_position
 		direction.y = 0.0
@@ -683,6 +726,8 @@ func wall_plane_z() -> float:
 
 
 func add_shake(amount: float) -> void:
+	if not Meta.screen_shake:
+		return
 	shake_amount = maxf(shake_amount, amount)
 
 
@@ -719,7 +764,7 @@ func clear_charge_warning() -> void:
 
 
 func spawn_damage_number(point: Vector3, amount: float, effect_color: Color) -> void:
-	if damage_number_budget <= 0:
+	if Meta.reduced_vfx or damage_number_budget <= 0:
 		return
 	damage_number_budget -= 1
 	var label := Label3D.new()
@@ -745,6 +790,8 @@ func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Col
 	holder.position = origin
 	holder.rotation.y = facing
 	var spread := deg_to_rad(spread_deg)
+	if Meta.reduced_vfx:
+		count = maxi(2, count / 2)
 	for i in count:
 		var angle := -spread * 0.5 + spread * (float(i) / maxf(1.0, float(count - 1)))
 		var blade := MeshInstance3D.new()
@@ -770,7 +817,8 @@ func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> vo
 	if vfx_budget <= 0:
 		return
 	vfx_budget -= 1
-	for i in 3:
+	var pieces := 1 if Meta.reduced_vfx else 3
+	for i in pieces:
 		var cube := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3.ONE * size
@@ -1156,13 +1204,13 @@ func _card_available(card: Dictionary) -> bool:
 	return true
 
 
-func _offer_upgrade() -> void:
+func _offer_upgrade(consume_threshold: bool = true) -> void:
 	if ended or upgrade_open:
 		return
 	var pool: Array = Content.upgrades_for_phase("combat")
 	if pool.is_empty():
 		return
-	var rng := Run.rng_tag("upgrade_%d" % kills)
+	var rng := Run.rng_tag("upgrade_%d_%d" % [kills, reroll_count])
 	var picks: Array = []
 	var remaining: Array = []
 	for entry: Variant in pool:
@@ -1184,7 +1232,8 @@ func _offer_upgrade() -> void:
 		var index := rng.randi_range(0, remaining.size() - 1)
 		picks.append(remaining[index])
 		remaining.remove_at(index)
-	kills_since_offer = maxi(0, kills_since_offer - kills_per_upgrade)
+	if consume_threshold:
+		kills_since_offer = maxi(0, kills_since_offer - kills_per_upgrade)
 	upgrade_open = true
 	if _smoke:
 		apply_upgrade(picks[0])
@@ -1192,7 +1241,22 @@ func _offer_upgrade() -> void:
 		upgrade_open = false
 		return
 	GameClock.set_modal_pause(true)
-	hud.show_upgrade(picks, _on_upgrade_picked)
+	var reroll_cost: Dictionary = Content.balance_value("battle.reroll_cost", {"gold": 40})
+	hud.show_upgrade(picks, _on_upgrade_picked, _reroll_upgrade, "换一批（" + UIKit.cost_text(reroll_cost) + "）", Economy.can_afford(reroll_cost))
+
+
+func _reroll_upgrade() -> void:
+	if not upgrade_open:
+		return
+	var cost: Dictionary = Content.balance_value("battle.reroll_cost", {"gold": 40})
+	if not Economy.try_spend(cost):
+		if hud != null:
+			hud.show_toast("换一批失败：黄金不足")
+		return
+	reroll_count += 1
+	hud.hide_upgrade()
+	upgrade_open = false
+	_offer_upgrade(false)
 
 
 func _on_upgrade_picked(card: Dictionary) -> void:
@@ -1229,10 +1293,40 @@ func apply_upgrade(card: Dictionary) -> void:
 		"name": String(card.get("name", "")),
 		"desc": String(card.get("desc", "")),
 	})
+	_check_evolutions()
 	_refresh_from_modifiers()
 	if hero_unit != null:
 		spawn_aoe_effect(hero_unit.global_position, 2.4, Color(0.95, 0.78, 0.35))
 		add_shake(0.08)
+
+
+func _check_evolutions() -> void:
+	var taken := _taken_card_ids()
+	for entry: Variant in Content.list_of("evolutions"):
+		if not (entry is Dictionary):
+			continue
+		var evolution: Dictionary = entry
+		var evolution_id := String(evolution.get("id", ""))
+		if Run.grants.has(evolution_id):
+			continue
+		var complete := true
+		for requirement: Variant in evolution.get("requires", []):
+			if not taken.has(String(requirement)):
+				complete = false
+				break
+		if not complete:
+			continue
+		Run.grant(evolution_id, true)
+		Run.taken_upgrades.append({
+			"phase": "evolution",
+			"id": evolution_id,
+			"name": String(evolution.get("name", evolution_id)),
+			"desc": String(evolution.get("desc", "")),
+		})
+		if hud != null:
+			hud.show_toast("共鸣：" + String(evolution.get("name", "")))
+		if hero_unit != null:
+			spawn_aoe_effect(hero_unit.global_position, 3.0, Color(0.45, 0.8, 1.0))
 
 
 func _refresh_from_modifiers() -> void:

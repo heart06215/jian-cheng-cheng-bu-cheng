@@ -17,6 +17,7 @@ func _ready() -> void:
 	await _test_results()
 	await _test_tech_scene()
 	await _test_settings_panel()
+	await _test_weather()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("场景冒烟：%d 通过，%d 失败" % [passed, failed])
@@ -84,6 +85,14 @@ func _test_battle() -> void:
 	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
 	check(battle.far_horde != null and battle.far_horde.count == 320, "远景视觉人群已生成")
+	check(battle.fort.wall_segments.size() > 0, "城墙段已加载")
+	check(battle.fort.gate_door != null, "城门门扇已生成")
+	battle.fort.set_damage_ratio(0.1)
+	var hidden := 0
+	for flag: bool in battle.fort.segment_hidden:
+		if flag:
+			hidden += 1
+	check(hidden > 0, "低城防时出现墙体缺口与瓦砾")
 	check(not Content.chapter_narrative("ch01").is_empty(), "章节纪事文案存在")
 	check(not battle.allies.is_empty(), "友军已出城部署")
 	var model_ally: AllyUnit = battle.allies[0] as AllyUnit
@@ -174,6 +183,24 @@ func _test_battle() -> void:
 	battle.queue_free()
 	await get_tree().process_frame
 	GameClock.stop()
+
+
+func _test_weather() -> void:
+	var saved := Run.snapshot()
+	Run.start(Content.chapter("ch02"), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Run.roster["spear"] = {"count": 2, "route": "horde"}
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await get_tree().process_frame
+	var rain_found := false
+	for node: Node in battle.find_children("*", "CPUParticles3D", true, false):
+		rain_found = true
+	check(rain_found, "雨天章节生成降雨粒子")
+	battle.queue_free()
+	await get_tree().process_frame
+	Run.start(Content.chapter("ch01"), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
 
 
 func _test_settings_panel() -> void:

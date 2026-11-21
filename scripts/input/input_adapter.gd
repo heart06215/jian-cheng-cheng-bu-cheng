@@ -32,6 +32,33 @@ func _register_actions() -> void:
 		var mouse := InputEventMouseButton.new()
 		mouse.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("attack", mouse)
+	_add_joy_button("attack", JOY_BUTTON_A)
+	_add_joy_button("dodge", JOY_BUTTON_B)
+	_add_joy_button("skill", JOY_BUTTON_X)
+	_add_joy_button("secondary", JOY_BUTTON_Y)
+	_add_joy_button("toggle_strategy", JOY_BUTTON_BACK)
+	_add_joy_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_joy_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
+	_add_joy_axis("move_forward", JOY_AXIS_LEFT_Y, -1.0)
+	_add_joy_axis("move_back", JOY_AXIS_LEFT_Y, 1.0)
+	_add_joy_button("move_left", JOY_BUTTON_DPAD_LEFT)
+	_add_joy_button("move_right", JOY_BUTTON_DPAD_RIGHT)
+	_add_joy_button("move_forward", JOY_BUTTON_DPAD_UP)
+	_add_joy_button("move_back", JOY_BUTTON_DPAD_DOWN)
+
+
+func _add_joy_button(action: String, button: int) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	InputMap.action_add_event(action, event)
+
+
+func _add_joy_axis(action: String, axis: int, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	InputMap.action_add_event(action, event)
 
 
 func get_move_vector() -> Vector2:

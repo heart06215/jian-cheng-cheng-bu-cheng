@@ -179,6 +179,20 @@ func _test_cards() -> void:
 	check(battle._card_available(Content.upgrade("arrow_frost")), "弓箭局可抽到寒霜箭")
 	battle.apply_upgrade(Content.upgrade("arrow_frost"))
 	check(bool(Run.grants.get("frost", false)), "寒霜箭写入局内标记")
+	Run.grants.clear()
+	battle.apply_upgrade(Content.upgrade("arrow_frost"))
+	battle.apply_upgrade(Content.upgrade("arrow_multishot"))
+	check(bool(Run.grants.get("frost_fan", false)), "寒霜 + 连珠触发冰霜扇射")
+	Run.grants.clear()
+	battle.apply_upgrade(Content.upgrade("bow_pierce_1"))
+	battle.apply_upgrade(Content.upgrade("arrow_burn"))
+	check(bool(Run.grants.get("flame_pierce", false)), "贯阵 + 火油触发烈焰贯阵")
+	Run.hero_weapon = "spear"
+	check(battle._card_available(Content.upgrade("spear_line")), "长枪局可抽破阵枪")
+	check(not battle._card_available(Content.upgrade("gunner_scatter")), "非火铳局不抽散铳")
+	Run.hero_weapon = "firelance"
+	check(battle._card_available(Content.upgrade("gunner_scatter")), "火铳局可抽散铳")
+	Run.hero_weapon = "bow"
 
 
 func _test_normal_mode_and_save() -> void:

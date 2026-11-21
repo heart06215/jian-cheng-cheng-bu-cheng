@@ -45,6 +45,50 @@ func _build() -> void:
 	)
 	box.add_child(sfx)
 
+	box.add_child(UIKit.label("画质档（下局战场生效）", 15, UIKit.COL_MUTED))
+	var quality := OptionButton.new()
+	quality.add_item("高画质（阴影 + SSAO + 远景人群）", 0)
+	quality.add_item("低画质（关阴影/SSAO/远景）", 1)
+	quality.selected = 0 if Meta.quality == "high" else 1
+	quality.item_selected.connect(func(index: int) -> void:
+		Meta.quality = "high" if index == 0 else "low"
+		Meta.save_meta()
+	)
+	box.add_child(quality)
+
+	box.add_child(UIKit.label("窗口分辨率", 15, UIKit.COL_MUTED))
+	var resolution := OptionButton.new()
+	var modes := ["1280x720", "1600x900", "1920x1080"]
+	for mode: String in modes:
+		resolution.add_item(mode)
+	resolution.selected = maxi(0, modes.find(Meta.resolution))
+	resolution.item_selected.connect(func(index: int) -> void:
+		Meta.resolution = modes[index]
+		Meta.save_meta()
+		var parts := Meta.resolution.split("x")
+		if parts.size() == 2 and DisplayServer.get_name() != "headless":
+			DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
+	)
+	box.add_child(resolution)
+
+	var shake := CheckButton.new()
+	shake.text = "镜头震动"
+	shake.button_pressed = Meta.screen_shake
+	shake.toggled.connect(func(pressed: bool) -> void:
+		Meta.screen_shake = pressed
+		Meta.save_meta()
+	)
+	box.add_child(shake)
+
+	var reduced := CheckButton.new()
+	reduced.text = "低特效（减少碎片/数字/刀光）"
+	reduced.button_pressed = Meta.reduced_vfx
+	reduced.toggled.connect(func(pressed: bool) -> void:
+		Meta.reduced_vfx = pressed
+		Meta.save_meta()
+	)
+	box.add_child(reduced)
+
 	var fullscreen := CheckButton.new()
 	fullscreen.text = "全屏显示"
 	fullscreen.button_pressed = Meta.fullscreen

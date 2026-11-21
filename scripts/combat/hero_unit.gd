@@ -210,6 +210,13 @@ func attack_if_ready() -> void:
 			damage_value = attack_damage * 1.4
 			battlefield.spawn_aoe_effect(position, reach, Color(0.95, 0.75, 0.35))
 		var hits: Array = battlefield.enemies_in_arc(position, reach, rotation.y, arc)
+		if bool(Run.grants.get("spear_line", false)) and weapon_id == "spear":
+			var extra: Array = battlefield.enemies_in_arc(position, attack_range * 1.5, rotation.y, 45.0)
+			for candidate: Variant in extra:
+				if candidate is CombatUnit and not hits.has(candidate):
+					hits.append(candidate)
+					pending_melee.append({"targets": [candidate], "damage": attack_damage * 0.55, "time": 0.12})
+					break
 		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
 		battlefield.spawn_slash(position, rotation.y, reach, Color(0.95, 0.82, 0.45), 8 if arc >= 350.0 else 5, arc)
 		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(0.9, 0.8, 0.55), 0.12)
@@ -265,11 +272,17 @@ func attack_if_ready() -> void:
 	battlefield.notify_hero_attack()
 	var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
 	var arrows := 1 + int(Run.grants.get("multishot", 0))
+	var spread_deg := 7.0
+	var arrow_factor := 0.55
+	if weapon_id == "firelance" and bool(Run.grants.get("gunner_scatter", false)):
+		arrows = 3
+		spread_deg = 9.0
+		arrow_factor = 0.48
 	var arrow_damage := attack_damage * damage_mult
 	if arrows > 1:
-		arrow_damage *= 0.55
+		arrow_damage *= arrow_factor
 		for i in arrows:
-			var offset := deg_to_rad(7.0 * (float(i) - float(arrows - 1) * 0.5))
+			var offset := deg_to_rad(spread_deg * (float(i) - float(arrows - 1) * 0.5))
 			var shot_dir := direction.rotated(Vector3.UP, offset)
 			battlefield.spawn_projectile_ray(
 				self, origin, shot_dir, arrow_damage, projectile_speed, attack_range,

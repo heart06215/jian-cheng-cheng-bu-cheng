@@ -1,0 +1,5 @@
+[
+  { "id": "frost_fan", "name": "冰霜扇射", "requires": ["arrow_frost", "arrow_multishot"], "desc": "连珠箭附带寒霜，减速提升至 50%。" },
+  { "id": "flame_pierce", "name": "烈焰贯阵", "requires": ["bow_pierce_1", "arrow_burn"], "desc": "贯阵箭的灼烧提升至每秒 4.5 点。" },
+  { "id": "blood_whirl", "name": "血旋风", "requires": ["combat_whirlwind", "combat_lifesteal"], "desc": "旋风斩的吸血提升至 25%。" }
+]

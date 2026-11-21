@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_chapters_and_events()
 	_test_boss_pool()
 	_test_audio_assets()
+	_test_save_robustness()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -308,6 +309,38 @@ func _test_audio_assets() -> void:
 	for path: String in AudioManager.MUSIC_PATHS.values():
 		check(ResourceLoader.exists(path), "音乐存在: " + path)
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
+
+
+func _test_save_robustness() -> void:
+	Meta.qa_mode = false
+	var temp_path := "user://qa_save_robust.json"
+	Meta.save_path_override = temp_path
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(temp_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path + suffix))
+	Meta.growth_points = 11
+	Meta.battles_played = 2
+	Meta.save_meta()
+	Meta.growth_points = 12
+	Meta.save_meta()
+	# 主文件写坏，应回退 .bak（第一次保存的 11）
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	file.store_string("{broken")
+	file.close()
+	Meta.growth_points = 0
+	Meta.battles_played = 0
+	Meta.load_meta()
+	check(Meta.growth_points == 11, "坏存档回退到备份")
+	# 主文件缺失，回退 .bak
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	Meta.growth_points = 0
+	Meta.load_meta()
+	check(Meta.growth_points == 11, "主存档缺失时读备份")
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(temp_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path + suffix))
+	Meta.save_path_override = ""
+	Meta.qa_mode = true
 
 
 class MockBattle:

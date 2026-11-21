@@ -19,23 +19,38 @@ var flags: Dictionary = {}
 var music_volume: float = 0.6
 var sfx_volume: float = 0.8
 var fullscreen: bool = false
+var quality: String = "high"
+var screen_shake: bool = true
+var reduced_vfx: bool = false
+var resolution: String = "1600x900"
 var save_path_override: String = ""
 
 
 func _ready() -> void:
 	load_meta()
-	if fullscreen and DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if DisplayServer.get_name() != "headless":
+		var has_cli_resolution := "--resolution" in OS.get_cmdline_args()
+		if fullscreen:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		elif resolution != "" and not has_cli_resolution:
+			var parts := resolution.split("x")
+			if parts.size() == 2:
+				DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
 
 
 func load_meta() -> void:
 	var path := save_path_override if save_path_override != "" else SAVE_PATH
-	if not FileAccess.file_exists(path):
-		return
-	var text := FileAccess.get_file_as_string(path)
-	var parsed: Variant = JSON.parse_string(text)
+	var text := ""
+	if FileAccess.file_exists(path):
+		text = FileAccess.get_file_as_string(path)
+	var parsed: Variant = _parse_save(text)
 	if not (parsed is Dictionary):
-		push_warning("局外存档损坏，使用默认值")
+		var backup_path := path + ".bak"
+		if FileAccess.file_exists(backup_path):
+			parsed = _parse_save(FileAccess.get_file_as_string(backup_path))
+	if not (parsed is Dictionary):
+		if text != "":
+			push_warning("局外存档损坏，使用默认值")
 		return
 	var save: Dictionary = parsed
 	growth_points = int(save.get("growth_points", 0))
@@ -46,6 +61,10 @@ func load_meta() -> void:
 	music_volume = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
 	sfx_volume = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(save.get("fullscreen", false))
+	quality = String(save.get("quality", "high"))
+	screen_shake = bool(save.get("screen_shake", true))
+	reduced_vfx = bool(save.get("reduced_vfx", false))
+	resolution = String(save.get("resolution", "1600x900"))
 	var stored_flags: Variant = save.get("flags", {})
 	if stored_flags is Dictionary:
 		flags = stored_flags.duplicate()
@@ -54,6 +73,15 @@ func load_meta() -> void:
 		unlocked_tech.clear()
 		for item: Variant in tech:
 			unlocked_tech.append(String(item))
+
+
+func _parse_save(text: String) -> Variant:
+	if text == "":
+		return null
+	var parser := JSON.new()
+	if parser.parse(text) != OK:
+		return null
+	return parser.data
 
 
 func save_meta() -> void:
@@ -71,14 +99,22 @@ func save_meta() -> void:
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
+		"quality": quality,
+		"screen_shake": screen_shake,
+		"reduced_vfx": reduced_vfx,
+		"resolution": resolution,
 	}
 	var path := save_path_override if save_path_override != "" else SAVE_PATH
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	var temp_path := path + ".tmp"
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
-		push_error("无法写入存档: %s" % path)
+		push_error("无法写入存档: %s" % temp_path)
 		return
-	file.store_string(JSON.stringify(payload, "\t"))
+	file.store_string(JSON.stringify(payload, "	"))
 	file.close()
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(path, path + ".bak")
+	DirAccess.rename_absolute(temp_path, path)
 	changed.emit()
 
 

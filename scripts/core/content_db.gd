@@ -12,6 +12,7 @@ const FILES := {
 	"upgrades": "res://content/upgrades/upgrades.json",
 	"tech": "res://content/tech/tech.json",
 	"events": "res://content/events/events.json",
+	"evolutions": "res://content/evolutions/evolutions.json",
 	"weapons": "res://content/weapons.json",
 	"codex": "res://content/historical_codex/codex.json",
 }

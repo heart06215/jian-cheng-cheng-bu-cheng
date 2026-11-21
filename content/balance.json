@@ -20,7 +20,10 @@
       "gold": 20
     },
     "hero_revive_wait": 25.0,
-    "projectile_limit": 220
+    "projectile_limit": 220,
+    "reroll_cost": {
+      "gold": 40
+    }
   },
   "score": {
     "kill_weight": 0.7,

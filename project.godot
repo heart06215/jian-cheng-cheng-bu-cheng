@@ -6,6 +6,7 @@ config_version=5
 
 config/name="永昌堡：守城 Roguelite"
 config/description="明代永昌堡题材的守城 Roguelite：有限资源经营 + 双模式决战。"
+config/icon="res://assets/icon.png"
 run/main_scene="res://scenes/menus/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 

@@ -37,6 +37,8 @@ var abandon_button: Button = null
 var narrative_panel: PanelContainer = null
 var toast_left: float = 0.0
 var _upgrade_callback: Callable = Callable()
+var _reroll_callback: Callable = Callable()
+var reroll_button: Button
 
 
 func _ready() -> void:
@@ -209,6 +211,12 @@ func _build() -> void:
 	up_box.add_child(upgrade_title)
 	card_box = UIKit.hbox(12)
 	up_box.add_child(card_box)
+	reroll_button = UIKit.button("换一批", func() -> void:
+		if _reroll_callback.is_valid():
+			_reroll_callback.call()
+	, 200)
+	reroll_button.visible = false
+	up_box.add_child(reroll_button)
 
 
 func _tower_short_name(type_id: String) -> String:
@@ -406,6 +414,30 @@ func open_info() -> void:
 		UIKit.COL_MUTED
 	))
 	box.add_child(UIKit.hsep())
+	box.add_child(UIKit.label("构筑总览", 16, UIKit.COL_GOLD))
+	box.add_child(UIKit.label(
+		"英雄伤害 ×%.2f ｜ 友军伤害 ×%.2f ｜ 友军生命 ×%.2f ｜ 塔伤害 ×%.2f ｜ 经济 ×%.2f" % [
+			1.0 + Run.modifier("hero_damage"),
+			1.0 + Run.modifier("ally_damage"),
+			1.0 + Run.modifier("ally_hp"),
+			1.0 + Run.modifier("tower_damage"),
+			1.0 + Run.modifier("economy_yield"),
+		],
+		14,
+		UIKit.COL_MUTED
+	))
+	var extra: Array[String] = []
+	if Run.hero_bow_tier > 0:
+		extra.append("弓专精 " + ["", "贯阵 I", "贯阵 II", "重矢"][mini(Run.hero_bow_tier, 3)])
+	if Run.tower_bow_tier > 0:
+		extra.append("弩车 " + ["", "连贯 I", "连贯 II", "重弩"][mini(Run.tower_bow_tier, 3)])
+	if Run.grants.has("hero_armor"):
+		extra.append("英雄减伤 %d%%" % int(float(Run.grants["hero_armor"]) * 100.0))
+	if Run.grants.has("ally_haste"):
+		extra.append("友军攻速 +%d%%" % int(float(Run.grants["ally_haste"]) * 100.0))
+	if not extra.is_empty():
+		box.add_child(UIKit.label(" ｜ ".join(extra), 13, UIKit.COL_MUTED))
+	box.add_child(UIKit.hsep())
 	box.add_child(UIKit.label("本局强化", 16, UIKit.COL_GOLD))
 	if Run.taken_upgrades.is_empty():
 		box.add_child(UIKit.label("暂无。战前三选一与战中击杀都会加入这里。", 14, UIKit.COL_MUTED))
@@ -429,6 +461,7 @@ func open_info() -> void:
 	var buttons := UIKit.hbox(10)
 	box.add_child(buttons)
 	buttons.add_child(UIKit.button("继续", close_info, 140))
+	buttons.add_child(UIKit.button("设置", func() -> void: SettingsPanel.open(self), 120))
 	abandon_button = UIKit.button("放弃本局", _confirm_abandon, 220)
 	buttons.add_child(abandon_button)
 	info_overlay = overlay
@@ -486,8 +519,12 @@ func show_toast(text: String) -> void:
 	toast_left = 2.6
 
 
-func show_upgrade(cards: Array, callback: Callable) -> void:
+func show_upgrade(cards: Array, callback: Callable, reroll_callback: Callable = Callable(), reroll_text: String = "", can_afford: bool = true) -> void:
 	_upgrade_callback = callback
+	_reroll_callback = reroll_callback
+	reroll_button.visible = reroll_callback.is_valid()
+	reroll_button.text = reroll_text
+	reroll_button.disabled = not can_afford
 	for child: Node in card_box.get_children():
 		child.queue_free()
 	var first_button: Button = null

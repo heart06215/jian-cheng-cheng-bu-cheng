@@ -35,6 +35,10 @@ var _wall_base := Color(0.55, 0.52, 0.46)
 var _gate_base := Color(0.34, 0.24, 0.18)
 var _cache: Dictionary = {}
 var _loaded_models: int = 0
+var wall_segments: Array[Node3D] = []
+var wall_segment_positions: Array[Vector3] = []
+var segment_hidden: Array[bool] = []
+var gate_door: MeshInstance3D = null
 
 
 func build() -> void:
@@ -201,7 +205,11 @@ func _build_wall() -> void:
 			# 中央留给城门模型，避免墙段与门楼互相穿插
 			continue
 		var x := -28.0 + i * 8.0
-		if _spawn_model(WALL_KIT, Vector3(x, 0, WALL_Z)) != null:
+		var segment := _spawn_model(WALL_KIT, Vector3(x, 0, WALL_Z))
+		if segment != null:
+			wall_segments.append(segment)
+			wall_segment_positions.append(Vector3(x, 0, WALL_Z))
+			segment_hidden.append(false)
 			loaded += 1
 	if loaded >= 4:
 		return
@@ -240,6 +248,7 @@ func _build_wall_boxes() -> void:
 func _build_gate() -> void:
 	if _spawn_model(GATE_MODEL, Vector3(0, 0, WALL_Z)) != null:
 		_add_gate_board(9.25)
+		_build_gate_door()
 		return
 	gate_material = StandardMaterial3D.new()
 	gate_material.albedo_color = _gate_base
@@ -262,6 +271,7 @@ func _build_gate() -> void:
 		_box(Vector3(0.28, 4.4, 0.3), Vector3(-2.4 + i * 1.6, 2.2, WALL_Z - 1.5), Color(0.24, 0.18, 0.13))
 	_box(Vector3(8.2, 0.4, 0.35), Vector3(0, 4.55, WALL_Z - 1.5), Color(0.30, 0.23, 0.17))
 	_add_gate_board(8.05)
+	_build_gate_door()
 
 
 func _add_gate_board(height: float) -> void:
@@ -275,6 +285,37 @@ func _add_gate_board(height: float) -> void:
 	board.outline_size = 12
 	board.outline_modulate = Color(0.12, 0.10, 0.08, 1.0)
 	add_child(board)
+
+
+func _build_gate_door() -> void:
+	gate_door = MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(6.8, 4.2, 0.25)
+	gate_door.mesh = mesh
+	gate_door.position = Vector3(0, 2.1, WALL_Z - 1.55)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.20, 0.13, 0.08)
+	material.roughness = 1.0
+	gate_door.material_override = material
+	add_child(gate_door)
+	var studs := MeshInstance3D.new()
+	var stud_mesh := BoxMesh.new()
+	stud_mesh.size = Vector3(5.2, 0.18, 0.08)
+	studs.mesh = stud_mesh
+	studs.position = Vector3(0, 0.4, 0.16)
+	studs.material_override = _mat(Color(0.42, 0.30, 0.16))
+	gate_door.add_child(studs)
+
+
+func open_gate() -> void:
+	if gate_door == null or not is_instance_valid(gate_door):
+		return
+	var tween := create_tween()
+	tween.tween_property(gate_door, "position:y", gate_door.position.y + 5.2, 0.9).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		if gate_door != null and is_instance_valid(gate_door):
+			gate_door.visible = false
+	)
 
 
 func _build_bastions() -> void:
@@ -398,3 +439,30 @@ func set_damage_ratio(ratio: float) -> void:
 		wall_material.albedo_color = _wall_base.lerp(Color(0.30, 0.18, 0.16), clampf(1.0 - ratio, 0.0, 1.0))
 	if gate_material != null:
 		gate_material.albedo_color = _gate_base.lerp(Color(0.18, 0.10, 0.08), clampf(1.0 - ratio, 0.0, 1.0))
+	if wall_segments.is_empty():
+		return
+	var hide_count := 0
+	if ratio < 0.6:
+		hide_count = 1
+	if ratio < 0.35:
+		hide_count = 3
+	if ratio < 0.15:
+		hide_count = 5
+	var order := [2, 0, 5, 1, 6, 7, 3, 4]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1559
+	for index in mini(hide_count, wall_segments.size()):
+		var segment_index: int = order[index % order.size()]
+		if segment_index >= wall_segments.size() or segment_hidden[segment_index]:
+			continue
+		segment_hidden[segment_index] = true
+		var segment: Node3D = wall_segments[segment_index]
+		segment.visible = false
+		var position: Vector3 = wall_segment_positions[segment_index]
+		for piece in 4:
+			var rubble := _box(
+				Vector3(rng.randf_range(0.8, 1.8), rng.randf_range(0.4, 1.0), rng.randf_range(0.8, 1.6)),
+				position + Vector3(rng.randf_range(-3.0, 3.0), 0.3, rng.randf_range(-1.0, 1.0)),
+				Color(0.36, 0.34, 0.30)
+			)
+			rubble.rotation.y = rng.randf_range(0.0, 3.14)

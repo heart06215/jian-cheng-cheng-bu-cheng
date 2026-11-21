@@ -391,5 +391,44 @@
     "effects": {
       "repair_ratio": 0.1
     }
+  },
+  {
+    "id": "spear_line",
+    "name": "破阵枪",
+    "desc": "长枪普攻额外刺中前方第二个敌人，造成 55% 伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "近战",
+    "requires_weapon": "spear",
+    "effects": {},
+    "grants": {
+      "spear_line": true
+    }
+  },
+  {
+    "id": "sword_guard",
+    "name": "刀盾护身",
+    "desc": "腰刀局：英雄受到的伤害 -15%。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "近战",
+    "requires_weapon": "sword",
+    "effects": {},
+    "grants": {
+      "hero_armor": 0.15
+    }
+  },
+  {
+    "id": "gunner_scatter",
+    "name": "散铳",
+    "desc": "火铳普攻一次射出 3 道短铳，每道 48% 伤害，总夹角 18°。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "火器",
+    "requires_weapon": "firelance",
+    "effects": {},
+    "grants": {
+      "gunner_scatter": true
+    }
   }
 ]
