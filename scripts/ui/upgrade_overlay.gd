@@ -28,9 +28,15 @@ func _build(title: String, cards: Array, on_pick: Callable) -> void:
 
 	var row := UIKit.hbox(12)
 	box.add_child(row)
+	var first_button: Button = null
 	for card: Variant in cards:
 		if card is Dictionary:
-			row.add_child(_make_card(card, on_pick))
+			var card_control := _make_card(card, on_pick)
+			row.add_child(card_control)
+			if first_button == null:
+				first_button = card_control.get_meta("pick_button", null)
+	if first_button != null:
+		first_button.grab_focus.call_deferred()
 
 
 func _make_card(card: Dictionary, on_pick: Callable) -> Control:
@@ -51,5 +57,7 @@ func _make_card(card: Dictionary, on_pick: Callable) -> Control:
 			on_pick.call(card)
 		queue_free()
 	)
+	pick.focus_mode = Control.FOCUS_ALL
+	panel.set_meta("pick_button", pick)
 	box.add_child(pick)
 	return panel

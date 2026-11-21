@@ -51,6 +51,7 @@ var _boss_killed_end: bool = false
 var _timeout_end: bool = false
 var _end_resolved: bool = false
 var hero_deaths: int = 0
+var input_lock_until_ms: int = 0
 var rng := RandomNumberGenerator.new()
 
 
@@ -92,6 +93,14 @@ func _ready() -> void:
 	GameClock.reset()
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
+	if not _smoke and not Meta.has_flag("tutorial_controls"):
+		hud.show_hint_panel(
+			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Space 闪避 ｜ E 技能 ｜ Tab 切换战略模式
+"
+			+ "守住下方城门：击败敌将，或坚持到决战计时结束。",
+			"知道了",
+			func() -> void: Meta.set_flag("tutorial_controls", true)
+		)
 	if _smoke:
 		hero_unit.auto_mode = true
 	if wall_test:
@@ -375,6 +384,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("toggle_strategy"):
 		GameClock.set_strategy(not GameClock.is_strategy())
+		if GameClock.is_strategy() and not Meta.has_flag("tutorial_strategy"):
+			Meta.set_flag("tutorial_strategy", true)
+			hud.show_toast("战略模式：倒计时与生产变为 1/4 速度，英雄由 AI 接管")
 
 
 # ---------------------------------------------------------------- 目标查询
@@ -665,6 +677,7 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 	apply_upgrade(card)
 	hud.hide_upgrade()
 	upgrade_open = false
+	input_lock_until_ms = Time.get_ticks_msec() + 300
 	GameClock.set_modal_pause(false)
 	if kills_since_offer >= kills_per_upgrade and not ended:
 		_offer_upgrade.call_deferred()
@@ -741,6 +754,8 @@ func try_repair_wall() -> bool:
 
 func can_accept_combat_input() -> bool:
 	if ended or upgrade_open or GameClock.is_modal_paused():
+		return false
+	if Time.get_ticks_msec() < input_lock_until_ms:
 		return false
 	var viewport := get_viewport()
 	if viewport == null:

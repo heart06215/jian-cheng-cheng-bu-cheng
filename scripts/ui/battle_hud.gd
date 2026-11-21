@@ -297,6 +297,32 @@ func set_gate_marker(text: String, show: bool) -> void:
 		gate_marker.text = text
 
 
+func show_hint_panel(text: String, button_text: String, on_close: Callable) -> void:
+	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	panel.offset_left = -370
+	panel.offset_right = 370
+	panel.offset_top = -190
+	panel.offset_bottom = -70
+	add_child(panel)
+	var box := UIKit.vbox(6)
+	panel.add_child(box)
+	var label := UIKit.label(text, 16)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(label)
+	var row := UIKit.hbox(8)
+	box.add_child(row)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	var close := UIKit.button(button_text, func() -> void:
+		panel.queue_free()
+		on_close.call()
+	, 120)
+	row.add_child(close)
+	close.grab_focus.call_deferred()
+
+
 func show_toast(text: String) -> void:
 	if toast_label == null:
 		return
@@ -309,11 +335,17 @@ func show_upgrade(cards: Array, callback: Callable) -> void:
 	_upgrade_callback = callback
 	for child: Node in card_box.get_children():
 		child.queue_free()
+	var first_button: Button = null
 	for card: Variant in cards:
 		if card is Dictionary:
-			card_box.add_child(_make_card(card))
+			var card_control := _make_card(card)
+			card_box.add_child(card_control)
+			if first_button == null:
+				first_button = card_control.get_meta("pick_button", null)
 	overlay.visible = true
 	move_child(overlay, get_child_count() - 1)
+	if first_button != null:
+		first_button.grab_focus.call_deferred()
 
 
 func hide_upgrade() -> void:
@@ -337,6 +369,8 @@ func _make_card(card: Dictionary) -> Control:
 		if _upgrade_callback.is_valid():
 			_upgrade_callback.call(card)
 	)
+	pick.focus_mode = Control.FOCUS_ALL
+	panel.set_meta("pick_button", pick)
 	box.add_child(pick)
 	return panel
 

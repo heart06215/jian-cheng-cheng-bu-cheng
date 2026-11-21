@@ -15,6 +15,7 @@ var victories: int = 0
 var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
 var log_entries: Array = []
 var qa_mode: bool = false
+var flags: Dictionary = {}
 
 
 func _ready() -> void:
@@ -35,6 +36,9 @@ func load_meta() -> void:
 	best_score = float(save.get("best_score", 0.0))
 	battles_played = int(save.get("battles_played", 0))
 	victories = int(save.get("victories", 0))
+	var stored_flags: Variant = save.get("flags", {})
+	if stored_flags is Dictionary:
+		flags = stored_flags.duplicate()
 	var tech: Variant = save.get("unlocked_tech", [])
 	if tech is Array:
 		unlocked_tech.clear()
@@ -53,6 +57,7 @@ func save_meta() -> void:
 		"battles_played": battles_played,
 		"victories": victories,
 		"unlocked_tech": unlocked_tech,
+		"flags": flags,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
@@ -107,3 +112,12 @@ func clear_save() -> void:
 
 func is_unlocked(id: String) -> bool:
 	return unlocked_tech.has(id)
+
+
+func has_flag(flag_name: String) -> bool:
+	return bool(flags.get(flag_name, false))
+
+
+func set_flag(flag_name: String, value: bool = true) -> void:
+	flags[flag_name] = value
+	save_meta()
