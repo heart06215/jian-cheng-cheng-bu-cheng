@@ -195,4 +195,4 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
 已完成（2026-11-21）：A + B 包体素资产（角色、敌人、Boss、塔、城墙、城门、民居、宗祠、树石、农田等）由 Blender 5.3 参数化脚本生成并自动接入；动作三段式与动画速度同步；主将冲锋预警、命中碎块、死亡烟尘、技能范围圈、震屏与命中停顿；局外科技树与战况暂停面板。城门朝向、左右移动反向问题均已修复并有回归断言。
 
 已完成：3 章全开放、3 名主将、天灾预警、程序化音效与音乐、设置页、科技树、战况面板。
-未完成：演示视频、AtomGit 推送、真人首局试玩、5–8 分钟真实时长验证、Android 打包与手机 UI。强化/UI/动画本轮说明见 `docs/qa/upgrade_ui_pass.md`；性能见 `docs/qa/performance_results.md`。
+未完成：演示视频、AtomGit 推送、真人首局试玩、5–8 分钟真实时长验证、Android 打包与手机 UI。**逐项缺口、风险与提交优先级见 [`docs/qa/gap_register.md`](docs/qa/gap_register.md)**；强化/UI/动画本轮说明见 `docs/qa/upgrade_ui_pass.md`；性能见 `docs/qa/performance_results.md`。
