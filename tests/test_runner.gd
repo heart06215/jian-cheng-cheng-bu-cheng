@@ -20,6 +20,8 @@ func _ready() -> void:
 	_test_boss_director()
 	_test_reserve_seeds()
 	_test_camera_relative_movement()
+	_test_tech_tree()
+	_test_tech_applied_to_run()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -215,6 +217,41 @@ func _test_camera_relative_movement() -> void:
 	var facing_negative_z := Basis.IDENTITY
 	var right_press_b := HeroUnit.camera_relative_dir(Vector2(1, 0), facing_negative_z)
 	almost(right_press_b.x, 1.0, "镜头朝 -Z 时按 D 向右移动")
+
+
+func _test_tech_tree() -> void:
+	check(not Content.tech("eco_farm").is_empty(), "科技数据存在")
+	var saved_points := Meta.growth_points
+	var saved_tech: Array[String] = Meta.unlocked_tech.duplicate()
+	Meta.growth_points = 100
+	# 前置未满足时拒绝
+	check(not Meta.unlock_tech("eco_market"), "前置未满足时拒绝解锁")
+	check(Meta.unlock_tech("eco_farm"), "无前置科技可解锁")
+	check(Meta.growth_points == 97, "解锁扣除发展点数")
+	var bonuses := Meta.tech_bonuses()
+	almost(float(bonuses.get("start_bonus", 0.0)), 0.08, "科技加成汇总：起始资源")
+	check(Meta.unlock_tech("eco_market"), "前置满足后可解锁")
+	bonuses = Meta.tech_bonuses()
+	almost(float(bonuses.get("economy_yield", 0.0)), 0.1, "科技加成汇总：产出")
+	check(not Meta.unlock_tech("eco_farm"), "已解锁科技不能重复购买")
+	Meta.growth_points = saved_points
+	Meta.unlocked_tech = saved_tech
+
+
+func _test_tech_applied_to_run() -> void:
+	var saved_tech: Array[String] = Meta.unlocked_tech.duplicate()
+	var saved_points := Meta.growth_points
+	Meta.unlocked_tech.append("def_regen")
+	Meta.unlocked_tech.append("hero_lead")
+	Meta.unlocked_tech.append("mil_capacity")
+	Run.start(_chapter(), 777)
+	Flow.apply_run_bonuses(_chapter())
+	check(Run.regen_unlocked, "科技解锁城墙被动回血")
+	check(Run.count_of("spear") >= 2, "科技赠送开局长枪兵")
+	check(Run.capacity() > int(Content.balance.get("ally_capacity", 36)), "科技提高兵力上限")
+	check(Run.prep_card_limit >= 4, "科技增加整军议事次数")
+	Meta.unlocked_tech = saved_tech
+	Meta.growth_points = saved_points
 
 
 class MockBattle:

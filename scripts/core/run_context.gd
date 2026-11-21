@@ -11,6 +11,10 @@ var tower_slots: Array[String] = []
 var hero_weapon: String = "sword"
 var modifiers: Dictionary = {}
 var prep_cards_taken: int = 0
+var capacity_bonus: int = 0
+var prep_card_limit: int = 3
+var regen_unlocked: bool = false
+var taken_upgrades: Array = []
 var started: bool = false
 var deployed: bool = false
 
@@ -24,6 +28,10 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	rng.seed = seed_value
 	modifiers.clear()
 	prep_cards_taken = 0
+	capacity_bonus = 0
+	prep_card_limit = 3
+	regen_unlocked = false
+	taken_upgrades.clear()
 	started = true
 	deployed = false
 	hero_weapon = "sword"
@@ -84,7 +92,7 @@ func total_units() -> int:
 
 
 func capacity() -> int:
-	return int(Content.balance.get("ally_capacity", 36))
+	return int(Content.balance.get("ally_capacity", 36)) + capacity_bonus
 
 
 func unit_cost(unit_id: String) -> Dictionary:

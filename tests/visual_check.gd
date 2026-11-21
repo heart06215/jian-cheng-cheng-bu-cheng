@@ -7,6 +7,7 @@ func _ready() -> void:
 	Meta.qa_mode = true
 	await _shot_menu()
 	await _shot_chapters()
+	await _shot_tech()
 	await _shot_prep()
 	await _shot_battle()
 	await _shot_results()
@@ -45,6 +46,17 @@ func _shot_chapters() -> void:
 	await _frames(2)
 
 
+func _shot_tech() -> void:
+	Meta.growth_points = 24
+	var tech: Control = load("res://scenes/menus/tech_tree.tscn").instantiate()
+	add_child(tech)
+	await _frames(12)
+	await _capture("02b_tech_tree.png")
+	tech.queue_free()
+	Meta.growth_points = 0
+	await _frames(2)
+
+
 func _shot_prep() -> void:
 	Run.start(Content.chapter("ch01"), 20261121)
 	Economy.setup(Run.chapter, 0.0, 0.0)
@@ -69,6 +81,11 @@ func _shot_battle() -> void:
 	GameClock.set_strategy(true)
 	await _frames(150)
 	await _capture("05_battle_strategy.png")
+	battle.hud.open_info()
+	await _frames(20)
+	await _capture("08_info_panel.png")
+	battle.hud.close_info()
+	await _frames(10)
 	battle._offer_upgrade()
 	await _frames(20)
 	await _capture("06_upgrade_picker.png")

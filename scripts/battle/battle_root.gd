@@ -55,6 +55,7 @@ var input_lock_until_ms: int = 0
 var charge_warning: MeshInstance3D = null
 var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
+var vfx_budget: int = 10
 var rng := RandomNumberGenerator.new()
 
 
@@ -177,6 +178,8 @@ func _setup_defense() -> void:
 	defense.set_spend_callback(Economy.try_spend)
 	defense.repair_ratio_bonus = Run.modifier("repair_ratio")
 	defense.repair_discount = Run.modifier("repair_discount")
+	if Run.regen_unlocked:
+		defense.set_regen(float(wall_cfg.get("regen_per_sec", 2.2)))
 	defense.broke.connect(_on_wall_broken)
 	defense.hp_changed.connect(_on_wall_hp_changed)
 
@@ -290,6 +293,7 @@ func _setup_hud() -> void:
 func _process(delta: float) -> void:
 	if ended:
 		return
+	vfx_budget = 10
 	var d := GameClock.game_delta(delta)
 	_update_camera(delta)
 	if _smoke:
@@ -392,6 +396,11 @@ func _on_clock_mode_changed(mode: int, _scale_value: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if ended or upgrade_open:
+		return
+	if event.is_action_pressed("cancel"):
+		hud.toggle_info_panel()
+		return
+	if hud.is_info_open():
 		return
 	if event.is_action_pressed("toggle_strategy"):
 		GameClock.set_strategy(not GameClock.is_strategy())
@@ -521,6 +530,9 @@ func apply_damage(source: Node, target: CombatUnit, amount: float) -> void:
 	if source == hero_unit:
 		notify_hero_attack()
 	target.receive_damage(amount, source)
+	spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
+	if source == hero_unit and not GameClock.is_strategy():
+		GameClock.hitstop(0.04)
 	if target.alive:
 		return
 	if target is HeroUnit:
@@ -584,6 +596,31 @@ func clear_charge_warning() -> void:
 	charge_warning_material = null
 
 
+func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> void:
+	if vfx_budget <= 0:
+		return
+	vfx_budget -= 1
+	for i in 3:
+		var cube := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3.ONE * size
+		cube.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = effect_color
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.emission_enabled = true
+		material.emission = effect_color
+		material.emission_energy_multiplier = 0.8
+		cube.material_override = material
+		cube.position = point + Vector3(0, 0.9, 0)
+		add_child(cube)
+		var direction := Vector3(randf_range(-1.0, 1.0), randf_range(0.3, 1.0), randf_range(-1.0, 1.0)).normalized()
+		var tween := create_tween()
+		tween.tween_property(cube, "position", cube.position + direction * randf_range(0.35, 0.8), 0.18)
+		tween.parallel().tween_property(cube, "scale", Vector3.ONE * 0.1, 0.2)
+		tween.tween_callback(cube.queue_free)
+
+
 func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
 	var ring := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
@@ -629,7 +666,9 @@ func _handle_kill(unit: CombatUnit) -> void:
 			on_boss_killed(unit)
 		elif kills_since_offer >= kills_per_upgrade and not upgrade_open and not ended:
 			_offer_upgrade()
+		spawn_impact(unit.global_position, Color(0.9, 0.5, 0.4), 0.28)
 	else:
+		spawn_impact(unit.global_position, Color(0.7, 0.8, 0.9), 0.22)
 		allies.erase(unit)
 
 
@@ -744,6 +783,7 @@ func _offer_upgrade() -> void:
 
 func _on_upgrade_picked(card: Dictionary) -> void:
 	apply_upgrade(card)
+	hud.show_toast("已获得：" + String(card.get("name", "")) + " · " + String(card.get("desc", "")))
 	hud.hide_upgrade()
 	upgrade_open = false
 	input_lock_until_ms = Time.get_ticks_msec() + 300
@@ -757,7 +797,16 @@ func apply_upgrade(card: Dictionary) -> void:
 	for key: String in effects.keys():
 		Run.add_modifier(key, float(effects[key]))
 	upgrades_taken += 1
+	Run.taken_upgrades.append({
+		"phase": "combat",
+		"id": String(card.get("id", "")),
+		"name": String(card.get("name", "")),
+		"desc": String(card.get("desc", "")),
+	})
 	_refresh_from_modifiers()
+	if hero_unit != null:
+		spawn_aoe_effect(hero_unit.global_position, 2.4, Color(0.95, 0.78, 0.35))
+		add_shake(0.08)
 
 
 func _refresh_from_modifiers() -> void:
@@ -819,6 +868,16 @@ func try_repair_wall() -> bool:
 	if ended or upgrade_open or GameClock.is_modal_paused():
 		return false
 	return defense.repair()
+
+
+func abandon_battle() -> void:
+	if ended:
+		return
+	ended = true
+	_end_resolved = true
+	GameClock.set_modal_pause(false)
+	GameClock.stop()
+	Flow.to_chapter_select()
 
 
 func can_accept_combat_input() -> bool:

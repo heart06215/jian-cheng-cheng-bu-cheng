@@ -124,7 +124,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 音效/音乐 | 未实现 | 见 `docs/handoff/audio_and_trailer.md` |
 | 第二/三章内容 | 占位锁定 | 章节数据已建，文案与战况待史料核查 |
 | 天灾预警与抉择 | 未实现 | 数值结构可复用 `upgrades/industries` 模式 |
-| 局外科技树界面 | 未实现 | 目前发展点数自动加成 |
+| 局外科技树界面 | 已实现 | `content/tech/tech.json` + `scripts/ui/tech_tree.gd`；开局由 `Flow.apply_run_bonuses()` 应用 |
 | 被动回血科技 | 逻辑已具备 | `DefenseService.set_regen()` 可用，未接科技购买入口 |
 | Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（109 MB，内嵌 pck，已验证启动） |
 | 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作 |

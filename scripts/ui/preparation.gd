@@ -350,8 +350,8 @@ func _refresh() -> void:
 		var b: Button = weapon_buttons[weapon_id]
 		b.disabled = weapon_id == Run.hero_weapon
 
-	card_button.text = "整军议事（战前三选一，剩余 %d 次）" % maxi(0, PREP_CARD_LIMIT - prep_cards_taken)
-	card_button.disabled = prep_cards_taken >= PREP_CARD_LIMIT
+	card_button.text = "整军议事（战前三选一，剩余 %d 次）" % maxi(0, Run.prep_card_limit - prep_cards_taken)
+	card_button.disabled = prep_cards_taken >= Run.prep_card_limit
 
 	for i in speed_buttons.size():
 		speed_buttons[i].disabled = is_equal_approx(speed_mult, SPEEDS[i])
@@ -412,7 +412,7 @@ func _set_weapon(weapon_id: String) -> void:
 
 
 func _open_prep_cards() -> void:
-	if prep_cards_taken >= PREP_CARD_LIMIT or modal_open:
+	if prep_cards_taken >= Run.prep_card_limit or modal_open:
 		return
 	var pool: Array = Content.upgrades_for_phase("prep")
 	if pool.is_empty():
@@ -435,8 +435,16 @@ func _apply_prep_card(card: Dictionary) -> void:
 		if key == "reserve_bonus":
 			Economy.add_reserve_bonus(float(effects[key]))
 	prep_cards_taken += 1
+	Run.prep_cards_taken = prep_cards_taken
+	Run.taken_upgrades.append({
+		"phase": "prep",
+		"id": String(card.get("id", "")),
+		"name": String(card.get("name", "")),
+		"desc": String(card.get("desc", "")),
+	})
 	modal_open = false
 	_refresh()
+	_show_toast("已获得：" + String(card.get("name", "")))
 
 
 func _show_toast(text: String) -> void:

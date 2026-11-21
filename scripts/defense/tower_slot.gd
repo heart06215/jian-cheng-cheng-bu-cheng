@@ -163,6 +163,7 @@ func _fire() -> void:
 	battlefield.spawn_projectile(self, enemy, damage_value(), float(cfg.get("aoe", 0.0)), 34.0, Color(String(cfg.get("color", "#e8d8a0"))))
 	if model != null:
 		model.play("fire", true)
+	battlefield.spawn_impact(global_position + Vector3(0, 5.0, 0), Color(1.0, 0.8, 0.45), 0.22)
 	_recoil()
 
 

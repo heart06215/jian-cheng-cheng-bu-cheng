@@ -114,6 +114,46 @@ func is_unlocked(id: String) -> bool:
 	return unlocked_tech.has(id)
 
 
+func has_tech(id: String) -> bool:
+	return Content.tech(id).is_empty() == false and unlocked_tech.has(id)
+
+
+func unlock_tech(id: String) -> bool:
+	var node: Dictionary = Content.tech(id)
+	if node.is_empty() or has_tech(id):
+		return false
+	for requirement: Variant in node.get("requires", []):
+		if not unlocked_tech.has(String(requirement)):
+			return false
+	var cost := int(node.get("cost", 0))
+	if growth_points < cost:
+		return false
+	growth_points -= cost
+	unlocked_tech.append(id)
+	save_meta()
+	changed.emit()
+	return true
+
+
+func tech_bonuses() -> Dictionary:
+	var result: Dictionary = {}
+	for tech_id: String in unlocked_tech:
+		var node: Dictionary = Content.tech(tech_id)
+		if node.is_empty():
+			continue
+		var effects: Dictionary = node.get("effects", {})
+		for key: String in effects.keys():
+			var value: Variant = effects[key]
+			if value is Dictionary:
+				var bucket: Dictionary = result.get(key, {})
+				for sub_key: String in value.keys():
+					bucket[sub_key] = int(bucket.get(sub_key, 0)) + int(value[sub_key])
+				result[key] = bucket
+			else:
+				result[key] = float(result.get(key, 0.0)) + float(value)
+	return result
+
+
 func has_flag(flag_name: String) -> bool:
 	return bool(flags.get(flag_name, false))
 

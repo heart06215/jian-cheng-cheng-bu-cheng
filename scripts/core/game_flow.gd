@@ -5,6 +5,7 @@ enum State { MENU, CHAPTER_SELECT, PREPARATION, COMBAT, RESULTS }
 
 const SCENES := {
 	"menu": "res://scenes/menus/main_menu.tscn",
+	"tech": "res://scenes/menus/tech_tree.tscn",
 	"chapters": "res://scenes/menus/chapter_select.tscn",
 	"prep": "res://scenes/prep/preparation.tscn",
 	"battle": "res://scenes/battle/battle.tscn",
@@ -25,10 +26,25 @@ func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 		return false
 	last_chapter_id = chapter_id
 	Run.start(chapter, seed_value)
-	Economy.setup(chapter, Meta.growth_bonus(), Meta.start_bonus())
+	apply_run_bonuses(chapter)
 	state = State.PREPARATION
 	_change_scene(SCENES.prep)
 	return true
+
+
+func apply_run_bonuses(chapter: Dictionary) -> void:
+	var tech := Meta.tech_bonuses()
+	for key: String in ["ally_hp", "ally_damage", "tower_damage", "hero_damage", "hero_max_hp", "wall_max_hp", "repair_discount", "economy_yield"]:
+		if tech.has(key):
+			Run.add_modifier(key, float(tech[key]))
+	Run.capacity_bonus = int(tech.get("capacity", 0))
+	Run.prep_card_limit = 3 + int(tech.get("prep_cards", 0))
+	Run.regen_unlocked = bool(tech.get("regen_unlock", 0))
+	var starting_units: Dictionary = tech.get("start_units", {})
+	for unit_id: String in starting_units.keys():
+		if Run.roster.has(unit_id):
+			Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + int(starting_units[unit_id])
+	Economy.setup(chapter, Meta.growth_bonus() + float(tech.get("reserve_bonus", 0.0)), Meta.start_bonus() + float(tech.get("start_bonus", 0.0)))
 
 
 func begin_battle() -> void:
@@ -55,6 +71,12 @@ func to_menu() -> void:
 	state = State.MENU
 	GameClock.stop()
 	_change_scene(SCENES.menu)
+
+
+func to_tech_tree() -> void:
+	state = State.MENU
+	GameClock.stop()
+	_change_scene(SCENES.tech)
 
 
 func to_chapter_select() -> void:

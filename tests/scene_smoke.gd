@@ -15,6 +15,7 @@ func _ready() -> void:
 	await _test_prep()
 	await _test_battle()
 	await _test_results()
+	await _test_tech_scene()
 	print("场景冒烟：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -141,9 +142,31 @@ func _test_battle() -> void:
 	GameClock.set_strategy(false)
 	check(not battle.hero_unit.auto_mode, "返回英雄模式交还手动控制")
 
+	# 战况信息面板：打开即暂停，关闭恢复
+	battle.hud.open_info()
+	await get_tree().process_frame
+	check(GameClock.is_modal_paused(), "战况面板打开时暂停")
+	check(battle.hud.is_info_open(), "战况面板可打开")
+	battle.hud.close_info()
+	await get_tree().process_frame
+	check(not GameClock.is_modal_paused(), "关闭战况面板后恢复")
+	check(not battle.hud.is_info_open(), "战况面板可关闭")
+
 	battle.queue_free()
 	await get_tree().process_frame
 	GameClock.stop()
+
+
+func _test_tech_scene() -> void:
+	Meta.qa_mode = true
+	Meta.growth_points = 20
+	var scene: Control = load("res://scenes/menus/tech_tree.tscn").instantiate()
+	add_child(scene)
+	await get_tree().process_frame
+	check(scene.get_child_count() > 0, "科技树界面构建完成")
+	Meta.growth_points = 0
+	scene.queue_free()
+	await get_tree().process_frame
 
 
 func _test_results() -> void:

@@ -29,6 +29,10 @@ var upgrade_title: Label
 var toast_label: Label
 var end_label: Label
 var gate_marker: Label
+var info_open: bool = false
+var info_overlay: Control = null
+var abandon_armed: bool = false
+var abandon_button: Button = null
 var toast_left: float = 0.0
 var _upgrade_callback: Callable = Callable()
 
@@ -102,6 +106,7 @@ func _build() -> void:
 	mode_box.add_child(strategy_button)
 	repair_button = UIKit.button("修复城防", _repair_wall)
 	mode_box.add_child(repair_button)
+	mode_box.add_child(UIKit.button("战况 / 暂停 (Esc)", toggle_info_panel))
 
 	var expand := Control.new()
 	expand.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -331,6 +336,113 @@ func show_hint_panel(text: String, button_text: String, on_close: Callable) -> v
 	close.grab_focus.call_deferred()
 
 
+func is_info_open() -> bool:
+	return info_open
+
+
+func toggle_info_panel() -> void:
+	if info_open:
+		close_info()
+	else:
+		open_info()
+
+
+func open_info() -> void:
+	if battle == null or info_open or bool(battle.upgrade_open):
+		return
+	info_open = true
+	abandon_armed = false
+	GameClock.set_modal_pause(true)
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	UIKit.full_rect(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	overlay.add_child(dim)
+	UIKit.full_rect(dim)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	UIKit.full_rect(center)
+	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	panel.custom_minimum_size = Vector2(860, 0)
+	center.add_child(panel)
+	var box := UIKit.vbox(8)
+	panel.add_child(box)
+	box.add_child(UIKit.label("战况与关卡信息 · 已暂停", 26, UIKit.COL_GOLD))
+	box.add_child(UIKit.label("章节：%s" % String(battle.chapter.get("name", "")), 17))
+	var objective := String(battle.chapter.get("objective", ""))
+	if objective != "":
+		var objective_label := UIKit.label("目标：" + objective, 16, UIKit.COL_BLUE)
+		objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(objective_label)
+	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
+	box.add_child(UIKit.label(
+		"种子 %d ｜ 模式 %s ｜ 剩余 %.0f 秒 ｜ 击杀 %d" % [
+			int(Run.seed_value),
+			"战略 ×0.25" if GameClock.is_strategy() else "英雄 ×1.0",
+			remain,
+			int(battle.kills),
+		],
+		15,
+		UIKit.COL_MUTED
+	))
+	box.add_child(UIKit.label(
+		"城防 %d / %d ｜ 友军 %d ｜ 敌军 %d ｜ 出兵上限 %d" % [
+			int(round(battle.defense.hp)), int(round(battle.defense.max_hp)),
+			battle.allies.size(), battle.enemies.size(), int(battle.enemy_alive_cap),
+		],
+		15,
+		UIKit.COL_MUTED
+	))
+	box.add_child(UIKit.hsep())
+	box.add_child(UIKit.label("本局强化", 16, UIKit.COL_GOLD))
+	if Run.taken_upgrades.is_empty():
+		box.add_child(UIKit.label("暂无。战前三选一与战中击杀都会加入这里。", 14, UIKit.COL_MUTED))
+	else:
+		for entry: Variant in Run.taken_upgrades:
+			if entry is Dictionary:
+				box.add_child(UIKit.label(
+					"[%s] %s：%s" % [
+						"战前" if String(entry.get("phase", "")) == "prep" else "战中",
+						String(entry.get("name", "")),
+						String(entry.get("desc", "")),
+					],
+					14
+				))
+	box.add_child(UIKit.hsep())
+	box.add_child(UIKit.label(
+		"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Space 闪避 ｜ E 技能 ｜ Tab 战略模式",
+		14,
+		UIKit.COL_MUTED
+	))
+	var buttons := UIKit.hbox(10)
+	box.add_child(buttons)
+	buttons.add_child(UIKit.button("继续", close_info, 140))
+	abandon_button = UIKit.button("放弃本局", _confirm_abandon, 220)
+	buttons.add_child(abandon_button)
+	info_overlay = overlay
+
+
+func close_info() -> void:
+	if info_overlay != null and is_instance_valid(info_overlay):
+		info_overlay.queue_free()
+	info_overlay = null
+	info_open = false
+	if battle != null and not bool(battle.upgrade_open):
+		GameClock.set_modal_pause(false)
+
+
+func _confirm_abandon() -> void:
+	if not abandon_armed:
+		abandon_armed = true
+		if abandon_button != null:
+			abandon_button.text = "再次点击确认放弃"
+		return
+	if battle != null:
+		battle.abandon_battle()
+
+
 func show_toast(text: String) -> void:
 	if toast_label == null:
 		return
@@ -390,13 +502,13 @@ func show_end_notice(victory: bool, reason: String) -> void:
 
 
 func _toggle_strategy() -> void:
-	if battle == null or bool(battle.upgrade_open):
+	if battle == null or bool(battle.upgrade_open) or info_open:
 		return
 	GameClock.set_strategy(not GameClock.is_strategy())
 
 
 func _repair_wall() -> void:
-	if battle == null:
+	if battle == null or info_open:
 		return
 	if battle.upgrade_open:
 		return
@@ -405,7 +517,7 @@ func _repair_wall() -> void:
 
 
 func _revive_hero() -> void:
-	if battle == null:
+	if battle == null or info_open:
 		return
 	if not battle.fast_revive():
 		show_toast("快速复活失败：资源不足")

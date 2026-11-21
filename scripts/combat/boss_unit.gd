@@ -90,6 +90,7 @@ func _summon() -> void:
 	var rng: RandomNumberGenerator = null
 	if battlefield != null and battlefield.get("rng") != null:
 		rng = battlefield.rng
+	battlefield.spawn_aoe_effect(position, 4.5, Color(0.9, 0.25, 0.2))
 	for i in count:
 		var offset := Vector3.ZERO
 		if rng != null:

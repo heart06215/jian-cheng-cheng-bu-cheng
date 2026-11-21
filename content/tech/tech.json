@@ -1,0 +1,110 @@
+[
+  {
+    "id": "eco_farm",
+    "branch": "economy",
+    "name": "劝农桑",
+    "desc": "每局起始资源 +8%，可用储量 +4%。",
+    "cost": 3,
+    "requires": [],
+    "effects": { "start_bonus": 0.08, "reserve_bonus": 0.04 }
+  },
+  {
+    "id": "eco_market",
+    "branch": "economy",
+    "name": "通商贾",
+    "desc": "全局产业产出 +10%。",
+    "cost": 5,
+    "requires": ["eco_farm"],
+    "effects": { "economy_yield": 0.1 }
+  },
+  {
+    "id": "eco_granary",
+    "branch": "economy",
+    "name": "广积粮",
+    "desc": "可用储量再 +10%，长局更耐打。",
+    "cost": 8,
+    "requires": ["eco_market"],
+    "effects": { "reserve_bonus": 0.1 }
+  },
+  {
+    "id": "def_mason",
+    "branch": "defense",
+    "name": "石工法",
+    "desc": "城防最大耐久 +8%。",
+    "cost": 3,
+    "requires": [],
+    "effects": { "wall_max_hp": 0.08 }
+  },
+  {
+    "id": "def_repair",
+    "branch": "defense",
+    "name": "修城则例",
+    "desc": "城防修复费用 -15%。",
+    "cost": 5,
+    "requires": ["def_mason"],
+    "effects": { "repair_discount": 0.15 }
+  },
+  {
+    "id": "def_regen",
+    "branch": "defense",
+    "name": "城砖自愈",
+    "desc": "解锁城墙极慢被动回血（不复活已破城防）。",
+    "cost": 8,
+    "requires": ["def_repair"],
+    "effects": { "regen_unlock": 1 }
+  },
+  {
+    "id": "mil_drill",
+    "branch": "military",
+    "name": "乡勇操练",
+    "desc": "友军伤害 +8%。",
+    "cost": 3,
+    "requires": [],
+    "effects": { "ally_damage": 0.08 }
+  },
+  {
+    "id": "mil_armor",
+    "branch": "military",
+    "name": "甲胄规制",
+    "desc": "友军最大生命 +10%。",
+    "cost": 5,
+    "requires": ["mil_drill"],
+    "effects": { "ally_hp": 0.1 }
+  },
+  {
+    "id": "mil_capacity",
+    "branch": "military",
+    "name": "卫所扩编",
+    "desc": "每局兵力上限 +6。",
+    "cost": 8,
+    "requires": ["mil_armor"],
+    "effects": { "capacity": 6 }
+  },
+  {
+    "id": "hero_blade",
+    "branch": "hero",
+    "name": "刀法教习",
+    "desc": "英雄伤害 +10%。",
+    "cost": 3,
+    "requires": [],
+    "effects": { "hero_damage": 0.1 }
+  },
+  {
+    "id": "hero_vigor",
+    "branch": "hero",
+    "name": "血气之勇",
+    "desc": "英雄最大生命 +12%。",
+    "cost": 5,
+    "requires": ["hero_blade"],
+    "effects": { "hero_max_hp": 0.12 }
+  },
+  {
+    "id": "hero_lead",
+    "branch": "hero",
+    "name": "族人相随",
+    "desc": "开局免费获得 2 名长枪兵，整军议事 +1 次。",
+    "cost": 8,
+    "requires": ["hero_vigor"],
+    "effects": { "start_units": { "spear": 2 }, "prep_cards": 1 }
+  }
+]

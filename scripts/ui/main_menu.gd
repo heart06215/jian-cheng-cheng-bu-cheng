@@ -39,6 +39,7 @@ func _build() -> void:
 	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(buttons)
 	buttons.add_child(UIKit.button("开始游戏", _on_start, 300))
+	buttons.add_child(UIKit.button("局外科技", func() -> void: Flow.to_tech_tree(), 300))
 	buttons.add_child(UIKit.button("史实与虚构图鉴", _on_codex, 300))
 	buttons.add_child(UIKit.button("操作说明", _on_help, 300))
 	buttons.add_child(UIKit.button("退出", _on_quit, 300))

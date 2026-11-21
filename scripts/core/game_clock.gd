@@ -13,6 +13,7 @@ var mode: int = Mode.HERO
 var mode_before_modal: int = Mode.HERO
 var game_seconds: float = 0.0
 var running: bool = false
+var hitstop_until_ms: int = 0
 
 
 func _ready() -> void:
@@ -23,6 +24,7 @@ func reset() -> void:
 	mode = Mode.HERO
 	mode_before_modal = Mode.HERO
 	game_seconds = 0.0
+	hitstop_until_ms = 0
 	running = true
 	mode_changed.emit(mode, time_scale())
 
@@ -33,7 +35,13 @@ func stop() -> void:
 	mode_before_modal = Mode.HERO
 
 
+func hitstop(seconds: float) -> void:
+	hitstop_until_ms = maxi(hitstop_until_ms, Time.get_ticks_msec() + int(seconds * 1000.0))
+
+
 func time_scale() -> float:
+	if mode != Mode.MODAL_PAUSE and Time.get_ticks_msec() < hitstop_until_ms:
+		return 0.08
 	match mode:
 		Mode.STRATEGY:
 			return STRATEGY_SCALE
