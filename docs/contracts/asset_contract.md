@@ -1,0 +1,98 @@
+# 资产接口契约（v1.0，冻结）
+
+> 适用范围：所有进入游戏的 3D 体素模型、动画与素材清单。
+> 变更流程：先改本文并通知代码侧，再改资产；违者返工。
+> 关联任务：`TASK-ART-001`（见 `docs/handoff/astra_voxel_assets.md`）。
+
+---
+
+## 1. 坐标与尺度
+
+| 项 | 规定 |
+|---|---|
+| 单位 | 1 Blender Unit = 1 m（导出后 1 Godot Unit = 1 m） |
+| 上方向 | Y+（glTF / Godot 约定） |
+| 正面 | Godot 中 **−Z**；Blender 建模时正面朝 **+Y** |
+| 原点 | 角色：脚底中心；建筑/塔：底面中心；武器：握把中心 |
+| 变换 | 导出前 Apply Scale/Rotation（Scale = 1,1,1） |
+| 网格 | 单一 Mesh、三角面、外法线、无重叠共面闪烁 |
+
+## 2. 文件与目录
+
+```text
+assets/glb/units/      hero.glb, unit_spear.glb, unit_sword.glb, unit_archer.glb, unit_gunner.glb
+assets/glb/weapons/    hero_sword.glb, hero_spear.glb, hero_bow.glb, hero_firelance.glb
+assets/glb/enemies/    enemy_grunt.glb, enemy_raider.glb, enemy_bowman.glb, enemy_ram.glb
+assets/glb/bosses/     boss_warlord_feng.glb, ...
+assets/glb/fort/       wall_kit.glb, gate.glb, bastion.glb, ground_tile.glb, house_a.glb, ...
+assets/glb/towers/     tower_bow.glb, tower_cannon.glb, tower_firelance.glb
+assets/glb/props/      tree_a.glb, rock_a.glb, barricade.glb, banner.glb, cart.glb, well.glb, field_patch.glb
+```
+
+命名规则：`^[a-z0-9_]+\.glb$`；LOD 后缀 `_lod1`。禁止空格、中文、大写、版本号后缀。
+
+## 3. 材质与色板
+
+- 每个资产 1 个材质。
+- 共用调色板：`assets/textures/voxel_palette_256.png`（256×256，最近邻，无 mipmap）。
+- 仅允许基础色 + 粗糙度（0.85–1.0）；禁止金属度、法线、发光（旗面/灯火可用自发光，需登记）。
+- 禁止透明混合；旗面允许 Alpha Clip（阈值 0.5）。
+
+## 4. 动画契约
+
+| 名称 | 循环 | 时长 | 说明 |
+|---|---|---|---|
+| `idle` | 是 | 1.5–2.0 s | 呼吸/待机 |
+| `walk` | 是 | 0.7–0.9 s | 原地踏步，无根位移 |
+| `attack` | 否 | 0.35–0.6 s | 40%–60% 为命中帧 |
+| `hit` | 否 | ≤ 0.3 s | 受击抖动 |
+| `death` | 否 | 0.8–1.2 s | 结束贴地 |
+| `dodge` | 否 | 0.2–0.3 s | 仅英雄 |
+| `fire` | 否 | 0.2–0.4 s | 仅防御塔 |
+| `skill_a` / `skill_b` | 否 | 0.6–1.5 s | 仅 Boss |
+
+- 30 FPS 采样；动作名大小写敏感。
+- 根骨骼固定于原点；引擎负责位移与朝向。
+- 同一模型的所有动作必须来自同一骨架。
+
+## 5. 性能预算
+
+| 类别 | LOD0 三角面 | LOD1 三角面 | 材质 | 文件 |
+|---|---|---|---|---|
+| 英雄 | ≤ 1200 | ≤ 250 | 1 | ≤ 1.5 MB |
+| 普通单位 | ≤ 800 | ≤ 200 | 1 | ≤ 1 MB |
+| Boss | ≤ 2500 | ≤ 400 | 1 | ≤ 2 MB |
+| 塔 | ≤ 1600 | ≤ 300 | 1 | ≤ 1 MB |
+| 城墙段 | ≤ 900 | ≤ 200 | 1 | ≤ 1 MB |
+| 道具 | ≤ 500 | ≤ 100 | 1 | ≤ 0.5 MB |
+
+- 单个角色节点结构：`MeshInstance3D + Skeleton3D + AnimationPlayer`（不得有额外的逐体素节点）。
+- 静态资产不得包含脚本或动画。
+
+## 6. 游戏侧加载规则
+
+1. `content/**/*.json` 的 `model_path` 指向模型；文件不存在时回退灰盒，不报错。
+2. `VoxelModel` 会在模型内递归查找 `AnimationPlayer`。
+3. 若动作缺失：不播放对应动作并静默降级，不崩溃。
+4. 单位由代码生成胶囊碰撞：英雄/步兵半径 0.45、高 1.6；攻城槌 0.9 / 1.6；Boss 1.1 / 3.0。
+5. 武器挂点骨骼名：`weapon_r`；模型原点在握把。
+
+## 7. 清单（`art_source/asset_manifest.csv`）
+
+列顺序固定：
+
+```text
+asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materials,animations,author_ai,human_edits,license,prompt_ref,status,notes
+```
+
+- `animations` 用 `|` 分隔。
+- `author_ai` 填模型名（如 `GPT-6.2 Astra`）。
+- `license` 必须为 `项目自制` 或有可核实许可；第三方素材必须附许可文本。
+- `status`：`wip` / `delivered` / `accepted` / `rejected`。
+
+## 8. 历史与合规
+
+- 任何历史人物/建筑命名必须与 `content/historical_codex/codex.json` 一致。
+- 虚构内容必须带“（虚构）”标识或 `is_fictional` 字段。
+- 禁止将无来源的史实宣称写进模型名、动画名、manifest 备注。
+- 禁止 AI 直接生成并使用的第三方风格模仿（如“我的世界同款贴图包”）。

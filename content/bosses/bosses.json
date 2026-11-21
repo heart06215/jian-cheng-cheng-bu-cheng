@@ -1,0 +1,26 @@
+[
+  {
+    "id": "warlord_feng",
+    "name": "海寇首领·冯三（虚构）",
+    "desc": "虚构的海寇头目，善于冲阵与召集亡命之徒。",
+    "hp": 11000,
+    "damage": 32,
+    "range": 3.2,
+    "interval": 1.1,
+    "speed": 3.4,
+    "scale": 2.3,
+    "color": "#7d1f1f",
+    "mechanics": [
+      "charge",
+      "summon"
+    ],
+    "charge_interval": 9.0,
+    "charge_damage": 46,
+    "charge_radius": 3.2,
+    "summon_interval": 13.0,
+    "summon_type": "grunt",
+    "summon_count": 8,
+    "is_fictional": true,
+    "model_path": "res://assets/glb/bosses/boss_warlord_feng.glb"
+  }
+]

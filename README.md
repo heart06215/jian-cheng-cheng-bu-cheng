@@ -1,0 +1,176 @@
+守一座城，也守住你的每一次选择
+
+<p align="center"><span style="font-size: 96px;">🏯</span></p>
+
+<h1 align="center">永昌堡：守城 Roguelite</h1>
+
+---
+
+明代永昌堡题材的 3D 体素守城游戏。你要在有限的乡里物力中经营产业、招募守军、选择兵种路线与城防塔型，然后亲自出城迎战不断增多的海寇，并在一场战斗中随时切换“英雄动作”与“战略经营”两种模式。每一局资源、敌潮与主将都不同，胜利会转化为下一局的永久成长。
+
+---
+
+## Features
+
+- ⚔️ **同一战场双模式**：英雄模式 100% 手动攻击/闪避/技能；战略模式全局 25% 慢速、拉高镜头、AI 接管英雄。
+- 🧱 **一条共享城防**：城墙与城门共用耐久，归零即失败；修复昂贵，被动回血必须解锁。
+- 🌾 **有限资源经营**：每局储量随机且有限，产业与“一键运营方案”决定产出侧重，挂机不能无限刷资源。
+- 🎯 **手动动作战斗**：WASD + 鼠标瞄准，左键攻击、Space 闪避、E 技能；四种主武器、多种副流派强化。
+- 🛡️ **兵种双路线**：长枪/刀盾/弓箭/火器各自可选“人海”或“精兵”，战前锁定，战中只强化现存部队。
+- 👹 **随机主将**：击杀阈值提前登场、时间保底；每局仅一名，带冲锋与召集援军等机制。
+- 🃏 **三选一强化**：出现即全局暂停；战前与战中卡池分离，不凭空补兵、不改已锁定路线。
+- 🏛️ **史实与虚构分流**：图鉴记录 claim / 来源 / 可信度 / 是否虚构；游戏机制明确标注为“玩法演绎”。
+
+## Installation
+
+### Prerequisites
+
+- [Godot Engine 4.7.2（标准版，非 .NET）](https://godotengine.org/download/windows/)：下载后解压即可，无需安装。
+- Windows 10/11（当前主要目标平台）。
+
+### Local Setup
+
+1. 克隆或解压本仓库，得到包含 `project.godot` 的目录。
+   ```bash
+   git clone <仓库地址> yongchang-fort
+   cd yongchang-fort
+   ```
+2. 用 Godot 4.7.2 打开 `project.godot`（首次打开会自动导入资源并生成全局类缓存）。
+3. 按 `F5` 运行主场景。
+
+> 命令行运行：
+> ```bash
+> Godot_v4.7.2-stable_win64.exe --path . 
+> ```
+
+## Usage
+
+启动后进入主菜单：
+
+1. **开始游戏** → 选择章节（当前开放第一章“筑堡之后·初守”；可填固定种子复现战局）。
+2. **备战**：升级产业、选择一键运营方案、招募兵种与路线、更换塔型、选择主武器、使用“整军议事”三选一；不限时，但资源总量有限。
+3. **开始决战**：友军从城门出击，按近战在前、远程在后自动布阵。
+4. **战斗操作**：
+   - `WASD` 移动，鼠标指向决定攻击方向
+   - 鼠标左键攻击，`Space` 闪避，`E` 武器技能
+   - `Tab` 切换战略模式（×0.25）；战斗中可修复城防、付费改塔
+5. **结算**：击杀 70% + 剩余城防 30% 计算基础评分，胜利额外加成，转化为局外发展点数。
+
+主菜单的“史实与虚构图鉴”可查看每条历史线索的来源、可信度与虚构标识；“操作说明”内含完整键位。
+
+## Configuration
+
+游戏数值全部走 `content/*.json`，改完重启即可生效（无需改代码）：
+
+| 文件 | 内容 |
+|---|---|
+| `content/balance.json` | 全局平衡：城防、修复、评分权重、路线倍率、英雄基础值、出兵上限 |
+| `content/chapters/chapters.json` | 章节：季节倍率、资源与储量、决战时长、Boss 阈值/保底时间 |
+| `content/units/units.json` | 友军兵种：造价、生命、伤害、射程、模型路径 |
+| `content/enemies/enemies.json` | 敌人：生命、伤害、速度、权重、解锁进度、战利品 |
+| `content/bosses/bosses.json` | 主将池：生命、机制冷却、召唤配置 |
+| `content/towers/towers.json` | 塔型：造价、伤害、射程、施工、模型路径 |
+| `content/industries/industries.json` | 产业：资源类型、产出速率、升级成本 |
+| `content/upgrades/upgrades.json` | 战前/战中强化卡与效果键 |
+| `content/weapons.json` | 主武器与技能 |
+| `content/historical_codex/codex.json` | 史实/虚构图鉴（claim、来源、可信度） |
+
+## Development
+
+### Architecture
+
+```mermaid
+graph TD
+  Flow[GameFlow 主状态机] --> Prep[Preparation 备战]
+  Flow --> Battle[BattleRoot 决战场]
+  Flow --> Results[Results 结算]
+  Prep --> Economy[Economy 唯一资源入口]
+  Battle --> Clock[GameClock 1.0/0.25/0]
+  Battle --> Defense[DefenseService 共享城防]
+  Battle --> Towers[TowerSlot 塔位/施工]
+  Battle --> Units[CombatUnit 基类]
+  Units --> Ally[AllyUnit]
+  Units --> Enemy[EnemyUnit → BossUnit]
+  Units --> Hero[HeroUnit]
+  Battle --> Wave[WaveDirector 敌潮]
+  Battle --> BossDir[BossDirector 主将]
+  Battle --> Upgrade[Roguelite 三选一]
+  Results --> Meta[MetaProgress 局外存档]
+  Content[(content/*.json)] --> Flow
+  Content --> Battle
+  Content --> Prep
+```
+
+- **时间唯一入口**：所有战斗系统用 `GameClock.game_delta()` 推进；弹窗暂停时所有产出、冷却、施工、倒计时同时归零。
+- **资源唯一入口**：`Economy.try_spend()/add_loot()/production_tick()`；储量采尽后不再产出。
+- **伤害唯一入口**：`Battlefield.apply_damage()`；死亡、击杀计数、特殊敌人战利品只结算一次。
+- **胜负判定**：先结算伤害，再按“城防归零优先”裁决；详细规则见 `docs/TECH.md`。
+
+### Developer Notes
+
+- 场景界面全部用 GDScript 构建，`.tscn` 只保留一个挂脚本的根节点；改 UI 请改 `scripts/ui/*.gd`。
+- 灰盒替换真实美术：把 `.glb` 放到 `content` 里登记的 `model_path` 即可自动加载；缺失则静默回退灰盒。
+- 修改 `content` 后如果新增了 `class_name` 脚本，先跑一次编辑器导入以刷新全局类缓存：
+  ```bash
+  Godot_v4.7.2-stable_win64.exe --headless --editor --quit --path .
+  ```
+- 详细模块、规则不变式与交接契约见 `docs/TECH.md`；美术契约见 `docs/contracts/asset_contract.md`。
+
+### Testing
+
+1. 逻辑测试（无渲染，秒级）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 300 res://tests/test_runner.tscn
+   ```
+   期望输出：
+   ```text
+   测试结果：60 通过，0 失败
+   ```
+2. 场景冒烟（准备界面、决战场、结算界面实例化与关键交互）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 900 res://tests/scene_smoke.tscn
+   ```
+   期望输出：`场景冒烟：26 通过，0 失败`
+3. 战斗全流程冒烟（自动选择强化、自动复活、跑完整场并进入结算）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke
+   ```
+4. 阈值/性能观察（加速 6 倍跑 4 分钟本局）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 30000 res://scenes/battle/battle.tscn --smoke --long
+   ```
+5. 界面截图（需要显卡/窗口环境）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --path . --resolution 1600x900 res://tests/visual_check.tscn
+   ```
+   输出到 `.screenshots/`。
+
+### Deployment
+
+Windows 发行版导出（需先安装 4.7.2 导出模板）：
+
+1. Godot 编辑器 → 管理导出模板 → 下载并安装 4.7.2 模板。
+2. `项目 → 导出 → 添加 Windows Desktop`，导出到 `builds/windows/`。
+3. 或命令行（模板安装后）：
+   ```bash
+   Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
+   ```
+4. 冒烟：双击 exe 启动，能进入主菜单、完成一局、正常退出。
+
+## Terminology
+
+| 术语 | 含义 |
+|---|---|
+| 共享城防 | 城墙与城门共用的唯一耐久值，归零即失败 |
+| 战略模式 | 全局时间 ×0.25、镜头拉高、英雄交给最低限度规则 AI |
+| 人海 / 精兵 | 同一基础兵种的两条升级路线，改变造价与单兵强度 |
+| 一键运营方案 | 选定一个主攻产业，该产业 ×1.5、其余 ×0.8 |
+| 储备 / 储量 | `stock` 为当前可用资源；`reserves` 为本局剩余可开采上限 |
+| 斩将 / 坚守 | 击败本局唯一主将取胜；或守到决战计时结束取胜 |
+| 虚构演绎 | 明确标注为玩法或剧情改编，不构成史实陈述 |
+
+## Current Status
+
+已完成：完整单局循环（章节 → 备战 → 决战 → 结算 → 局外成长）、双模式时间系统、共享城防、经济与有限储量、兵种路线、塔位改造与施工、随机主将、战前/战中三选一、历史图鉴、逻辑与场景测试。
+
+未完成（按比赛排期推进）：正式体素美术（等待 Astra A 包）、音效与音乐、第二/三章内容、局外科技树界面、天灾事件、Windows 发行包最终导出与三篇开发日志定稿。详见 `docs/TECH.md` 与 `docs/handoff/`。

@@ -1,0 +1,731 @@
+extends Node3D
+## 决战场：共享城防、英雄、友军、敌潮、Boss、塔位、强化与结算都在这里统一调度。
+
+const ARENA_X := 34.0
+const ARENA_Z_MIN := -17.0
+const ARENA_Z_MAX := 34.0
+const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
+const HERO_SPAWN := Vector3(0.0, 0.0, 2.0)
+
+var chapter: Dictionary = {}
+var battle_duration: float = 240.0
+var battle_time: float = 0.0
+var boss_kill_threshold: int = 260
+var boss_deadline: float = 160.0
+var kill_reference: int = 300
+var enemy_alive_cap: int = 150
+var kills_per_upgrade: int = 18
+
+var defense: DefenseService
+var fort: FortBuilder
+var hero_unit: HeroUnit
+var camera: Camera3D
+var hud: BattleHUD
+var wave_director: WaveDirector
+var boss_director: BossDirector
+var boss: BossUnit = null
+
+var allies: Array[CombatUnit] = []
+var enemies: Array[CombatUnit] = []
+var towers: Array[TowerSlot] = []
+var projectiles: Array[Node] = []
+
+var kills: int = 0
+var kills_since_offer: int = 0
+var enemies_spawned: int = 0
+var upgrades_taken: int = 0
+var hero_aggro_until: float = -1.0
+var upgrade_open: bool = false
+var ended: bool = false
+var boss_name: String = ""
+
+var allies_root: Node3D
+var enemies_root: Node3D
+var projectiles_root: Node3D
+var camera_layer: CanvasLayer
+var _look_point: Vector3 = Vector3(0, 0, -6)
+var _smoke: bool = false
+var _smoke_elapsed: float = 0.0
+var _end_notice_sent: bool = false
+
+
+func _ready() -> void:
+	_ensure_run_ready()
+	_smoke = "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args()
+	var wall_test := "--walltest" in OS.get_cmdline_args()
+	if wall_test:
+		Run.roster.clear()
+	if _smoke:
+		if "--long" in OS.get_cmdline_args():
+			Engine.time_scale = 6.0
+		else:
+			battle_duration = 50.0
+			boss_deadline = 12.0
+			boss_kill_threshold = 400
+			Engine.time_scale = 2.0
+	_setup_environment()
+	_setup_world()
+	_setup_roots()
+	_setup_defense()
+	_setup_camera()
+	_setup_hero()
+	_setup_allies()
+	_setup_towers()
+	_setup_hud()
+	wave_director = WaveDirector.new()
+	wave_director.setup(Run.seed_value)
+	boss_director = BossDirector.new()
+	boss_director.setup(Run.seed_value)
+	boss_name = String(boss_director.boss_cfg.get("name", ""))
+	GameClock.reset()
+	GameClock.mode_changed.connect(_on_clock_mode_changed)
+	GameClock.set_strategy(false)
+	if _smoke:
+		hero_unit.auto_mode = true
+	if wall_test:
+		hero_unit.revive_wait = 100000.0
+		hero_unit.receive_damage(999999.0)
+	print("[战斗] 开始 seed=%d 章节=%s 友军=%d 塔=%d" % [Run.seed_value, Run.chapter_id, allies.size(), towers.size()])
+
+
+func _ensure_run_ready() -> void:
+	chapter = Run.chapter
+	if chapter.is_empty():
+		chapter = Content.list_of("chapters")[0]
+		Run.start(chapter)
+		for unit_id: String in ["spear", "archer"]:
+			Run.roster[unit_id] = {"count": 8, "route": "horde"}
+		Economy.setup(chapter, Meta.growth_bonus(), Meta.start_bonus())
+	battle_duration = float(chapter.get("battle_seconds", 240.0))
+	boss_kill_threshold = int(chapter.get("boss_kill_threshold", 260))
+	boss_deadline = float(chapter.get("boss_deadline", 160.0))
+	kill_reference = int(chapter.get("kill_reference", 300))
+	enemy_alive_cap = int(Content.balance.get("enemy_alive_cap", 150))
+	kills_per_upgrade = int(Content.balance_value("battle.kills_per_upgrade", 18))
+
+
+func _setup_environment() -> void:
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.42, 0.50, 0.60)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.62, 0.66, 0.72)
+	env.ambient_light_energy = 0.5
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.58, 0.64, 0.70)
+	env.fog_density = 0.0035
+	world_env.environment = env
+	add_child(world_env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-46.0, -34.0, 0.0)
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 100.0
+	add_child(sun)
+
+
+func _setup_world() -> void:
+	fort = FortBuilder.new()
+	fort.name = "Fort"
+	add_child(fort)
+	fort.build()
+
+
+func _setup_roots() -> void:
+	allies_root = Node3D.new()
+	allies_root.name = "Allies"
+	add_child(allies_root)
+	enemies_root = Node3D.new()
+	enemies_root.name = "Enemies"
+	add_child(enemies_root)
+	projectiles_root = Node3D.new()
+	projectiles_root.name = "Projectiles"
+	add_child(projectiles_root)
+
+
+func _setup_defense() -> void:
+	var wall_cfg: Dictionary = Content.balance.get("wall", {})
+	defense = DefenseService.new()
+	var wall_max := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 4200.0))) * (1.0 + Run.modifier("wall_max_hp"))
+	defense.setup(wall_max, float(wall_cfg.get("repair_ratio", 0.25)), wall_cfg.get("repair_cost", {"materials": 140, "gold": 45}))
+	defense.set_spend_callback(Economy.try_spend)
+	defense.repair_ratio_bonus = Run.modifier("repair_ratio")
+	defense.repair_discount = Run.modifier("repair_discount")
+	defense.broke.connect(_on_wall_broken)
+	defense.hp_changed.connect(_on_wall_hp_changed)
+
+
+func _setup_camera() -> void:
+	camera = Camera3D.new()
+	camera.fov = 48.0
+	camera.near = 0.1
+	camera.far = 320.0
+	camera.current = true
+	add_child(camera)
+	camera.global_position = Vector3(0, 19, -30)
+	_look_point = Vector3(0, 2, 0)
+	camera.look_at(_look_point, Vector3.UP)
+
+
+func _setup_hero() -> void:
+	hero_unit = HeroUnit.new()
+	hero_unit.battlefield = self
+	hero_unit.setup_hero(Run.hero_weapon)
+	hero_unit.camera = camera
+	hero_unit.home_anchor = Vector3(0, 0, 4)
+	hero_unit.position = HERO_SPAWN
+	hero_unit.hp_changed.connect(_on_hero_hp_changed)
+	hero_unit.died.connect(_on_hero_died)
+	add_child(hero_unit)
+
+
+func _setup_allies() -> void:
+	var melee_rows: Array[String] = []
+	var ranged_rows: Array[String] = []
+	var order: Array[String] = []
+	for unit_id: String in Run.roster.keys():
+		if Run.count_of(unit_id) <= 0:
+			continue
+		var unit_cfg: Dictionary = Content.unit(unit_id)
+		if String(unit_cfg.get("role", "melee")) == "ranged":
+			ranged_rows.append(unit_id)
+		else:
+			melee_rows.append(unit_id)
+		order.append(unit_id)
+
+	var slot_index := 0
+	for unit_id: String in order:
+		var is_ranged := ranged_rows.has(unit_id)
+		var count := Run.count_of(unit_id)
+		for i in count:
+			var row := slot_index / 10
+			var col := slot_index % 10
+			var base_z := 0.0 if is_ranged else 8.0
+			var anchor := Vector3((col - 4.5) * 1.75, 0, base_z - row * 1.7)
+			_spawn_ally(unit_id, anchor)
+			slot_index += 1
+
+
+func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
+	var unit_cfg: Dictionary = Content.unit(unit_id)
+	var route := Run.route_of(unit_id)
+	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
+	var hp_mult := float(route_cfg.get("hp_mult", 1.0)) * (1.0 + Run.modifier("ally_hp"))
+	var dmg_mult := float(route_cfg.get("damage_mult", 1.0)) * (1.0 + Run.modifier("ally_damage"))
+	var stats := {
+		"name": String(unit_cfg.get("name", unit_id)),
+		"hp": float(unit_cfg.get("hp", 50.0)) * hp_mult,
+		"damage": float(unit_cfg.get("damage", 8.0)) * dmg_mult,
+		"range": float(unit_cfg.get("range", 2.0)),
+		"interval": float(unit_cfg.get("interval", 1.0)),
+		"speed": float(unit_cfg.get("speed", 3.0)),
+		"ranged": bool(unit_cfg.get("ranged", false)),
+		"color": String(unit_cfg.get("color", "#c8c8a0")),
+		"scale": 1.0,
+		"model_path": String(unit_cfg.get("model_path", "")),
+	}
+	var ally := AllyUnit.new()
+	ally.battlefield = self
+	ally.configure(stats, CombatUnit.Team.ALLY)
+	ally.unit_id = unit_id
+	ally.route = route
+	ally.base_hp = float(stats["hp"])
+	ally.base_damage = float(stats["damage"])
+	ally.anchor = anchor
+	ally.position = GATE_SPAWN + Vector3(randf_range(-3.5, 3.5), 0, randf_range(-1.0, 1.5))
+	allies_root.add_child(ally)
+	allies.append(ally)
+
+
+func _setup_towers() -> void:
+	for i in fort.tower_positions.size():
+		var slot := TowerSlot.new()
+		slot.name = "Tower%d" % i
+		var type_id: String = Run.tower_slots[i] if i < Run.tower_slots.size() else "bow_tower"
+		slot.setup(self, i, type_id)
+		slot.position = fort.tower_positions[i]
+		add_child(slot)
+		towers.append(slot)
+
+
+func _setup_hud() -> void:
+	camera_layer = CanvasLayer.new()
+	camera_layer.layer = 2
+	add_child(camera_layer)
+	hud = BattleHUD.new()
+	hud.battle = self
+	camera_layer.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _process(delta: float) -> void:
+	if ended:
+		return
+	var d := GameClock.game_delta(delta)
+	_update_camera(delta)
+	if _smoke:
+		_smoke_elapsed += delta
+		if _smoke_elapsed > 5.0:
+			_smoke_elapsed = 0.0
+			print("[冒烟] t=%.0f 击杀=%d 敌数=%d 友军=%d 城防=%.0f/%.0f boss=%s" % [
+				battle_time, kills, enemies.size(), allies.size(), defense.hp, defense.max_hp,
+				"有" if boss != null and is_instance_valid(boss) else "无"
+			])
+	if d <= 0.0:
+		return
+	battle_time += d
+	Economy.production_tick(d)
+	defense.tick(d)
+	_update_construction_state()
+	wave_director.tick(d, self)
+	boss_director.tick(d, self)
+	hero_unit.tick_revive(d)
+	fort.set_damage_ratio(defense.hp_ratio())
+	if hud != null:
+		hud.refresh()
+	if battle_time >= battle_duration:
+		end_battle(true, "坚守：城防坚持到决战结束")
+
+
+func _update_camera(delta: float) -> void:
+	if camera == null or hero_unit == null:
+		return
+	var target_pos: Vector3
+	var look: Vector3
+	if GameClock.is_strategy():
+		target_pos = Vector3(0, 66, 30)
+		look = Vector3(0, 0, 2)
+	else:
+		var focus: Vector3 = hero_unit.global_position
+		if hero_unit.dead:
+			focus = Vector3(0, 0, -8)
+		target_pos = focus + Vector3(0, 13, -11)
+		look = focus + Vector3(0, 2.0, 2.5)
+		target_pos.z = maxf(target_pos.z, -17.2)
+	var weight := 1.0 - exp(-7.0 * delta)
+	camera.global_position = camera.global_position.lerp(target_pos, weight)
+	_look_point = _look_point.lerp(look, weight)
+	if camera.global_position.distance_to(_look_point) > 0.5:
+		camera.look_at(_look_point, Vector3.UP)
+
+
+func _update_construction_state() -> void:
+	var constructing := false
+	for slot: TowerSlot in towers:
+		if slot.is_constructing():
+			constructing = true
+			break
+	var mult := float(Content.balance_value("wall.construction_damage_mult", 1.5)) if constructing else 1.0
+	defense.damage_multiplier = mult
+
+
+func _on_clock_mode_changed(mode: int, _scale_value: float) -> void:
+	if hero_unit != null:
+		hero_unit.auto_mode = mode == GameClock.Mode.STRATEGY
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if ended or upgrade_open:
+		return
+	if event.is_action_pressed("toggle_strategy"):
+		GameClock.set_strategy(not GameClock.is_strategy())
+
+
+# ---------------------------------------------------------------- 目标查询
+
+func find_nearest_enemy(from_unit: Node3D, max_dist: float) -> CombatUnit:
+	var best: CombatUnit = null
+	var best_dist := max_dist
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var dist := from_unit.global_position.distance_to(unit.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = unit
+	return best
+
+
+func find_nearest_ally(_from_unit: Node3D, max_dist: float) -> CombatUnit:
+	var origin: Vector3 = _from_unit.global_position
+	var best: CombatUnit = null
+	var best_dist := max_dist
+	for unit: CombatUnit in allies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var dist := origin.distance_to(unit.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = unit
+	return best
+
+
+func find_nearest_enemy_to(point: Vector3, max_dist: float) -> CombatUnit:
+	var best: CombatUnit = null
+	var best_dist := max_dist
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var dist := point.distance_to(unit.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = unit
+	return best
+
+
+func count_enemies_near(point: Vector3, radius: float) -> int:
+	var count := 0
+	var radius_sq := radius * radius
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		if point.distance_squared_to(unit.global_position) <= radius_sq:
+			count += 1
+	return count
+
+
+func enemies_in_arc(origin: Vector3, reach: float, facing: float, arc_degrees: float) -> Array:
+	var result: Array = []
+	var half_arc := deg_to_rad(arc_degrees * 0.5)
+	var forward := Vector3(sin(facing), 0, cos(facing))
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var offset: Vector3 = unit.global_position - origin
+		offset.y = 0.0
+		var dist := offset.length()
+		if dist > reach + unit.body_radius or dist < 0.01:
+			continue
+		var angle := forward.angle_to(offset.normalized())
+		if angle <= half_arc:
+			result.append(unit)
+	return result
+
+
+func find_enemy_near_ray(origin: Vector3, direction: Vector3, max_dist: float, max_angle_deg: float) -> CombatUnit:
+	var best: CombatUnit = null
+	var best_dist := max_dist
+	var max_angle := deg_to_rad(max_angle_deg)
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var offset: Vector3 = unit.global_position - origin
+		offset.y = 0.0
+		var dist := offset.length()
+		if dist > max_dist or dist < 0.01:
+			continue
+		if direction.angle_to(offset.normalized()) <= max_angle and dist < best_dist:
+			best_dist = dist
+			best = unit
+	return best
+
+
+func separation_for(unit: CombatUnit) -> Vector3:
+	var pool: Array[CombatUnit] = enemies if unit.team == CombatUnit.Team.ENEMY else allies
+	var push := Vector3.ZERO
+	for other: CombatUnit in pool:
+		if other == unit or not is_instance_valid(other) or other.is_dead:
+			continue
+		var offset := unit.global_position - other.global_position
+		offset.y = 0.0
+		var dist := offset.length()
+		var min_dist := unit.body_radius + other.body_radius + 0.35
+		if dist < min_dist and dist > 0.001:
+			push += offset.normalized() * (min_dist - dist) * 1.8
+	if unit.team == CombatUnit.Team.ALLY and hero_unit != null and hero_unit.alive and hero_unit != unit:
+		var ho := unit.global_position - hero_unit.global_position
+		ho.y = 0.0
+		var hd := ho.length()
+		var hmin := unit.body_radius + hero_unit.body_radius + 0.3
+		if hd < hmin and hd > 0.001:
+			push += ho.normalized() * (hmin - hd) * 1.8
+	if push.length() > 1.35:
+		push = push.normalized() * 1.35
+	return push
+
+
+# ---------------------------------------------------------------- 伤害结算
+
+func apply_damage(source: Node, target: CombatUnit, amount: float) -> void:
+	if ended or target == null or not is_instance_valid(target) or not target.alive:
+		return
+	if source == hero_unit:
+		notify_hero_attack()
+	target.receive_damage(amount, source)
+	if target.alive:
+		return
+	if target is HeroUnit:
+		_on_hero_died()
+		return
+	_handle_kill(target)
+
+
+func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node) -> void:
+	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
+	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
+		var hero_dist := point.distance_to(hero_unit.global_position)
+		if hero_dist <= radius + hero_unit.body_radius:
+			apply_damage(source, hero_unit, damage)
+	var radius_sq := radius * radius
+	var snapshot: Array[CombatUnit] = pool.duplicate()
+	for unit: CombatUnit in snapshot:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		if point.distance_squared_to(unit.global_position) <= radius_sq:
+			apply_damage(source, unit, damage)
+
+
+func wall_plane_z() -> float:
+	return FortBuilder.WALL_Z + 1.2
+
+
+func damage_wall(amount: float) -> void:
+	if ended:
+		return
+	defense.apply_damage(amount)
+
+
+func notify_hero_attack() -> void:
+	hero_aggro_until = GameClock.game_seconds + 6.0
+
+
+func _handle_kill(unit: CombatUnit) -> void:
+	if unit.team == CombatUnit.Team.ENEMY:
+		kills += 1
+		kills_since_offer += 1
+		enemies.erase(unit)
+		if unit is EnemyUnit and not (unit is BossUnit):
+			var enemy_cfg: Dictionary = Content.enemy(unit.enemy_id)
+			if bool(enemy_cfg.get("special", false)):
+				Economy.add_loot(enemy_cfg.get("loot", {}))
+		if unit is BossUnit and unit == boss:
+			on_boss_killed(unit)
+		elif kills_since_offer >= kills_per_upgrade and not upgrade_open and not ended:
+			_offer_upgrade()
+	else:
+		allies.erase(unit)
+
+
+func spawn_projectile(source: Node, target: CombatUnit, damage: float, aoe: float, speed: float, color: Color) -> void:
+	if not is_instance_valid(target):
+		return
+	var node := Projectile.new()
+	node.setup(self, source, source_team(source), target, target.global_position + Vector3(0, 0.9, 0), damage, aoe, speed, color)
+	projectiles_root.add_child(node)
+	projectiles.append(node)
+
+
+func spawn_projectile_at(source: Node, point: Vector3, damage: float, aoe: float, speed: float, color: Color) -> void:
+	var node := Projectile.new()
+	node.setup(self, source, source_team(source), null, point, damage, aoe, speed, color)
+	projectiles_root.add_child(node)
+	projectiles.append(node)
+
+
+func source_team(source: Node) -> int:
+	if source is CombatUnit:
+		return (source as CombatUnit).team
+	return CombatUnit.Team.ALLY
+
+
+# ---------------------------------------------------------------- 生成敌人
+
+func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) -> void:
+	if ended:
+		return
+	var cfg: Dictionary = Content.enemy(type_id)
+	if cfg.is_empty():
+		return
+	var scale := float(chapter.get("enemy_scale", 1.0))
+	var hp_scale := scale * (1.0 + 0.5 * progress)
+	var stats := {
+		"name": String(cfg.get("name", type_id)),
+		"hp": float(cfg.get("hp", 14.0)) * hp_scale,
+		"damage": float(cfg.get("damage", 5.0)) * scale * (1.0 + 0.22 * progress),
+		"range": float(cfg.get("range", 1.8)),
+		"interval": float(cfg.get("interval", 0.9)),
+		"speed": float(cfg.get("speed", 2.2)),
+		"ranged": bool(cfg.get("ranged", false)),
+		"color": String(cfg.get("color", "#8a4a4a")),
+		"scale": float(cfg.get("scale", 1.0)),
+		"model_path": String(cfg.get("model_path", "")),
+	}
+	var enemy := EnemyUnit.new()
+	enemy.battlefield = self
+	enemy.configure(stats, CombatUnit.Team.ENEMY)
+	enemy.enemy_id = type_id
+	enemy.siege = bool(cfg.get("siege", false))
+	enemy.special = bool(cfg.get("special", false))
+	enemy.loot = cfg.get("loot", {})
+	enemy.wall_point = fort.wall_attack_point(world_pos.x)
+	enemy.speed_mult = randf_range(0.94, 1.06)
+	enemies_root.add_child(enemy)
+	enemy.global_position = world_pos
+	enemies.append(enemy)
+	enemies_spawned += 1
+
+
+func spawn_boss(cfg: Dictionary) -> void:
+	var scale := float(chapter.get("enemy_scale", 1.0))
+	var stats := {
+		"name": String(cfg.get("name", "主将")),
+		"hp": float(cfg.get("hp", 2000.0)) * scale,
+		"damage": float(cfg.get("damage", 30.0)) * scale,
+		"range": float(cfg.get("range", 3.0)),
+		"interval": float(cfg.get("interval", 1.1)),
+		"speed": float(cfg.get("speed", 3.2)),
+		"color": String(cfg.get("color", "#7d1f1f")),
+		"scale": float(cfg.get("scale", 2.2)),
+		"model_path": String(cfg.get("model_path", "")),
+	}
+	boss = BossUnit.new()
+	boss.battlefield = self
+	boss.configure_boss(cfg, CombatUnit.Team.ENEMY, stats)
+	boss.wall_point = fort.wall_attack_point(0.0)
+	enemies_root.add_child(boss)
+	boss.global_position = Vector3(0, 0, 26)
+	enemies.append(boss)
+	if hud != null:
+		hud.show_toast("敌将登场：" + String(cfg.get("name", "")))
+
+
+# ---------------------------------------------------------------- 升级
+
+func _offer_upgrade() -> void:
+	if ended or upgrade_open:
+		return
+	var pool: Array = Content.upgrades_for_phase("combat")
+	if pool.is_empty():
+		return
+	var rng := Run.rng_tag("upgrade_%d" % kills)
+	var picks: Array = []
+	var remaining: Array = pool.duplicate()
+	while picks.size() < 3 and not remaining.is_empty():
+		var index := rng.randi_range(0, remaining.size() - 1)
+		picks.append(remaining[index])
+		remaining.remove_at(index)
+	upgrade_open = true
+	if _smoke:
+		apply_upgrade(picks[0])
+		hud.show_toast("冒烟模式自动选择：" + String(picks[0].get("name", "")))
+		upgrade_open = false
+		return
+	GameClock.set_modal_pause(true)
+	hud.show_upgrade(picks, _on_upgrade_picked)
+
+
+func _on_upgrade_picked(card: Dictionary) -> void:
+	apply_upgrade(card)
+	hud.hide_upgrade()
+	upgrade_open = false
+	GameClock.set_modal_pause(false)
+
+
+func apply_upgrade(card: Dictionary) -> void:
+	var effects: Dictionary = card.get("effects", {})
+	for key: String in effects.keys():
+		Run.add_modifier(key, float(effects[key]))
+	upgrades_taken += 1
+	_refresh_from_modifiers()
+
+
+func _refresh_from_modifiers() -> void:
+	if hero_unit != null:
+		hero_unit.refresh_modifiers()
+	for ally: CombatUnit in allies:
+		if not is_instance_valid(ally) or not ally.alive:
+			continue
+		var hp_ratio_value := ally.hp_ratio()
+		ally.attack_damage = ally.base_damage * (1.0 + Run.modifier("ally_damage"))
+		ally.max_hp = ally.base_hp * (1.0 + Run.modifier("ally_hp"))
+		ally.hp = maxf(1.0, ally.max_hp * hp_ratio_value)
+	if defense != null:
+		defense.repair_ratio_bonus = Run.modifier("repair_ratio")
+		defense.repair_discount = Run.modifier("repair_discount")
+
+
+# ---------------------------------------------------------------- 城防与英雄事件
+
+func _on_wall_hp_changed(_hp: float, _max_hp: float) -> void:
+	if fort != null:
+		fort.set_damage_ratio(defense.hp_ratio())
+
+
+func _on_wall_broken() -> void:
+	end_battle(false, "城防耐久归零")
+
+
+func _on_hero_hp_changed(_hp: float, _max_hp: float) -> void:
+	pass
+
+
+func _on_hero_died() -> void:
+	if hud != null:
+		hud.show_toast("主将战败：可花资源快速复活，或等待自动复活")
+
+
+func fast_revive_cost() -> Dictionary:
+	return Content.balance_value("battle.hero_revive_fast_cost", {"food": 45, "gold": 20})
+
+
+func fast_revive() -> bool:
+	if not hero_unit.dead:
+		return false
+	if not Economy.try_spend(fast_revive_cost()):
+		return false
+	hero_unit.revive_full()
+	return true
+
+
+func request_tower_conversion(index: int, type_id: String) -> bool:
+	if index < 0 or index >= towers.size():
+		return false
+	return towers[index].request_conversion(type_id)
+
+
+func on_construction_started() -> void:
+	if hud != null:
+		hud.show_toast("重大改造开工：施工期间该塔停火，城墙受伤加重")
+
+
+func on_construction_finished() -> void:
+	if hud != null:
+		hud.show_toast("改造完成")
+
+
+func on_boss_killed(unit: Node) -> void:
+	if ended:
+		return
+	boss = null
+	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
+	end_battle(true, "斩将：击败本局主将「%s」" % boss_name)
+
+
+func end_battle(victory: bool, reason: String) -> void:
+	if ended:
+		return
+	ended = true
+	GameClock.set_modal_pause(false)
+	GameClock.stop()
+	var score := ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
+	var growth := ScoringService.growth_points(score, victory)
+	var result := {
+		"victory": victory,
+		"reason": reason,
+		"kills": kills,
+		"wall_hp": defense.hp,
+		"wall_max_hp": defense.max_hp,
+		"wall_ratio": defense.hp_ratio(),
+		"base_score": score,
+		"growth_points": growth,
+		"elapsed": battle_time,
+		"boss_name": boss_name,
+		"chapter_id": Run.chapter_id,
+	}
+	if hud != null:
+		hud.show_end_notice(victory, reason)
+	await get_tree().create_timer(1.4).timeout
+	if is_inside_tree():
+		Flow.finish_battle(result)

@@ -1,0 +1,208 @@
+extends Node
+## 唯一资源入口：库存 stock、有限储量 reserves、产出、消费、战利品。
+## 战前准备与决战场共用同一份储量，杜绝无限刷资源。
+
+signal changed
+
+const RES_KEYS := ["food", "materials", "gold"]
+const RES_NAMES := {"food": "食物", "materials": "建材", "gold": "黄金"}
+
+var stock: Dictionary = {"food": 0, "materials": 0, "gold": 0}
+var reserves: Dictionary = {"food": 0, "materials": 0, "gold": 0}
+var levels: Dictionary = {}
+var policy: String = "farm"
+var season_mult: Dictionary = {}
+var active: bool = false
+var lifetime_produced: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+
+
+func _ready() -> void:
+	reset_data()
+
+
+func reset_data() -> void:
+	stock = {"food": 0, "materials": 0, "gold": 0}
+	reserves = {"food": 0, "materials": 0, "gold": 0}
+	levels = {"farm": 1, "fishing": 0, "logging": 1, "trade": 0}
+	policy = "farm"
+	season_mult = {"farm": 1.0, "fishing": 1.0, "logging": 1.0, "trade": 1.0}
+	active = false
+	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	changed.emit()
+
+
+func setup(chapter: Dictionary, reserve_bonus: float = 0.0, start_bonus: float = 0.0) -> void:
+	reset_data()
+	var start: Dictionary = chapter.get("start", {})
+	var base_reserves: Dictionary = chapter.get("reserves", {})
+	season_mult = chapter.get("season_mult", {}).duplicate()
+	for key: String in RES_KEYS:
+		stock[key] = int(round(float(start.get(key, 0)) * (1.0 + start_bonus)))
+		reserves[key] = int(round(float(base_reserves.get(key, 0)) * (1.0 + reserve_bonus)))
+	active = true
+	changed.emit()
+
+
+func add_reserve_bonus(ratio: float) -> void:
+	for key: String in RES_KEYS:
+		var extra := int(round(float(reserves[key]) * ratio))
+		reserves[key] += extra
+	changed.emit()
+
+
+func yield_bonus() -> float:
+	return Run.modifier("economy_yield")
+
+
+func rate_for(industry_id: String) -> float:
+	var industry: Dictionary = Content.industry(industry_id)
+	if industry.is_empty():
+		return 0.0
+	var cfg: Dictionary = Content.balance.get("industries", {})
+	var level := int(levels.get(industry_id, 0))
+	var season := float(season_mult.get(industry_id, 1.0))
+	return IndustryService.effective_rate(
+		industry,
+		level,
+		season,
+		policy,
+		float(cfg.get("policy_primary", 1.5)),
+		float(cfg.get("policy_other", 0.8)),
+		yield_bonus()
+	)
+
+
+func rates_by_resource() -> Dictionary:
+	var result := {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	for entry: Variant in Content.list_of("industries"):
+		if entry is Dictionary:
+			var key := String(entry.get("resource", ""))
+			result[key] = float(result.get(key, 0.0)) + rate_for(String(entry.get("id", "")))
+	return result
+
+
+func production_tick(delta: float) -> void:
+	if not active or delta <= 0.0:
+		return
+	for entry: Variant in Content.list_of("industries"):
+		if not (entry is Dictionary):
+			continue
+		var industry: Dictionary = entry
+		var industry_id := String(industry.get("id", ""))
+		var rate := rate_for(industry_id)
+		if rate <= 0.0:
+			continue
+		var key := String(industry.get("resource", ""))
+		var available := float(reserves.get(key, 0.0))
+		if available <= 0.0:
+			continue
+		var gained := minf(available, rate * delta)
+		stock[key] = float(stock.get(key, 0.0)) + gained
+		reserves[key] = available - gained
+		lifetime_produced[key] = float(lifetime_produced.get(key, 0.0)) + gained
+	changed.emit()
+
+
+func can_afford(cost: Dictionary) -> bool:
+	for key: String in cost.keys():
+		if float(stock.get(key, 0.0)) < float(cost[key]):
+			return false
+	return true
+
+
+func try_spend(cost: Dictionary) -> bool:
+	if not can_afford(cost):
+		return false
+	for key: String in cost.keys():
+		stock[key] = float(stock.get(key, 0.0)) - float(cost[key])
+	changed.emit()
+	return true
+
+
+func add_resource(key: String, amount: float) -> void:
+	if not RES_KEYS.has(key):
+		return
+	stock[key] = float(stock.get(key, 0.0)) + amount
+	changed.emit()
+
+
+func add_loot(loot: Dictionary) -> void:
+	for key: String in loot.keys():
+		add_resource(key, float(loot[key]))
+
+
+func set_policy(industry_id: String) -> void:
+	if Content.industry(industry_id).is_empty():
+		return
+	policy = industry_id
+	changed.emit()
+
+
+func upgrade_industry(industry_id: String) -> bool:
+	var industry: Dictionary = Content.industry(industry_id)
+	if industry.is_empty():
+		return false
+	var level := int(levels.get(industry_id, 0))
+	var max_level := int(Content.balance_value("industries.max_level", 5))
+	if level >= max_level:
+		return false
+	var cost := IndustryService.level_cost(industry, level)
+	if not try_spend(cost):
+		return false
+	levels[industry_id] = level + 1
+	changed.emit()
+	return true
+
+
+func industry_cost(industry_id: String) -> Dictionary:
+	var industry: Dictionary = Content.industry(industry_id)
+	if industry.is_empty():
+		return {}
+	return IndustryService.level_cost(industry, int(levels.get(industry_id, 0)))
+
+
+func amount(key: String) -> float:
+	return float(stock.get(key, 0.0))
+
+
+func reserve_amount(key: String) -> float:
+	return float(reserves.get(key, 0.0))
+
+
+func reserve_ratio() -> float:
+	var total := 0.0
+	var remain := 0.0
+	for key: String in RES_KEYS:
+		total += float(reserves.get(key, 0.0)) + float(lifetime_produced.get(key, 0.0))
+		remain += float(reserves.get(key, 0.0))
+	if total <= 0.0:
+		return 0.0
+	return remain / total
+
+
+func stock_snapshot() -> Dictionary:
+	var result := {}
+	for key: String in RES_KEYS:
+		result[key] = int(floor(float(stock.get(key, 0.0))))
+	return result
+
+
+func export_state() -> Dictionary:
+	return {
+		"stock": stock.duplicate(),
+		"reserves": reserves.duplicate(),
+		"levels": levels.duplicate(),
+		"policy": policy,
+		"season_mult": season_mult.duplicate(),
+		"lifetime_produced": lifetime_produced.duplicate(),
+	}
+
+
+func import_state(state: Dictionary) -> void:
+	stock = state.get("stock", stock).duplicate()
+	reserves = state.get("reserves", reserves).duplicate()
+	levels = state.get("levels", levels).duplicate()
+	policy = String(state.get("policy", policy))
+	season_mult = state.get("season_mult", season_mult).duplicate()
+	lifetime_produced = state.get("lifetime_produced", lifetime_produced).duplicate()
+	changed.emit()

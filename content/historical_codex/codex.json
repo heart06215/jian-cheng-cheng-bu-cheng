@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ycb_built_1559",
+    "title": "永昌堡的兴建",
+    "category": "史实",
+    "claim": "永昌堡位于今浙江温州市龙湾区永中街道，明代嘉靖年间由当地王氏组织兴建，1559 年建成。",
+    "source_name": "温州博物馆",
+    "source_url": "https://www.wzmuseum.cn/Art/Art_96/Art_96_4206.aspx",
+    "source_excerpt": "转述：温州博物馆资料记载，王叔果、王叔杲推动筑堡，永昌堡于 1559 年建成。原文待逐字核对。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "medium",
+    "is_fictional": false
+  },
+  {
+    "id": "wangpei_wangde_1558",
+    "title": "王沛、王德抗倭牺牲",
+    "category": "史实",
+    "claim": "1558 年，王沛、王德在抗倭战斗中牺牲；其后王氏族人推动筑堡。",
+    "source_name": "温州博物馆",
+    "source_url": "https://www.wzmuseum.cn/Art/Art_96/Art_96_4206.aspx",
+    "source_excerpt": "转述：王沛、王德于 1558 年抗倭战斗中牺牲。原文待逐字核对。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "medium",
+    "is_fictional": false
+  },
+  {
+    "id": "ycb_layout",
+    "title": "城门、敌台与城内河渠",
+    "category": "史实",
+    "claim": "永昌堡留存城门、城墙、敌台、护城河，以及城内农田与河渠等要素。",
+    "source_name": "温州市地方志",
+    "source_url": "https://wzszw.wenzhou.gov.cn/art/2021/8/2/art_1258562_58875662.html",
+    "source_excerpt": "转述：地方志资料介绍永昌堡城防与城内水系、田地格局。原文待逐字核对。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "medium",
+    "is_fictional": false
+  },
+  {
+    "id": "ch01_fictional",
+    "title": "第一章守城战的虚构声明",
+    "category": "虚构演绎",
+    "claim": "本作第一章的守城战斗为历史背景下的虚构模拟，不对应史书所载的具体战役；英雄技能、塔型数值均为玩法演绎。",
+    "source_name": "项目内声明",
+    "source_url": "",
+    "source_excerpt": "游戏化改编，不构成史实陈述。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "high",
+    "is_fictional": true
+  },
+  {
+    "id": "voxel_art",
+    "title": "纯体素美术为玩法表达",
+    "category": "虚构演绎",
+    "claim": "游戏采用体素方块风格呈现建筑与人物，属美术演绎，不代表明代建筑的真实比例与外观细节。",
+    "source_name": "项目内声明",
+    "source_url": "",
+    "source_excerpt": "美术风格演绎，非考古复原。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "high",
+    "is_fictional": true
+  }
+]

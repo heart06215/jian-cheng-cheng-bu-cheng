@@ -1,0 +1,282 @@
+class_name CombatUnit
+extends CharacterBody3D
+## 战斗单位基类：大阵营、生命、近战/远程攻击、简单朝向与死亡。
+## 伤害必须经 Battlefield 统一入口，单位自身不直接改别人的生命。
+
+enum Team { ALLY = 1, ENEMY = 2 }
+
+static var _material_cache: Dictionary = {}
+
+var battlefield: Node = null
+var team: int = Team.ALLY
+var display_name: String = ""
+var max_hp: float = 10.0
+var hp: float = 10.0
+var move_speed: float = 3.0
+var attack_range: float = 2.0
+var attack_damage: float = 5.0
+var attack_interval: float = 1.0
+var is_ranged: bool = false
+var projectile_speed: float = 26.0
+var body_radius: float = 0.45
+var attack_cd: float = 0.0
+var retarget_cd: float = 0.0
+var target: CombatUnit = null
+var alive: bool = true
+var is_dead: bool = false
+var invuln_until: float = -1.0
+var visual: Node3D
+var body_mesh: MeshInstance3D
+var model_instance: VoxelModel
+var sep_timer: float = 0.0
+var sep_vector: Vector3 = Vector3.ZERO
+var _desired_dir: Vector3 = Vector3.ZERO
+var _facing: float = 0.0
+var is_strategy_ai: bool = false
+var speed_mult: float = 1.0
+
+var _beat_phase: float = 0.0
+
+
+func configure(stats: Dictionary, team_value: int) -> void:
+	team = team_value
+	display_name = String(stats.get("name", ""))
+	max_hp = maxf(float(stats.get("hp", 10.0)), 1.0)
+	hp = max_hp
+	move_speed = float(stats.get("speed", 3.0))
+	attack_range = float(stats.get("range", 2.0))
+	attack_damage = float(stats.get("damage", 5.0))
+	attack_interval = maxf(float(stats.get("interval", 1.0)), 0.1)
+	is_ranged = bool(stats.get("ranged", false))
+	projectile_speed = float(stats.get("projectile_speed", 26.0))
+	body_radius = float(stats.get("radius", 0.45))
+	_beat_phase = randf() * TAU
+	_build_body(stats)
+	_build_collision()
+
+
+func _build_collision() -> void:
+	collision_layer = 2
+	collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = body_radius
+	capsule.height = 1.6
+	shape.shape = capsule
+	shape.position.y = 0.8
+	add_child(shape)
+
+
+func _build_body(stats: Dictionary) -> void:
+	visual = Node3D.new()
+	visual.name = "Visual"
+	add_child(visual)
+	var model_path := String(stats.get("model_path", ""))
+	if model_path != "" and ResourceLoader.exists(model_path):
+		var model := VoxelModel.new()
+		visual.add_child(model)
+		if model.setup(model_path):
+			model_instance = model
+			return
+		model.queue_free()
+	var color := Color(String(stats.get("color", "#c8c8c8")))
+	var scale_value := float(stats.get("scale", 1.0))
+	visual.scale = Vector3.ONE * scale_value
+	body_mesh = MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.72, 1.0, 0.5)
+	body_mesh.mesh = mesh
+	body_mesh.position.y = 0.62
+	body_mesh.material_override = _material(color)
+	visual.add_child(body_mesh)
+
+	var head := MeshInstance3D.new()
+	var head_mesh := BoxMesh.new()
+	head_mesh.size = Vector3(0.44, 0.44, 0.44)
+	head.mesh = head_mesh
+	head.position.y = 1.32
+	head.material_override = _material(color.lightened(0.18))
+	visual.add_child(head)
+
+
+static func _material(color: Color) -> StandardMaterial3D:
+	var key := color.to_html(false)
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.85
+	mat.metallic = 0.0
+	_material_cache[key] = mat
+	return mat
+
+
+func _physics_process(delta: float) -> void:
+	if is_dead or not alive:
+		return
+	var d := GameClock.game_delta(delta)
+	if d <= 0.0:
+		return
+	attack_cd = maxf(0.0, attack_cd - d)
+	retarget_cd = maxf(0.0, retarget_cd - d)
+	sep_timer -= d
+	if sep_timer <= 0.0:
+		sep_timer = 0.2
+		sep_vector = Vector3.ZERO
+		if battlefield != null and battlefield.has_method("separation_for"):
+			sep_vector = battlefield.separation_for(self)
+	_beat_phase += d * 7.0
+
+	if retarget_cd <= 0.0:
+		retarget_cd = 0.35 + randf() * 0.25
+		acquire_target()
+
+	think(d)
+
+	var move_scale := GameClock.time_scale()
+	var velocity_target := (_desired_dir * move_speed * speed_mult + sep_vector) * move_scale
+	velocity.x = velocity_target.x
+	velocity.z = velocity_target.z
+	velocity.y = 0.0
+	move_and_slide()
+	if _desired_dir.length() > 0.05:
+		_face_toward(position + _desired_dir)
+	_animate_walk(d)
+
+
+func think(_d: float) -> void:
+	if not _has_live_target():
+		_desired_dir = Vector3.ZERO
+		return
+	var dist := _flat_distance_to(target.position) - target.body_radius
+	if dist <= attack_range:
+		_desired_dir = Vector3.ZERO
+		attack_if_ready()
+	else:
+		_desired_dir = _dir_to(target.position)
+
+
+func acquire_target() -> void:
+	# 由子类覆盖
+	pass
+
+
+func _has_live_target() -> bool:
+	return target != null and is_instance_valid(target) and target.alive and not target.is_dead
+
+
+func _flat_distance_to(point: Vector3) -> float:
+	var delta := point - position
+	delta.y = 0.0
+	return delta.length()
+
+
+func _dir_to(point: Vector3) -> Vector3:
+	var delta := point - position
+	delta.y = 0.0
+	if delta.length() < 0.05:
+		return Vector3.ZERO
+	return delta.normalized()
+
+
+func _face_toward(point: Vector3) -> void:
+	var dir := _dir_to(point)
+	if dir.length() < 0.01:
+		return
+	_facing = atan2(dir.x, dir.z)
+	rotation.y = _facing
+
+
+func _animate_walk(d: float) -> void:
+	if visual == null:
+		return
+	if model_instance != null:
+		model_instance.play("walk" if _desired_dir.length() > 0.05 else "idle")
+		return
+	var bob := sin(_beat_phase) * 0.05
+	visual.position.y = bob
+	if _desired_dir.length() > 0.05:
+		visual.rotation.z = sin(_beat_phase) * 0.06
+	else:
+		visual.rotation.z = 0.0
+
+
+func attack_if_ready() -> void:
+	if attack_cd > 0.0:
+		return
+	attack_cd = attack_interval
+	if target == null or not is_instance_valid(target):
+		return
+	if model_instance != null:
+		model_instance.play("attack")
+	if is_ranged:
+		battlefield.spawn_projectile(self, target, attack_damage, 0.0, projectile_speed, _projectile_color())
+	else:
+		battlefield.apply_damage(self, target, attack_damage)
+	_attack_animation()
+
+
+func _attack_animation() -> void:
+	if visual == null or model_instance != null:
+		return
+	var t := create_tween()
+	t.tween_property(visual, "scale", visual.scale * Vector3(1.16, 0.86, 1.16), 0.07)
+	t.tween_property(visual, "scale", visual.scale, 0.11)
+
+
+func _projectile_color() -> Color:
+	return Color(0.95, 0.93, 0.8)
+
+
+func receive_damage(amount: float, _source: Node = null) -> void:
+	if is_dead or not alive:
+		return
+	if GameClock.game_seconds < invuln_until:
+		return
+	hp -= amount
+	_hit_flash()
+	if hp <= 0.0:
+		hp = 0.0
+		die()
+
+
+func _hit_flash() -> void:
+	if visual == null or model_instance != null:
+		return
+	var t := create_tween()
+	t.tween_property(visual, "scale", visual.scale * Vector3(1.12, 0.9, 1.12), 0.05)
+	t.tween_property(visual, "scale", visual.scale, 0.09)
+
+
+func die() -> void:
+	if is_dead:
+		return
+	alive = false
+	is_dead = true
+	target = null
+	collision_layer = 0
+	collision_mask = 0
+	if model_instance != null:
+		model_instance.play("death")
+		var delay := 0.9
+		if model_instance.animation_player != null and model_instance.animation_player.has_animation("death"):
+			delay = model_instance.animation_player.get_animation("death").length
+		get_tree().create_timer(delay).timeout.connect(func() -> void:
+			if is_instance_valid(self):
+				queue_free()
+		)
+		return
+	if visual != null:
+		var t := create_tween()
+		t.tween_property(visual, "scale", Vector3(0.05, 0.05, 0.05), 0.28)
+		t.tween_callback(queue_free)
+
+
+func heal(amount: float) -> void:
+	if is_dead:
+		return
+	hp = minf(max_hp, hp + amount)
+
+
+func hp_ratio() -> float:
+	return hp / max_hp if max_hp > 0.0 else 0.0

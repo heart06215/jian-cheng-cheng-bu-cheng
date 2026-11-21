@@ -1,0 +1,92 @@
+extends Node
+## 生成界面截图，供开发期视觉检查：godot --path . res://tests/visual_check.tscn
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute("res://.screenshots")
+	await _shot_menu()
+	await _shot_chapters()
+	await _shot_prep()
+	await _shot_battle()
+	await _shot_results()
+	print("[截图] 完成")
+	get_tree().quit(0)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _capture(file_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var path := "res://.screenshots/" + file_name
+	image.save_png(path)
+	print("[截图] " + path)
+
+
+func _shot_menu() -> void:
+	var menu: Control = load("res://scenes/menus/main_menu.tscn").instantiate()
+	add_child(menu)
+	await _frames(12)
+	await _capture("01_main_menu.png")
+	menu.queue_free()
+	await _frames(2)
+
+
+func _shot_chapters() -> void:
+	var chapters: Control = load("res://scenes/menus/chapter_select.tscn").instantiate()
+	add_child(chapters)
+	await _frames(12)
+	await _capture("02_chapters.png")
+	chapters.queue_free()
+	await _frames(2)
+
+
+func _shot_prep() -> void:
+	Run.start(Content.chapter("ch01"), 20261121)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Economy.stock = {"food": 1200.0, "materials": 1200.0, "gold": 400.0}
+	Run.roster["spear"] = {"count": 8, "route": "horde"}
+	Run.roster["archer"] = {"count": 6, "route": "elite"}
+	var prep: Control = load("res://scenes/prep/preparation.tscn").instantiate()
+	add_child(prep)
+	await _frames(20)
+	await _capture("03_preparation.png")
+	prep.queue_free()
+	await _frames(2)
+
+
+func _shot_battle() -> void:
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await _frames(240)
+	await _capture("04_battle_hero.png")
+	GameClock.set_strategy(true)
+	await _frames(120)
+	await _capture("05_battle_strategy.png")
+	battle.queue_free()
+	await _frames(2)
+	GameClock.stop()
+
+
+func _shot_results() -> void:
+	Flow.results = {
+		"victory": true,
+		"reason": "坚守：城防坚持到决战结束",
+		"kills": 486,
+		"wall_hp": 2410.0,
+		"wall_max_hp": 4200.0,
+		"wall_ratio": 0.574,
+		"base_score": 0.74,
+		"growth_points": 55,
+		"elapsed": 240.0,
+		"boss_name": "海寇首领·冯三（虚构）",
+	}
+	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
+	add_child(results)
+	await _frames(12)
+	await _capture("06_results.png")
+	results.queue_free()
+	await _frames(2)

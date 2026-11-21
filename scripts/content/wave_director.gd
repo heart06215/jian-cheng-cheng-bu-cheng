@@ -1,0 +1,52 @@
+class_name WaveDirector
+extends RefCounted
+## 单方向持续敌潮：开战即大规模进攻，随时间提高刷新频率、数量与兵种构成。
+
+var spawn_timer: float = 0.0
+var elapsed: float = 0.0
+var rng := RandomNumberGenerator.new()
+var initial_burst_done := false
+
+
+func setup(seed_value: int) -> void:
+	rng.seed = hash(str(seed_value) + "|waves")
+
+
+func tick(d: float, bf: Node) -> void:
+	elapsed += d
+	if not initial_burst_done and elapsed >= 0.4:
+		initial_burst_done = true
+		for i in 8:
+			_spawn(bf, 0.0)
+
+	var duration: float = maxf(1.0, float(bf.battle_duration))
+	var progress := clampf(elapsed / duration, 0.0, 1.0)
+	spawn_timer -= d
+	if spawn_timer > 0.0:
+		return
+	spawn_timer = lerpf(0.55, 0.18, progress)
+	var group_size := 2 + int(progress * 5.0)
+	var cap: int = int(bf.enemy_alive_cap)
+	for i in group_size:
+		if bf.enemies.size() >= cap:
+			break
+		_spawn(bf, progress)
+
+
+func _spawn(bf: Node, progress: float) -> void:
+	var pool: Array = Content.available_enemies(progress)
+	if pool.is_empty():
+		return
+	var total_weight := 0.0
+	for entry: Variant in pool:
+		total_weight += float(entry.get("weight", 1.0))
+	var pick := rng.randf_range(0.0, total_weight)
+	var chosen: Dictionary = pool[0]
+	for entry: Variant in pool:
+		pick -= float(entry.get("weight", 1.0))
+		if pick <= 0.0:
+			chosen = entry
+			break
+	var x := rng.randf_range(-20.0, 20.0)
+	var z := rng.randf_range(32.0, 38.0)
+	bf.spawn_enemy_at(String(chosen.get("id", "grunt")), Vector3(x, 0.0, z), progress)

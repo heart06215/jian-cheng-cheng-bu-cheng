@@ -1,0 +1,118 @@
+extends Node
+## 单局上下文：章节、随机种子、阵容、塔位、英雄武器、局内强化倍率。
+## 战前准备与决战场共用同一份状态。
+
+var chapter_id: String = ""
+var chapter: Dictionary = {}
+var seed_value: int = 0
+var rng := RandomNumberGenerator.new()
+var roster: Dictionary = {}
+var tower_slots: Array[String] = []
+var hero_weapon: String = "sword"
+var modifiers: Dictionary = {}
+var prep_cards_taken: int = 0
+var started: bool = false
+var deployed: bool = false
+
+
+func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
+	chapter = chapter_data
+	chapter_id = String(chapter_data.get("id", ""))
+	seed_value = seed_in
+	if seed_value == 0:
+		seed_value = int(Time.get_unix_time_from_system()) ^ int(randi())
+	rng.seed = seed_value
+	modifiers.clear()
+	prep_cards_taken = 0
+	started = true
+	deployed = false
+	hero_weapon = "sword"
+	roster.clear()
+	for entry: Variant in Content.list_of("units"):
+		if entry is Dictionary:
+			roster[String(entry["id"])] = {"count": 0, "route": "horde"}
+	var slot_count := int(Content.balance.get("tower_slots", 4))
+	tower_slots.clear()
+	for i in slot_count:
+		tower_slots.append("bow_tower")
+
+
+func rng_tag(tag: String) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(str(seed_value) + "|" + tag)
+	return r
+
+
+func modifier(key: String) -> float:
+	return float(modifiers.get(key, 0.0))
+
+
+func add_modifier(key: String, value: float) -> void:
+	modifiers[key] = float(modifiers.get(key, 0.0)) + value
+
+
+func route_of(unit_id: String) -> String:
+	var entry: Dictionary = roster.get(unit_id, {})
+	return String(entry.get("route", "horde"))
+
+
+func count_of(unit_id: String) -> int:
+	var entry: Dictionary = roster.get(unit_id, {})
+	return int(entry.get("count", 0))
+
+
+func set_route(unit_id: String, route: String) -> void:
+	if not roster.has(unit_id):
+		return
+	if route != "horde" and route != "elite":
+		return
+	roster[unit_id]["route"] = route
+
+
+func total_units() -> int:
+	var total := 0
+	for unit_id: String in roster.keys():
+		total += int(roster[unit_id].get("count", 0))
+	return total
+
+
+func capacity() -> int:
+	return int(Content.balance.get("ally_capacity", 36))
+
+
+func unit_cost(unit_id: String) -> Dictionary:
+	var unit: Dictionary = Content.unit(unit_id)
+	var base_cost: Dictionary = unit.get("cost", {})
+	var route := route_of(unit_id)
+	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
+	var mult := float(route_cfg.get("cost_mult", 1.0))
+	var result := {}
+	for key: String in base_cost.keys():
+		result[key] = int(ceil(float(base_cost[key]) * mult))
+	return result
+
+
+func hero_stat(key: String, fallback: float = 0.0) -> float:
+	var weapon: Dictionary = Content.weapon(hero_weapon)
+	return float(weapon.get(key, fallback))
+
+
+func reset() -> void:
+	started = false
+	deployed = false
+	chapter = {}
+	chapter_id = ""
+	modifiers.clear()
+	roster.clear()
+	tower_slots.clear()
+
+
+func snapshot() -> Dictionary:
+	return {
+		"chapter_id": chapter_id,
+		"seed": seed_value,
+		"roster": roster.duplicate(true),
+		"tower_slots": tower_slots.duplicate(),
+		"hero_weapon": hero_weapon,
+		"modifiers": modifiers.duplicate(true),
+	}

@@ -1,0 +1,124 @@
+extends Node
+## 场景级冒烟测试：实例化准备界面、决战场与结算界面，检查关键交互不报错。
+## godot --headless --path . res://tests/scene_smoke.tscn
+
+var passed: int = 0
+var failed: int = 0
+
+
+func _ready() -> void:
+	Engine.time_scale = 1.0
+	Run.start(Content.chapter("ch01"), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	await _test_prep()
+	await _test_battle()
+	await _test_results()
+	print("场景冒烟：%d 通过，%d 失败" % [passed, failed])
+	get_tree().quit(1 if failed > 0 else 0)
+
+
+func check(condition: bool, message: String) -> void:
+	if condition:
+		passed += 1
+	else:
+		failed += 1
+		print("  [失败] " + message)
+
+
+func _test_prep() -> void:
+	var prep: Control = load("res://scenes/prep/preparation.tscn").instantiate()
+	add_child(prep)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(prep.industry_rows.size() == 4, "产业行构建完成")
+	check(prep.recruit_rows.size() == 4, "招募行构建完成")
+	check(prep.tower_labels.size() == 4, "塔位行构建完成")
+	var food_before := Economy.amount("food")
+	prep._recruit("spear", 5)
+	check(Run.count_of("spear") == 5, "招募 5 名长枪兵")
+	check(Economy.amount("food") < food_before, "招募扣除食物")
+	prep._recruit("spear", 99)
+	check(Run.count_of("spear") <= Run.capacity(), "招募不会超过兵力上限")
+	Run.set_route("spear", "elite")
+	check(Run.route_of("spear") == "elite", "兵种路线可切换")
+	prep._set_weapon("bow")
+	check(Run.hero_weapon == "bow", "主武器可选")
+	prep._set_tower(1, "cannon_tower")
+	check(Run.tower_slots[1] == "cannon_tower", "战前塔型可更换")
+	var reserve_before := Economy.reserve_amount("food")
+	prep._apply_prep_card({"effects": {"reserve_bonus": 0.1}})
+	check(Economy.reserve_amount("food") > reserve_before, "军屯积谷增加储量")
+	prep._open_prep_cards()
+	check(prep.modal_open, "整军议事打开三选一")
+	prep.queue_free()
+	await get_tree().process_frame
+
+
+func _test_battle() -> void:
+	Run.tower_slots[0] = "bow_tower"
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await get_tree().process_frame
+	check(battle.towers.size() == 4, "决战场生成 4 个塔位")
+	check(battle.hero_unit != null, "英雄实例存在")
+	check(battle.defense.max_hp > 0.0, "共享城防已初始化")
+	check(battle.hud != null, "HUD 构建完成")
+	check(not battle.allies.is_empty(), "友军已出城部署")
+	var melee_z := -100.0
+	var ranged_z := -100.0
+	for ally: CombatUnit in battle.allies:
+		if ally.is_ranged:
+			ranged_z = maxf(ranged_z, ally.anchor.z)
+		else:
+			melee_z = maxf(melee_z, ally.anchor.z)
+	check(melee_z > ranged_z, "近战在前、远程在后的自动阵型")
+
+	battle.defense.apply_damage(600.0)
+	var hp_before: float = battle.defense.hp
+	check(battle.defense.repair(), "战中可即时修复")
+	check(battle.defense.hp > hp_before, "修复恢复共享耐久")
+
+	var converted: bool = battle.request_tower_conversion(0, "cannon_tower")
+	check(converted, "战中塔型改造请求成功")
+	check(battle.towers[0].is_constructing(), "改造进入施工状态")
+
+	var ally_before: float = battle.allies[0].attack_damage if not battle.allies.is_empty() else 0.0
+	battle.apply_upgrade({"effects": {"ally_damage": 0.25}})
+	if not battle.allies.is_empty():
+		check(battle.allies[0].attack_damage > ally_before, "友军伤害强化对现存友军生效")
+
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 12), 0.0)
+	await get_tree().process_frame
+	check(not battle.enemies.is_empty(), "敌人可生成")
+
+	GameClock.set_strategy(true)
+	await get_tree().process_frame
+	check(battle.hero_unit.auto_mode, "战略模式启用英雄自动接管")
+	GameClock.set_strategy(false)
+	check(not battle.hero_unit.auto_mode, "返回英雄模式交还手动控制")
+
+	battle.queue_free()
+	await get_tree().process_frame
+	GameClock.stop()
+
+
+func _test_results() -> void:
+	Flow.results = {
+		"victory": true,
+		"reason": "测试结算",
+		"kills": 120,
+		"wall_hp": 3000.0,
+		"wall_max_hp": 4200.0,
+		"wall_ratio": 0.714,
+		"base_score": 0.49,
+		"growth_points": 45,
+		"elapsed": 180.0,
+		"boss_name": "测试主将",
+	}
+	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
+	add_child(results)
+	await get_tree().process_frame
+	check(results.get_child_count() > 0, "结算界面构建完成")
+	results.queue_free()
+	await get_tree().process_frame

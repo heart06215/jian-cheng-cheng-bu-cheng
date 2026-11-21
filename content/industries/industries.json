@@ -1,0 +1,34 @@
+[
+  {
+    "id": "farm",
+    "name": "农耕",
+    "resource": "food",
+    "rate": 1.7,
+    "desc": "开垦城内田地，稳定产出食物。",
+    "base_cost": { "materials": 40, "gold": 6 }
+  },
+  {
+    "id": "fishing",
+    "name": "渔猎",
+    "resource": "food",
+    "rate": 1.25,
+    "desc": "依河而渔，食物产出略低但更省建材。",
+    "base_cost": { "materials": 24, "gold": 4 }
+  },
+  {
+    "id": "logging",
+    "name": "伐木",
+    "resource": "materials",
+    "rate": 1.4,
+    "desc": "砍伐木料，供应城防与工事。",
+    "base_cost": { "food": 20, "gold": 6 }
+  },
+  {
+    "id": "trade",
+    "name": "商贸",
+    "resource": "gold",
+    "rate": 0.62,
+    "desc": "市集通商，缓慢积累黄金。",
+    "base_cost": { "food": 30, "materials": 20 }
+  }
+]

@@ -1,0 +1,431 @@
+extends Control
+## 战前准备：不限时经营、产业与一键方案、招募与人海/精兵路线、塔型、英雄武器、整军议事。
+
+const SPEEDS := [1.0, 4.0, 8.0]
+const PREP_CARD_LIMIT := 3
+
+var speed_mult: float = 4.0
+var refresh_timer: float = 0.0
+var modal_open: bool = false
+var prep_cards_taken: int = 0
+
+var resource_label: Label
+var rate_label: Label
+var strategy_label: Label
+var industry_rows: Dictionary = {}
+var recruit_rows: Dictionary = {}
+var tower_labels: Array[Label] = []
+var tower_buttons: Array = []
+var weapon_buttons: Dictionary = {}
+var weapon_desc_label: Label
+var roster_label: Label
+var card_button: Button
+var speed_buttons: Array[Button] = []
+var toast_label: Label
+var toast_left: float = 0.0
+
+
+func _ready() -> void:
+	UIKit.apply(self)
+	if not Run.started:
+		Flow.to_chapter_select()
+		return
+	_build()
+	_refresh()
+
+
+func _build() -> void:
+	UIKit.background(self, Color("0d1016"))
+	var margin := UIKit.margin(22)
+	add_child(margin)
+	UIKit.full_rect(margin)
+	var root := UIKit.vbox(10)
+	margin.add_child(root)
+
+	# 顶部
+	var header := UIKit.hbox(16)
+	root.add_child(header)
+	var title_box := UIKit.vbox(2)
+	header.add_child(title_box)
+	title_box.add_child(UIKit.label(String(Run.chapter.get("name", "章节")), 28, UIKit.COL_GOLD))
+	title_box.add_child(UIKit.label(
+		"%s ｜ 种子 %d ｜ %s" % [
+			String(Run.chapter.get("era", "")),
+			Run.seed_value,
+			String(Run.chapter.get("season_note", "")),
+		],
+		14,
+		UIKit.COL_MUTED
+	))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(gap)
+	header.add_child(UIKit.button("查看图鉴", func() -> void: CodexPanel.open(self), 120))
+	header.add_child(UIKit.button("返回章节", func() -> void: Flow.to_chapter_select(), 120))
+	var start_button := UIKit.button("开始决战", _start_battle, 200)
+	start_button.add_theme_font_size_override("font_size", 20)
+	header.add_child(start_button)
+
+	# 资源条
+	var res_panel := UIKit.panel()
+	root.add_child(res_panel)
+	var res_row := UIKit.hbox(16)
+	res_panel.add_child(res_row)
+	var res_box := UIKit.vbox(2)
+	res_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	res_row.add_child(res_box)
+	resource_label = UIKit.label("", 18)
+	res_box.add_child(resource_label)
+	rate_label = UIKit.label("", 14, UIKit.COL_MUTED)
+	res_box.add_child(rate_label)
+	var speed_box := UIKit.vbox(2)
+	res_row.add_child(speed_box)
+	speed_box.add_child(UIKit.label("经营快进", 13, UIKit.COL_MUTED))
+	var speed_row := UIKit.hbox(4)
+	speed_box.add_child(speed_row)
+	for mult: float in SPEEDS:
+		var b := UIKit.button("×%d" % int(mult), func() -> void: _set_speed(mult), 56)
+		speed_buttons.append(b)
+		speed_row.add_child(b)
+	speed_box.add_child(UIKit.label("不限时，但资源总量有限", 12, UIKit.COL_MUTED))
+
+	# 主体三栏
+	var body := UIKit.hbox(12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+
+	var left := UIKit.panel()
+	left.custom_minimum_size = Vector2(430, 0)
+	body.add_child(left)
+	var left_box := UIKit.vbox(6)
+	left.add_child(left_box)
+	left_box.add_child(UIKit.label("产业与一键运营方案", 18, UIKit.COL_GOLD))
+	left_box.add_child(UIKit.label("先建产业，再选主攻产业作为“一键方案”，其余产业产出降低。", 13, UIKit.COL_MUTED))
+	strategy_label = UIKit.label("", 14, UIKit.COL_BLUE)
+	left_box.add_child(strategy_label)
+	left_box.add_child(UIKit.hsep())
+	for entry: Variant in Content.list_of("industries"):
+		if not (entry is Dictionary):
+			continue
+		left_box.add_child(_make_industry_row(entry))
+
+	var middle := UIKit.panel()
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(middle)
+	var mid_box := UIKit.vbox(6)
+	middle.add_child(mid_box)
+	mid_box.add_child(UIKit.label("兵营招募（战前自由招募，开战后不可补兵）", 18, UIKit.COL_GOLD))
+	roster_label = UIKit.label("", 14, UIKit.COL_BLUE)
+	mid_box.add_child(roster_label)
+	mid_box.add_child(UIKit.label("同一基础兵种可独立选择人海或精兵路线；路线在开战前锁定。", 13, UIKit.COL_MUTED))
+	mid_box.add_child(UIKit.hsep())
+	for entry: Variant in Content.list_of("units"):
+		if entry is Dictionary:
+			mid_box.add_child(_make_recruit_row(entry))
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_box.add_child(fill)
+	card_button = UIKit.button("整军议事（战前三选一，剩余 3 次）", _open_prep_cards, 0)
+	mid_box.add_child(card_button)
+
+	var right := UIKit.panel()
+	right.custom_minimum_size = Vector2(430, 0)
+	body.add_child(right)
+	var right_box := UIKit.vbox(6)
+	right.add_child(right_box)
+	right_box.add_child(UIKit.label("城防塔型与主武器", 18, UIKit.COL_GOLD))
+	right_box.add_child(UIKit.label("塔位固定；战前改型立即生效（仍按塔型造价付费）。", 13, UIKit.COL_MUTED))
+	right_box.add_child(UIKit.hsep())
+	for i in Run.tower_slots.size():
+		right_box.add_child(_make_tower_row(i))
+	right_box.add_child(UIKit.hsep())
+	right_box.add_child(UIKit.label("主武器（本局不可更换）", 16))
+	var weapon_row := UIKit.hbox(6)
+	right_box.add_child(weapon_row)
+	for entry: Variant in Content.list_of("weapons"):
+		if entry is Dictionary:
+			var weapon_id := String(entry.get("id", ""))
+			var b := UIKit.button(String(entry.get("name", weapon_id)), func() -> void: _set_weapon(weapon_id), 0)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			weapon_buttons[weapon_id] = b
+			weapon_row.add_child(b)
+	var weapon_desc := UIKit.label("", 13, UIKit.COL_MUTED)
+	weapon_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	weapon_desc_label = weapon_desc
+	right_box.add_child(weapon_desc)
+	var fill2 := Control.new()
+	fill2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_box.add_child(fill2)
+	right_box.add_child(UIKit.label("提示：城防修复无冷却但很贵；被动回血需要局外科技（本切片尚未开放科技树）。", 12, UIKit.COL_MUTED))
+
+	toast_label = UIKit.label("", 15, UIKit.COL_GOLD)
+	root.add_child(toast_label)
+
+	_set_speed(speed_mult)
+	_update_weapon_desc()
+
+
+func _make_industry_row(entry: Dictionary) -> Control:
+	var industry_id := String(entry.get("id", ""))
+	var box := UIKit.vbox(3)
+	var label := UIKit.label("", 14)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(label)
+	var row := UIKit.hbox(6)
+	box.add_child(row)
+	var policy_button := UIKit.button("一键方案", func() -> void:
+		Economy.set_policy(industry_id)
+		_refresh()
+	, 96)
+	row.add_child(policy_button)
+	var upgrade_button := UIKit.button("升级", func() -> void:
+		if Economy.upgrade_industry(industry_id):
+			_refresh()
+		else:
+			_show_toast("升级失败：资源不足或已达上限")
+	, 0)
+	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(upgrade_button)
+	industry_rows[industry_id] = {"label": label, "policy": policy_button, "upgrade": upgrade_button}
+	return box
+
+
+func _make_recruit_row(entry: Dictionary) -> Control:
+	var unit_id := String(entry.get("id", ""))
+	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	var box := UIKit.vbox(4)
+	panel.add_child(box)
+	var top_row := UIKit.hbox(6)
+	box.add_child(top_row)
+	var label := UIKit.label("", 15)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top_row.add_child(label)
+	var route_button := UIKit.button("", func() -> void:
+		var next_route := "elite" if Run.route_of(unit_id) == "horde" else "horde"
+		Run.set_route(unit_id, next_route)
+		_refresh()
+	, 96)
+	top_row.add_child(route_button)
+	var add_one := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 52)
+	top_row.add_child(add_one)
+	var add_five := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 52)
+	top_row.add_child(add_five)
+	recruit_rows[unit_id] = {"label": label, "route": route_button, "add1": add_one, "add5": add_five}
+	return panel
+
+
+func _make_tower_row(index: int) -> Control:
+	var row := UIKit.hbox(6)
+	var label := UIKit.label("", 14)
+	label.custom_minimum_size = Vector2(150, 0)
+	row.add_child(label)
+	tower_labels.append(label)
+	var buttons: Array[Button] = []
+	for type_id: String in ["bow_tower", "cannon_tower", "firelance_tower"]:
+		var b := UIKit.button(_tower_short_name(type_id), func() -> void: _set_tower(index, type_id), 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 13)
+		row.add_child(b)
+		buttons.append(b)
+	tower_buttons.append(buttons)
+	return row
+
+
+func _tower_short_name(type_id: String) -> String:
+	match type_id:
+		"bow_tower":
+			return "弓弩"
+		"cannon_tower":
+			return "火炮"
+		"firelance_tower":
+			return "火铳"
+		_:
+			return type_id
+
+
+func _process(delta: float) -> void:
+	if modal_open:
+		return
+	Economy.production_tick(delta * speed_mult)
+	refresh_timer -= delta
+	if refresh_timer <= 0.0:
+		refresh_timer = 0.2
+		_refresh()
+
+
+func _refresh() -> void:
+	resource_label.text = UIKit.format_resources(Economy.stock, Economy.reserves)
+	var rates: Dictionary = Economy.rates_by_resource()
+	rate_label.text = "产出  食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 储量剩余 %d%% ｜ 快进 ×%d" % [
+		float(rates.get("food", 0.0)),
+		float(rates.get("materials", 0.0)),
+		float(rates.get("gold", 0.0)),
+		int(round(Economy.reserve_ratio() * 100.0)),
+		int(speed_mult),
+	]
+	var policy_name := String(Content.industry(Economy.policy).get("name", Economy.policy))
+	strategy_label.text = "当前一键方案：%s（本产业 ×1.5，其余 ×0.8）" % policy_name
+
+	for entry: Variant in Content.list_of("industries"):
+		if not (entry is Dictionary):
+			continue
+		var industry_id := String(entry.get("id", ""))
+		var data: Dictionary = industry_rows.get(industry_id, {})
+		if data.is_empty():
+			continue
+		var level := int(Economy.levels.get(industry_id, 0))
+		var cost := Economy.industry_cost(industry_id)
+		var is_policy := Economy.policy == industry_id
+		(data["label"] as Label).text = "%s  Lv%d  %.1f/s  %s" % [
+			String(entry.get("name", industry_id)),
+			level,
+			Economy.rate_for(industry_id),
+			"（当前方案）" if is_policy else "",
+		]
+		(data["label"] as Label).add_theme_color_override("font_color", UIKit.COL_GOLD if is_policy else UIKit.COL_TEXT)
+		(data["policy"] as Button).disabled = is_policy
+		var up_btn: Button = data["upgrade"]
+		up_btn.text = "满级" if level >= int(Content.balance_value("industries.max_level", 5)) else "升级 " + UIKit.cost_text(cost)
+		up_btn.disabled = level >= int(Content.balance_value("industries.max_level", 5)) or not Economy.can_afford(cost)
+
+	roster_label.text = "已招募 %d / %d 人（战前可自由调整；开战后不能补兵）" % [Run.total_units(), Run.capacity()]
+	for entry: Variant in Content.list_of("units"):
+		if not (entry is Dictionary):
+			continue
+		var unit_id := String(entry.get("id", ""))
+		var data: Dictionary = recruit_rows.get(unit_id, {})
+		if data.is_empty():
+			continue
+		var route := Run.route_of(unit_id)
+		var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
+		var cost := Run.unit_cost(unit_id)
+		var count := Run.count_of(unit_id)
+		(data["label"] as Label).text = "%s ×%d ｜ %s ｜ 单价 %s" % [
+			String(entry.get("name", unit_id)),
+			count,
+			String(route_cfg.get("name", route)),
+			UIKit.cost_text(cost),
+		]
+		(data["route"] as Button).text = "路线：" + String(route_cfg.get("name", route))
+		(data["add1"] as Button).disabled = not Economy.can_afford(cost) or Run.total_units() >= Run.capacity()
+		(data["add5"] as Button).disabled = not Economy.can_afford(cost) or Run.total_units() >= Run.capacity()
+
+	for i in tower_labels.size():
+		if i >= Run.tower_slots.size():
+			continue
+		var current := Run.tower_slots[i]
+		var current_name := String(Content.tower(current).get("name", current))
+		tower_labels[i].text = "塔位%d %s" % [i + 1, current_name]
+		for j in tower_buttons[i].size():
+			var type_id: String = ["bow_tower", "cannon_tower", "firelance_tower"][j]
+			var b: Button = tower_buttons[i][j]
+			b.disabled = type_id == current
+			if type_id != current:
+				var cost: Dictionary = Content.tower(type_id).get("cost", {})
+				b.text = "%s %s" % [_tower_short_name(type_id), UIKit.cost_text(cost)]
+			else:
+				b.text = _tower_short_name(type_id)
+
+	for weapon_id: String in weapon_buttons.keys():
+		var b: Button = weapon_buttons[weapon_id]
+		b.disabled = weapon_id == Run.hero_weapon
+
+	card_button.text = "整军议事（战前三选一，剩余 %d 次）" % maxi(0, PREP_CARD_LIMIT - prep_cards_taken)
+	card_button.disabled = prep_cards_taken >= PREP_CARD_LIMIT
+
+	for i in speed_buttons.size():
+		speed_buttons[i].disabled = is_equal_approx(speed_mult, SPEEDS[i])
+
+	if toast_left > 0.0:
+		toast_left -= 0.2
+		toast_label.visible = toast_left > 0.0
+
+
+func _set_speed(mult: float) -> void:
+	speed_mult = mult
+	_refresh()
+
+
+func _update_weapon_desc() -> void:
+	var weapon: Dictionary = Content.weapon(Run.hero_weapon)
+	if weapon_desc_label != null:
+		weapon_desc_label.text = String(weapon.get("desc", ""))
+
+
+func _recruit(unit_id: String, amount: int) -> void:
+	if Run.total_units() + amount > Run.capacity():
+		_show_toast("超过兵力上限")
+		return
+	var cost := Run.unit_cost(unit_id)
+	var total := {}
+	for key: String in cost.keys():
+		total[key] = int(cost[key]) * amount
+	if not Economy.try_spend(total):
+		_show_toast("资源不足")
+		return
+	if not Run.roster.has(unit_id):
+		Run.roster[unit_id] = {"count": 0, "route": "horde"}
+	Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + amount
+	_refresh()
+
+
+func _set_tower(index: int, type_id: String) -> void:
+	if index >= Run.tower_slots.size():
+		return
+	if Run.tower_slots[index] == type_id:
+		return
+	var cost: Dictionary = Content.tower(type_id).get("cost", {})
+	if not Economy.try_spend(cost):
+		_show_toast("资源不足，无法换装该塔型")
+		return
+	Run.tower_slots[index] = type_id
+	_refresh()
+
+
+func _set_weapon(weapon_id: String) -> void:
+	if Content.weapon(weapon_id).is_empty():
+		return
+	Run.hero_weapon = weapon_id
+	_update_weapon_desc()
+	_refresh()
+
+
+func _open_prep_cards() -> void:
+	if prep_cards_taken >= PREP_CARD_LIMIT or modal_open:
+		return
+	var pool: Array = Content.upgrades_for_phase("prep")
+	if pool.is_empty():
+		return
+	var rng := Run.rng_tag("prep_%d" % prep_cards_taken)
+	var picks: Array = []
+	var remaining: Array = pool.duplicate()
+	while picks.size() < 3 and not remaining.is_empty():
+		var index := rng.randi_range(0, remaining.size() - 1)
+		picks.append(remaining[index])
+		remaining.remove_at(index)
+	modal_open = true
+	UpgradeOverlay.open(self, "整军议事 · 三选一", picks, _apply_prep_card)
+
+
+func _apply_prep_card(card: Dictionary) -> void:
+	var effects: Dictionary = card.get("effects", {})
+	for key: String in effects.keys():
+		Run.add_modifier(key, float(effects[key]))
+		if key == "reserve_bonus":
+			Economy.add_reserve_bonus(float(effects[key]))
+	prep_cards_taken += 1
+	modal_open = false
+	_refresh()
+
+
+func _show_toast(text: String) -> void:
+	toast_label.text = text
+	toast_label.visible = true
+	toast_left = 2.0
+
+
+func _start_battle() -> void:
+	if modal_open:
+		return
+	Flow.begin_battle()

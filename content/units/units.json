@@ -1,0 +1,71 @@
+[
+  {
+    "id": "spear",
+    "name": "长枪兵",
+    "role": "melee",
+    "desc": "长兵近战，正面顶住敌军冲击。",
+    "cost": {
+      "food": 15
+    },
+    "hp": 95,
+    "damage": 9,
+    "range": 2.4,
+    "interval": 0.75,
+    "speed": 3.2,
+    "color": "#cfc08a",
+    "model_path": "res://assets/glb/units/unit_spear.glb"
+  },
+  {
+    "id": "sword",
+    "name": "刀盾兵",
+    "role": "melee",
+    "desc": "刀盾护身，耐久更高。",
+    "cost": {
+      "food": 20,
+      "materials": 6
+    },
+    "hp": 130,
+    "damage": 7,
+    "range": 1.9,
+    "interval": 0.7,
+    "speed": 3.0,
+    "color": "#9fb4c9",
+    "model_path": "res://assets/glb/units/unit_sword.glb"
+  },
+  {
+    "id": "archer",
+    "name": "弓箭手",
+    "role": "ranged",
+    "desc": "远程持续输出，身板脆弱。",
+    "cost": {
+      "food": 16,
+      "materials": 8
+    },
+    "hp": 62,
+    "damage": 8,
+    "range": 13.0,
+    "interval": 1.0,
+    "speed": 2.9,
+    "ranged": true,
+    "color": "#8fb37a",
+    "model_path": "res://assets/glb/units/unit_archer.glb"
+  },
+  {
+    "id": "gunner",
+    "name": "火器手",
+    "role": "ranged",
+    "desc": "射速慢但单发威力高。",
+    "cost": {
+      "food": 22,
+      "gold": 10
+    },
+    "hp": 70,
+    "damage": 17,
+    "range": 11.0,
+    "interval": 1.5,
+    "speed": 2.6,
+    "ranged": true,
+    "color": "#b39ac9",
+    "model_path": "res://assets/glb/units/unit_gunner.glb"
+  }
+]

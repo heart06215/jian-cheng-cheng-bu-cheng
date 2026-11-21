@@ -1,0 +1,52 @@
+extends Node
+## 输入抽象层：Windows 键鼠动作集中注册，未来 Android 摇杆/按钮复用同一组动作名。
+
+const ACTIONS := {
+	"move_forward": [KEY_W, KEY_UP],
+	"move_back": [KEY_S, KEY_DOWN],
+	"move_left": [KEY_A, KEY_LEFT],
+	"move_right": [KEY_D, KEY_RIGHT],
+	"dodge": [KEY_SPACE],
+	"skill": [KEY_E],
+	"toggle_strategy": [KEY_TAB],
+	"cancel": [KEY_ESCAPE],
+}
+
+
+func _ready() -> void:
+	_register_actions()
+
+
+func _register_actions() -> void:
+	for action: String in ACTIONS.keys():
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for keycode: int in ACTIONS[action]:
+			var event := InputEventKey.new()
+			event.physical_keycode = keycode
+			event.keycode = keycode
+			InputMap.action_add_event(action, event)
+	if not InputMap.has_action("attack"):
+		InputMap.add_action("attack")
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		InputMap.action_add_event("attack", mouse)
+
+
+func get_move_vector() -> Vector2:
+	return Vector2(
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_back", "move_forward")
+	)
+
+
+func attack_pressed() -> bool:
+	return Input.is_action_just_pressed("attack")
+
+
+func attack_held() -> bool:
+	return Input.is_action_pressed("attack")
+
+
+func action_just_pressed(action: String) -> bool:
+	return InputMap.has_action(action) and Input.is_action_just_pressed(action)

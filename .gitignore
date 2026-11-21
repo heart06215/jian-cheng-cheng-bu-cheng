@@ -1,0 +1,20 @@
+# Godot 4
+.godot/
+*.translation
+export.cfg
+export_presets.cfg.bak
+builds/
+*.exe.tmp
+
+# 本地工具与临时产物
+.screenshots/
+_tools/
+*.log
+.DS_Store
+Thumbs.db
+
+# 参考资料（体积大，不入代码仓库）
+requests/**/*.pdf
+requests/**/*.docx
+requests/**/*.doc
+requests/汤和信俗(11.18)/

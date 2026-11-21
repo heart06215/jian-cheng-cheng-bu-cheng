@@ -1,0 +1,70 @@
+[
+  {
+    "id": "grunt",
+    "name": "海寇",
+    "hp": 20,
+    "damage": 6,
+    "range": 1.8,
+    "interval": 0.9,
+    "speed": 2.6,
+    "scale": 1.0,
+    "color": "#8a4a4a",
+    "weight": 10,
+    "unlock_at": 0.0,
+    "model_path": "res://assets/glb/enemies/enemy_grunt.glb"
+  },
+  {
+    "id": "raider",
+    "name": "精锐倭刀手",
+    "hp": 58,
+    "damage": 12,
+    "range": 2.0,
+    "interval": 0.8,
+    "speed": 3.15,
+    "scale": 1.08,
+    "color": "#b5603a",
+    "weight": 3,
+    "special": true,
+    "loot": {
+      "food": 8,
+      "gold": 6
+    },
+    "unlock_at": 0.15,
+    "model_path": "res://assets/glb/enemies/enemy_raider.glb"
+  },
+  {
+    "id": "bowman",
+    "name": "敌弓手",
+    "hp": 26,
+    "damage": 7,
+    "range": 9.5,
+    "interval": 1.6,
+    "speed": 2.3,
+    "scale": 0.95,
+    "color": "#7a6a4a",
+    "ranged": true,
+    "weight": 2,
+    "unlock_at": 0.25,
+    "model_path": "res://assets/glb/enemies/enemy_bowman.glb"
+  },
+  {
+    "id": "ram",
+    "name": "攻城槌",
+    "hp": 320,
+    "damage": 44,
+    "range": 2.8,
+    "interval": 2.2,
+    "speed": 1.3,
+    "scale": 1.5,
+    "color": "#5d5d5d",
+    "siege": true,
+    "special": true,
+    "loot": {
+      "materials": 24,
+      "gold": 10
+    },
+    "weight": 1,
+    "unlock_at": 0.4,
+    "model_path": "res://assets/glb/enemies/enemy_ram.glb"
+  }
+]

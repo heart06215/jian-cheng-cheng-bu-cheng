@@ -1,0 +1,100 @@
+[
+  {
+    "id": "eco_farm",
+    "name": "精耕细作",
+    "desc": "全局产业产出 +18%。",
+    "phase": "prep",
+    "effects": { "economy_yield": 0.18 }
+  },
+  {
+    "id": "eco_store",
+    "name": "军屯积谷",
+    "desc": "本局各资源可用储量 +8%。",
+    "phase": "prep",
+    "effects": { "reserve_bonus": 0.08 }
+  },
+  {
+    "id": "eco_ally_hp",
+    "name": "乡勇操练",
+    "desc": "友军最大生命 +15%。",
+    "phase": "prep",
+    "effects": { "ally_hp": 0.15 }
+  },
+  {
+    "id": "eco_ally_dmg",
+    "name": "器械教习",
+    "desc": "友军伤害 +15%。",
+    "phase": "prep",
+    "effects": { "ally_damage": 0.15 }
+  },
+  {
+    "id": "eco_tower",
+    "name": "木石并进",
+    "desc": "防御塔伤害 +18%。",
+    "phase": "prep",
+    "effects": { "tower_damage": 0.18 }
+  },
+  {
+    "id": "eco_wall",
+    "name": "城防加固",
+    "desc": "城防最大耐久 +12%。",
+    "phase": "prep",
+    "effects": { "wall_max_hp": 0.12 }
+  },
+  {
+    "id": "eco_repair",
+    "name": "修城良法",
+    "desc": "城防修复费用 -20%，修复比例 +5%。",
+    "phase": "prep",
+    "effects": { "repair_discount": 0.2, "repair_ratio": 0.05 }
+  },
+  {
+    "id": "combat_blade",
+    "name": "刀锋淬火",
+    "desc": "英雄伤害 +25%。",
+    "phase": "combat",
+    "effects": { "hero_damage": 0.25 }
+  },
+  {
+    "id": "combat_vigor",
+    "name": "血气方刚",
+    "desc": "英雄最大生命 +20%，并回复同等生命。",
+    "phase": "combat",
+    "effects": { "hero_max_hp": 0.2 }
+  },
+  {
+    "id": "combat_ally_dmg",
+    "name": "同袍死战",
+    "desc": "现存友军伤害 +25%。",
+    "phase": "combat",
+    "effects": { "ally_damage": 0.25 }
+  },
+  {
+    "id": "combat_ally_hp",
+    "name": "甲胄加固",
+    "desc": "现存友军最大生命 +20%，当前生命同比提升。",
+    "phase": "combat",
+    "effects": { "ally_hp": 0.2 }
+  },
+  {
+    "id": "combat_tower",
+    "name": "炮石齐发",
+    "desc": "防御塔伤害 +30%。",
+    "phase": "combat",
+    "effects": { "tower_damage": 0.3 }
+  },
+  {
+    "id": "combat_repair",
+    "name": "城防补筑",
+    "desc": "城防单次修复比例 +10%。",
+    "phase": "combat",
+    "effects": { "repair_ratio": 0.1 }
+  },
+  {
+    "id": "combat_dodge",
+    "name": "疾风步法",
+    "desc": "闪避冷却 -30%。",
+    "phase": "combat",
+    "effects": { "dodge_cooldown": -0.3 }
+  }
+]

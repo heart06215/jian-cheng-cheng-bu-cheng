@@ -1,0 +1,48 @@
+[
+  {
+    "id": "bow_tower",
+    "name": "弓弩塔",
+    "desc": "廉价持续火力，对普通敌潮稳定有效。",
+    "cost": {
+      "materials": 0,
+      "gold": 0
+    },
+    "damage": 7,
+    "range": 20.0,
+    "interval": 0.55,
+    "color": "#c9b27a",
+    "height": 5.4,
+    "model_path": "res://assets/glb/towers/tower_bow.glb"
+  },
+  {
+    "id": "cannon_tower",
+    "name": "火炮塔",
+    "desc": "远程范围爆发，适合清理密集敌群。",
+    "cost": {
+      "materials": 180,
+      "gold": 50
+    },
+    "damage": 50,
+    "range": 25.0,
+    "interval": 2.3,
+    "aoe": 3.0,
+    "color": "#6f6f6f",
+    "height": 5.0,
+    "model_path": "res://assets/glb/towers/tower_cannon.glb"
+  },
+  {
+    "id": "firelance_tower",
+    "name": "火铳塔",
+    "desc": "中距离高伤，专门压制攻城单位。",
+    "cost": {
+      "materials": 120,
+      "gold": 30
+    },
+    "damage": 24,
+    "range": 14.0,
+    "interval": 0.9,
+    "color": "#b06a3a",
+    "height": 5.0,
+    "model_path": "res://assets/glb/towers/tower_firelance.glb"
+  }
+]

@@ -1,0 +1,100 @@
+extends Control
+## 章节选择：当前版本开放第一章，其余为锁定占位。
+
+func _ready() -> void:
+	UIKit.apply(self)
+	_build()
+
+
+func _build() -> void:
+	UIKit.background(self, Color("0d1016"))
+	var margin := UIKit.margin(48)
+	add_child(margin)
+	UIKit.full_rect(margin)
+	var root := UIKit.vbox(12)
+	margin.add_child(root)
+
+	var header := UIKit.hbox(16)
+	root.add_child(header)
+	header.add_child(UIKit.label("选择历史章节", 30, UIKit.COL_GOLD))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(gap)
+	header.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 130))
+
+	root.add_child(UIKit.label(
+		"章节固定历史背景与核心目标，随机化资源储量、敌人组合与主将。第一章为历史背景下的虚构模拟。",
+		16,
+		UIKit.COL_MUTED
+	))
+	root.add_child(UIKit.spacer(6))
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(scroll)
+	var list := UIKit.vbox(12)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+
+	for entry: Variant in Content.list_of("chapters"):
+		if entry is Dictionary:
+			list.add_child(_make_card(entry))
+
+
+func _make_card(chapter: Dictionary) -> Control:
+	var card := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	var row := UIKit.hbox(24)
+	card.add_child(row)
+
+	var info := UIKit.vbox(6)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+
+	var title_row := UIKit.hbox(12)
+	info.add_child(title_row)
+	title_row.add_child(UIKit.label(String(chapter.get("name", "未命名章节")), 24, UIKit.COL_TEXT))
+	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, UIKit.COL_GOLD))
+	if bool(chapter.get("is_fictional", true)):
+		title_row.add_child(UIKit.label("虚构模拟", 14, UIKit.COL_RED))
+
+	var desc := UIKit.label(String(chapter.get("desc", "")), 17)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(820, 0)
+	info.add_child(desc)
+
+	info.add_child(UIKit.label(String(chapter.get("season_note", "")), 14, UIKit.COL_MUTED))
+	info.add_child(UIKit.label(
+		"决战时长 %.0f 秒（游戏时间）　击杀死线 %d　主将保底 %.0f 秒" % [
+			float(chapter.get("battle_seconds", 240.0)),
+			int(chapter.get("boss_kill_threshold", 260)),
+			float(chapter.get("boss_deadline", 165.0)),
+		],
+		14,
+		UIKit.COL_MUTED
+	))
+
+	var side := UIKit.vbox(8)
+	side.custom_minimum_size = Vector2(220, 0)
+	row.add_child(side)
+
+	var locked := bool(chapter.get("locked", false))
+	var seed_edit := LineEdit.new()
+	seed_edit.placeholder_text = "种子（留空随机）"
+	seed_edit.custom_minimum_size = Vector2(200, 0)
+	seed_edit.editable = not locked
+	side.add_child(seed_edit)
+
+	var chapter_id := String(chapter.get("id", ""))
+	var start_btn := UIKit.button("未开放" if locked else "进入备战", Callable(), 200)
+	start_btn.disabled = locked
+	if not locked:
+		start_btn.pressed.connect(func() -> void:
+			var seed_value := 0
+			var text := seed_edit.text.strip_edges()
+			if text.is_valid_int():
+				seed_value = int(text)
+			Flow.start_chapter(chapter_id, seed_value)
+		)
+	side.add_child(start_btn)
+	side.add_child(UIKit.label("无限时经营，资源总量有限", 13, UIKit.COL_MUTED))
+	return card

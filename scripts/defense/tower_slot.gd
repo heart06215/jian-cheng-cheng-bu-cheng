@@ -1,0 +1,158 @@
+class_name TowerSlot
+extends Node3D
+## 固定塔位：战前可免费改型（准备阶段），战中改型需付费并施工。
+## 施工期间该塔停火，城墙受到的伤害提高（由 Battlefield 统一计算）。
+
+var battlefield: Node = null
+var slot_index: int = 0
+var type_id: String = "bow_tower"
+var cfg: Dictionary = {}
+var cooldown: float = 0.0
+var construction_left: float = 0.0
+var construction_total: float = 8.0
+var pending_type: String = ""
+var body: Node3D
+var muzzle_timer: float = 0.0
+
+
+func setup(bf: Node, index: int, initial_type: String) -> void:
+	battlefield = bf
+	slot_index = index
+	type_id = initial_type
+	cfg = Content.tower(type_id)
+	_build()
+
+
+func _build() -> void:
+	if body != null:
+		body.queue_free()
+	body = Node3D.new()
+	add_child(body)
+	var model_path := String(cfg.get("model_path", ""))
+	if model_path != "" and ResourceLoader.exists(model_path):
+		var model := VoxelModel.new()
+		body.add_child(model)
+		if model.setup(model_path):
+			return
+		model.queue_free()
+	var tower_color := Color(String(cfg.get("color", "#9a9a9a")))
+	var height := float(cfg.get("height", 5.0))
+
+	var base := MeshInstance3D.new()
+	var base_mesh := BoxMesh.new()
+	base_mesh.size = Vector3(3.0, 1.0, 3.0)
+	base.mesh = base_mesh
+	base.position.y = 0.5
+	base.material_override = _mat(Color(0.42, 0.41, 0.38))
+	body.add_child(base)
+
+	var shaft := MeshInstance3D.new()
+	var shaft_mesh := BoxMesh.new()
+	shaft_mesh.size = Vector3(1.7, height - 1.0, 1.7)
+	shaft.mesh = shaft_mesh
+	shaft.position.y = 1.0 + (height - 1.0) * 0.5
+	shaft.material_override = _mat(tower_color)
+	body.add_child(shaft)
+
+	var top := MeshInstance3D.new()
+	var top_mesh := BoxMesh.new()
+	top_mesh.size = Vector3(2.5, 0.45, 2.5)
+	top.mesh = top_mesh
+	top.position.y = height + 0.2
+	top.material_override = _mat(tower_color.darkened(0.2))
+	body.add_child(top)
+
+	var pole := MeshInstance3D.new()
+	var pole_mesh := BoxMesh.new()
+	pole_mesh.size = Vector3(0.12, 2.2, 0.12)
+	pole.mesh = pole_mesh
+	pole.position = Vector3(1.0, height + 1.4, 0.0)
+	pole.material_override = _mat(Color(0.75, 0.68, 0.5))
+	body.add_child(pole)
+
+
+func _mat(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.9
+	return mat
+
+
+func damage_value() -> float:
+	return float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage"))
+
+
+func range_value() -> float:
+	return float(cfg.get("range", 18.0))
+
+
+func is_constructing() -> bool:
+	return construction_left > 0.0
+
+
+func construction_progress() -> float:
+	if construction_left <= 0.0:
+		return 1.0
+	return clampf(1.0 - construction_left / construction_total, 0.0, 1.0)
+
+
+func request_conversion(new_type: String) -> bool:
+	if is_constructing():
+		return false
+	if new_type == type_id:
+		return false
+	var new_cfg: Dictionary = Content.tower(new_type)
+	if new_cfg.is_empty():
+		return false
+	var cost: Dictionary = new_cfg.get("cost", {})
+	if not Economy.try_spend(cost):
+		return false
+	pending_type = new_type
+	construction_total = 8.0
+	construction_left = construction_total
+	if battlefield != null and battlefield.has_method("on_construction_started"):
+		battlefield.on_construction_started()
+	return true
+
+
+func cancel_construction() -> void:
+	construction_left = 0.0
+	pending_type = ""
+
+
+func _process(delta: float) -> void:
+	var d := GameClock.game_delta(delta)
+	if d <= 0.0:
+		return
+	if construction_left > 0.0:
+		construction_left = maxf(0.0, construction_left - d)
+		if construction_left <= 0.0 and pending_type != "":
+			type_id = pending_type
+			pending_type = ""
+			cfg = Content.tower(type_id)
+			_build()
+			if battlefield != null and battlefield.has_method("on_construction_finished"):
+				battlefield.on_construction_finished()
+		return
+	cooldown = maxf(0.0, cooldown - d)
+	if cooldown <= 0.0:
+		_fire()
+
+
+func _fire() -> void:
+	if battlefield == null:
+		return
+	var enemy: CombatUnit = battlefield.find_nearest_enemy_to(global_position, range_value())
+	if enemy == null:
+		return
+	cooldown = maxf(0.12, float(cfg.get("interval", 0.6)))
+	battlefield.spawn_projectile(self, enemy, damage_value(), float(cfg.get("aoe", 0.0)), 34.0, Color(String(cfg.get("color", "#e8d8a0"))))
+	_recoil()
+
+
+func _recoil() -> void:
+	if body == null:
+		return
+	var t := create_tween()
+	t.tween_property(body, "position", Vector3(0, 0, -0.18), 0.05)
+	t.tween_property(body, "position", Vector3.ZERO, 0.12)

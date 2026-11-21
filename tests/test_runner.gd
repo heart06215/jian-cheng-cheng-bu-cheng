@@ -1,0 +1,211 @@
+extends Node
+## 无依赖的轻量测试运行器：godot --headless --path . res://tests/test_runner.tscn
+
+var passed: int = 0
+var failed: int = 0
+
+
+func _ready() -> void:
+	Engine.time_scale = 1.0
+	Content.reload()
+	_test_content()
+	_test_industry()
+	_test_economy_finite()
+	_test_economy_policy()
+	_test_defense()
+	_test_scoring()
+	_test_run_routes()
+	_test_clock()
+	_test_boss_director()
+	print("测试结果：%d 通过，%d 失败" % [passed, failed])
+	get_tree().quit(1 if failed > 0 else 0)
+
+
+func check(condition: bool, message: String) -> void:
+	if condition:
+		passed += 1
+	else:
+		failed += 1
+		print("  [失败] " + message)
+
+
+func almost(a: float, b: float, message: String, tolerance: float = 0.0001) -> void:
+	check(absf(a - b) <= tolerance, "%s（实际 %.4f，期望 %.4f）" % [message, a, b])
+
+
+func _chapter() -> Dictionary:
+	return Content.chapter("ch01")
+
+
+func _test_content() -> void:
+	check(Content.load_errors.is_empty(), "内容文件全部加载：" + str(Content.load_errors))
+	check(not Content.unit("spear").is_empty(), "长枪兵数据存在")
+	check(not Content.tower("bow_tower").is_empty(), "弓弩塔数据存在")
+	check(not Content.chapter("ch01").is_empty(), "第一章存在")
+	check(Content.list_of("weapons").size() >= 4, "至少 4 种主武器")
+	check(Content.upgrades_for_phase("prep").size() >= 3, "战前卡池至少 3 张")
+	check(Content.upgrades_for_phase("combat").size() >= 3, "战中卡池至少 3 张")
+	var codex: Array = Content.list_of("codex")
+	check(codex.size() >= 3, "图鉴至少 3 条")
+	for entry: Variant in codex:
+		if entry is Dictionary:
+			check(entry.has("claim") and entry.has("is_fictional"), "图鉴条目含 claim/is_fictional")
+			if not bool(entry.get("is_fictional", false)):
+				check(String(entry.get("source_url", "")) != "", "史实条目必须有来源链接")
+
+
+func _test_industry() -> void:
+	var farm: Dictionary = Content.industry("farm")
+	var cost1 := IndustryService.level_cost(farm, 0)
+	var cost3 := IndustryService.level_cost(farm, 3)
+	check(float(cost3.get("materials", 0)) > float(cost1.get("materials", 0)), "产业升级成本随等级上升")
+	var cfg: Dictionary = Content.balance.get("industries", {})
+	var rate_primary := IndustryService.effective_rate(farm, 2, 1.0, "farm", 1.5, 0.8, 0.0)
+	var rate_other := IndustryService.effective_rate(farm, 2, 1.0, "trade", 1.5, 0.8, 0.0)
+	almost(rate_other, rate_primary * 0.8 / 1.5, "非主攻产业产出按 0.8/1.5 折算")
+	almost(rate_primary, float(farm.get("rate", 1.0)) * 2.0 * 1.5, "主攻产业产出计算")
+
+
+func _test_economy_finite() -> void:
+	Run.start(_chapter(), 777)
+	Economy.setup(_chapter(), 0.0, 0.0)
+	Economy.levels = {"farm": 5, "fishing": 0, "logging": 0, "trade": 0}
+	Economy.policy = "farm"
+	Economy.reserves["food"] = 7.0
+	var start_stock := Economy.amount("food")
+	for i in 200:
+		Economy.production_tick(1.0)
+	almost(Economy.amount("food") - start_stock, 7.0, "有限储量：采尽后不再产出")
+	check(Economy.reserve_amount("food") >= 0.0, "储量不会为负")
+	check(Economy.amount("materials") <= 100000.0, "资源量保持有限")
+
+
+func _test_economy_policy() -> void:
+	Run.start(_chapter(), 778)
+	Economy.setup(_chapter(), 0.0, 0.0)
+	Economy.levels = {"farm": 1, "fishing": 0, "logging": 1, "trade": 0}
+	Economy.policy = "farm"
+	var farm_rate: float = Economy.rate_for("farm")
+	Economy.policy = "logging"
+	var farm_rate_other: float = Economy.rate_for("farm")
+	check(farm_rate > farm_rate_other, "一键方案切换影响产出")
+	var before: float = Economy.amount("food")
+	Economy.stock["food"] = 0.0
+	Economy.reserves["food"] = 100.0
+	Economy.production_tick(2.0)
+	check(Economy.amount("food") > 0.0, "生产会入库")
+	check(Economy.can_afford({"food": 1}), "可以支付已有资源")
+	Economy.stock["gold"] = 0.0
+	check(not Economy.try_spend({"gold": 1}), "资源不足时拒绝支付")
+	check(Economy.amount("gold") == 0.0, "拒绝支付不扣资源")
+
+
+func _test_defense() -> void:
+	var spent: Array = []
+	var spend := func(cost: Dictionary) -> bool:
+		spent.append(cost)
+		return true
+	var defense := DefenseService.new()
+	defense.setup(1000.0, 0.25, {"materials": 100, "gold": 20})
+	defense.set_spend_callback(spend)
+	almost(defense.hp, 1000.0, "城防初始满耐久")
+	defense.apply_damage(600.0)
+	almost(defense.hp, 400.0, "伤害扣共享耐久")
+	check(defense.repair(), "资源足够时修复成功")
+	almost(defense.hp, 650.0, "修复为固定比例 25%")
+	check(spent.size() == 1, "修复只扣一次费用")
+	defense.set_regen(2.0)
+	defense.tick(10.0)
+	almost(defense.hp, 670.0, "被动回血按游戏时间生效")
+	defense.damage_multiplier = 1.5
+	defense.apply_damage(100.0)
+	almost(defense.hp, 520.0, "施工期间城防受伤加成")
+	defense.damage_multiplier = 1.0
+	defense.apply_damage(99999.0)
+	check(defense.broken, "耐久归零标记失败")
+	check(not defense.repair(), "城防归零后不能修复")
+	var hp_after := defense.hp
+	defense.tick(100.0)
+	almost(defense.hp, hp_after, "城防归零后被动回血不能复活")
+	var defense2 := DefenseService.new()
+	defense2.setup(500.0, 0.25, {"materials": 10})
+	almost(defense2.regen_per_sec, 0.0, "默认不带被动回血")
+
+
+func _test_scoring() -> void:
+	almost(ScoringService.base_score(300, 300, 100.0, 100.0), 1.0, "满击杀满城防得满分")
+	almost(ScoringService.base_score(0, 300, 0.0, 100.0), 0.0, "零击杀零城防得零分")
+	almost(ScoringService.base_score(150, 300, 50.0, 100.0), 0.5, "击杀 70% + 城防 30%")
+	almost(ScoringService.base_score(99999, 300, 99999.0, 100.0), 1.0, "评分上限钳制为 1")
+	var win := ScoringService.growth_points(0.5, true)
+	var lose := ScoringService.growth_points(0.5, false)
+	check(win > lose, "胜利额外奖励高于失败")
+	check(ScoringService.growth_points(0.0, false) == 0, "零分无发展点数")
+
+
+func _test_run_routes() -> void:
+	Run.start(_chapter(), 999)
+	check(Run.tower_slots.size() == 4, "默认 4 个固定塔位")
+	Run.set_route("spear", "horde")
+	var horde_cost := Run.unit_cost("spear")
+	Run.set_route("spear", "elite")
+	var elite_cost := Run.unit_cost("spear")
+	check(float(elite_cost.get("food", 0)) > float(horde_cost.get("food", 0)), "精兵单价高于人海")
+	check(Run.capacity() > 0, "兵力上限为正")
+	Run.add_modifier("ally_damage", 0.25)
+	almost(Run.modifier("ally_damage"), 0.25, "局内强化倍率累加")
+	var rng_a := Run.rng_tag("x")
+	var rng_b := Run.rng_tag("x")
+	almost(float(rng_a.randi()), float(rng_b.randi()), "同标签随机流可复现")
+
+
+func _test_clock() -> void:
+	GameClock.reset()
+	almost(GameClock.time_scale(), 1.0, "英雄模式时间 1.0")
+	GameClock.set_strategy(true)
+	almost(GameClock.time_scale(), 0.25, "战略模式时间 0.25")
+	almost(GameClock.game_delta(1.0), 0.25, "战略模式 delta 缩放")
+	GameClock.set_strategy(false)
+	GameClock.set_modal_pause(true)
+	almost(GameClock.time_scale(), 0.0, "强化弹窗时间 0")
+	almost(GameClock.game_delta(1.0), 0.0, "暂停时游戏时间不推进")
+	GameClock.set_modal_pause(false)
+	almost(GameClock.time_scale(), 1.0, "关闭弹窗恢复原速度")
+	GameClock.set_strategy(true)
+	GameClock.set_modal_pause(true)
+	GameClock.set_modal_pause(false)
+	almost(GameClock.time_scale(), 0.25, "从战略模式暂停后恢复 0.25")
+	GameClock.stop()
+
+
+class MockBattle:
+	extends Node
+	var kills: int = 0
+	var battle_time: float = 0.0
+	var boss_kill_threshold: int = 10
+	var boss_deadline: float = 100.0
+	var spawned: Dictionary = {}
+
+	func spawn_boss(cfg: Dictionary) -> void:
+		spawned = cfg
+
+
+func _test_boss_director() -> void:
+	var director := BossDirector.new()
+	director.setup(12345)
+	check(not director.boss_cfg.is_empty(), "主将池随机抽取成功")
+	var battle := MockBattle.new()
+	add_child(battle)
+	director.tick(1.0, battle)
+	check(battle.spawned.is_empty(), "未达条件不刷新主将")
+	battle.kills = 10
+	director.tick(1.0, battle)
+	check(not battle.spawned.is_empty(), "达到击杀阈值提前刷新主将")
+	director.tick(1.0, battle)
+	var second := battle.spawned
+	director.spawned = false
+	battle.spawned = {}
+	battle.battle_time = 101.0
+	director.tick(1.0, battle)
+	check(battle.spawned == second, "保底时间触发同一主将（每局唯一）")
+	battle.queue_free()

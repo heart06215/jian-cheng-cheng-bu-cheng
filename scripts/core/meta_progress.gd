@@ -1,0 +1,106 @@
+extends Node
+## 局外永久成长存档：发展点数、最佳战绩、解锁列表。
+## 首版规则：发展点数按比例提高每局起始资源与可用储量（占位平衡，需用户确认）。
+
+signal changed
+
+const SAVE_PATH := "user://meta_progress.json"
+const SAVE_VERSION := 1
+
+var growth_points: int = 0
+var total_growth: int = 0
+var best_score: float = 0.0
+var battles_played: int = 0
+var victories: int = 0
+var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
+var log_entries: Array = []
+
+
+func _ready() -> void:
+	load_meta()
+
+
+func load_meta() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var text := FileAccess.get_file_as_string(SAVE_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		push_warning("局外存档损坏，使用默认值")
+		return
+	var save: Dictionary = parsed
+	growth_points = int(save.get("growth_points", 0))
+	total_growth = int(save.get("total_growth", 0))
+	best_score = float(save.get("best_score", 0.0))
+	battles_played = int(save.get("battles_played", 0))
+	victories = int(save.get("victories", 0))
+	var tech: Variant = save.get("unlocked_tech", [])
+	if tech is Array:
+		unlocked_tech.clear()
+		for item: Variant in tech:
+			unlocked_tech.append(String(item))
+
+
+func save_meta() -> void:
+	var payload := {
+		"version": SAVE_VERSION,
+		"growth_points": growth_points,
+		"total_growth": total_growth,
+		"best_score": best_score,
+		"battles_played": battles_played,
+		"victories": victories,
+		"unlocked_tech": unlocked_tech,
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		push_error("无法写入存档: %s" % SAVE_PATH)
+		return
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
+	changed.emit()
+
+
+func grant_battle_result(score: float, growth: int, victory: bool) -> void:
+	growth_points += maxi(growth, 0)
+	total_growth += maxi(growth, 0)
+	battles_played += 1
+	if victory:
+		victories += 1
+	best_score = maxf(best_score, score)
+	log_entries.append({
+		"score": score,
+		"growth": growth,
+		"victory": victory,
+		"unix": int(Time.get_unix_time_from_system()),
+	})
+	if log_entries.size() > 30:
+		log_entries.pop_front()
+	save_meta()
+
+
+func growth_bonus() -> float:
+	var cfg: Dictionary = Content.balance.get("growth", {})
+	var cap := int(cfg.get("max_points_for_bonus", 60))
+	var per_point := float(cfg.get("reserve_bonus_per_point", 0.012))
+	return minf(float(growth_points), float(cap)) * per_point
+
+
+func start_bonus() -> float:
+	var cfg: Dictionary = Content.balance.get("growth", {})
+	var cap := int(cfg.get("max_points_for_bonus", 60))
+	var per_point := float(cfg.get("start_bonus_per_point", 0.008))
+	return minf(float(growth_points), float(cap)) * per_point
+
+
+func clear_save() -> void:
+	growth_points = 0
+	total_growth = 0
+	best_score = 0.0
+	battles_played = 0
+	victories = 0
+	log_entries.clear()
+	save_meta()
+
+
+func is_unlocked(id: String) -> bool:
+	return unlocked_tech.has(id)

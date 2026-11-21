@@ -1,0 +1,272 @@
+class_name HeroUnit
+extends CombatUnit
+## 英雄：完全手动动作战斗；切到战略模式后由最低限度规则 AI 接管。
+## 死亡不会直接导致失败，可花资源快速复活或等待免费复活。
+
+signal hp_changed(hp: float, max_hp: float)
+signal died
+signal revived
+signal skill_state(cooldown_left: float, cooldown_total: float)
+signal dodge_state(cooldown_left: float, cooldown_total: float)
+
+var weapon_id: String = "sword"
+var weapon: Dictionary = {}
+var camera: Camera3D = null
+var aim_point: Vector3 = Vector3.ZERO
+var aim_dir: Vector3 = Vector3(0, 0, 1)
+
+var dodge_cd: float = 0.0
+var dodge_cd_total: float = 2.2
+var dodge_time: float = 0.0
+var dodge_dir: Vector3 = Vector3.ZERO
+var skill_cd: float = 0.0
+var skill_cd_total: float = 9.0
+
+var dead: bool = false
+var revive_timer: float = 0.0
+var revive_wait: float = 25.0
+var auto_mode: bool = false
+var home_anchor: Vector3 = Vector3.ZERO
+var last_attack_time: float = -10.0
+
+
+func setup_hero(weapon_key: String) -> void:
+	weapon_id = weapon_key
+	weapon = Content.weapon(weapon_key)
+	if weapon.is_empty():
+		weapon = Content.list_of("weapons")[0]
+		weapon_id = String(weapon.get("id", "sword"))
+	var hero_cfg: Dictionary = Content.balance.get("hero", {})
+	var stats := {
+		"name": "主将",
+		"hp": float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp")),
+		"damage": float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage")),
+		"range": float(weapon.get("range", 2.4)),
+		"interval": float(weapon.get("interval", 0.5)),
+		"speed": float(hero_cfg.get("speed", 6.0)),
+		"ranged": String(weapon.get("type", "melee")) == "ranged",
+		"projectile_speed": float(weapon.get("projectile_speed", 30.0)),
+		"color": "#e8d27a",
+		"scale": 1.12,
+		"model_path": String(hero_cfg.get("model_path", "")),
+	}
+	configure(stats, Team.ALLY)
+	collision_layer = 2
+	collision_mask = 1
+	dodge_cd_total = float(hero_cfg.get("dodge_cooldown", 2.2))
+	revive_wait = float(hero_cfg.get("revive_wait", 25.0))
+	skill_cd_total = float(weapon.get("skill", {}).get("cooldown", 9.0))
+
+
+func refresh_modifiers() -> void:
+	var hero_cfg: Dictionary = Content.balance.get("hero", {})
+	var new_max := float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp"))
+	var gain := maxf(0.0, new_max - max_hp)
+	max_hp = new_max
+	hp = minf(max_hp, hp + gain)
+	attack_damage = float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage"))
+	hp_changed.emit(hp, max_hp)
+
+
+func think(d: float) -> void:
+	if dead:
+		return
+	skill_cd = maxf(0.0, skill_cd - d)
+	dodge_cd = maxf(0.0, dodge_cd - d)
+	if camera != null:
+		_update_aim()
+
+	if dodge_time > 0.0:
+		dodge_time -= d
+		_desired_dir = dodge_dir
+		speed_mult = 3.4
+	else:
+		speed_mult = 1.0
+		if auto_mode:
+			_auto_think()
+		else:
+			_manual_think()
+
+	if dodge_time <= 0.0:
+		skill_state.emit(skill_cd, skill_cd_total)
+		dodge_state.emit(dodge_cd, dodge_cd_total)
+
+
+func _manual_think() -> void:
+	var mv := InputAdapter.get_move_vector()
+	_desired_dir = Vector3(mv.x, 0.0, mv.y)
+	if _desired_dir.length() > 1.0:
+		_desired_dir = _desired_dir.normalized()
+	if _desired_dir.length() > 0.1:
+		_face_toward(position + _desired_dir)
+	if aim_dir.length() > 0.1:
+		_face_toward(position + aim_dir)
+	if InputAdapter.attack_held():
+		attack_if_ready()
+	if InputAdapter.action_just_pressed("dodge"):
+		try_dodge()
+	if InputAdapter.action_just_pressed("skill"):
+		try_skill()
+
+
+func _auto_think() -> void:
+	var enemy: CombatUnit = battlefield.find_nearest_enemy(self, 14.0)
+	if hp_ratio() < 0.3:
+		var retreat := Vector3(position.x * 0.6, 0.0, -13.0)
+		if _flat_distance_to(retreat) > 2.0:
+			_desired_dir = _dir_to(retreat)
+		else:
+			_desired_dir = Vector3.ZERO
+		if _has_live_target() and _flat_distance_to(target.position) <= attack_range:
+			attack_if_ready()
+	else:
+		if enemy == null:
+			if _flat_distance_to(home_anchor) > 2.5:
+				_desired_dir = _dir_to(home_anchor)
+			else:
+				_desired_dir = Vector3.ZERO
+		else:
+			target = enemy
+			var dist := _flat_distance_to(enemy.position) - enemy.body_radius
+			if dist > attack_range * 0.85:
+				_desired_dir = _dir_to(enemy.position)
+			else:
+				_desired_dir = Vector3.ZERO
+				attack_if_ready()
+	if skill_cd <= 0.0 and battlefield.count_enemies_near(position, 6.0) >= 3:
+		try_skill()
+	if dodge_cd <= 0.0 and battlefield.count_enemies_near(position, 2.6) >= 3:
+		try_dodge()
+
+
+func _update_aim() -> void:
+	var viewport := get_viewport()
+	if viewport == null:
+		return
+	var mouse := viewport.get_mouse_position()
+	var origin := camera.project_ray_origin(mouse)
+	var normal := camera.project_ray_normal(mouse)
+	if absf(normal.y) < 0.0001:
+		return
+	var t := (0.7 - origin.y) / normal.y
+	if t <= 0.0:
+		return
+	aim_point = origin + normal * t
+	var to := aim_point - position
+	to.y = 0.0
+	if to.length() > 0.2:
+		aim_dir = to.normalized()
+
+
+func attack_if_ready() -> void:
+	if attack_cd > 0.0 or dead:
+		return
+	attack_cd = attack_interval
+	last_attack_time = GameClock.game_seconds
+	battlefield.notify_hero_attack()
+	if String(weapon.get("type", "melee")) == "melee":
+		var arc := float(weapon.get("arc", 90.0))
+		var hits: Array = battlefield.enemies_in_arc(position, attack_range, rotation.y, arc)
+		for enemy: Variant in hits:
+			if enemy is CombatUnit:
+				battlefield.apply_damage(self, enemy, attack_damage)
+	else:
+		var max_angle := 24.0
+		var enemy_target: CombatUnit = battlefield.find_enemy_near_ray(
+			position + Vector3(0, 1.0, 0), aim_dir, attack_range, max_angle
+		)
+		if enemy_target != null:
+			battlefield.spawn_projectile(self, enemy_target, attack_damage, 0.0, projectile_speed, Color(1.0, 0.9, 0.55))
+		else:
+			battlefield.spawn_projectile_at(self, aim_point, attack_damage, 0.0, projectile_speed, Color(1.0, 0.9, 0.55))
+	_attack_animation()
+
+
+func try_dodge() -> void:
+	if dodge_cd > 0.0 or dead:
+		return
+	var dir := _desired_dir
+	if dir.length() < 0.1:
+		dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	dodge_dir = dir.normalized()
+	dodge_time = 0.2
+	dodge_cd = dodge_cd_total * maxf(0.3, 1.0 + Run.modifier("dodge_cooldown"))
+	invuln_until = GameClock.game_seconds + maxf(0.25, 0.45 + Run.modifier("dodge_invuln"))
+	dodge_state.emit(dodge_cd, dodge_cd_total)
+
+
+func try_skill() -> void:
+	if skill_cd > 0.0 or dead:
+		return
+	var skill: Dictionary = weapon.get("skill", {})
+	var skill_type := String(skill.get("type", "aoe"))
+	skill_cd = float(skill.get("cooldown", 9.0)) * maxf(0.3, 1.0 + Run.modifier("skill_cooldown"))
+	var power := float(skill.get("damage", 40.0)) * (1.0 + Run.modifier("hero_damage"))
+	var radius := float(skill.get("radius", 4.0))
+	match skill_type:
+		"dash":
+			var dash_dir := aim_dir if aim_dir.length() > 0.1 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			var distance := float(skill.get("distance", 8.0))
+			var destination := position + dash_dir * distance
+			destination.x = clampf(destination.x, -34.0, 34.0)
+			destination.z = clampf(destination.z, -17.0, 34.0)
+			position = destination
+			battlefield.aoe_damage(team, position, power, radius, self)
+			invuln_until = GameClock.game_seconds + 0.2
+		"rain":
+			battlefield.aoe_damage(team, aim_point, power, radius, self)
+		_:
+			var point := aim_point if weapon_id == "firelance" else position
+			battlefield.aoe_damage(team, point, power, radius, self)
+	skill_state.emit(skill_cd, skill_cd_total)
+
+
+func receive_damage(amount: float, source: Node = null) -> void:
+	if dead or not alive:
+		return
+	if GameClock.game_seconds < invuln_until:
+		return
+	hp -= amount
+	_hit_flash()
+	hp_changed.emit(hp, max_hp)
+	if hp <= 0.0:
+		hp = 0.0
+		_die()
+
+
+func _die() -> void:
+	dead = true
+	alive = false
+	visible = false
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	revive_timer = revive_wait
+	died.emit()
+
+
+func revive_full() -> void:
+	dead = false
+	alive = true
+	visible = true
+	collision_layer = 2
+	collision_mask = 1
+	hp = max_hp
+	revive_timer = 0.0
+	invuln_until = GameClock.game_seconds + 2.0
+	revived.emit()
+	hp_changed.emit(hp, max_hp)
+
+
+func tick_revive(d: float) -> bool:
+	if not dead:
+		return false
+	revive_timer = maxf(0.0, revive_timer - d)
+	if revive_timer <= 0.0:
+		revive_full()
+		return true
+	return false
+
+
+func hp_ratio() -> float:
+	return hp / max_hp if max_hp > 0.0 else 0.0

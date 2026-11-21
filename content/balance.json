@@ -1,0 +1,66 @@
+{
+  "tower_slots": 4,
+  "ally_capacity": 36,
+  "enemy_alive_cap": 150,
+  "wall": {
+    "max_hp": 4200,
+    "repair_ratio": 0.25,
+    "repair_cost": {
+      "materials": 140,
+      "gold": 45
+    },
+    "regen_per_sec": 2.2,
+    "construction_damage_mult": 1.5
+  },
+  "battle": {
+    "kill_reference": 300,
+    "kills_per_upgrade": 18,
+    "hero_revive_fast_cost": {
+      "food": 45,
+      "gold": 20
+    },
+    "hero_revive_wait": 25.0,
+    "projectile_limit": 220
+  },
+  "score": {
+    "kill_weight": 0.7,
+    "wall_weight": 0.3,
+    "growth_base": 40,
+    "victory_bonus": 25
+  },
+  "routes": {
+    "horde": {
+      "name": "人海",
+      "cost_mult": 0.62,
+      "hp_mult": 0.78,
+      "damage_mult": 0.8,
+      "desc": "招募更便宜，单兵更弱；以数量压制。"
+    },
+    "elite": {
+      "name": "精兵",
+      "cost_mult": 1.55,
+      "hp_mult": 1.5,
+      "damage_mult": 1.38,
+      "desc": "招募更贵，单兵更强；以质量取胜。"
+    }
+  },
+  "industries": {
+    "policy_primary": 1.5,
+    "policy_other": 0.8,
+    "max_level": 5
+  },
+  "hero": {
+    "hp": 240,
+    "speed": 6.0,
+    "dodge_distance": 6.5,
+    "dodge_cooldown": 2.2,
+    "dodge_invuln": 0.45,
+    "auto_attack_range": 8.0,
+    "model_path": "res://assets/glb/units/hero.glb"
+  },
+  "growth": {
+    "reserve_bonus_per_point": 0.012,
+    "start_bonus_per_point": 0.008,
+    "max_points_for_bonus": 60
+  }
+}
