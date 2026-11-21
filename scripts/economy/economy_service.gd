@@ -135,6 +135,27 @@ func add_resource(key: String, amount: float) -> void:
 	changed.emit()
 
 
+func apply_event_option(option: Dictionary) -> bool:
+	var cost: Dictionary = option.get("cost", {})
+	if not cost.is_empty() and not try_spend(cost):
+		return false
+	var effect: Dictionary = option.get("effect", {})
+	if effect.has("reserve_loss"):
+		var losses: Dictionary = effect["reserve_loss"]
+		for key: String in losses.keys():
+			reserves[key] = maxf(0.0, float(reserves.get(key, 0.0)) * (1.0 - float(losses[key])))
+	if effect.has("stock_loss"):
+		var stock_losses: Dictionary = effect["stock_loss"]
+		for key: String in stock_losses.keys():
+			stock[key] = maxf(0.0, float(stock.get(key, 0.0)) * (1.0 - float(stock_losses[key])))
+	if effect.has("season_mult"):
+		var seasons: Dictionary = effect["season_mult"]
+		for key: String in seasons.keys():
+			season_mult[key] = float(season_mult.get(key, 1.0)) * float(seasons[key])
+	changed.emit()
+	return true
+
+
 func add_loot(loot: Dictionary) -> void:
 	for key: String in loot.keys():
 		add_resource(key, float(loot[key]))

@@ -3,6 +3,7 @@ extends Control
 
 func _ready() -> void:
 	UIKit.apply(self)
+	AudioManager.play_music("prep")
 	_build()
 
 

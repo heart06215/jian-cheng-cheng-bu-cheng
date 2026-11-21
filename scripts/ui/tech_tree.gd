@@ -16,6 +16,7 @@ var toast_left: float = 0.0
 
 func _ready() -> void:
 	UIKit.apply(self)
+	AudioManager.play_music("prep")
 	_build()
 
 
@@ -115,6 +116,7 @@ func _make_node(node: Dictionary) -> Control:
 func _unlock(tech_id: String) -> void:
 	if Meta.unlock_tech(tech_id):
 		toast_label.text = "已解锁：%s" % String(Content.tech(tech_id).get("name", tech_id))
+		AudioManager.play_sfx("upgrade", -3.0)
 		toast_left = 2.0
 		_refresh()
 	else:

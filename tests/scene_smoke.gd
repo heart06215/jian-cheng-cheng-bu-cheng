@@ -16,6 +16,8 @@ func _ready() -> void:
 	await _test_battle()
 	await _test_results()
 	await _test_tech_scene()
+	await _test_settings_panel()
+	AudioManager.shutdown()
 	print("场景冒烟：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -70,12 +72,15 @@ func _test_prep() -> void:
 
 func _test_battle() -> void:
 	Run.tower_slots[0] = "bow_tower"
+	Run.regen_unlocked = true
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
 	await get_tree().process_frame
 	check(battle.towers.size() == 4, "决战场生成 4 个塔位")
 	check(battle.hero_unit != null, "英雄实例存在")
 	check(battle.defense.max_hp > 0.0, "共享城防已初始化")
+	check(battle.defense.regen_per_sec > 0.0, "科技解锁后城墙被动回血生效")
+	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
 	check(not battle.allies.is_empty(), "友军已出城部署")
 	var model_ally: AllyUnit = battle.allies[0] as AllyUnit
@@ -155,6 +160,16 @@ func _test_battle() -> void:
 	battle.queue_free()
 	await get_tree().process_frame
 	GameClock.stop()
+
+
+func _test_settings_panel() -> void:
+	var host := Control.new()
+	add_child(host)
+	var panel := SettingsPanel.open(host)
+	await get_tree().process_frame
+	check(panel.get_child_count() > 0, "设置面板构建完成")
+	host.queue_free()
+	await get_tree().process_frame
 
 
 func _test_tech_scene() -> void:

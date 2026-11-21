@@ -121,9 +121,9 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 项 | 状态 | 说明 |
 |---|---|---|
 | 正式体素美术 | A 包已接入 | Blender 5.3 参数化生成；`art_source/asset_manifest.csv`；B/C 包待做 |
-| 音效/音乐 | 未实现 | 见 `docs/handoff/audio_and_trailer.md` |
-| 第二/三章内容 | 占位锁定 | 章节数据已建，文案与战况待史料核查 |
-| 天灾预警与抉择 | 未实现 | 数值结构可复用 `upgrades/industries` 模式 |
+| 音效/音乐 | 已实现 | `scripts_tooling/gen_audio.py` 生成；`AudioManager` 接入 UI/战斗/主将与胜负 |
+| 第二/三章内容 | 已开放 | 共用地图，季节/资源/难度/目标不同，全部标注虚构模拟 |
+| 天灾预警与抉择 | 已实现 | `content/events/events.json` + 备战期预警弹窗；防灾/硬扛影响库存、储量、产业倍率 |
 | 局外科技树界面 | 已实现 | `content/tech/tech.json` + `scripts/ui/tech_tree.gd`；开局由 `Flow.apply_run_bonuses()` 应用 |
 | 被动回血科技 | 逻辑已具备 | `DefenseService.set_regen()` 可用，未接科技购买入口 |
 | Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（109 MB，内嵌 pck，已验证启动） |

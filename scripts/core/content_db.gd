@@ -11,6 +11,7 @@ const FILES := {
 	"industries": "res://content/industries/industries.json",
 	"upgrades": "res://content/upgrades/upgrades.json",
 	"tech": "res://content/tech/tech.json",
+	"events": "res://content/events/events.json",
 	"weapons": "res://content/weapons.json",
 	"codex": "res://content/historical_codex/codex.json",
 }
@@ -110,6 +111,10 @@ func upgrades_for_phase(phase: String) -> Array:
 
 func upgrade(id: String) -> Dictionary:
 	return get_entry("upgrades", id)
+
+
+func event(id: String) -> Dictionary:
+	return get_entry("events", id)
 
 
 func tech(id: String) -> Dictionary:

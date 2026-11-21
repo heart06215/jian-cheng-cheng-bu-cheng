@@ -14,6 +14,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 GameClock="*res://scripts/core/game_clock.gd"
 Content="*res://scripts/core/content_db.gd"
 Meta="*res://scripts/core/meta_progress.gd"
+AudioManager="*res://scripts/core/audio_manager.gd"
 Run="*res://scripts/core/run_context.gd"
 Economy="*res://scripts/economy/economy_service.gd"
 InputAdapter="*res://scripts/input/input_adapter.gd"

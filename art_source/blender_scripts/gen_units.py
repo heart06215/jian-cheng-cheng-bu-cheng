@@ -236,6 +236,20 @@ def main() -> None:
         cape=True, horns=True, boss=True,
         notes="海寇首领·冯三（虚构）：角盔、巨斧、披风",
     )
+    build_human(
+        "boss_strategist_liu", "boss", "bosses", 1.8,
+        body_color=P["tile"], arm_color=P["darkgreen"], leg_color=P["darkstone"],
+        trim_color=P["gold"], helmet_color=P["tile"], weapon="bow", bone_weapon="arm_l",
+        cape=True, boss=True,
+        notes="海寇军师·柳七（虚构）：远程弓手主将",
+    )
+    build_human(
+        "boss_brute_tieniu", "boss", "bosses", 2.15,
+        body_color=P["darkwood"], arm_color=P["enemy"], leg_color=P["ink"],
+        trim_color=P["iron"], helmet_color=P["darkstone"], weapon="axe",
+        cape=True, horns=True, boss=True,
+        notes="巨寇·铁牛（虚构）：重甲巨斧主将",
+    )
     build_ram()
     for weapon_id, kind in (
         ("hero_sword", "sword"), ("hero_spear", "spear"),

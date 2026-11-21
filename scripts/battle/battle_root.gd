@@ -56,6 +56,7 @@ var charge_warning: MeshInstance3D = null
 var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
 var vfx_budget: int = 10
+var pending_aoe: Array = []
 var rng := RandomNumberGenerator.new()
 
 
@@ -94,6 +95,7 @@ func _ready() -> void:
 	boss_director.setup(Run.seed_value)
 	boss_name = String(boss_director.boss_cfg.get("name", ""))
 	rng.seed = hash(str(Run.seed_value) + "|battle")
+	AudioManager.play_music("battle")
 	GameClock.reset()
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
@@ -295,6 +297,7 @@ func _process(delta: float) -> void:
 		return
 	vfx_budget = 10
 	var d := GameClock.game_delta(delta)
+	_tick_pending_aoe(d)
 	_update_camera(delta)
 	if _smoke:
 		_smoke_elapsed += delta
@@ -529,6 +532,9 @@ func apply_damage(source: Node, target: CombatUnit, amount: float) -> void:
 		return
 	if source == hero_unit:
 		notify_hero_attack()
+	if source is CombatUnit:
+		var attacker := source as CombatUnit
+		AudioManager.play_sfx("hit_ranged" if attacker.is_ranged else "hit_melee", -10.0)
 	target.receive_damage(amount, source)
 	spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
 	if source == hero_unit and not GameClock.is_strategy():
@@ -621,6 +627,31 @@ func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> vo
 		tween.tween_callback(cube.queue_free)
 
 
+func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, team: int, source: Node) -> void:
+	pending_aoe.append({
+		"point": point,
+		"radius": radius,
+		"damage": damage,
+		"time": delay,
+		"team": team,
+		"source": source,
+	})
+	spawn_aoe_effect(point, radius, Color(0.95, 0.3, 0.22))
+
+
+func _tick_pending_aoe(d: float) -> void:
+	if pending_aoe.is_empty() or d <= 0.0:
+		return
+	var remaining: Array = []
+	for entry: Dictionary in pending_aoe:
+		entry["time"] = float(entry["time"]) - d
+		if float(entry["time"]) <= 0.0:
+			aoe_damage(int(entry["team"]), entry["point"], float(entry["damage"]), float(entry["radius"]), entry["source"])
+		else:
+			remaining.append(entry)
+	pending_aoe = remaining
+
+
 func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
 	var ring := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
@@ -646,6 +677,7 @@ func damage_wall(amount: float) -> void:
 	if ended:
 		return
 	add_shake(minf(0.35, amount * 0.012))
+	AudioManager.play_sfx("wall_hit", -7.0)
 	defense.apply_damage(amount)
 
 
@@ -742,6 +774,8 @@ func spawn_boss(cfg: Dictionary) -> void:
 		"speed": float(cfg.get("speed", 3.2)),
 		"color": String(cfg.get("color", "#7d1f1f")),
 		"scale": float(cfg.get("scale", 2.2)),
+		"ranged": bool(cfg.get("ranged", false)),
+		"projectile_speed": float(cfg.get("projectile_speed", 26.0)),
 		"model_path": String(cfg.get("model_path", "")),
 	}
 	boss = BossUnit.new()
@@ -751,6 +785,8 @@ func spawn_boss(cfg: Dictionary) -> void:
 	enemies_root.add_child(boss)
 	boss.global_position = Vector3(0, 0, 26)
 	enemies.append(boss)
+	AudioManager.play_sfx("boss_enter", -2.0)
+	AudioManager.play_music("boss")
 	if hud != null:
 		hud.show_toast("敌将登场：" + String(cfg.get("name", "")))
 
@@ -784,6 +820,7 @@ func _offer_upgrade() -> void:
 func _on_upgrade_picked(card: Dictionary) -> void:
 	apply_upgrade(card)
 	hud.show_toast("已获得：" + String(card.get("name", "")) + " · " + String(card.get("desc", "")))
+	AudioManager.play_sfx("upgrade", -4.0)
 	hud.hide_upgrade()
 	upgrade_open = false
 	input_lock_until_ms = Time.get_ticks_msec() + 300
@@ -969,6 +1006,8 @@ func end_battle(victory: bool, reason: String) -> void:
 		"kill_reference": kill_reference,
 		"hero_deaths": hero_deaths,
 	}
+	AudioManager.stop_music()
+	AudioManager.play_sfx("victory" if victory else "defeat", -2.0)
 	if hud != null:
 		hud.show_end_notice(victory, reason)
 	await get_tree().create_timer(1.4).timeout

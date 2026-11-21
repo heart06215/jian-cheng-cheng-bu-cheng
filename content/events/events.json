@@ -1,0 +1,29 @@
+[
+  {
+    "id": "storm",
+    "name": "暴雨",
+    "warning": "上游连日暴雨，木料场与道路有被冲毁的风险。",
+    "options": [
+      { "id": "prevent", "label": "加固工棚", "desc": "花建材抢修排水与棚架，避免损失。", "cost": { "materials": 90 }, "effect": {} },
+      { "id": "accept", "label": "硬扛", "desc": "损失本局 18% 的建材储量。", "cost": {}, "effect": { "reserve_loss": { "materials": 0.18 } } }
+    ]
+  },
+  {
+    "id": "wind",
+    "name": "风灾",
+    "warning": "海风骤起，仓房与渔获可能受损。",
+    "options": [
+      { "id": "prevent", "label": "抢修仓房", "desc": "花建材加固仓顶，避免损失。", "cost": { "materials": 70 }, "effect": {} },
+      { "id": "accept", "label": "硬扛", "desc": "损失 15% 食物库存与 10% 食物储量。", "cost": {}, "effect": { "stock_loss": { "food": 0.15 }, "reserve_loss": { "food": 0.1 } } }
+    ]
+  },
+  {
+    "id": "poor_harvest",
+    "name": "歉收",
+    "warning": "田里虫害蔓延，若不补种，本局农耕与渔猎产出都会下降。",
+    "options": [
+      { "id": "prevent", "label": "补种", "desc": "花食物与黄金补种，保住正常产出。", "cost": { "food": 80, "gold": 20 }, "effect": {} },
+      { "id": "accept", "label": "硬扛", "desc": "本局农耕产出 ×0.85、渔猎产出 ×0.9。", "cost": {}, "effect": { "season_mult": { "farm": 0.85, "fishing": 0.9 } } }
+    ]
+  }
+]

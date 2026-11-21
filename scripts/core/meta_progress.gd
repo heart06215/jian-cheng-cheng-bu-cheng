@@ -16,10 +16,15 @@ var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_towe
 var log_entries: Array = []
 var qa_mode: bool = false
 var flags: Dictionary = {}
+var music_volume: float = 0.6
+var sfx_volume: float = 0.8
+var fullscreen: bool = false
 
 
 func _ready() -> void:
 	load_meta()
+	if fullscreen and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func load_meta() -> void:
@@ -36,6 +41,9 @@ func load_meta() -> void:
 	best_score = float(save.get("best_score", 0.0))
 	battles_played = int(save.get("battles_played", 0))
 	victories = int(save.get("victories", 0))
+	music_volume = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
+	sfx_volume = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
+	fullscreen = bool(save.get("fullscreen", false))
 	var stored_flags: Variant = save.get("flags", {})
 	if stored_flags is Dictionary:
 		flags = stored_flags.duplicate()
@@ -58,6 +66,9 @@ func save_meta() -> void:
 		"victories": victories,
 		"unlocked_tech": unlocked_tech,
 		"flags": flags,
+		"music_volume": music_volume,
+		"sfx_volume": sfx_volume,
+		"fullscreen": fullscreen,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:

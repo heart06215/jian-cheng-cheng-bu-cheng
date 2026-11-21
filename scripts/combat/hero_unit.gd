@@ -213,6 +213,7 @@ func try_dodge() -> void:
 	dodge_time = 0.2
 	if model_instance != null:
 		model_instance.play("dodge", true)
+	AudioManager.play_sfx("dodge", -4.0)
 	dodge_cd = dodge_cd_total * maxf(0.3, 1.0 + Run.modifier("dodge_cooldown"))
 	invuln_until = GameClock.game_seconds + maxf(0.25, 0.45 + Run.modifier("dodge_invuln"))
 	dodge_state.emit(dodge_cd, dodge_cd_total)
@@ -245,6 +246,7 @@ func try_skill() -> void:
 	if skill_type == "rain" or weapon_id == "firelance":
 		effect_point = aim_point
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
+	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)
 	skill_state.emit(skill_cd, skill_cd_total)
 

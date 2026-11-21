@@ -9,6 +9,9 @@ var state: int = State.NORMAL
 var state_timer: float = 0.0
 var charge_cd: float = 4.0
 var summon_cd: float = 8.0
+var volley_cd: float = 6.0
+var slam_cd: float = 6.0
+var mechanics: Array = []
 var charge_dir: Vector3 = Vector3.ZERO
 var _charge_tick: float = 0.0
 var telegraph_node: Node3D = null
@@ -19,8 +22,11 @@ func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void
 	enemy_id = String(cfg.get("id", "boss"))
 	configure(stats, team_value)
 	display_name = String(cfg.get("name", display_name))
+	mechanics = cfg.get("mechanics", [])
 	charge_cd = float(cfg.get("charge_interval", 9.0))
 	summon_cd = float(cfg.get("summon_interval", 13.0))
+	volley_cd = float(cfg.get("volley_interval", 8.5))
+	slam_cd = float(cfg.get("slam_interval", 8.0))
 
 
 func think(d: float) -> void:
@@ -56,8 +62,10 @@ func think(d: float) -> void:
 
 	charge_cd -= d
 	summon_cd -= d
+	volley_cd -= d
+	slam_cd -= d
 	if state == State.NORMAL:
-		if charge_cd <= 0.0 and _has_live_target():
+		if "charge" in mechanics and charge_cd <= 0.0 and _has_live_target():
 			state = State.TELEGRAPH
 			state_timer = 0.85
 			charge_dir = _dir_to(target.position)
@@ -70,7 +78,15 @@ func think(d: float) -> void:
 			var t := create_tween()
 			t.tween_property(visual, "scale", visual.scale, 0.8)
 			return
-		if summon_cd <= 0.0:
+		if "volley" in mechanics and volley_cd <= 0.0:
+			volley_cd = float(boss_cfg.get("volley_interval", 8.5))
+			_volley()
+			return
+		if "slam" in mechanics and slam_cd <= 0.0:
+			slam_cd = float(boss_cfg.get("slam_interval", 8.0))
+			_slam()
+			return
+		if "summon" in mechanics and summon_cd <= 0.0:
 			summon_cd = float(boss_cfg.get("summon_interval", 13.0))
 			if model_instance != null:
 				model_instance.play("skill_b", true)
@@ -82,6 +98,25 @@ func die() -> void:
 	super.die()
 	if battlefield != null and battlefield.has_method("clear_charge_warning"):
 		battlefield.clear_charge_warning()
+
+
+func _volley() -> void:
+	var aim: Node3D = target
+	if aim == null or not is_instance_valid(aim) or not aim.alive:
+		aim = battlefield.find_nearest_ally(self, 40.0)
+	var point := global_position + Vector3(0, 0, -8)
+	if aim != null:
+		point = aim.global_position
+	if model_instance != null:
+		model_instance.play("skill_b", true)
+	battlefield.delayed_aoe(point, float(boss_cfg.get("volley_radius", 5.0)), float(boss_cfg.get("volley_damage", 30)), 0.85, team, self)
+
+
+func _slam() -> void:
+	if model_instance != null:
+		model_instance.play("skill_a", true)
+	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)), 0.65, team, self)
+	battlefield.add_shake(0.2)
 
 
 func _summon() -> void:

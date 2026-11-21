@@ -4,6 +4,7 @@ extends Control
 
 func _ready() -> void:
 	UIKit.apply(self)
+	AudioManager.play_music("prep")
 	_build()
 
 
@@ -42,6 +43,7 @@ func _build() -> void:
 	buttons.add_child(UIKit.button("局外科技", func() -> void: Flow.to_tech_tree(), 300))
 	buttons.add_child(UIKit.button("史实与虚构图鉴", _on_codex, 300))
 	buttons.add_child(UIKit.button("操作说明", _on_help, 300))
+	buttons.add_child(UIKit.button("设置", _on_settings, 300))
 	buttons.add_child(UIKit.button("退出", _on_quit, 300))
 
 	var fill := Control.new()
@@ -126,6 +128,10 @@ func _on_start() -> void:
 
 func _on_codex() -> void:
 	CodexPanel.open(self)
+
+
+func _on_settings() -> void:
+	SettingsPanel.open(self)
 
 
 func _on_help() -> void:

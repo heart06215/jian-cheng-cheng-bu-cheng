@@ -22,6 +22,10 @@ func _ready() -> void:
 	_test_camera_relative_movement()
 	_test_tech_tree()
 	_test_tech_applied_to_run()
+	_test_chapters_and_events()
+	_test_boss_pool()
+	_test_audio_assets()
+	AudioManager.shutdown()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -252,6 +256,57 @@ func _test_tech_applied_to_run() -> void:
 	check(Run.prep_card_limit >= 4, "科技增加整军议事次数")
 	Meta.unlocked_tech = saved_tech
 	Meta.growth_points = saved_points
+
+
+func _test_chapters_and_events() -> void:
+	for chapter_id: String in ["ch01", "ch02", "ch03"]:
+		var chapter := Content.chapter(chapter_id)
+		check(not chapter.is_empty(), "章节存在: " + chapter_id)
+		check(not bool(chapter.get("locked", true)), "章节已开放: " + chapter_id)
+	check(Content.list_of("events").size() >= 3, "天灾事件至少 3 种")
+	for entry: Variant in Content.list_of("events"):
+		if entry is Dictionary:
+			check(entry.get("options", []).size() >= 2, "天灾有至少两个应对选项")
+	Run.start(_chapter(), 808)
+	Economy.setup(_chapter(), 0.0, 0.0)
+	Economy.stock = {"food": 100.0, "materials": 500.0, "gold": 100.0}
+	Economy.reserves = {"food": 100.0, "materials": 500.0, "gold": 100.0}
+	var wind: Dictionary = Content.event("wind")
+	var accept: Dictionary = wind.get("options", [])[1]
+	check(Economy.apply_event_option(accept), "天灾硬扛可执行")
+	almost(Economy.amount("food"), 85.0, "硬扛损失食物库存")
+	almost(Economy.reserve_amount("food"), 90.0, "硬扛损失食物储量")
+	var storm: Dictionary = Content.event("storm")
+	var prevent: Dictionary = storm.get("options", [])[0]
+	Economy.stock["materials"] = 500.0
+	check(Economy.apply_event_option(prevent), "防灾方案可执行")
+	almost(Economy.amount("materials"), 410.0, "防灾扣除建材")
+	Economy.stock["materials"] = 0.0
+	var materials_before := Economy.amount("materials")
+	check(not Economy.apply_event_option(prevent), "资源不足时拒绝防灾")
+	almost(Economy.amount("materials"), materials_before, "拒绝防灾不扣资源")
+	var harvest: Dictionary = Content.event("poor_harvest")
+	var harvest_accept: Dictionary = harvest.get("options", [])[1]
+	var farm_before := float(Economy.season_mult.get("farm", 1.0))
+	Economy.apply_event_option(harvest_accept)
+	almost(float(Economy.season_mult.get("farm", 1.0)), farm_before * 0.85, "歉收降低农耕产出")
+
+
+func _test_boss_pool() -> void:
+	var pool: Array = Content.list_of("bosses")
+	check(pool.size() >= 3, "主将池至少 3 名")
+	for entry: Variant in pool:
+		if entry is Dictionary:
+			check(int(entry.get("hp", 0)) > 0, "主将有生命值")
+			check(entry.get("mechanics", []).size() >= 2, "主将至少两种机制")
+
+
+func _test_audio_assets() -> void:
+	for path: String in AudioManager.SFX_PATHS.values():
+		check(ResourceLoader.exists(path), "音效存在: " + path)
+	for path: String in AudioManager.MUSIC_PATHS.values():
+		check(ResourceLoader.exists(path), "音乐存在: " + path)
+	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
 
 
 class MockBattle:

@@ -15,6 +15,8 @@ var capacity_bonus: int = 0
 var prep_card_limit: int = 3
 var regen_unlocked: bool = false
 var taken_upgrades: Array = []
+var event_queue: Array[String] = []
+var events_resolved: int = 0
 var started: bool = false
 var deployed: bool = false
 
@@ -32,6 +34,16 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	prep_card_limit = 3
 	regen_unlocked = false
 	taken_upgrades.clear()
+	event_queue.clear()
+	events_resolved = 0
+	var event_rng := rng_tag("events")
+	var event_pool: Array = Content.list_of("events").duplicate()
+	if not event_pool.is_empty():
+		var first := event_rng.randi_range(0, event_pool.size() - 1)
+		event_queue.append(String(event_pool[first]["id"]))
+		event_pool.remove_at(first)
+		if not event_pool.is_empty() and event_rng.randf() < 0.7:
+			event_queue.append(String(event_pool[event_rng.randi_range(0, event_pool.size() - 1)]["id"]))
 	started = true
 	deployed = false
 	hero_weapon = "sword"

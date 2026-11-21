@@ -11,6 +11,7 @@ func _ready() -> void:
 	await _shot_prep()
 	await _shot_battle()
 	await _shot_results()
+	AudioManager.shutdown()
 	print("[截图] 完成")
 	get_tree().quit(0)
 

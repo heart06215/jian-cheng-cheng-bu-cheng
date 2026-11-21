@@ -21,12 +21,15 @@ var weapon_desc_label: Label
 var roster_label: Label
 var card_button: Button
 var speed_buttons: Array[Button] = []
+var event_label: Label
+var event_timer: float = 16.0
 var toast_label: Label
 var toast_left: float = 0.0
 
 
 func _ready() -> void:
 	UIKit.apply(self)
+	AudioManager.play_music("prep")
 	if not Run.started:
 		Flow.to_chapter_select()
 		return
@@ -78,6 +81,8 @@ func _build() -> void:
 	res_box.add_child(resource_label)
 	rate_label = UIKit.label("", 14, UIKit.COL_MUTED)
 	res_box.add_child(rate_label)
+	event_label = UIKit.label("", 13, UIKit.COL_GOLD)
+	res_box.add_child(event_label)
 	var speed_box := UIKit.vbox(2)
 	res_row.add_child(speed_box)
 	speed_box.add_child(UIKit.label("经营快进", 13, UIKit.COL_MUTED))
@@ -258,7 +263,13 @@ func _tower_short_name(type_id: String) -> String:
 func _process(delta: float) -> void:
 	if modal_open:
 		return
-	Economy.production_tick(delta * speed_mult)
+	var step := delta * speed_mult
+	Economy.production_tick(step)
+	if not Run.event_queue.is_empty():
+		event_timer -= step
+		if event_timer <= 0.0:
+			_trigger_event()
+			return
 	refresh_timer -= delta
 	if refresh_timer <= 0.0:
 		refresh_timer = 0.2
@@ -350,6 +361,13 @@ func _refresh() -> void:
 		var b: Button = weapon_buttons[weapon_id]
 		b.disabled = weapon_id == Run.hero_weapon
 
+	if Run.event_queue.is_empty():
+		event_label.text = "天灾：本局已无预警"
+	else:
+		event_label.text = "天灾预警：%s（约 %.0f 秒后）" % [
+			String(Content.event(Run.event_queue[0]).get("name", "")),
+			maxf(event_timer, 0.0),
+		]
 	card_button.text = "整军议事（战前三选一，剩余 %d 次）" % maxi(0, Run.prep_card_limit - prep_cards_taken)
 	card_button.disabled = prep_cards_taken >= Run.prep_card_limit
 
@@ -445,6 +463,68 @@ func _apply_prep_card(card: Dictionary) -> void:
 	modal_open = false
 	_refresh()
 	_show_toast("已获得：" + String(card.get("name", "")))
+	AudioManager.play_sfx("upgrade", -4.0)
+
+
+func _trigger_event() -> void:
+	if Run.event_queue.is_empty():
+		return
+	var event: Dictionary = Content.event(Run.event_queue[0])
+	if event.is_empty():
+		Run.event_queue.pop_front()
+		return
+	_show_event_choice(event)
+
+
+func _show_event_choice(event: Dictionary) -> void:
+	modal_open = true
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	UIKit.full_rect(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.74)
+	overlay.add_child(dim)
+	UIKit.full_rect(dim)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	UIKit.full_rect(center)
+	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	panel.custom_minimum_size = Vector2(640, 0)
+	center.add_child(panel)
+	var box := UIKit.vbox(8)
+	panel.add_child(box)
+	box.add_child(UIKit.label("天灾预警：" + String(event.get("name", "")), 26, UIKit.COL_RED))
+	var warning := UIKit.label(String(event.get("warning", "")), 16)
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(warning)
+	box.add_child(UIKit.label("选择应对方式（不选不会继续经营）：", 14, UIKit.COL_MUTED))
+	for option: Variant in event.get("options", []):
+		if option is Dictionary:
+			var opt: Dictionary = option
+			var cost: Dictionary = opt.get("cost", {})
+			var label := String(opt.get("label", "应对"))
+			if not cost.is_empty():
+				label += "　" + UIKit.cost_text(cost)
+			var button := UIKit.button(label, func() -> void: _resolve_event(event, opt, overlay), 0)
+			button.disabled = not cost.is_empty() and not Economy.can_afford(cost)
+			box.add_child(button)
+			var desc := UIKit.label(String(opt.get("desc", "")), 13, UIKit.COL_MUTED)
+			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			box.add_child(desc)
+
+
+func _resolve_event(event: Dictionary, option: Dictionary, overlay: Control) -> void:
+	if not Economy.apply_event_option(option):
+		_show_toast("资源不足，无法选择该应对")
+		return
+	overlay.queue_free()
+	Run.event_queue.pop_front()
+	Run.events_resolved += 1
+	event_timer = 30.0
+	modal_open = false
+	_show_toast("已应对天灾：%s" % String(event.get("name", "")))
+	_refresh()
 
 
 func _show_toast(text: String) -> void:
