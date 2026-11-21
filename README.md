@@ -145,7 +145,7 @@ graph TD
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 2500 res://tests/combat_rules.tscn
    ```
-   期望输出：`战斗规则回归：40 通过，0 失败`
+   期望输出：`战斗规则回归：56 通过，0 失败`
 
 4. 战斗全流程冒烟（自动选择强化、自动复活、跑完整场并进入结算）：
    ```bash

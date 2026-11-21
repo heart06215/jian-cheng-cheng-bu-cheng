@@ -107,7 +107,7 @@ func _build() -> void:
 	root.add_child(body)
 
 	var left := UIKit.panel()
-	left.custom_minimum_size = Vector2(430, 0)
+	left.custom_minimum_size = Vector2(380, 0)
 	body.add_child(left)
 	var left_box := UIKit.vbox(6)
 	left.add_child(left_box)
@@ -150,7 +150,7 @@ func _build() -> void:
 	mid_box.add_child(card_button)
 
 	var right := UIKit.panel()
-	right.custom_minimum_size = Vector2(430, 0)
+	right.custom_minimum_size = Vector2(400, 0)
 	body.add_child(right)
 	var right_box := UIKit.vbox(6)
 	right.add_child(right_box)
@@ -241,7 +241,7 @@ func _make_recruit_row(entry: Dictionary) -> Control:
 func _make_tower_row(index: int) -> Control:
 	var row := UIKit.hbox(6)
 	var label := UIKit.label("", 14)
-	label.custom_minimum_size = Vector2(150, 0)
+	label.custom_minimum_size = Vector2(118, 0)
 	row.add_child(label)
 	tower_labels.append(label)
 	var buttons: Array[Button] = []
