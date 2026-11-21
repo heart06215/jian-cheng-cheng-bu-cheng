@@ -67,6 +67,7 @@ var _projectile_cleanup: float = 0.0
 var _upgrade_due: bool = false
 var _resolution_queued: bool = false
 var _last_hitstop_ms: int = 0
+var damage_number_budget: int = 12
 var waves_enabled: bool = true
 
 
@@ -304,6 +305,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.base_damage = base_damage
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
+	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0))
 	if ally.visual != null:
 		ally.visual.scale *= rng.randf_range(0.95, 1.05)
 	ally.position = GATE_SPAWN + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-1.0, 1.5))
@@ -336,6 +338,7 @@ func _process(delta: float) -> void:
 	if ended:
 		return
 	vfx_budget = 10
+	damage_number_budget = 12
 	var d := GameClock.game_delta(delta)
 	_projectile_cleanup -= delta
 	if _projectile_cleanup <= 0.0:
@@ -605,7 +608,7 @@ func separation_for(unit: CombatUnit) -> Vector3:
 
 # ---------------------------------------------------------------- 伤害结算
 
-func apply_damage(source: Node, target: CombatUnit, amount: float) -> float:
+func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool = false) -> float:
 	if ended or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	if source == hero_unit:
@@ -615,15 +618,29 @@ func apply_damage(source: Node, target: CombatUnit, amount: float) -> float:
 	var lost := before - target.hp
 	if lost <= 0.001:
 		return 0.0
-	if source is CombatUnit:
-		var attacker := source as CombatUnit
-		AudioManager.play_sfx("hit_ranged" if attacker.is_ranged else "hit_melee", -10.0)
-	spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
-	if source == hero_unit and source is CombatUnit and not (source as CombatUnit).is_ranged and not GameClock.is_strategy():
-		var now := Time.get_ticks_msec()
-		if now - _last_hitstop_ms > 120:
-			_last_hitstop_ms = now
-			GameClock.hitstop(0.04)
+	if not silent:
+		if source is CombatUnit:
+			var attacker := source as CombatUnit
+			AudioManager.play_sfx("hit_ranged" if attacker.is_ranged else "hit_melee", -10.0)
+		spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
+		if source == hero_unit:
+			spawn_damage_number(target.global_position, lost, Color(0.95, 0.82, 0.45))
+		elif source is TowerSlot:
+			spawn_damage_number(target.global_position, lost, Color(0.75, 0.86, 0.95))
+		if source == hero_unit and source is CombatUnit and not (source as CombatUnit).is_ranged and not GameClock.is_strategy():
+			var now := Time.get_ticks_msec()
+			if now - _last_hitstop_ms > 120:
+				_last_hitstop_ms = now
+				GameClock.hitstop(0.04)
+	if source == hero_unit and hero_unit != null and hero_unit.alive:
+		var steal := float(Run.grants.get("lifesteal", 0.0))
+		if steal > 0.0:
+			hero_unit.heal(lost * steal)
+			spawn_damage_number(hero_unit.global_position, lost * steal, Color(0.55, 0.9, 0.55))
+	if target.team == CombatUnit.Team.ALLY and source is EnemyUnit and Run.grants.has("thorns"):
+		var thorns := float(Run.grants.get("thorns", 0.0))
+		if thorns > 0.0 and source is CombatUnit:
+			apply_damage(null, source, lost * thorns, true)
 	if not target.alive:
 		if not (target is HeroUnit):
 			_handle_kill(target)
@@ -631,8 +648,22 @@ func apply_damage(source: Node, target: CombatUnit, amount: float) -> float:
 	return lost
 
 
+func apply_on_hit(target: CombatUnit, effects: Dictionary, source: Node) -> void:
+	if target == null or not is_instance_valid(target) or not target.alive:
+		return
+	if bool(effects.get("frost", false)):
+		target.apply_slow(0.65, 2.5)
+	if bool(effects.get("burn", false)):
+		target.apply_burn(3.0, 4.0)
+	if effects.has("knockback") and source is Node3D:
+		var direction := target.global_position - (source as Node3D).global_position
+		direction.y = 0.0
+		target.apply_knockback(direction, float(effects["knockback"]))
+	spawn_impact(target.global_position, Color(0.6, 0.85, 1.0) if effects.has("frost") else Color(1.0, 0.55, 0.2), 0.12)
 
-func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node) -> void:
+
+
+func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
 		var hero_dist := point.distance_to(hero_unit.global_position)
@@ -641,7 +672,7 @@ func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source:
 	var radius_sq := radius * radius
 	var snapshot: Array[CombatUnit] = pool.duplicate()
 	for unit: CombatUnit in snapshot:
-		if not is_instance_valid(unit) or not unit.alive:
+		if not is_instance_valid(unit) or not unit.alive or unit == exclude:
 			continue
 		if point.distance_squared_to(unit.global_position) <= radius_sq:
 			apply_damage(source, unit, damage)
@@ -685,6 +716,54 @@ func clear_charge_warning() -> void:
 		charge_warning.queue_free()
 	charge_warning = null
 	charge_warning_material = null
+
+
+func spawn_damage_number(point: Vector3, amount: float, effect_color: Color) -> void:
+	if damage_number_budget <= 0:
+		return
+	damage_number_budget -= 1
+	var label := Label3D.new()
+	label.text = str(int(round(amount))) if amount >= 1.0 else "%.1f" % amount
+	label.font_size = 44
+	label.pixel_size = 0.012
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.outline_size = 8
+	label.outline_modulate = Color(0.08, 0.05, 0.03, 0.95)
+	label.modulate = effect_color
+	label.position = point + Vector3(randf_range(-0.35, 0.35), 1.7, randf_range(-0.35, 0.35))
+	add_child(label)
+	var tween := create_tween()
+	tween.tween_property(label, "position:y", label.position.y + 1.0, 0.65)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.65)
+	tween.tween_callback(label.queue_free)
+
+
+func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Color, count: int = 5, spread_deg: float = 90.0) -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.position = origin
+	holder.rotation.y = facing
+	var spread := deg_to_rad(spread_deg)
+	for i in count:
+		var angle := -spread * 0.5 + spread * (float(i) / maxf(1.0, float(count - 1)))
+		var blade := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.05, 0.06, reach * 0.6)
+		blade.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(effect_color.r, effect_color.g, effect_color.b, 0.45)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.emission_enabled = true
+		material.emission = effect_color
+		blade.material_override = material
+		blade.position = Vector3(sin(angle), 0.0, cos(angle)) * reach * 0.55 + Vector3(0, 0.9, 0)
+		blade.rotation.y = angle
+		holder.add_child(blade)
+	var tween := create_tween()
+	tween.tween_property(holder, "scale", Vector3(1.2, 1.0, 1.2), 0.18)
+	tween.tween_callback(holder.queue_free)
 
 
 func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> void:
@@ -910,12 +989,15 @@ func spawn_projectile_ray(
 	color: Color,
 	visual_size: float = 1.0,
 	falloff_value: Array = [],
-	heavy: bool = false
+	heavy: bool = false,
+	on_hit_effects: Dictionary = {},
+	explosive_radius: float = 0.0,
+	explosive_ratio: float = 0.0
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null
 	var node := Projectile.new()
-	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy)
+	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio)
 	projectiles_root.add_child(node)
 	projectiles.append(node)
 	return node
@@ -1043,6 +1125,10 @@ func _card_available(card: Dictionary) -> bool:
 	var taken := _taken_card_ids()
 	if card.has("requires_weapon") and String(card["requires_weapon"]) != Run.hero_weapon:
 		return false
+	if bool(card.get("requires_melee", false)):
+		var weapon_type := String(Content.weapon(Run.hero_weapon).get("type", "melee"))
+		if weapon_type != "melee":
+			return false
 	if card.has("requires_tower"):
 		var needed := String(card["requires_tower"])
 		var found := false
@@ -1129,6 +1215,9 @@ func apply_upgrade(card: Dictionary) -> void:
 	var support_id := String(card.get("support", ""))
 	if support_id != "" and not Run.support_abilities.has(support_id):
 		Run.support_abilities.append(support_id)
+	var grants: Dictionary = card.get("grants", {})
+	for key: String in grants.keys():
+		Run.grant(key, grants[key])
 	var special: Dictionary = card.get("special", {})
 	if special.has("hero_bow_tier"):
 		Run.hero_bow_tier = int(special["hero_bow_tier"])
@@ -1156,6 +1245,11 @@ func _refresh_from_modifiers() -> void:
 		ally.attack_damage = ally.base_damage * (1.0 + Run.modifier("ally_damage"))
 		ally.max_hp = ally.base_hp * (1.0 + Run.modifier("ally_hp"))
 		ally.hp = maxf(1.0, ally.max_hp * hp_ratio_value)
+	if hero_unit != null:
+		hero_unit.damage_reduction = float(Run.grants.get("hero_armor", 0.0))
+	for ally: CombatUnit in allies:
+		if is_instance_valid(ally):
+			ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0))
 	if defense != null:
 		defense.repair_ratio_bonus = Run.modifier("repair_ratio")
 		defense.repair_discount = Run.modifier("repair_discount")

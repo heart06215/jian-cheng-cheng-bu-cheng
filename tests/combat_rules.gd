@@ -15,6 +15,7 @@ func _ready() -> void:
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	Run.roster.clear()
 	Run.hero_weapon = "bow"
+	Run.tower_slots[0] = "cannon_tower"
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
 	battle = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
@@ -23,6 +24,7 @@ func _ready() -> void:
 	battle.boss_director.spawned = true
 	battle.waves_enabled = false
 	await _test_cards()
+	await _test_mechanics()
 	await _test_profiles()
 	await _test_normal_mode_and_save()
 	await _clear_battlefield()
@@ -171,6 +173,12 @@ func _test_cards() -> void:
 	battle.apply_upgrade(Content.upgrade("tower_pierce_1"))
 	check(Run.tower_bow_tier == 1, "弩车专精写入层数")
 	check(not battle._card_available(Content.upgrade("tower_heavy")), "连贯弩与重弩矢互斥")
+	Run.hero_weapon = "sword"
+	check(not battle._card_available(Content.upgrade("arrow_frost")), "非弓武器不会抽到弓箭专精")
+	Run.hero_weapon = "bow"
+	check(battle._card_available(Content.upgrade("arrow_frost")), "弓箭局可抽到寒霜箭")
+	battle.apply_upgrade(Content.upgrade("arrow_frost"))
+	check(bool(Run.grants.get("frost", false)), "寒霜箭写入局内标记")
 
 
 func _test_normal_mode_and_save() -> void:
@@ -197,6 +205,84 @@ func _test_normal_mode_and_save() -> void:
 	Meta.qa_mode = true
 
 
+func _test_mechanics() -> void:
+	# 连珠箭
+	Run.grants.clear()
+	Run.grants["multishot"] = 2
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	battle.hero_unit.attack_cd = 0.0
+	var before_count: int = battle.projectiles.size()
+	battle.hero_unit.attack_if_ready()
+	await get_tree().process_frame
+	check(battle.projectiles.size() - before_count == 3, "连珠箭一次射出 3 支箭")
+	for projectile: Node in battle.projectiles.duplicate():
+		projectile.queue_free()
+	battle.projectiles.clear()
+	# 爆裂箭
+	Run.grants.clear()
+	Run.grants["explosive"] = true
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.attack_if_ready()
+	await get_tree().process_frame
+	var explosive_projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	check(explosive_projectile.explosive_radius > 0.0, "爆裂箭带爆炸半径")
+	for projectile: Node in battle.projectiles.duplicate():
+		projectile.queue_free()
+	battle.projectiles.clear()
+	# 寒霜 / 灼烧（只清敌人，保留友军与塔供后续测试）
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	targets.clear()
+	await get_tree().process_frame
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 10), 0.0)
+	var victim: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	victim.move_speed = 0.0
+	victim.attack_cd = 9999.0
+	victim.hp = 60.0
+	battle.spawn_projectile_ray(
+		battle.hero_unit, Vector3(0, 1.2, 4), Vector3(0, 0, 1), 1.0, 40.0, 20.0, 0.4, 1, 0.0,
+		Color.WHITE, 1.0, [], false, {"frost": true, "burn": true}
+	)
+	await get_tree().create_timer(0.4).timeout
+	check(victim.slow_until > GameClock.game_seconds, "寒霜命中施加减速")
+	check(victim.burn_until > GameClock.game_seconds, "火油命中施加灼烧")
+	# 吸血
+	Run.grants.clear()
+	Run.grants["lifesteal"] = 0.5
+	battle.hero_unit.hp = 100.0
+	var target_hp := victim.hp
+	battle.apply_damage(battle.hero_unit, victim, 10.0)
+	check(battle.hero_unit.hp > 100.0, "饮血按伤害回复生命")
+	check(victim.hp < target_hp, "吸血测试目标确实掉血")
+	# 荆棘
+	Run.grants.clear()
+	Run.grants["thorns"] = 0.5
+	var ally: CombatUnit = battle.allies[0] if not battle.allies.is_empty() else null
+	if ally != null:
+		battle.spawn_enemy_at("grunt", ally.global_position + Vector3(0.8, 0, 0), 0.0)
+		var attacker: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+		var attacker_hp := attacker.hp
+		battle.apply_damage(attacker, ally, 10.0)
+		check(attacker.hp < attacker_hp, "荆棘反弹近战伤害")
+	# 招募折扣
+	Run.grants.clear()
+	var full_cost: int = int(Run.unit_cost("spear").get("food", 0))
+	Run.grants["recruit_discount"] = 0.5
+	var discounted: int = int(Run.unit_cost("spear").get("food", 0))
+	check(discounted < full_cost, "招募令降低招募费用")
+	# 火炮范围
+	Run.grants.clear()
+	Run.grants["cannon_aoe"] = 0.3
+	battle.spawn_enemy_at("grunt", Vector3(battle.towers[0].global_position.x, 0, -2), 0.0)
+	battle.towers[0].cooldown = 0.0
+	battle.towers[0]._fire()
+	var cannon_projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	check(cannon_projectile.aoe_radius > 3.0, "爆裂火药提高火炮爆炸半径")
+	Run.grants.clear()
+
+
 func _test_profiles() -> void:
 	battle.hero_unit.auto_mode = false
 	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
@@ -215,7 +301,7 @@ func _test_profiles() -> void:
 			check(projectile.speed < 34.0, "重矢弹速下降")
 			check(battle.hero_unit.attack_cd > battle.hero_unit.attack_interval, "重矢出手间隔变长")
 	# 弩塔重弩矢
-	var tower: TowerSlot = battle.towers[0]
+	var tower: TowerSlot = battle.towers[1]
 	battle.spawn_enemy_at("grunt", Vector3(tower.global_position.x, 0, -4), 0.0)
 	Run.tower_bow_tier = 3
 	tower.cooldown = 0.0

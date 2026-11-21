@@ -116,7 +116,7 @@ func request_conversion(new_type: String) -> bool:
 	var new_cfg: Dictionary = Content.tower(new_type)
 	if new_cfg.is_empty():
 		return false
-	var cost: Dictionary = new_cfg.get("cost", {})
+	var cost: Dictionary = Run.tower_cost(new_cfg.get("cost", {}))
 	if not Economy.try_spend(cost):
 		return false
 	pending_type = new_type
@@ -178,17 +178,23 @@ func _fire() -> void:
 				interval *= 1.35
 				size_mult = 1.5
 	cooldown = maxf(0.12, interval)
+	var origin := global_position + Vector3(0, 5.0, 0)
+	var direction: Vector3 = battlefield.lead_point(enemy, origin, speed) - origin
+	var on_hit: Dictionary = {}
 	if type_id == "bow_tower":
-		var origin := global_position + Vector3(0, 5.0, 0)
-		var direction: Vector3 = battlefield.lead_point(enemy, origin, speed) - origin
-		battlefield.spawn_projectile_ray(
-			self, origin, direction, damage, speed, range_value(), float(cfg.get("projectile_radius", 0.3)) * size_mult,
-			penetration, 0.0,
-			Color(0.72, 0.58, 0.34) if heavy else Color(0.95, 0.88, 0.62),
-			size_mult, [1.0, 0.65, 0.45], heavy
-		)
-	else:
-		battlefield.spawn_projectile(self, enemy, damage, float(cfg.get("aoe", 0.0)), 34.0, Color(String(cfg.get("color", "#e8d8a0"))))
+		if bool(Run.grants.get("tower_frost", false)):
+			on_hit["frost"] = true
+		if bool(Run.grants.get("tower_burn", false)):
+			on_hit["burn"] = true
+	var aoe_radius := float(cfg.get("aoe", 0.0))
+	if type_id == "cannon_tower":
+		aoe_radius *= 1.0 + float(Run.grants.get("cannon_aoe", 0.0))
+	battlefield.spawn_projectile_ray(
+		self, origin, direction, damage, speed, range_value(),
+		float(cfg.get("projectile_radius", 0.3)) * size_mult, penetration, aoe_radius,
+		Color(0.72, 0.58, 0.34) if heavy else Color(String(cfg.get("color", "#e8d8a0"))),
+		size_mult, [1.0, 0.65, 0.45], heavy, on_hit
+	)
 	if model != null:
 		model.play("fire", true)
 	battlefield.spawn_impact(global_position + Vector3(0, 5.0, 0), Color(1.0, 0.8, 0.45), 0.22)

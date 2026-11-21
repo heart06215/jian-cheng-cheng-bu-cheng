@@ -14,7 +14,8 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	UIKit.background(self, Color("0d1016"))
+	UIKit.background(self, UIKit.COL_BG)
+	UIKit.frame(self, 20)
 	var result: Dictionary = Flow.results
 	var victory := bool(result.get("victory", false))
 	var reason := String(result.get("reason", ""))
@@ -31,7 +32,7 @@ func _build() -> void:
 	margin.add_child(root)
 
 	root.add_child(UIKit.spacer(28))
-	root.add_child(UIKit.label(title, 52, UIKit.COL_GOLD if victory else UIKit.COL_RED))
+	root.add_child(UIKit.title(title, 54, UIKit.COL_GOLD if victory else UIKit.COL_RED))
 	root.add_child(UIKit.label(reason, 20, UIKit.COL_MUTED))
 	root.add_child(UIKit.label("本局种子 %s ｜ 章节 %s" % [
 		str(result.get("seed", 0)),

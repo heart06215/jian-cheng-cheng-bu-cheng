@@ -25,6 +25,8 @@ func _ready() -> void:
 			measure_seconds = float(argument.split("=")[1])
 		elif argument.begins_with("--mode="):
 			mode = argument.split("=")[1]
+	if "--novsync" in OS.get_cmdline_args():
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Meta.qa_mode = true
 	Engine.max_fps = 0
 	Run.start(Content.chapter("ch01"), 4242)

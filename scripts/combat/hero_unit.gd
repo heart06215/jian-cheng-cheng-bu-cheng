@@ -30,6 +30,8 @@ var revive_wait: float = 25.0
 var auto_mode: bool = false
 var home_anchor: Vector3 = Vector3.ZERO
 var last_attack_time: float = -10.0
+var combo_count: int = 0
+var combo_last_time: float = -10.0
 
 
 func setup_hero(weapon_key: String) -> void:
@@ -58,6 +60,7 @@ func setup_hero(weapon_key: String) -> void:
 	dodge_cd_total = float(hero_cfg.get("dodge_cooldown", 2.2))
 	revive_wait = float(hero_cfg.get("revive_wait", 25.0))
 	skill_cd_total = float(weapon.get("skill", {}).get("cooldown", 9.0))
+	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 
 
 func refresh_modifiers() -> void:
@@ -67,6 +70,7 @@ func refresh_modifiers() -> void:
 	max_hp = new_max
 	hp = minf(max_hp, hp + gain)
 	attack_damage = float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage"))
+	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	hp_changed.emit(hp, max_hp)
 
 
@@ -193,11 +197,23 @@ func attack_if_ready() -> void:
 		attack_cd = attack_interval
 		last_attack_time = GameClock.game_seconds
 		battlefield.notify_hero_attack()
+		var now := GameClock.game_seconds
+		combo_count = combo_count + 1 if now - combo_last_time <= 1.2 else 1
+		combo_last_time = now
 		var arc := float(weapon.get("arc", 90.0))
-		var hits: Array = battlefield.enemies_in_arc(position, attack_range, rotation.y, arc)
-		for enemy: Variant in hits:
-			if enemy is CombatUnit:
-				battlefield.apply_damage(self, enemy, attack_damage)
+		var reach := attack_range
+		var damage_value := attack_damage
+		if bool(Run.grants.get("whirlwind", false)) and combo_count >= 3:
+			combo_count = 0
+			arc = 360.0
+			reach = attack_range * 1.35
+			damage_value = attack_damage * 1.4
+			battlefield.spawn_aoe_effect(position, reach, Color(0.95, 0.75, 0.35))
+		var hits: Array = battlefield.enemies_in_arc(position, reach, rotation.y, arc)
+		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
+		battlefield.spawn_slash(position, rotation.y, reach, Color(0.95, 0.82, 0.45), 8 if arc >= 350.0 else 5, arc)
+		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(0.9, 0.8, 0.55), 0.12)
+		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * 1.2
 		_attack_animation()
 		return
 
@@ -220,6 +236,20 @@ func attack_if_ready() -> void:
 			interval_mult = 1.22
 			size_mult = 1.35
 	var direction := aim_dir
+	var arrow_frost := bool(Run.grants.get("frost", false))
+	var arrow_burn := bool(Run.grants.get("burn", false))
+	var on_hit: Dictionary = {}
+	if arrow_frost:
+		on_hit["frost"] = true
+	if arrow_burn:
+		on_hit["burn"] = true
+	if Run.grants.has("knockback"):
+		on_hit["knockback"] = float(Run.grants.get("knockback", 0.0))
+	var explosive_radius := 0.0
+	var explosive_ratio := 0.0
+	if bool(Run.grants.get("explosive", false)):
+		explosive_radius = 2.2
+		explosive_ratio = 0.5
 	if auto_mode:
 		var auto_target: CombatUnit = target
 		if auto_target == null or not is_instance_valid(auto_target) or not auto_target.alive:
@@ -234,12 +264,26 @@ func attack_if_ready() -> void:
 	last_attack_time = GameClock.game_seconds
 	battlefield.notify_hero_attack()
 	var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
-	battlefield.spawn_projectile_ray(
-		self, origin, direction, attack_damage * damage_mult, projectile_speed * speed_mult,
-		attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
-		Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
-		size_mult, [1.0, 0.65, 0.45], heavy
-	)
+	var arrows := 1 + int(Run.grants.get("multishot", 0))
+	var arrow_damage := attack_damage * damage_mult
+	if arrows > 1:
+		arrow_damage *= 0.55
+		for i in arrows:
+			var offset := deg_to_rad(7.0 * (float(i) - float(arrows - 1) * 0.5))
+			var shot_dir := direction.rotated(Vector3.UP, offset)
+			battlefield.spawn_projectile_ray(
+				self, origin, shot_dir, arrow_damage, projectile_speed, attack_range,
+				float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
+				Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
+				explosive_radius, explosive_ratio
+			)
+	else:
+		battlefield.spawn_projectile_ray(
+			self, origin, direction, arrow_damage, projectile_speed * speed_mult,
+			attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
+			Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
+			size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
+		)
 	_attack_animation()
 
 

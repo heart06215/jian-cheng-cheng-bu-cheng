@@ -9,7 +9,8 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	UIKit.background(self, Color("0d1016"))
+	UIKit.background(self, UIKit.COL_BG)
+	UIKit.frame(self, 26)
 	_add_vignette()
 	_add_gate_art()
 
@@ -20,7 +21,10 @@ func _build() -> void:
 	margin.add_child(root)
 
 	root.add_child(UIKit.spacer(60))
-	root.add_child(UIKit.title("永 昌 堡", 84, UIKit.COL_GOLD))
+	var title_row := UIKit.hbox(18)
+	title_row.add_child(UIKit.title("永 昌 堡", 84, UIKit.COL_GOLD))
+	title_row.add_child(UIKit.seal("永昌", 52))
+	root.add_child(title_row)
 	root.add_child(UIKit.label("守城 Roguelite · 历史背景下的模拟守城", 24, UIKit.COL_MUTED))
 	root.add_child(UIKit.spacer(6))
 

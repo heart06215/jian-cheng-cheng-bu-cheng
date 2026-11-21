@@ -21,7 +21,8 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	UIKit.background(self, Color("0d1016"))
+	UIKit.background(self, UIKit.COL_BG)
+	UIKit.frame(self, 16)
 	var margin := UIKit.margin(40)
 	add_child(margin)
 	UIKit.full_rect(margin)
@@ -87,21 +88,21 @@ func _make_node(node: Dictionary) -> Control:
 			can_unlock = false
 	var cost := int(node.get("cost", 0))
 
-	var card := UIKit.panel(UIKit.COL_PANEL)
+	var card := UIKit.paper_panel(UIKit.COL_BRONZE)
 	var box := UIKit.vbox(4)
 	card.add_child(box)
-	box.add_child(UIKit.label(String(node.get("name", tech_id)), 18, UIKit.COL_GOLD if unlocked else UIKit.COL_TEXT))
-	var desc := UIKit.label(String(node.get("desc", "")), 14)
+	box.add_child(UIKit.label(String(node.get("name", tech_id)), 18, UIKit.COL_RED if unlocked else UIKit.COL_INK))
+	var desc := UIKit.label(String(node.get("desc", "")), 14, UIKit.COL_INK)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(desc)
 
 	if unlocked:
-		box.add_child(UIKit.label("已解锁", 14, UIKit.COL_GREEN))
+		box.add_child(UIKit.label("已解锁", 14, Color(0.22, 0.42, 0.22)))
 	elif not can_unlock:
 		var names: Array[String] = []
 		for requirement: Variant in node.get("requires", []):
 			names.append(String(Content.tech(String(requirement)).get("name", requirement)))
-		box.add_child(UIKit.label("前置：" + "、".join(names), 13, UIKit.COL_MUTED))
+		box.add_child(UIKit.label("前置：" + "、".join(names), 13, Color(0.38, 0.32, 0.22)))
 	else:
 		var button := UIKit.button(
 			("解锁（%d 点）" % cost) if Meta.growth_points >= cost else ("点数不足（需 %d）" % cost),

@@ -8,7 +8,8 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	UIKit.background(self, Color("0d1016"))
+	UIKit.background(self, UIKit.COL_BG)
+	UIKit.frame(self, 18)
 	var margin := UIKit.margin(48)
 	add_child(margin)
 	UIKit.full_rect(margin)
@@ -17,7 +18,7 @@ func _build() -> void:
 
 	var header := UIKit.hbox(16)
 	root.add_child(header)
-	header.add_child(UIKit.label("选择历史章节", 30, UIKit.COL_GOLD))
+	header.add_child(UIKit.title("选择历史章节", 34, UIKit.COL_GOLD))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(gap)
@@ -43,7 +44,7 @@ func _build() -> void:
 
 
 func _make_card(chapter: Dictionary) -> Control:
-	var card := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	var card := UIKit.paper_panel(UIKit.COL_BRONZE)
 	var row := UIKit.hbox(24)
 	card.add_child(row)
 
@@ -53,22 +54,22 @@ func _make_card(chapter: Dictionary) -> Control:
 
 	var title_row := UIKit.hbox(12)
 	info.add_child(title_row)
-	title_row.add_child(UIKit.label(String(chapter.get("name", "未命名章节")), 24, UIKit.COL_TEXT))
-	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, UIKit.COL_GOLD))
+	title_row.add_child(UIKit.label(String(chapter.get("name", "未命名章节")), 24, UIKit.COL_INK))
+	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, Color(0.44, 0.30, 0.13)))
 	if bool(chapter.get("is_fictional", true)):
 		title_row.add_child(UIKit.label("虚构模拟", 14, UIKit.COL_RED))
 
-	var desc := UIKit.label(String(chapter.get("desc", "")), 17)
+	var desc := UIKit.label(String(chapter.get("desc", "")), 17, UIKit.COL_INK)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(820, 0)
 	info.add_child(desc)
 
 	if String(chapter.get("objective", "")) != "":
-		var objective := UIKit.label("目标：" + String(chapter.get("objective", "")), 16, UIKit.COL_BLUE)
+		var objective := UIKit.label("目标：" + String(chapter.get("objective", "")), 16, Color(0.18, 0.28, 0.34))
 		objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		objective.custom_minimum_size = Vector2(820, 0)
 		info.add_child(objective)
-	info.add_child(UIKit.label(String(chapter.get("season_note", "")), 14, UIKit.COL_MUTED))
+	info.add_child(UIKit.label(String(chapter.get("season_note", "")), 14, Color(0.38, 0.32, 0.22)))
 	info.add_child(UIKit.label(
 		"决战时长 %.0f 秒（游戏时间）　击杀死线 %d　主将保底 %.0f 秒" % [
 			float(chapter.get("battle_seconds", 240.0)),
@@ -76,7 +77,7 @@ func _make_card(chapter: Dictionary) -> Control:
 			float(chapter.get("boss_deadline", 165.0)),
 		],
 		14,
-		UIKit.COL_MUTED
+		Color(0.38, 0.32, 0.22)
 	))
 
 	var side := UIKit.vbox(8)
@@ -102,5 +103,5 @@ func _make_card(chapter: Dictionary) -> Control:
 			Flow.start_chapter(chapter_id, seed_value)
 		)
 	side.add_child(start_btn)
-	side.add_child(UIKit.label("无限时经营，资源总量有限", 13, UIKit.COL_MUTED))
+	side.add_child(UIKit.label("无限时经营，资源总量有限", 13, Color(0.38, 0.32, 0.22)))
 	return card

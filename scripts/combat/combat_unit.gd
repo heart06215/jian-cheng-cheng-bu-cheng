@@ -36,6 +36,15 @@ var is_strategy_ai: bool = false
 var speed_mult: float = 1.0
 var aura_damage_bonus: float = 0.0
 var combat_offset: Vector3 = Vector3.ZERO
+var attack_speed_mult: float = 1.0
+var damage_reduction: float = 0.0
+var slow_until: float = -1.0
+var slow_factor: float = 1.0
+var burn_dps: float = 0.0
+var burn_until: float = -1.0
+var burn_accum: float = 0.0
+var knockback_velocity: Vector3 = Vector3.ZERO
+var pending_melee: Array = []
 
 var _beat_phase: float = 0.0
 
@@ -67,6 +76,20 @@ func _build_collision() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.8
 	add_child(shape)
+
+
+func apply_slow(factor: float, duration: float) -> void:
+	slow_factor = minf(slow_factor, clampf(factor, 0.1, 1.0))
+	slow_until = maxf(slow_until, GameClock.game_seconds + duration)
+
+
+func apply_burn(dps: float, duration: float) -> void:
+	burn_dps = maxf(burn_dps, dps)
+	burn_until = maxf(burn_until, GameClock.game_seconds + duration)
+
+
+func apply_knockback(direction: Vector3, force: float) -> void:
+	knockback_velocity = direction.normalized() * force
 
 
 func _build_body(stats: Dictionary) -> void:
@@ -126,6 +149,18 @@ func _physics_process(delta: float) -> void:
 		return
 	attack_cd = maxf(0.0, attack_cd - d)
 	retarget_cd = maxf(0.0, retarget_cd - d)
+	if not pending_melee.is_empty():
+		var remaining: Array = []
+		for entry: Dictionary in pending_melee:
+			entry["time"] = float(entry["time"]) - d
+			if float(entry["time"]) <= 0.0:
+				for victim: Variant in entry["targets"]:
+					if victim is CombatUnit and is_instance_valid(victim) and victim.alive:
+						if global_position.distance_to(victim.global_position) <= attack_range + 1.2:
+							battlefield.apply_damage(self, victim, float(entry["damage"]))
+			else:
+				remaining.append(entry)
+		pending_melee = remaining
 	sep_timer -= d
 	if sep_timer <= 0.0:
 		sep_timer = 0.2
@@ -141,10 +176,21 @@ func _physics_process(delta: float) -> void:
 	think(d)
 
 	var move_scale := GameClock.time_scale()
-	var velocity_target := (_desired_dir * move_speed * speed_mult + sep_vector) * move_scale
+	var slow := slow_factor if GameClock.game_seconds < slow_until else 1.0
+	var velocity_target := (_desired_dir * move_speed * speed_mult * slow + sep_vector + knockback_velocity) * move_scale
 	velocity.x = velocity_target.x
 	velocity.z = velocity_target.z
 	velocity.y = 0.0
+	knockback_velocity = knockback_velocity.lerp(Vector3.ZERO, minf(1.0, 6.0 * d))
+	if burn_until > GameClock.game_seconds and burn_dps > 0.0:
+		burn_accum += d
+		if burn_accum >= 0.5:
+			var tick := burn_accum
+			burn_accum = 0.0
+			if battlefield != null:
+				battlefield.apply_damage(null, self, burn_dps * tick, true)
+				if battlefield.has_method("spawn_impact"):
+					battlefield.spawn_impact(global_position, Color(1.0, 0.45, 0.15), 0.07)
 	move_and_slide()
 	if _desired_dir.length() > 0.05:
 		_face_toward(position + _desired_dir)
@@ -211,7 +257,7 @@ func _animate_walk(d: float) -> void:
 func attack_if_ready() -> void:
 	if attack_cd > 0.0:
 		return
-	attack_cd = attack_interval
+	attack_cd = attack_interval / maxf(0.2, attack_speed_mult)
 	if target == null or not is_instance_valid(target):
 		return
 	if model_instance != null:
@@ -220,7 +266,7 @@ func attack_if_ready() -> void:
 	if is_ranged:
 		battlefield.spawn_projectile(self, target, final_damage, 0.0, projectile_speed, _projectile_color())
 	else:
-		battlefield.apply_damage(self, target, final_damage)
+		pending_melee.append({"targets": [target], "damage": final_damage, "time": 0.1})
 	_attack_animation()
 
 
@@ -241,7 +287,7 @@ func receive_damage(amount: float, _source: Node = null) -> void:
 		return
 	if GameClock.game_seconds < invuln_until:
 		return
-	hp -= amount
+	hp -= amount * (1.0 - clampf(damage_reduction, 0.0, 0.9))
 	_hit_flash()
 	if model_instance != null:
 		model_instance.play("hit", true)
@@ -261,6 +307,7 @@ func _hit_flash() -> void:
 func die() -> void:
 	if is_dead:
 		return
+	pending_melee.clear()
 	alive = false
 	is_dead = true
 	target = null

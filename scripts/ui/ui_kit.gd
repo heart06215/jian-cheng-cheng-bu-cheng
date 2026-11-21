@@ -3,15 +3,18 @@ extends RefCounted
 ## 统一 UI 工具：中文字体、深色主题、常用控件构造。
 ## 所有界面用代码构建，减少手写 .tscn 的格式风险。
 
-const COL_BG := Color("0f131a")
-const COL_PANEL := Color(0.08, 0.10, 0.13, 0.94)
-const COL_PANEL_LIGHT := Color(0.12, 0.15, 0.20, 0.95)
-const COL_TEXT := Color(0.93, 0.92, 0.87)
-const COL_MUTED := Color(0.62, 0.66, 0.70)
-const COL_GOLD := Color(0.85, 0.70, 0.36)
-const COL_RED := Color(0.72, 0.28, 0.24)
-const COL_GREEN := Color(0.37, 0.62, 0.40)
-const COL_BLUE := Color(0.36, 0.56, 0.72)
+const COL_BG := Color("120f0b")
+const COL_PANEL := Color(0.075, 0.065, 0.052, 0.96)
+const COL_PANEL_LIGHT := Color(0.13, 0.11, 0.085, 0.97)
+const COL_TEXT := Color(0.93, 0.89, 0.80)
+const COL_MUTED := Color(0.70, 0.64, 0.53)
+const COL_GOLD := Color(0.85, 0.68, 0.35)
+const COL_BRONZE := Color(0.55, 0.42, 0.24)
+const COL_RED := Color(0.73, 0.22, 0.17)
+const COL_GREEN := Color(0.45, 0.62, 0.40)
+const COL_BLUE := Color(0.48, 0.60, 0.68)
+const COL_PAPER := Color(0.88, 0.83, 0.70)
+const COL_INK := Color(0.17, 0.13, 0.09)
 
 static var _font: Font
 static var _title_font: Font
@@ -22,8 +25,8 @@ static func font() -> Font:
 	if _font == null:
 		var sf := SystemFont.new()
 		sf.font_names = PackedStringArray([
-			"Microsoft YaHei UI", "Microsoft YaHei", "微软雅黑",
-			"SimHei", "Noto Sans CJK SC", "Source Han Sans SC", "Arial",
+			"Microsoft YaHei UI", "Microsoft YaHei", "SimSun",
+			"Songti SC", "Noto Serif CJK SC", "Arial",
 		])
 		_font = sf
 	return _font
@@ -54,9 +57,9 @@ static func theme() -> Theme:
 
 		var panel_style := StyleBoxFlat.new()
 		panel_style.bg_color = COL_PANEL
-		panel_style.set_corner_radius_all(6)
+		panel_style.set_corner_radius_all(3)
 		panel_style.set_border_width_all(1)
-		panel_style.border_color = Color(0.25, 0.30, 0.38, 0.75)
+		panel_style.border_color = Color(0.55, 0.42, 0.24, 0.85)
 		panel_style.content_margin_left = 14
 		panel_style.content_margin_right = 14
 		panel_style.content_margin_top = 12
@@ -64,10 +67,10 @@ static func theme() -> Theme:
 		t.set_stylebox("panel", "PanelContainer", panel_style)
 
 		var btn_normal := StyleBoxFlat.new()
-		btn_normal.bg_color = Color(0.13, 0.16, 0.21)
-		btn_normal.set_corner_radius_all(4)
+		btn_normal.bg_color = Color(0.16, 0.13, 0.09)
+		btn_normal.set_corner_radius_all(3)
 		btn_normal.set_border_width_all(1)
-		btn_normal.border_color = Color(0.30, 0.36, 0.45)
+		btn_normal.border_color = Color(0.50, 0.38, 0.22)
 		btn_normal.content_margin_left = 14
 		btn_normal.content_margin_right = 14
 		btn_normal.content_margin_top = 7
@@ -75,12 +78,12 @@ static func theme() -> Theme:
 		t.set_stylebox("normal", "Button", btn_normal)
 
 		var btn_hover: StyleBoxFlat = btn_normal.duplicate()
-		btn_hover.bg_color = Color(0.19, 0.23, 0.30)
-		btn_hover.border_color = Color(0.85, 0.70, 0.36, 0.8)
+		btn_hover.bg_color = Color(0.28, 0.19, 0.12)
+		btn_hover.border_color = Color(0.88, 0.70, 0.34, 0.95)
 		t.set_stylebox("hover", "Button", btn_hover)
 
 		var btn_pressed: StyleBoxFlat = btn_normal.duplicate()
-		btn_pressed.bg_color = Color(0.10, 0.12, 0.16)
+		btn_pressed.bg_color = Color(0.10, 0.08, 0.06)
 		t.set_stylebox("pressed", "Button", btn_pressed)
 
 		var btn_disabled: StyleBoxFlat = btn_normal.duplicate()
@@ -94,7 +97,7 @@ static func theme() -> Theme:
 		t.set_color("font_disabled_color", "Button", Color(0.40, 0.43, 0.47))
 
 		var bar_bg := StyleBoxFlat.new()
-		bar_bg.bg_color = Color(0.10, 0.12, 0.15)
+		bar_bg.bg_color = Color(0.10, 0.08, 0.06)
 		bar_bg.set_corner_radius_all(3)
 		t.set_stylebox("background", "ProgressBar", bar_bg)
 		var bar_fill := StyleBoxFlat.new()
@@ -173,6 +176,82 @@ static func button(text: String, on_pressed: Callable = Callable(), min_width: f
 		b.pressed.connect(on_pressed)
 	b.pressed.connect(func() -> void: AudioManager.play_sfx("ui_click", -4.0))
 	return b
+
+
+static func paper_panel(border_color: Color = COL_RED) -> PanelContainer:
+	var p := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = COL_PAPER
+	style.set_corner_radius_all(2)
+	style.set_border_width_all(2)
+	style.border_color = border_color
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	p.add_theme_stylebox_override("panel", style)
+	return p
+
+
+static func rarity_color(rarity: String) -> Color:
+	match rarity:
+		"epic":
+			return COL_RED
+		"rare":
+			return Color(0.30, 0.45, 0.55)
+		_:
+			return Color(0.45, 0.38, 0.26)
+
+
+static func seal(text: String, size: int = 46) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(size, size)
+	var bg := ColorRect.new()
+	bg.color = Color(0.63, 0.14, 0.11, 0.92)
+	bg.size = Vector2(size, size)
+	holder.add_child(bg)
+	var label := label(text, int(size * 0.42), Color(0.96, 0.90, 0.78))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size = Vector2(size, size)
+	holder.add_child(label)
+	return holder
+
+
+static func frame(parent: Control, inset: int = 18) -> void:
+	var color := Color(0.55, 0.42, 0.24, 0.55)
+	var length := 48.0
+	var thickness := 2.0
+	_frame_line(parent, Control.PRESET_TOP_LEFT, inset, inset, inset + length, inset + thickness, color)
+	_frame_line(parent, Control.PRESET_TOP_LEFT, inset, inset, inset + thickness, inset + length, color)
+	_frame_line(parent, Control.PRESET_TOP_RIGHT, -inset - length, inset, -inset, inset + thickness, color)
+	_frame_line(parent, Control.PRESET_TOP_RIGHT, -inset - thickness, inset, -inset, inset + length, color)
+	_frame_line(parent, Control.PRESET_BOTTOM_LEFT, inset, -inset - thickness, inset + length, -inset, color)
+	_frame_line(parent, Control.PRESET_BOTTOM_LEFT, inset, -inset - length, inset + thickness, -inset, color)
+	_frame_line(parent, Control.PRESET_BOTTOM_RIGHT, -inset - length, -inset - thickness, -inset, -inset, color)
+	_frame_line(parent, Control.PRESET_BOTTOM_RIGHT, -inset - thickness, -inset - length, -inset, -inset, color)
+
+
+static func _frame_line(parent: Control, preset: int, left: float, top: float, right: float, bottom: float, color: Color) -> void:
+	var rect := ColorRect.new()
+	rect.color = color
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(rect)
+	rect.set_anchors_preset(preset)
+	rect.offset_left = left
+	rect.offset_top = top
+	rect.offset_right = right
+	rect.offset_bottom = bottom
+
+
+static func rarity_name(rarity: String) -> String:
+	match rarity:
+		"epic":
+			return "史诗"
+		"rare":
+			return "稀有"
+		_:
+			return "寻常"
 
 
 static func panel(color: Color = COL_PANEL) -> PanelContainer:

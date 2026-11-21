@@ -75,6 +75,7 @@ func _shot_prep() -> void:
 func _shot_battle() -> void:
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
+	battle.hero_unit.auto_mode = true
 	await _frames(40)
 	await _capture("04a_battle_start.png")
 	await _frames(1460)

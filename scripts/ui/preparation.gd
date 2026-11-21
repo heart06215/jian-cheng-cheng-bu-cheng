@@ -40,7 +40,8 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	UIKit.background(self, Color("0d1016"))
+	UIKit.background(self, UIKit.COL_BG)
+	UIKit.frame(self, 16)
 	var margin := UIKit.margin(22)
 	add_child(margin)
 	UIKit.full_rect(margin)
@@ -52,7 +53,10 @@ func _build() -> void:
 	root.add_child(header)
 	var title_box := UIKit.vbox(2)
 	header.add_child(title_box)
-	title_box.add_child(UIKit.label(String(Run.chapter.get("name", "章节")), 28, UIKit.COL_GOLD))
+	var title_row := UIKit.hbox(12)
+	title_row.add_child(UIKit.title(String(Run.chapter.get("name", "章节")), 30, UIKit.COL_GOLD))
+	title_row.add_child(UIKit.seal("备战", 38))
+	title_box.add_child(title_row)
 	title_box.add_child(UIKit.label(
 		"%s ｜ 种子 %d ｜ %s" % [
 			String(Run.chapter.get("era", "")),
@@ -355,7 +359,7 @@ func _refresh() -> void:
 			var b: Button = tower_buttons[i][j]
 			b.disabled = type_id == current
 			if type_id != current:
-				var cost: Dictionary = Content.tower(type_id).get("cost", {})
+				var cost: Dictionary = Run.tower_cost(Content.tower(type_id).get("cost", {}))
 				b.text = "%s %s" % [_tower_short_name(type_id), UIKit.cost_text(cost)]
 			else:
 				b.text = _tower_short_name(type_id)
@@ -416,7 +420,7 @@ func _set_tower(index: int, type_id: String) -> void:
 		return
 	if Run.tower_slots[index] == type_id:
 		return
-	var cost: Dictionary = Content.tower(type_id).get("cost", {})
+	var cost: Dictionary = Run.tower_cost(Content.tower(type_id).get("cost", {}))
 	if not Economy.try_spend(cost):
 		_show_toast("资源不足，无法换装该塔型")
 		return
@@ -452,9 +456,18 @@ func _open_prep_cards() -> void:
 func _apply_prep_card(card: Dictionary) -> void:
 	var effects: Dictionary = card.get("effects", {})
 	for key: String in effects.keys():
+		if key == "recruit_discount" or key == "tower_discount":
+			Run.grant(key, float(effects[key]))
+			continue
 		Run.add_modifier(key, float(effects[key]))
 		if key == "reserve_bonus":
 			Economy.add_reserve_bonus(float(effects[key]))
+	var grants: Dictionary = card.get("grants", {})
+	for key: String in grants.keys():
+		Run.grant(key, grants[key])
+	var stock_gain: Dictionary = card.get("stock_gain", {})
+	for key: String in stock_gain.keys():
+		Economy.add_resource(key, float(stock_gain[key]))
 	prep_cards_taken += 1
 	Run.prep_cards_taken = prep_cards_taken
 	Run.taken_upgrades.append({

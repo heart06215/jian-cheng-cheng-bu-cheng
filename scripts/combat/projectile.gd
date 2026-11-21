@@ -22,6 +22,9 @@ var visual_scale: float = 1.0
 var tint: Color = Color(0.95, 0.9, 0.7)
 var hit_ids: Dictionary = {}
 var is_heavy: bool = false
+var on_hit: Dictionary = {}
+var explosive_radius: float = 0.0
+var explosive_ratio: float = 0.0
 
 
 func setup_ray(
@@ -39,7 +42,10 @@ func setup_ray(
 	color_value: Color,
 	visual_size: float = 1.0,
 	falloff_value: Array = [],
-	heavy: bool = false
+	heavy: bool = false,
+	on_hit_effects: Dictionary = {},
+	explosive: float = 0.0,
+	explosive_damage_ratio: float = 0.0
 ) -> void:
 	battlefield = bf
 	source_node = source
@@ -56,6 +62,9 @@ func setup_ray(
 	aoe_radius = maxf(aoe, 0.0)
 	visual_scale = maxf(visual_size, 0.5)
 	is_heavy = heavy
+	on_hit = on_hit_effects
+	explosive_radius = explosive
+	explosive_ratio = explosive_damage_ratio
 	tint = color_value
 	if not falloff_value.is_empty():
 		falloff = falloff_value
@@ -115,9 +124,13 @@ func _physics_process(delta: float) -> void:
 			hit_ids[unit.get_instance_id()] = true
 			var factor := float(falloff[mini(hit_count, falloff.size() - 1)])
 			battlefield.apply_damage(source_node, unit, damage * factor)
+			if not on_hit.is_empty():
+				battlefield.apply_on_hit(unit, on_hit, source_node)
 			hit_count += 1
 			if hit_count >= penetration:
 				global_position = point
+				if explosive_radius > 0.0:
+					battlefield.aoe_damage(team, point, damage * explosive_ratio, explosive_radius, source_node, unit)
 				_finish(true)
 				return
 

@@ -40,19 +40,27 @@ func _build(title: String, cards: Array, on_pick: Callable) -> void:
 
 
 func _make_card(card: Dictionary, on_pick: Callable) -> Control:
-	var panel := UIKit.panel(UIKit.COL_PANEL)
-	panel.custom_minimum_size = Vector2(250, 180)
-	var box := UIKit.vbox(6)
+	var rarity := String(card.get("rarity", "common"))
+	var panel := UIKit.paper_panel(UIKit.rarity_color(rarity))
+	panel.custom_minimum_size = Vector2(276, 240)
+	var box := UIKit.vbox(5)
 	panel.add_child(box)
-	box.add_child(UIKit.label(String(card.get("name", "")), 20, UIKit.COL_GOLD))
-	var desc := UIKit.label(String(card.get("desc", "")), 15)
+	var top := UIKit.hbox(6)
+	box.add_child(top)
+	top.add_child(UIKit.label(String(card.get("category", "战法")), 12, Color(0.38, 0.28, 0.16)))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
+	top.add_child(UIKit.label(UIKit.rarity_name(rarity), 12, UIKit.rarity_color(rarity)))
+	box.add_child(UIKit.label(String(card.get("name", "")), 22, UIKit.COL_RED))
+	var desc := UIKit.label(String(card.get("desc", "")), 14, UIKit.COL_INK)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(220, 56)
+	desc.custom_minimum_size = Vector2(240, 76)
 	box.add_child(desc)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
-	var pick := UIKit.button("选择", func() -> void:
+	var pick := UIKit.button("择之", func() -> void:
 		if on_pick.is_valid():
 			on_pick.call(card)
 		queue_free()

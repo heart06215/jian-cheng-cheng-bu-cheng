@@ -17,6 +17,7 @@ var regen_unlocked: bool = false
 var support_abilities: Array[String] = []
 var hero_bow_tier: int = 0
 var tower_bow_tier: int = 0
+var grants: Dictionary = {}
 var taken_upgrades: Array = []
 var event_queue: Array[String] = []
 var events_resolved: int = 0
@@ -39,6 +40,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	support_abilities.clear()
 	hero_bow_tier = 0
 	tower_bow_tier = 0
+	grants.clear()
 	taken_upgrades.clear()
 	event_queue.clear()
 	events_resolved = 0
@@ -122,9 +124,10 @@ func unit_cost_for_route(unit_id: String, route: String) -> Dictionary:
 	var base_cost: Dictionary = unit.get("cost", {})
 	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
 	var mult := float(route_cfg.get("cost_mult", 1.0))
+	var discount := float(grants.get("recruit_discount", 0.0))
 	var result := {}
 	for key: String in base_cost.keys():
-		result[key] = int(ceil(float(base_cost[key]) * mult))
+		result[key] = int(ceil(float(base_cost[key]) * mult * maxf(0.1, 1.0 - discount)))
 	return result
 
 
@@ -134,6 +137,24 @@ func total_cost_for(unit_id: String, route: String, amount: int) -> Dictionary:
 	for key: String in unit_cost_value.keys():
 		result[key] = int(unit_cost_value[key]) * amount
 	return result
+
+
+func tower_cost(cost: Dictionary) -> Dictionary:
+	var discount := float(grants.get("tower_discount", 0.0))
+	var result := {}
+	for key: String in cost.keys():
+		result[key] = int(ceil(float(cost[key]) * maxf(0.1, 1.0 - discount)))
+	return result
+
+
+func grant(key: String, value: Variant) -> void:
+	if value is float or value is int:
+		if typeof(value) == TYPE_BOOL:
+			grants[key] = value
+		else:
+			grants[key] = float(grants.get(key, 0.0)) + float(value)
+	else:
+		grants[key] = value
 
 
 func hero_stat(key: String, fallback: float = 0.0) -> float:

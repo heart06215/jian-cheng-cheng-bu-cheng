@@ -4,6 +4,8 @@
     "name": "精耕细作",
     "desc": "全局产业产出 +18%。",
     "phase": "prep",
+    "rarity": "rare",
+    "category": "经济",
     "effects": {
       "economy_yield": 0.18
     }
@@ -13,8 +15,45 @@
     "name": "军屯积谷",
     "desc": "本局各资源可用储量 +8%。",
     "phase": "prep",
+    "rarity": "common",
+    "category": "经济",
     "effects": {
       "reserve_bonus": 0.08
+    }
+  },
+  {
+    "id": "eco_market",
+    "name": "开市通商",
+    "desc": "立刻获得食物 60、黄金 100。",
+    "phase": "prep",
+    "rarity": "common",
+    "category": "经济",
+    "effects": {},
+    "stock_gain": {
+      "food": 60,
+      "gold": 100
+    }
+  },
+  {
+    "id": "eco_recruit",
+    "name": "招募令",
+    "desc": "本局招募费用 -12%。",
+    "phase": "prep",
+    "rarity": "rare",
+    "category": "经济",
+    "effects": {
+      "recruit_discount": 0.12
+    }
+  },
+  {
+    "id": "eco_tower",
+    "name": "匠户应役",
+    "desc": "本局塔型改造费用 -15%。",
+    "phase": "prep",
+    "rarity": "common",
+    "category": "塔防",
+    "effects": {
+      "tower_discount": 0.15
     }
   },
   {
@@ -22,6 +61,8 @@
     "name": "乡勇操练",
     "desc": "友军最大生命 +15%。",
     "phase": "prep",
+    "rarity": "common",
+    "category": "军阵",
     "effects": {
       "ally_hp": 0.15
     }
@@ -31,133 +72,48 @@
     "name": "器械教习",
     "desc": "友军伤害 +15%。",
     "phase": "prep",
+    "rarity": "common",
+    "category": "军阵",
     "effects": {
       "ally_damage": 0.15
     }
   },
   {
-    "id": "eco_tower",
-    "name": "木石并进",
-    "desc": "防御塔伤害 +18%。",
-    "phase": "prep",
-    "effects": {
-      "tower_damage": 0.18
-    }
-  },
-  {
-    "id": "eco_wall",
-    "name": "城防加固",
-    "desc": "城防最大耐久 +12%。",
-    "phase": "prep",
-    "effects": {
-      "wall_max_hp": 0.12
-    }
-  },
-  {
     "id": "eco_repair",
-    "name": "修城良法",
-    "desc": "城防修复费用 -20%，修复比例 +5%。",
+    "name": "修城则例",
+    "desc": "城防修复费用 -20%，单次修复比例 +5%。",
     "phase": "prep",
+    "rarity": "rare",
+    "category": "城防",
     "effects": {
       "repair_discount": 0.2,
       "repair_ratio": 0.05
     }
   },
   {
-    "id": "combat_blade",
-    "name": "刀锋淬火",
-    "desc": "英雄伤害 +25%。",
+    "id": "arrow_multishot",
+    "name": "连珠箭",
+    "desc": "弓普攻额外射出 2 支箭，每支 55% 伤害。",
     "phase": "combat",
-    "effects": {
-      "hero_damage": 0.25
-    }
-  },
-  {
-    "id": "combat_vigor",
-    "name": "血气方刚",
-    "desc": "英雄最大生命 +20%，并回复同等生命。",
-    "phase": "combat",
-    "effects": {
-      "hero_max_hp": 0.2
-    }
-  },
-  {
-    "id": "combat_ally_dmg",
-    "name": "同袍死战",
-    "desc": "现存友军伤害 +25%。",
-    "phase": "combat",
-    "effects": {
-      "ally_damage": 0.25
-    }
-  },
-  {
-    "id": "combat_ally_hp",
-    "name": "甲胄加固",
-    "desc": "现存友军最大生命 +20%，当前生命同比提升。",
-    "phase": "combat",
-    "effects": {
-      "ally_hp": 0.2
-    }
-  },
-  {
-    "id": "combat_tower",
-    "name": "炮石齐发",
-    "desc": "防御塔伤害 +30%。",
-    "phase": "combat",
-    "effects": {
-      "tower_damage": 0.3
-    }
-  },
-  {
-    "id": "combat_repair",
-    "name": "城防补筑",
-    "desc": "城防单次修复比例 +10%。",
-    "phase": "combat",
-    "effects": {
-      "repair_ratio": 0.1
-    }
-  },
-  {
-    "id": "combat_dodge",
-    "name": "疾风步法",
-    "desc": "闪避冷却 -30%。",
-    "phase": "combat",
-    "effects": {
-      "dodge_cooldown": -0.3
-    }
-  },
-  {
-    "id": "support_banner",
-    "name": "战旗·同袍",
-    "desc": "英雄周围 9 米内的友军伤害 +12%。脱手光环。",
-    "phase": "combat",
+    "rarity": "rare",
+    "category": "弓术",
+    "requires_weapon": "bow",
+    "exclusive_group": "arrow_style",
     "effects": {},
-    "support": "banner"
-  },
-  {
-    "id": "support_heal",
-    "name": "杏林药囊",
-    "desc": "英雄周围 9 米内的友军每秒回复 2 点生命。脱手光环。",
-    "phase": "combat",
-    "effects": {},
-    "support": "heal"
-  },
-  {
-    "id": "support_firepot",
-    "name": "火油罐",
-    "desc": "按 R 向瞄准点投掷火油，造成范围伤害。冷却 12 秒。",
-    "phase": "combat",
-    "effects": {},
-    "support": "firepot"
+    "grants": {
+      "multishot": 2
+    }
   },
   {
     "id": "bow_pierce_1",
     "name": "贯阵箭 I",
     "desc": "英雄弓普攻 · 命中上限 1 → 2 · 第二名 65%。",
     "phase": "combat",
-    "effects": {},
+    "rarity": "common",
+    "category": "弓术",
     "requires_weapon": "bow",
-    "exclusive_group": "hero_bow",
+    "exclusive_group": "arrow_style",
+    "effects": {},
     "special": {
       "hero_bow_tier": 1
     }
@@ -167,10 +123,12 @@
     "name": "贯阵箭 II",
     "desc": "英雄弓普攻 · 命中上限 2 → 3 · 第三名 45%（需贯阵箭 I）。",
     "phase": "combat",
-    "effects": {},
+    "rarity": "rare",
+    "category": "弓术",
     "requires_weapon": "bow",
     "requires_card": "bow_pierce_1",
-    "exclusive_group": "hero_bow",
+    "exclusive_group": "arrow_style",
+    "effects": {},
     "special": {
       "hero_bow_tier": 2
     }
@@ -180,24 +138,174 @@
     "name": "重矢",
     "desc": "英雄弓普攻 · 单发 ×1.38 · 弹速 ×0.82 · 间隔 ×1.22 · 只命中单个目标。",
     "phase": "combat",
-    "effects": {},
+    "rarity": "rare",
+    "category": "弓术",
     "requires_weapon": "bow",
-    "exclusive_group": "hero_bow",
+    "exclusive_group": "arrow_style",
     "conflicts_with": [
-      "bow_pierce_1"
+      "bow_pierce_1",
+      "arrow_multishot",
+      "arrow_explosive"
     ],
+    "effects": {},
     "special": {
       "hero_bow_tier": 3
     }
+  },
+  {
+    "id": "arrow_explosive",
+    "name": "爆裂箭",
+    "desc": "箭矢命中后爆开，对 2.2 米内敌人造成 50% 伤害。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "弓术",
+    "requires_weapon": "bow",
+    "exclusive_group": "arrow_style",
+    "effects": {},
+    "grants": {
+      "explosive": true
+    }
+  },
+  {
+    "id": "arrow_frost",
+    "name": "寒霜箭",
+    "desc": "命中使敌人减速 35%，持续 2.5 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "元素",
+    "effects": {},
+    "grants": {
+      "frost": true
+    },
+    "requires_weapon": "bow"
+  },
+  {
+    "id": "arrow_burn",
+    "name": "火油箭",
+    "desc": "命中附加每秒 3 点灼烧，持续 4 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "元素",
+    "effects": {},
+    "grants": {
+      "burn": true
+    },
+    "requires_weapon": "bow"
+  },
+  {
+    "id": "arrow_knockback",
+    "name": "强弓",
+    "desc": "箭矢命中后把敌人推开约 5 米。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "弓术",
+    "effects": {},
+    "grants": {
+      "knockback": 5.0
+    },
+    "requires_weapon": "bow"
+  },
+  {
+    "id": "combat_lifesteal",
+    "name": "饮血",
+    "desc": "英雄造成伤害时回复其中 8% 的生命。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "生存",
+    "effects": {},
+    "grants": {
+      "lifesteal": 0.08
+    }
+  },
+  {
+    "id": "combat_thorns",
+    "name": "荆棘",
+    "desc": "友军受到近战伤害时，反弹 15% 给攻击者。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "生存",
+    "effects": {},
+    "grants": {
+      "thorns": 0.15
+    }
+  },
+  {
+    "id": "combat_whirlwind",
+    "name": "旋风斩",
+    "desc": "近战每第三次攻击变为 360° 旋风，范围 +35%、伤害 +40%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "近战",
+    "requires_melee": true,
+    "effects": {},
+    "grants": {
+      "whirlwind": true
+    }
+  },
+  {
+    "id": "combat_haste",
+    "name": "军心",
+    "desc": "友军攻击间隔 -18%。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "军阵",
+    "effects": {},
+    "grants": {
+      "ally_haste": 0.18
+    }
+  },
+  {
+    "id": "combat_armor",
+    "name": "铁壁",
+    "desc": "英雄受到的伤害 -20%。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "生存",
+    "effects": {},
+    "grants": {
+      "hero_armor": 0.2
+    }
+  },
+  {
+    "id": "support_banner",
+    "name": "战旗·同袍",
+    "desc": "英雄周围 9 米内的友军伤害 +12%。脱手光环。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "辅助",
+    "effects": {},
+    "support": "banner"
+  },
+  {
+    "id": "support_heal",
+    "name": "杏林药囊",
+    "desc": "英雄周围 9 米内的友军每秒回复 2 点生命。脱手光环。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "辅助",
+    "effects": {},
+    "support": "heal"
+  },
+  {
+    "id": "support_firepot",
+    "name": "火油罐",
+    "desc": "按 R 向瞄准点投掷火油，造成范围伤害。冷却 12 秒。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "辅助",
+    "effects": {},
+    "support": "firepot"
   },
   {
     "id": "tower_pierce_1",
     "name": "连贯弩 I",
     "desc": "所有弓弩塔 · 命中上限 1 → 2 · 第二名 65%。",
     "phase": "combat",
-    "effects": {},
+    "rarity": "common",
+    "category": "塔防",
     "requires_tower": "bow_tower",
     "exclusive_group": "tower_bow",
+    "effects": {},
     "special": {
       "tower_bow_tier": 1
     }
@@ -207,10 +315,12 @@
     "name": "连贯弩 II",
     "desc": "所有弓弩塔 · 命中上限 2 → 3 · 第三名 45%（需连贯弩 I）。",
     "phase": "combat",
-    "effects": {},
+    "rarity": "rare",
+    "category": "塔防",
     "requires_tower": "bow_tower",
     "requires_card": "tower_pierce_1",
     "exclusive_group": "tower_bow",
+    "effects": {},
     "special": {
       "tower_bow_tier": 2
     }
@@ -218,16 +328,68 @@
   {
     "id": "tower_heavy",
     "name": "重弩矢",
-    "desc": "弓弩塔 · 单发 ×1.55 · 弹速 ×0.80 · 间隔 ×1.35 · 只命中单个目标。",
+    "desc": "弓弩塔 · 单发 ×1.55 · 弹速 ×0.80 · 间隔 ×1.35 · 单目标。",
     "phase": "combat",
-    "effects": {},
+    "rarity": "rare",
+    "category": "塔防",
     "requires_tower": "bow_tower",
     "exclusive_group": "tower_bow",
     "conflicts_with": [
       "tower_pierce_1"
     ],
+    "effects": {},
     "special": {
       "tower_bow_tier": 3
+    }
+  },
+  {
+    "id": "tower_frost",
+    "name": "冰霜弩",
+    "desc": "弓弩塔命中使敌人减速 35%，持续 2.5 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "塔防",
+    "requires_tower": "bow_tower",
+    "effects": {},
+    "grants": {
+      "tower_frost": true
+    }
+  },
+  {
+    "id": "tower_burn",
+    "name": "火油弩",
+    "desc": "弓弩塔命中附加每秒 3 点灼烧，持续 4 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "塔防",
+    "requires_tower": "bow_tower",
+    "effects": {},
+    "grants": {
+      "tower_burn": true
+    }
+  },
+  {
+    "id": "cannon_aoe",
+    "name": "爆裂火药",
+    "desc": "火炮塔爆炸半径 +30%。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "塔防",
+    "requires_tower": "cannon_tower",
+    "effects": {},
+    "grants": {
+      "cannon_aoe": 0.3
+    }
+  },
+  {
+    "id": "tower_repair",
+    "name": "城防补筑",
+    "desc": "城防单次修复比例 +10%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "城防",
+    "effects": {
+      "repair_ratio": 0.1
     }
   }
 ]
