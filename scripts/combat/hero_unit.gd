@@ -222,6 +222,9 @@ func _update_aim() -> void:
 func attack_if_ready() -> void:
 	if attack_cd > 0.0 or dead:
 		return
+	# 英雄覆盖了 CombatUnit.attack_if_ready，必须自己驱动模型攻击动作。
+	if model_instance != null:
+		model_instance.play("attack", true, 1.45)
 	if String(weapon.get("type", "melee")) == "melee":
 		attack_cd = attack_interval
 		last_attack_time = GameClock.game_seconds

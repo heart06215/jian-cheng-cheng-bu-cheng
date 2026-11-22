@@ -8,6 +8,7 @@ var animation_player: AnimationPlayer
 var current_state: String = ""
 var lock_until: float = -1.0
 var locked_state: String = ""
+var playback_mult: float = 1.0
 
 
 func setup(model_path: String) -> bool:
@@ -27,10 +28,10 @@ func setup(model_path: String) -> bool:
 func _process(_delta: float) -> void:
 	if animation_player == null:
 		return
-	animation_player.speed_scale = GameClock.time_scale()
+	animation_player.speed_scale = GameClock.time_scale() * playback_mult
 
 
-func play(state: String, restart: bool = false) -> void:
+func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void:
 	if animation_player == null:
 		return
 	var now := GameClock.game_seconds
@@ -43,6 +44,8 @@ func play(state: String, restart: bool = false) -> void:
 		return
 	if restart and animation_player.current_animation == state:
 		animation_player.stop()
+	playback_mult = speed_mult
+	animation_player.speed_scale = GameClock.time_scale() * playback_mult
 	animation_player.play(state)
 	current_state = state
 	var length := animation_player.get_animation(state).length
