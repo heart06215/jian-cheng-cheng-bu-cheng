@@ -10,6 +10,11 @@ const TOWER_X := [-25.0, -10.0, 10.0, 25.0]
 const TOWER_Z := -16.2
 
 const WALL_KIT := "res://assets/glb/fort/wall_kit.glb"
+const WALL_MODELS := {
+	"wood": "res://assets/glb/fort/wall_wood.glb",
+	"earth": "res://assets/glb/fort/wall_earth.glb",
+	"stone": "res://assets/glb/fort/wall_stone.glb",
+}
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
 const BASTION_MODEL := "res://assets/glb/fort/bastion.glb"
 const BATTLEFIELD_GROUND := "res://assets/glb/fort/battlefield_ground.glb"
@@ -151,6 +156,10 @@ func _build_ground() -> void:
 			_box(Vector3(1.8, 2.2, 4.0), Vector3(side * 24.5, -1.0, z), Color(0.05, 0.08, 0.09))
 	for x: int in range(-24, 25, 4):
 		_box(Vector3(4.0, 2.2, 2.0), Vector3(x, -1.0, 42.6), Color(0.05, 0.08, 0.09))
+	# 路侧水渠：深青水面 + 石岸，给沙盘增加水系层次。
+	_box(Vector3(1.7, 0.04, 56.0), Vector3(-22.0, 0.045, 8.0), Color(0.06, 0.20, 0.24))
+	for x: float in [-22.9, -21.1]:
+		_box(Vector3(0.35, 0.16, 56.0), Vector3(x, 0.10, 8.0), Color(0.32, 0.34, 0.31))
 	# 叠在旧地面着色器上的像素3D细节，不覆盖整块地面。
 	_spawn_model(BATTLEFIELD_GROUND, Vector3(0, 0.055, 8))
 	var rng := RandomNumberGenerator.new()
@@ -226,7 +235,8 @@ func _build_wall() -> void:
 			# 中央留给城门模型，避免墙段与门楼互相穿插
 			continue
 		var x := -28.0 + i * 8.0
-		var segment := _spawn_model(WALL_KIT, Vector3(x, 0, WALL_Z))
+		var wall_path: String = WALL_MODELS.get(String(Run.wall_material), WALL_KIT)
+		var segment := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
 		if segment != null:
 			wall_segments.append(segment)
 			wall_segment_positions.append(Vector3(x, 0, WALL_Z))
@@ -492,6 +502,9 @@ func _build_field_decor() -> void:
 		var z := rng.randf_range(-4.0, 18.0)
 		if _spawn_model("res://assets/glb/props/rock_a.glb", Vector3(x, 0, z)) != null:
 			loaded += 1
+	# 战场边缘的花树，强化参考图的粉花/绿地层次。
+	_spawn_model(TREE_MODELS[0], Vector3(21.5, 0, -10.0), 0.0, 1.0)
+	_spawn_model(TREE_MODELS[0], Vector3(-21.5, 0, 18.0), 0.0, 1.0)
 	# 城门外的拒马
 	for x: float in [-16.0, 16.0]:
 		if _spawn_model("res://assets/glb/props/barricade.glb", Vector3(x, 0, -12.5)) != null:

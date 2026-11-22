@@ -9,6 +9,7 @@ var rng := RandomNumberGenerator.new()
 var roster: Dictionary = {}
 var tower_slots: Array[String] = []
 var hero_weapon: String = "sword"
+var wall_material: String = "stone"
 var modifiers: Dictionary = {}
 var prep_cards_taken: int = 0
 var capacity_bonus: int = 0
@@ -55,10 +56,11 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	started = true
 	deployed = false
 	hero_weapon = "sword"
+	wall_material = "stone"
 	roster.clear()
 	for entry: Variant in Content.list_of("units"):
 		if entry is Dictionary:
-			roster[String(entry["id"])] = {"count": 0, "route": "horde"}
+			roster[String(entry["id"])] = {"count": 0, "route": "horde", "tier": "elite"}
 	var slot_count := int(Content.balance.get("tower_slots", 4))
 	tower_slots.clear()
 	for i in slot_count:
@@ -104,6 +106,37 @@ func set_route(unit_id: String, route: String) -> bool:
 	return true
 
 
+func tier_of(unit_id: String) -> String:
+	var entry: Dictionary = roster.get(unit_id, {})
+	return String(entry.get("tier", "elite"))
+
+
+func can_change_tier(unit_id: String) -> bool:
+	return count_of(unit_id) == 0
+
+
+func set_tier(unit_id: String, tier: String) -> bool:
+	if not roster.has(unit_id):
+		return false
+	if not Content.balance.get("tiers", {}).has(tier):
+		return false
+	if count_of(unit_id) > 0:
+		return false
+	roster[unit_id]["tier"] = tier
+	return true
+
+
+func tier_cfg(unit_id: String) -> Dictionary:
+	return Content.balance.get("tiers", {}).get(tier_of(unit_id), {})
+
+
+func set_wall_material(material: String) -> bool:
+	if material != "wood" and material != "earth" and material != "stone":
+		return false
+	wall_material = material
+	return true
+
+
 func total_units() -> int:
 	var total := 0
 	for unit_id: String in roster.keys():
@@ -124,10 +157,11 @@ func unit_cost_for_route(unit_id: String, route: String) -> Dictionary:
 	var base_cost: Dictionary = unit.get("cost", {})
 	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
 	var mult := float(route_cfg.get("cost_mult", 1.0))
+	var tier_mult := float(tier_cfg(unit_id).get("cost_mult", 1.0))
 	var discount := float(grants.get("recruit_discount", 0.0))
 	var result := {}
 	for key: String in base_cost.keys():
-		result[key] = int(ceil(float(base_cost[key]) * mult * maxf(0.1, 1.0 - discount)))
+		result[key] = int(ceil(float(base_cost[key]) * mult * tier_mult * maxf(0.1, 1.0 - discount)))
 	return result
 
 

@@ -123,7 +123,7 @@ def build_human(
 
     mesh = b.build(asset_id)
     armature = build_armature(asset_id, human_bones(s), mesh)
-    humanoid_actions(armature, scale=s, boss=boss)
+    humanoid_actions(armature, scale=s, boss=boss, weapon=weapon)
     if asset_id == "hero":
         make_action(armature, "dodge", [
             (1, {}),

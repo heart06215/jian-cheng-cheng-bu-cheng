@@ -19,6 +19,8 @@ var tower_buttons: Array = []
 var weapon_buttons: Dictionary = {}
 var weapon_desc_label: Label
 var roster_label: Label
+var wall_material_buttons: Dictionary = {}
+var wall_material_label: Label
 var card_button: Button
 var speed_buttons: Array[Button] = []
 var event_label: Label
@@ -156,6 +158,19 @@ func _build() -> void:
 	right.add_child(right_box)
 	right_box.add_child(UIKit.label("城防塔型与主武器", 18, UIKit.COL_GOLD))
 	right_box.add_child(UIKit.label("塔位固定；战前改型立即生效（仍按塔型造价付费）。", 13, UIKit.COL_MUTED))
+	wall_material_label = UIKit.label("", 13, UIKit.COL_GOLD)
+	right_box.add_child(wall_material_label)
+	var wall_row := UIKit.hbox(4)
+	right_box.add_child(wall_row)
+	for entry: Array in [["wood", "木墙"], ["earth", "土墙"], ["stone", "石墙"]]:
+		var material_id := String(entry[0])
+		var b := UIKit.button(String(entry[1]), func() -> void:
+			Run.set_wall_material(material_id)
+			_refresh()
+		, 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wall_material_buttons[material_id] = b
+		wall_row.add_child(b)
 	right_box.add_child(UIKit.hsep())
 	for i in Run.tower_slots.size():
 		right_box.add_child(_make_tower_row(i))
@@ -211,6 +226,16 @@ func _make_industry_row(entry: Dictionary) -> Control:
 	return box
 
 
+func _refresh_wall_material() -> void:
+	if wall_material_label != null:
+		var names := {"wood": "木墙", "earth": "土墙", "stone": "石墙"}
+		wall_material_label.text = "城墙材质：%s（本局外观）" % String(names.get(Run.wall_material, "石墙"))
+	for key: String in wall_material_buttons.keys():
+		var button: Button = wall_material_buttons[key]
+		button.disabled = false
+		button.modulate = Color(1.0, 0.88, 0.55) if key == Run.wall_material else Color.WHITE
+
+
 func _make_recruit_row(entry: Dictionary) -> Control:
 	var unit_id := String(entry.get("id", ""))
 	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
@@ -222,19 +247,29 @@ func _make_recruit_row(entry: Dictionary) -> Control:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top_row.add_child(label)
+	var tier_button := UIKit.button("", func() -> void:
+		var order := ["militia", "soldier", "elite"]
+		var current := Run.tier_of(unit_id)
+		var next_tier: String = String(order[(order.find(current) + 1) % order.size()])
+		if not Run.set_tier(unit_id, next_tier):
+			_show_toast("该兵种已有兵力，档次已锁定；如需改档请先减少到 0 人")
+			return
+		_refresh()
+	, 82)
+	top_row.add_child(tier_button)
 	var route_button := UIKit.button("", func() -> void:
 		var next_route := "elite" if Run.route_of(unit_id) == "horde" else "horde"
 		if not Run.set_route(unit_id, next_route):
 			_show_toast("该兵种已有兵力，路线已锁定；如需改线请先减少到 0 人")
 			return
 		_refresh()
-	, 116)
+	, 104)
 	top_row.add_child(route_button)
 	var add_one := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 52)
 	top_row.add_child(add_one)
 	var add_five := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 52)
 	top_row.add_child(add_five)
-	recruit_rows[unit_id] = {"label": label, "route": route_button, "add1": add_one, "add5": add_five}
+	recruit_rows[unit_id] = {"label": label, "route": route_button, "tier": tier_button, "add1": add_one, "add5": add_five}
 	return panel
 
 
@@ -284,6 +319,7 @@ func _process(delta: float) -> void:
 
 
 func _refresh() -> void:
+	_refresh_wall_material()
 	resource_label.text = UIKit.format_resources(Economy.stock, Economy.reserves)
 	var rates: Dictionary = Economy.rates_by_resource()
 	rate_label.text = "产出  食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 储量剩余 %d%% ｜ 快进 ×%d" % [
@@ -339,6 +375,9 @@ func _refresh() -> void:
 			UIKit.cost_text(cost),
 			UIKit.cost_text(cost5),
 		]
+		var tier_name := String(Content.balance.get("tiers", {}).get(Run.tier_of(unit_id), {}).get("name", Run.tier_of(unit_id)))
+		(data["tier"] as Button).text = "档：%s" % tier_name
+		(data["tier"] as Button).disabled = not Run.can_change_tier(unit_id)
 		var locked := not Run.can_change_route(unit_id)
 		(data["route"] as Button).text = "路线：%s%s" % [
 			String(route_cfg.get("name", route)),

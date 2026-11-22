@@ -31,6 +31,11 @@ func _build() -> void:
 	body = Node3D.new()
 	add_child(body)
 	var model_path := String(cfg.get("model_path", ""))
+	# 三材质塔：tower_bow.glb -> tower_bow_wood/earth/stone.glb
+	var material := String(Run.wall_material)
+	var variant := model_path.get_basename() + "_" + material + ".glb"
+	if ResourceLoader.exists(variant):
+		model_path = variant
 	var tower_color := Color(String(cfg.get("color", "#9a9a9a")))
 	var height := float(cfg.get("height", 5.0))
 	var loaded_model := false

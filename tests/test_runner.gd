@@ -26,6 +26,7 @@ func _ready() -> void:
 	_test_boss_pool()
 	_test_audio_assets()
 	_test_save_robustness()
+	_test_tier_and_wall_assets()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -309,6 +310,28 @@ func _test_audio_assets() -> void:
 	for path: String in AudioManager.MUSIC_PATHS.values():
 		check(ResourceLoader.exists(path), "音乐存在: " + path)
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
+
+
+func _test_tier_and_wall_assets() -> void:
+	for entry: Variant in Content.list_of("units"):
+		if not (entry is Dictionary):
+			continue
+		var paths: Dictionary = entry.get("model_paths", {})
+		for tier: String in ["militia", "soldier", "elite"]:
+			var path := String(paths.get(tier, ""))
+			check(path != "" and ResourceLoader.exists(path), "单位档次模型存在: %s/%s" % [entry.get("id", ""), tier])
+	for material: String in ["wood", "earth", "stone"]:
+		var wall_path := "res://assets/glb/fort/wall_%s.glb" % material
+		check(ResourceLoader.exists(wall_path), "城墙材质模型存在: " + material)
+		for type_id: String in ["bow", "cannon", "firelance"]:
+			var tower_path := "res://assets/glb/towers/tower_%s_%s.glb" % [type_id, material]
+			check(ResourceLoader.exists(tower_path), "塔材质模型存在: %s/%s" % [type_id, material])
+	Run.start(Content.chapter("ch01"), 4242)
+	check(Run.set_tier("spear", "militia"), "无兵时可切换民兵")
+	Run.roster["spear"]["count"] = 1
+	check(not Run.set_tier("spear", "soldier"), "有兵后档次锁定")
+	check(Run.wall_material == "stone", "默认石墙")
+	check(Run.set_wall_material("wood"), "可切换木墙")
 
 
 func _test_save_robustness() -> void:

@@ -5,6 +5,7 @@ extends CombatUnit
 var anchor: Vector3 = Vector3.ZERO
 var unit_id: String = ""
 var route: String = "horde"
+var tier: String = "elite"
 var base_hp: float = 1.0
 var base_damage: float = 1.0
 

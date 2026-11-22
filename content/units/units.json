@@ -13,7 +13,12 @@
     "interval": 0.75,
     "speed": 3.2,
     "color": "#cfc08a",
-    "model_path": "res://assets/glb/units/unit_spear.glb"
+    "model_path": "res://assets/glb/units/unit_spear.glb",
+    "model_paths": {
+      "militia": "res://assets/glb/units/militia_spear.glb",
+      "soldier": "res://assets/glb/units/soldier_spear.glb",
+      "elite": "res://assets/glb/units/unit_spear.glb"
+    }
   },
   {
     "id": "sword",
@@ -30,7 +35,12 @@
     "interval": 0.7,
     "speed": 3.0,
     "color": "#9fb4c9",
-    "model_path": "res://assets/glb/units/unit_sword.glb"
+    "model_path": "res://assets/glb/units/unit_sword.glb",
+    "model_paths": {
+      "militia": "res://assets/glb/units/militia_sword.glb",
+      "soldier": "res://assets/glb/units/soldier_sword.glb",
+      "elite": "res://assets/glb/units/unit_sword.glb"
+    }
   },
   {
     "id": "archer",
@@ -48,7 +58,12 @@
     "speed": 2.9,
     "ranged": true,
     "color": "#8fb37a",
-    "model_path": "res://assets/glb/units/unit_archer.glb"
+    "model_path": "res://assets/glb/units/unit_archer.glb",
+    "model_paths": {
+      "militia": "res://assets/glb/units/militia_archer.glb",
+      "soldier": "res://assets/glb/units/soldier_archer.glb",
+      "elite": "res://assets/glb/units/unit_archer.glb"
+    }
   },
   {
     "id": "gunner",
@@ -66,6 +81,11 @@
     "speed": 2.6,
     "ranged": true,
     "color": "#b39ac9",
-    "model_path": "res://assets/glb/units/unit_gunner.glb"
+    "model_path": "res://assets/glb/units/unit_gunner.glb",
+    "model_paths": {
+      "militia": "res://assets/glb/units/militia_gunner.glb",
+      "soldier": "res://assets/glb/units/soldier_gunner.glb",
+      "elite": "res://assets/glb/units/unit_gunner.glb"
+    }
   }
 ]

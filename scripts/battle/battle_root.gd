@@ -349,9 +349,13 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
 	var route_hp := float(route_cfg.get("hp_mult", 1.0))
 	var route_dmg := float(route_cfg.get("damage_mult", 1.0))
-	# base_* 只含兵种基础值 × 路线倍率；局内强化只乘一次，避免刷新时重复叠乘
-	var base_hp := float(unit_cfg.get("hp", 50.0)) * route_hp
-	var base_damage := float(unit_cfg.get("damage", 8.0)) * route_dmg
+	var tier := Run.tier_of(unit_id)
+	var tier_cfg := Run.tier_cfg(unit_id)
+	var tier_hp := float(tier_cfg.get("hp_mult", 1.0))
+	var tier_dmg := float(tier_cfg.get("damage_mult", 1.0))
+	# base_* 只含兵种基础值 × 路线/档次倍率；局内强化只乘一次，避免刷新时重复叠乘
+	var base_hp := float(unit_cfg.get("hp", 50.0)) * route_hp * tier_hp
+	var base_damage := float(unit_cfg.get("damage", 8.0)) * route_dmg * tier_dmg
 	var stats := {
 		"name": String(unit_cfg.get("name", unit_id)),
 		"hp": base_hp * (1.0 + Run.modifier("ally_hp")),
@@ -362,13 +366,14 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 		"ranged": bool(unit_cfg.get("ranged", false)),
 		"color": String(unit_cfg.get("color", "#c8c8a0")),
 		"scale": 1.0,
-		"model_path": String(unit_cfg.get("model_path", "")),
+		"model_path": String(unit_cfg.get("model_paths", {}).get(tier, unit_cfg.get("model_path", ""))),
 	}
 	var ally := AllyUnit.new()
 	ally.battlefield = self
 	ally.configure(stats, CombatUnit.Team.ALLY)
 	ally.unit_id = unit_id
 	ally.route = route
+	ally.tier = tier
 	ally.base_hp = base_hp
 	ally.base_damage = base_damage
 	ally.anchor = anchor
