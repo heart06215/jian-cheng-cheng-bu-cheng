@@ -25,6 +25,7 @@
 | PERF-05 | 部分完成 | 游戏内高/低画质；无自动降级 |
 | MOB-06 | 部分完成 | 手柄映射；无实测 |
 | DOC-04/05/08 | 部分完成 | LICENSE/NOTICE、devlog_04、包内 README |
+| ART-002 | **退回** | Astra 低多边形批次不符合体素；已恢复 TASK-ART-001 体素基线，见 `voxel_style_audit.md` |
 
 ## 0. 总评
 
