@@ -184,7 +184,7 @@ func _setup_environment() -> void:
 	env.glow_strength = 1.05
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.05
-	if Meta.quality == "low":
+	if Meta.quality == "low" or Meta.pixel_3d:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
 	add_child(world_env)
@@ -377,6 +377,19 @@ func _setup_towers() -> void:
 
 
 func _setup_hud() -> void:
+	if Meta.pixel_3d:
+		var pixel_layer := CanvasLayer.new()
+		pixel_layer.layer = 1
+		add_child(pixel_layer)
+		var overlay := ColorRect.new()
+		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shader: Shader = load("res://assets/shaders/pixelate_3d.gdshader")
+		var shader_material := ShaderMaterial.new()
+		shader_material.shader = shader
+		shader_material.set_shader_parameter("pixel_size", 2.0)
+		overlay.material = shader_material
+		pixel_layer.add_child(overlay)
 	camera_layer = CanvasLayer.new()
 	camera_layer.layer = 2
 	add_child(camera_layer)
