@@ -34,7 +34,7 @@ func _build() -> void:
 	root.add_child(UIKit.spacer(28))
 	root.add_child(UIKit.title(title, 54, UIKit.COL_GOLD if victory else UIKit.COL_RED))
 	root.add_child(UIKit.label(reason, 20, UIKit.COL_MUTED))
-	root.add_child(UIKit.label("本局种子 %s ｜ 章节 %s" % [
+	root.add_child(UIKit.label("战局编号 %s ｜ 章节 %s" % [
 		str(result.get("seed", 0)),
 		String(result.get("chapter_id", "")),
 	], 14, UIKit.COL_MUTED))
@@ -98,14 +98,14 @@ func _build() -> void:
 	var seed_value := int(result.get("seed", 0))
 	var chapter_id := String(result.get("chapter_id", ""))
 	if seed_value != 0 and chapter_id != "":
-		buttons.add_child(UIKit.button("同种子重开", func() -> void: Flow.start_chapter(chapter_id, seed_value), 180))
+		buttons.add_child(UIKit.button("再战同局", func() -> void: Flow.start_chapter(chapter_id, seed_value), 180))
 	buttons.add_child(UIKit.button("再战一章", func() -> void: Flow.to_chapter_select(), 180))
 	buttons.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 180))
 
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(fill)
-	root.add_child(UIKit.label("永久成长当前为占位平衡：发展点数按比例提高起始资源与可用储量。", 14, Color(0.48, 0.5, 0.54)))
+	root.add_child(UIKit.label("永久成长：发展点数会提高下一局的起始资源与可用储量。", 14, Color(0.48, 0.5, 0.54)))
 
 
 func _add_row(parent: VBoxContainer, title: String, value: String) -> void:

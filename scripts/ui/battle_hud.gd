@@ -396,7 +396,7 @@ func open_info() -> void:
 		box.add_child(objective_label)
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
 	box.add_child(UIKit.label(
-		"种子 %d ｜ 模式 %s ｜ 剩余 %.0f 秒 ｜ 击杀 %d" % [
+		"战局编号 %d ｜ 模式 %s ｜ 剩余 %.0f 秒 ｜ 击杀 %d" % [
 			int(Run.seed_value),
 			"战略 ×0.25" if GameClock.is_strategy() else "英雄 ×1.0",
 			remain,

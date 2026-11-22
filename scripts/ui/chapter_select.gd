@@ -58,7 +58,7 @@ func _make_card(chapter: Dictionary) -> Control:
 	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, Color(0.44, 0.30, 0.13)))
 	var history_status := String(chapter.get("history_status", ""))
 	if bool(chapter.get("tutorial", false)):
-		title_row.add_child(UIKit.label("教程关 · 剧情杀", 13, UIKit.COL_RED))
+		title_row.add_child(UIKit.label("教程关 · 史实结局", 13, UIKit.COL_RED))
 	if history_status != "":
 		title_row.add_child(UIKit.label(history_status, 13, UIKit.COL_RED))
 	elif bool(chapter.get("is_fictional", true)):
@@ -96,7 +96,7 @@ func _make_card(chapter: Dictionary) -> Control:
 
 	var locked := bool(chapter.get("locked", false))
 	var seed_edit := LineEdit.new()
-	seed_edit.placeholder_text = "种子（留空随机）"
+	seed_edit.placeholder_text = "战局编号（可留空）"
 	seed_edit.custom_minimum_size = Vector2(200, 0)
 	seed_edit.editable = not locked
 	side.add_child(seed_edit)

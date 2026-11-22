@@ -32,7 +32,7 @@
     "objective": "在援军抵达前守住营寨：撑到决战计时结束，或击退敌首。",
     "weather": "rain",
     "history_status": "史实事件（王沛、王德牺牲）；战场为虚构",
-    "source": "温州博物馆 S1；docs/history/sources.md",
+    "source": "温州博物馆《国家重点文物保护单位·永昌堡》",
     "boss_id": "warlord_feng",
     "tutorial": true,
     "tutorial_prep_cards": 2,
@@ -63,7 +63,7 @@
       "weapon_firelance_3"
     ],
     "scripted_defeat_at": 150.0,
-    "scripted_defeat_reason": "剧情杀：王沛、王德战死，营寨失守（史实事件，战斗为游戏化模拟）"
+    "scripted_defeat_reason": "史实结局：王沛、王德战死，营寨失守（战斗为游戏化模拟）"
   },
   {
     "id": "ch02",

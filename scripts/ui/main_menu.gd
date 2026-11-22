@@ -60,7 +60,7 @@ func _build() -> void:
 	var footer_gap := Control.new()
 	footer_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(footer_gap)
-	footer.add_child(UIKit.label("v0.1.0 · 灰盒垂直切片", 15, Color(0.45, 0.48, 0.52)))
+	footer.add_child(UIKit.label("v0.1.0 · 永昌堡", 15, Color(0.45, 0.48, 0.52)))
 
 
 func _add_vignette() -> void:

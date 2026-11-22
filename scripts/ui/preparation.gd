@@ -58,11 +58,11 @@ func _build() -> void:
 	var title_row := UIKit.hbox(12)
 	title_row.add_child(UIKit.title(String(Run.chapter.get("name", "章节")), 30, UIKit.COL_GOLD))
 	if bool(Run.chapter.get("tutorial", false)):
-		title_row.add_child(UIKit.label("教程关：科技临时全开，结局为剧情杀", 14, UIKit.COL_RED))
+		title_row.add_child(UIKit.label("教程关：科技临时全开，结局为史实事件", 14, UIKit.COL_RED))
 	title_row.add_child(UIKit.seal("备战", 38))
 	title_box.add_child(title_row)
 	title_box.add_child(UIKit.label(
-		"%s ｜ 种子 %d ｜ %s" % [
+		"%s ｜ 战局编号 %d ｜ %s" % [
 			String(Run.chapter.get("era", "")),
 			Run.seed_value,
 			String(Run.chapter.get("season_note", "")),
@@ -194,7 +194,7 @@ func _build() -> void:
 	var fill2 := Control.new()
 	fill2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_box.add_child(fill2)
-	right_box.add_child(UIKit.label("提示：城防修复无冷却但很贵；被动回血需要局外科技（本切片尚未开放科技树）。", 12, UIKit.COL_MUTED))
+	right_box.add_child(UIKit.label("提示：城防修复无冷却但很贵；被动回血需要局外科技。", 12, UIKit.COL_MUTED))
 
 	toast_label = UIKit.label("", 15, UIKit.COL_GOLD)
 	root.add_child(toast_label)
@@ -616,7 +616,7 @@ func _show_chapter_intro(mark_seen: bool = false) -> void:
 	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 14, UIKit.COL_RED)
 	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(disclaimer)
-	box.add_child(UIKit.label("文案为初稿，待文案工作流润色；史实表述以图鉴来源为准。", 13, UIKit.COL_MUTED))
+	box.add_child(UIKit.label("战斗为游戏化模拟；史料与虚构边界以图鉴为准。", 13, UIKit.COL_MUTED))
 	box.add_child(UIKit.button("开始备战", func() -> void:
 		overlay.queue_free()
 		modal_open = false
