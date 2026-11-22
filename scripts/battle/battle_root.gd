@@ -73,6 +73,9 @@ var _fx_sphere_mesh: SphereMesh
 var _fx_arc_cache: Dictionary = {}
 var damage_number_budget: int = 12
 var waves_enabled: bool = true
+const SEPARATION_CELL := 2.4
+var _sep_cells: Dictionary = {}
+var _sep_grid_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -388,6 +391,10 @@ func _process(delta: float) -> void:
 		return
 	vfx_budget = 10
 	damage_number_budget = 12
+	_sep_grid_timer -= delta
+	if _sep_grid_timer <= 0.0:
+		_sep_grid_timer = 0.12
+		_rebuild_separation_grid()
 	var d := GameClock.game_delta(delta)
 	_projectile_cleanup -= delta
 	if _projectile_cleanup <= 0.0:
@@ -631,31 +638,61 @@ func find_enemy_near_ray(origin: Vector3, direction: Vector3, max_dist: float, m
 	return best
 
 
+func _rebuild_separation_grid() -> void:
+	_sep_cells.clear()
+	for unit: CombatUnit in enemies:
+		if is_instance_valid(unit) and not unit.is_dead:
+			_add_to_separation_grid(unit)
+	for unit: CombatUnit in allies:
+		if is_instance_valid(unit) and not unit.is_dead:
+			_add_to_separation_grid(unit)
+	if hero_unit != null and is_instance_valid(hero_unit) and not hero_unit.is_dead:
+		_add_to_separation_grid(hero_unit)
+
+
+func _add_to_separation_grid(unit: CombatUnit) -> void:
+	var key := Vector2i(
+		floori(unit.global_position.x / SEPARATION_CELL),
+		floori(unit.global_position.z / SEPARATION_CELL)
+	)
+	if not _sep_cells.has(key):
+		_sep_cells[key] = []
+	_sep_cells[key].append(unit)
+
+
 func separation_for(unit: CombatUnit) -> Vector3:
-	var pool: Array[CombatUnit] = enemies if unit.team == CombatUnit.Team.ENEMY else allies
+	if _sep_cells.is_empty():
+		_rebuild_separation_grid()
+	var cell := Vector2i(
+		floori(unit.global_position.x / SEPARATION_CELL),
+		floori(unit.global_position.z / SEPARATION_CELL)
+	)
 	var push := Vector3.ZERO
-	for other: CombatUnit in pool:
-		if other == unit or not is_instance_valid(other) or other.is_dead:
-			continue
-		var offset := unit.global_position - other.global_position
-		offset.y = 0.0
-		var dist := offset.length()
-		var min_dist := unit.body_radius + other.body_radius + 0.7
-		if dist < min_dist and dist > 0.001:
-			push += offset.normalized() * (min_dist - dist) * 2.2
-	if hero_unit != null and hero_unit.alive and hero_unit != unit:
-		var ho := unit.global_position - hero_unit.global_position
-		ho.y = 0.0
-		var hd := ho.length()
-		var hmin := unit.body_radius + hero_unit.body_radius + 0.35
-		if hd < hmin and hd > 0.001:
-			push += ho.normalized() * (hmin - hd) * 2.0
+	for dx: int in [-1, 0, 1]:
+		for dz: int in [-1, 0, 1]:
+			var bucket: Array = _sep_cells.get(cell + Vector2i(dx, dz), [])
+			for other_value: Variant in bucket:
+				if not is_instance_valid(other_value):
+					continue
+				if not (other_value is CombatUnit):
+					continue
+				var other: CombatUnit = other_value
+				if other == unit or other.is_dead:
+					continue
+				# 英雄只与友军互相推挤；其他单位与同阵营 + 英雄推挤
+				if other != hero_unit and other.team != unit.team:
+					continue
+				var offset := unit.global_position - other.global_position
+				offset.y = 0.0
+				var dist := offset.length()
+				var padding := 0.35 if other == hero_unit and unit != hero_unit else 0.7
+				var min_dist := unit.body_radius + other.body_radius + padding
+				if dist < min_dist and dist > 0.001:
+					push += offset.normalized() * (min_dist - dist) * 2.2
 	if push.length() > 2.4:
 		push = push.normalized() * 2.4
 	return push
 
-
-# ---------------------------------------------------------------- 伤害结算
 
 func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool = false) -> float:
 	if ended or target == null or not is_instance_valid(target) or not target.alive:

@@ -38,11 +38,12 @@
 | Godot Engine 4.7.2 | godotengine.org | MIT | 引擎运行时 |
 | 系统中文字体（微软雅黑 / 等线等） | Windows 系统 | 不随项目分发，仅运行时引用 | UI 文本 |
 | 项目内所有灰盒几何与体素模型 | 本项目代码/Blender 脚本生成 | 项目自制 | 决战场、界面、角色与建筑 |
-| 全部音效与音乐 | `scripts_tooling/gen_audio.py` 程序合成 | 项目自制 | UI、战斗、主将、胜负、备战/战斗/Boss 音乐 |
+| 战斗/UI 音效 | Kenney Impact Sounds + Freesound 选段 | CC0 1.0 | 命中、闪避、技能、城防、强化、Boss、胜负；见 `assets/audio/SOURCES.md` |
+| 循环音乐 | `scripts_tooling/gen_audio.py` 程序合成 | 项目自制 | 备战/战斗/Boss 音乐 |
 | 章节叙事与辅助卡文案 | DeepSeek 初稿（`content/narrative/narrative.json`） | 项目自制 | 待 Gemini 润色；史实口径受 `docs/history/sources.md` 约束 |
 
-- 当前**没有**引入任何图片、音频、视频、字体文件、第三方模型。
-- 正式美术与音频接入后，必须在此表逐项登记：文件名、来源链接、许可类型、作者、是否需要署名。
+- 当前已引入 Kenney/Freesound 的 CC0 音效；未引入第三方图片、视频、字体或模型。
+- 后续新增音频/美术必须在此表逐项登记：文件名、来源链接、许可类型、作者、是否需要署名。
 - 音乐/音效若为 AI 生成，需要同时登记生成模型、提示词摘要与人工编辑内容。
 
 ## 5. 历史表达

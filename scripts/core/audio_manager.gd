@@ -1,19 +1,17 @@
 extends Node
-## 音频管理：项目自制的程序化音效与循环音乐。
-## 所有素材由 scripts_tooling/gen_audio.py 生成，授权为项目自制。
+## 音频管理：Kenney Impact Sounds（CC0）+ Freesound CC0 音效；循环音乐仍为项目自制。
+## 来源与许可见 assets/audio/SOURCES.md、docs/AI_USAGE_AND_ASSET_LICENSES.md。
 
 const SFX_PATHS := {
-	"ui_click": "res://assets/audio/sfx/sfx_ui_click.wav",
-	"hit_melee": "res://assets/audio/sfx/sfx_hit_melee.wav",
-	"hit_ranged": "res://assets/audio/sfx/sfx_hit_ranged.wav",
-	"dodge": "res://assets/audio/sfx/sfx_dodge.wav",
-	"skill": "res://assets/audio/sfx/sfx_skill.wav",
-	"wall_hit": "res://assets/audio/sfx/sfx_wall_hit.wav",
-	"tower_fire": "res://assets/audio/sfx/sfx_tower_fire.wav",
-	"upgrade": "res://assets/audio/sfx/sfx_upgrade.wav",
-	"boss_enter": "res://assets/audio/sfx/sfx_boss_enter.wav",
-	"victory": "res://assets/audio/sfx/sfx_victory.wav",
-	"defeat": "res://assets/audio/sfx/sfx_defeat.wav",
+	"hit_melee": "res://assets/audio/sfx/sfx_hit_melee.ogg",
+	"hit_ranged": "res://assets/audio/sfx/sfx_hit_ranged.ogg",
+	"dodge": "res://assets/audio/sfx/sfx_dodge.ogg",
+	"skill": "res://assets/audio/sfx/sfx_skill.ogg",
+	"wall_hit": "res://assets/audio/sfx/sfx_wall_hit.ogg",
+	"upgrade": "res://assets/audio/sfx/sfx_upgrade.ogg",
+	"boss_enter": "res://assets/audio/sfx/sfx_boss_enter.ogg",
+	"victory": "res://assets/audio/sfx/sfx_victory.ogg",
+	"defeat": "res://assets/audio/sfx/sfx_defeat.ogg",
 }
 const MUSIC_PATHS := {
 	"prep": "res://assets/audio/bgm/bgm_prep.wav",
