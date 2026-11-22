@@ -3,11 +3,13 @@ extends Node
 ## 来源与许可见 assets/audio/SOURCES.md、docs/AI_USAGE_AND_ASSET_LICENSES.md。
 
 const SFX_PATHS := {
+	"ui_click": "res://assets/audio/sfx/sfx_ui_click.ogg",
 	"hit_melee": "res://assets/audio/sfx/sfx_hit_melee.ogg",
 	"hit_ranged": "res://assets/audio/sfx/sfx_hit_ranged.ogg",
 	"dodge": "res://assets/audio/sfx/sfx_dodge.ogg",
 	"skill": "res://assets/audio/sfx/sfx_skill.ogg",
 	"wall_hit": "res://assets/audio/sfx/sfx_wall_hit.ogg",
+	"tower_fire": "res://assets/audio/sfx/sfx_tower_fire.ogg",
 	"upgrade": "res://assets/audio/sfx/sfx_upgrade.ogg",
 	"boss_enter": "res://assets/audio/sfx/sfx_boss_enter.ogg",
 	"victory": "res://assets/audio/sfx/sfx_victory.ogg",
@@ -23,7 +25,11 @@ const RATE_LIMITS := {
 	"hit_melee": 0.14,
 	"hit_ranged": 0.14,
 	"wall_hit": 0.65,
+	"tower_fire": 0.32,
+	"ui_click": 0.08,
 }
+# 全局音效再压低一档；用户可继续在设置里调低。
+const SFX_MASTER_DB := -5.0
 
 var sfx_volume: float = 0.8
 var music_volume: float = 0.6
@@ -79,7 +85,7 @@ func play_sfx(sound_name: String, volume_db: float = 0.0) -> void:
 	var player := sfx_players[_next_player]
 	_next_player = (_next_player + 1) % sfx_players.size()
 	player.stream = stream
-	player.volume_db = linear_to_db(maxf(sfx_volume, 0.0001)) + volume_db
+	player.volume_db = linear_to_db(maxf(sfx_volume, 0.0001)) + volume_db + SFX_MASTER_DB
 	player.play()
 
 

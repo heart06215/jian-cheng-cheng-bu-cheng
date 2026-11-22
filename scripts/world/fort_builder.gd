@@ -12,6 +12,7 @@ const TOWER_Z := -16.2
 const WALL_KIT := "res://assets/glb/fort/wall_kit.glb"
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
 const BASTION_MODEL := "res://assets/glb/fort/bastion.glb"
+const BATTLEFIELD_GROUND := "res://assets/glb/fort/battlefield_ground.glb"
 const CITY_HALL := "res://assets/glb/fort/city_hall.glb"
 const HOUSE_MODELS := [
 	"res://assets/glb/fort/house_a.glb",
@@ -39,6 +40,7 @@ var wall_segments: Array[Node3D] = []
 var wall_segment_positions: Array[Vector3] = []
 var segment_hidden: Array[bool] = []
 var gate_door: MeshInstance3D = null
+var _window_material: StandardMaterial3D
 
 
 func build() -> void:
@@ -136,6 +138,21 @@ func _build_ground() -> void:
 		_box(Vector3(0.5, 0.08, 58), Vector3(x, 0.05, 8), Color(0.5, 0.48, 0.42))
 	for x: float in [-2.2, 2.2]:
 		_box(Vector3(0.5, 0.03, 54), Vector3(x, 0.05, 8), Color(0.33, 0.30, 0.25))
+	# 战场两侧的阶梯草坡/石岸，形成参考图的沙盘边缘。
+	for side: float in [-1.0, 1.0]:
+		for z: int in range(-20, 42, 4):
+			_box(Vector3(2.1, 0.35, 4.0), Vector3(side * 23.2, 0.18, z), Color(0.08, 0.22, 0.10))
+			_box(Vector3(2.1, 0.22, 4.0), Vector3(side * 23.2, 0.44, z), Color(0.13, 0.30, 0.14))
+	for x: int in range(-24, 25, 4):
+		_box(Vector3(4.0, 0.4, 2.2), Vector3(x, 0.2, 42.0), Color(0.08, 0.22, 0.10))
+	# 沙盘边缘的深色石壁：让战场像一块岛，而不是漂浮的平面。
+	for side: float in [-1.0, 1.0]:
+		for z: int in range(-20, 43, 4):
+			_box(Vector3(1.8, 2.2, 4.0), Vector3(side * 24.5, -1.0, z), Color(0.05, 0.08, 0.09))
+	for x: int in range(-24, 25, 4):
+		_box(Vector3(4.0, 2.2, 2.0), Vector3(x, -1.0, 42.6), Color(0.05, 0.08, 0.09))
+	# 叠在旧地面着色器上的像素3D细节，不覆盖整块地面。
+	_spawn_model(BATTLEFIELD_GROUND, Vector3(0, 0.055, 8))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9911
 	for i in 40:
@@ -166,6 +183,10 @@ func _build_ground() -> void:
 		var stick := _box(Vector3(0.1, 0.08, stone_rng.randf_range(0.6, 1.2)),
 			Vector3(x, 0.08, z), Color(0.35, 0.27, 0.18))
 		stick.rotation.y = stone_rng.randf_range(0.0, 3.14)
+	# 战场火盆/路灯：让夜战有局部暖光，不靠全局提亮。
+	for z: float in [-8.0, 12.0, 26.0]:
+		_add_torch(Vector3(-18.6, 0, z))
+		_add_torch(Vector3(18.6, 0, z))
 	# 敌军营地：帐篷与火堆（纯装饰）
 	for i in 4:
 		var x := -30.0 + i * 20.0
@@ -342,6 +363,7 @@ func _build_city() -> void:
 	for i in house_slots.size():
 		var house_path: String = HOUSE_MODELS[i % HOUSE_MODELS.size()]
 		if _spawn_model(house_path, house_slots[i], PI) != null:
+			_add_warm_windows(house_slots[i], 2.0)
 			loaded += 1
 	if loaded < 3:
 		var rng := RandomNumberGenerator.new()
@@ -357,6 +379,21 @@ func _build_city() -> void:
 	if _spawn_model(CITY_HALL, Vector3(0, 0, -45), PI) == null:
 		_box(Vector3(10, 5, 7), Vector3(0, 2.5, -45), Color(0.58, 0.54, 0.47))
 		_box(Vector3(12, 0.6, 8.4), Vector3(0, 5.3, -45), Color(0.30, 0.25, 0.21))
+	else:
+		_add_warm_windows(Vector3(0, 0, -45), 3.0)
+	# 城内花树/街灯：对照参考图的粉花树 + 暖色灯笼。
+	_spawn_model(TREE_MODELS[0], Vector3(-16.0, 0, -21.5), 0.0, 1.15)
+	_spawn_model(TREE_MODELS[0], Vector3(16.0, 0, -21.5), 0.0, 1.15)
+	for x: float in [-5.5, 5.5]:
+		_add_torch(Vector3(x, 0, -24.5))
+		_add_torch(Vector3(x, 0, -34.0))
+	var hall_fill := OmniLight3D.new()
+	hall_fill.position = Vector3(0, 2.8, -51.5)
+	hall_fill.omni_range = 10.0
+	hall_fill.light_energy = 2.4
+	hall_fill.light_color = Color(1.0, 0.55, 0.24)
+	hall_fill.shadow_enabled = false
+	add_child(hall_fill)
 
 	# 城内农田与生活道具
 	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(-20, 0, -30.0))
@@ -367,6 +404,53 @@ func _build_city() -> void:
 	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(11.5, 0, -22.5))
 	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-16, 0, -22.5))
 	_spawn_model("res://assets/glb/props/banner.glb", Vector3(16, 0, -22.5))
+
+
+func _add_torch(pos: Vector3) -> void:
+	var post := _box(Vector3(0.16, 2.3, 0.16), pos + Vector3(0, 1.15, 0), Color(0.22, 0.15, 0.10))
+	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lantern := _box(Vector3(0.42, 0.55, 0.42), pos + Vector3(0, 2.45, 0), Color(1.0, 0.72, 0.28))
+	lantern.material_override = _warm_glow_material()
+	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := OmniLight3D.new()
+	light.position = pos + Vector3(0, 2.45, 0)
+	light.omni_range = 7.0
+	light.light_energy = 0.82
+	light.light_color = Color(1.0, 0.55, 0.24)
+	light.shadow_enabled = false
+	add_child(light)
+
+
+func _warm_glow_material() -> StandardMaterial3D:
+	if _window_material == null:
+		_window_material = StandardMaterial3D.new()
+		_window_material.albedo_color = Color(1.0, 0.72, 0.32)
+		_window_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_window_material.emission_enabled = true
+		_window_material.emission = Color(1.0, 0.55, 0.2)
+		_window_material.emission_energy_multiplier = 2.2
+	return _window_material
+
+
+func _add_warm_windows(pos: Vector3, spread: float) -> void:
+	# 民居在代码里旋转 PI，正面朝 -Z；窗灯贴在正立面外侧。
+	var light := OmniLight3D.new()
+	light.position = pos + Vector3(0, 1.6, -4.1)
+	light.omni_range = 5.0
+	light.light_energy = 1.45
+	light.light_color = Color(1.0, 0.58, 0.26)
+	light.shadow_enabled = false
+	add_child(light)
+	var offsets := [-1.15, 1.15] if spread <= 2.2 else [-2.2, 0.0, 2.2]
+	for offset: float in offsets:
+		var pane := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.54, 0.72, 0.06)
+		pane.mesh = mesh
+		pane.material_override = _warm_glow_material()
+		pane.position = pos + Vector3(offset, 1.85, -2.62)
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(pane)
 
 
 func _build_flags() -> void:

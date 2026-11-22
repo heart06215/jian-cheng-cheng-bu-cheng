@@ -88,15 +88,6 @@ func _build() -> void:
 	)
 	box.add_child(reduced)
 
-	var pixel := CheckButton.new()
-	pixel.text = "像素化 3D（硬边，战场生效）"
-	pixel.button_pressed = Meta.pixel_3d
-	pixel.toggled.connect(func(pressed: bool) -> void:
-		Meta.pixel_3d = pressed
-		Meta.save_meta()
-	)
-	box.add_child(pixel)
-
 	var fullscreen := CheckButton.new()
 	fullscreen.text = "全屏显示"
 	fullscreen.button_pressed = Meta.fullscreen

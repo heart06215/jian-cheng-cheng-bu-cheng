@@ -21,6 +21,8 @@
 | `sfx/sfx_hit_melee.ogg` | `Audio/impactPunch_heavy_000.ogg` | 英雄近战命中/受击 |
 | `sfx/sfx_hit_ranged.ogg` | `Audio/impactGeneric_light_000.ogg` | 英雄远程命中/受击 |
 | `sfx/sfx_wall_hit.ogg` | `Audio/impactMining_000.ogg` | 城防受击 |
+| `sfx/sfx_tower_fire.ogg` | `Audio/impactPlate_heavy_000.ogg` | 塔发射（低音量、节流） |
+| `sfx/sfx_ui_click.ogg` | `Audio/impactPlate_light_000.ogg` | UI 点击（低音量、节流） |
 
 ## 2. Freesound CC0
 
@@ -46,6 +48,7 @@
 
 ## 3. 使用原则
 
-- 不恢复“每个小兵命中 / 每座塔开火 / 每个按钮点击”的高频触发。
+- 当前只保留低频关键反馈：英雄命中、技能、闪避、城防、塔发射（0.32 s 节流）、强化/Boss/胜负、UI 点击（0.08 s 节流）。
+- **小兵近战不播放音效**；塔发射/UI 点击音量也压到最低一档。
 - 音效文件可替换，但必须保持 CC0/可商用许可并更新本文件。
 - 不要把 Freesound 预览文件当作“已购买/独家”；它们只是 CC0 预览，足够本项目使用。

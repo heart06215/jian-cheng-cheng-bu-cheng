@@ -156,46 +156,62 @@ func _setup_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.28, 0.42, 0.62)
-	sky_material.sky_horizon_color = Color(0.72, 0.76, 0.74)
-	sky_material.sky_curve = 0.12
-	sky_material.ground_bottom_color = Color(0.18, 0.20, 0.17)
-	sky_material.ground_horizon_color = Color(0.56, 0.58, 0.54)
+	# 参考图：深蓝夜色 + 暖窗灯火；正常 3D 渲染，不做屏幕像素化。
+	sky_material.sky_top_color = Color(0.035, 0.07, 0.12)
+	sky_material.sky_horizon_color = Color(0.15, 0.23, 0.29)
+	sky_material.sky_curve = 0.10
+	sky_material.ground_bottom_color = Color(0.012, 0.018, 0.022)
+	sky_material.ground_horizon_color = Color(0.07, 0.09, 0.10)
 	sky_material.sun_angle_max = 18.0
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 1.05
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.2
 	env.ssao_enabled = Meta.quality != "low"
 	env.ssao_radius = 2.2
 	env.ssao_intensity = 1.6
 	env.ssao_power = 1.4
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.62, 0.67, 0.70)
-	env.fog_density = 0.0028
+	env.fog_light_color = Color(0.10, 0.14, 0.18)
+	env.fog_density = 0.0022
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.14
+	env.adjustment_contrast = 1.05
 	env.glow_enabled = Meta.quality != "low"
 	env.glow_intensity = 0.55
 	env.glow_strength = 1.05
 	env.glow_bloom = 0.03
 	env.glow_hdr_threshold = 1.05
-	if Meta.quality == "low" or Meta.pixel_3d:
+	if Meta.quality == "low":
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(1.0, 0.94, 0.82)
-	sun.light_energy = 1.55
+	sun.light_color = Color(0.70, 0.80, 1.0)
+	sun.light_energy = 1.25
 	sun.shadow_enabled = Meta.quality != "low"
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
+	var cool_fill := DirectionalLight3D.new()
+	cool_fill.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
+	cool_fill.light_color = Color(0.48, 0.62, 0.9)
+	cool_fill.light_energy = 0.45
+	cool_fill.shadow_enabled = false
+	add_child(cool_fill)
+	# 暖色环境填充，避免夜景只剩蓝色；真正的暖光来自城内灯笼/窗灯。
+	var warm_fill := OmniLight3D.new()
+	warm_fill.position = Vector3(0, 8, -40)
+	warm_fill.omni_range = 10.0
+	warm_fill.light_energy = 0.0
+	warm_fill.light_color = Color(1.0, 0.58, 0.28)
+	warm_fill.shadow_enabled = false
+	add_child(warm_fill)
 	_setup_weather(env)
 
 
@@ -377,19 +393,6 @@ func _setup_towers() -> void:
 
 
 func _setup_hud() -> void:
-	if Meta.pixel_3d:
-		var pixel_layer := CanvasLayer.new()
-		pixel_layer.layer = 1
-		add_child(pixel_layer)
-		var overlay := ColorRect.new()
-		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var shader: Shader = load("res://assets/shaders/pixelate_3d.gdshader")
-		var shader_material := ShaderMaterial.new()
-		shader_material.shader = shader
-		shader_material.set_shader_parameter("pixel_size", 2.0)
-		overlay.material = shader_material
-		pixel_layer.add_child(overlay)
 	camera_layer = CanvasLayer.new()
 	camera_layer.layer = 2
 	add_child(camera_layer)
@@ -453,10 +456,14 @@ func _update_camera(delta: float) -> void:
 	var target_pos: Vector3
 	var look: Vector3
 	if GameClock.is_strategy():
-		# 从堡内后上方俯视：城门与城墙在屏幕下方，敌军从上方进入
-		target_pos = Vector3(0, 60, -55)
-		look = Vector3(0, 0, 5)
+		# 等距/斜俯视，接近参考图的体素沙盘感；英雄模式仍为跟随透视。
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.size = 68.0
+		target_pos = Vector3(36, 38, -58)
+		look = Vector3(0, 0, 0)
 	else:
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		camera.fov = 48.0
 		var focus: Vector3 = hero_unit.global_position
 		if hero_unit.dead:
 			focus = Vector3(0, 0, -10)
@@ -718,10 +725,11 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	if lost <= 0.001:
 		return 0.0
 	if not silent:
+		# 小兵近战不发声：只有英雄作为攻击者/受击者时才播放命中音。
 		if source == hero_unit or target == hero_unit:
 			var attacker := source as CombatUnit
 			var hit_sound := "hit_ranged" if attacker != null and attacker.is_ranged else "hit_melee"
-			AudioManager.play_sfx(hit_sound, -12.0)
+			AudioManager.play_sfx(hit_sound, -16.0)
 		spawn_impact(target.global_position, Color(0.95, 0.85, 0.6) if target.team == CombatUnit.Team.ENEMY else Color(0.7, 0.85, 0.95))
 		if source == hero_unit:
 			spawn_damage_number(target.global_position, lost, Color(0.95, 0.82, 0.45))
@@ -1195,7 +1203,7 @@ func damage_wall(amount: float) -> void:
 		return
 	add_shake(minf(0.35, amount * 0.012))
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
-	AudioManager.play_sfx("wall_hit", -13.0)
+	AudioManager.play_sfx("wall_hit", -18.0)
 	defense.apply_damage(amount)
 
 
@@ -1387,7 +1395,7 @@ func spawn_boss(cfg: Dictionary) -> void:
 	enemies_root.add_child(boss)
 	boss.global_position = Vector3(0, 0, 26)
 	enemies.append(boss)
-	AudioManager.play_sfx("boss_enter", -2.0)
+	AudioManager.play_sfx("boss_enter", -8.0)
 	AudioManager.play_music("boss")
 	if hud != null:
 		hud.show_toast("敌将登场：" + String(cfg.get("name", "")))
@@ -1496,7 +1504,7 @@ func _reroll_upgrade() -> void:
 func _on_upgrade_picked(card: Dictionary) -> void:
 	apply_upgrade(card)
 	hud.show_toast("已获得：" + String(card.get("name", "")) + " · " + String(card.get("desc", "")))
-	AudioManager.play_sfx("upgrade", -4.0)
+	AudioManager.play_sfx("upgrade", -9.0)
 	hud.hide_upgrade()
 	upgrade_open = false
 	input_lock_until_ms = Time.get_ticks_msec() + 300
@@ -1753,7 +1761,7 @@ func end_battle(victory: bool, reason: String) -> void:
 		"hero_deaths": hero_deaths,
 	}
 	AudioManager.stop_music()
-	AudioManager.play_sfx("victory" if victory else "defeat", -2.0)
+	AudioManager.play_sfx("victory" if victory else "defeat", -8.0)
 	if hud != null:
 		hud.show_end_notice(victory, reason)
 	await get_tree().create_timer(1.4).timeout

@@ -197,6 +197,7 @@ func _fire() -> void:
 	)
 	if model != null:
 		model.play("fire", true)
+	AudioManager.play_sfx("tower_fire", -18.0)
 	_recoil()
 
 

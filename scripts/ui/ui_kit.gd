@@ -174,6 +174,7 @@ static func button(text: String, on_pressed: Callable = Callable(), min_width: f
 		b.custom_minimum_size = Vector2(min_width, 0)
 	if on_pressed.is_valid():
 		b.pressed.connect(on_pressed)
+	b.pressed.connect(func() -> void: AudioManager.play_sfx("ui_click", -20.0))
 	return b
 
 

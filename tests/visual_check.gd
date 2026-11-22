@@ -17,6 +17,7 @@ func _ready() -> void:
 	await _shot_tech()
 	await _shot_prep()
 	await _shot_battle()
+	await _shot_arrow()
 	await _shot_results()
 	AudioManager.shutdown()
 	print("[截图] 完成")
@@ -88,9 +89,24 @@ func _shot_battle() -> void:
 	await _fx_showcase(battle)
 	await _frames(1460)
 	await _capture("04_battle_hero.png")
+	battle.hud.hide_upgrade()
+	battle.upgrade_open = false
+	GameClock.set_modal_pause(false)
 	GameClock.set_strategy(true)
 	await _frames(150)
 	await _capture("05_battle_strategy.png")
+	battle.hud.visible = false
+	var city_camera := Camera3D.new()
+	city_camera.fov = 42.0
+	city_camera.position = Vector3(0, 27, -70)
+	battle.add_child(city_camera)
+	city_camera.look_at(Vector3(0, 3, -35), Vector3.UP)
+	city_camera.current = true
+	await _frames(4)
+	await _capture("12_city.png")
+	city_camera.queue_free()
+	battle.camera.current = true
+	battle.hud.visible = true
 	battle.hud.open_info()
 	await _frames(20)
 	await _capture("08_info_panel.png")
@@ -100,6 +116,30 @@ func _shot_battle() -> void:
 	await _frames(20)
 	await _capture("06_upgrade_picker.png")
 	battle.hud.hide_upgrade()
+	GameClock.set_modal_pause(false)
+	battle.queue_free()
+	await _frames(2)
+	GameClock.stop()
+
+
+func _shot_arrow() -> void:
+	Run.start(Content.chapter("ch01"), 20261122)
+	Run.hero_weapon = "bow"
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Run.roster["archer"] = {"count": 6, "route": "elite"}
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	battle.hero_unit.auto_mode = true
+	await _frames(30)
+	# 放一支近乎静止的箭在镜头前，检查箭矢模型/朝向/拖尾。
+	var p: Vector3 = battle.hero_unit.global_position
+	battle.spawn_projectile_ray(
+		battle.hero_unit, p + Vector3(0, 1.35, 0.5), Vector3(0, 0, 1),
+		1.0, 0.05, 4.0, 0.2, 1, 0.0, Color(1.0, 0.9, 0.55), 1.4
+	)
+	GameClock.set_modal_pause(true)
+	await _frames(4)
+	await _capture("11_arrow.png")
 	GameClock.set_modal_pause(false)
 	battle.queue_free()
 	await _frames(2)

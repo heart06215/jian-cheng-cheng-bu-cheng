@@ -22,7 +22,6 @@ var fullscreen: bool = false
 var quality: String = "high"
 var screen_shake: bool = true
 var reduced_vfx: bool = false
-var pixel_3d: bool = true
 var resolution: String = "1600x900"
 var save_path_override: String = ""
 
@@ -65,7 +64,6 @@ func load_meta() -> void:
 	quality = String(save.get("quality", "high"))
 	screen_shake = bool(save.get("screen_shake", true))
 	reduced_vfx = bool(save.get("reduced_vfx", false))
-	pixel_3d = bool(save.get("pixel_3d", true))
 	resolution = String(save.get("resolution", "1600x900"))
 	var stored_flags: Variant = save.get("flags", {})
 	if stored_flags is Dictionary:
@@ -104,7 +102,6 @@ func save_meta() -> void:
 		"quality": quality,
 		"screen_shake": screen_shake,
 		"reduced_vfx": reduced_vfx,
-		"pixel_3d": pixel_3d,
 		"resolution": resolution,
 	}
 	var path := save_path_override if save_path_override != "" else SAVE_PATH

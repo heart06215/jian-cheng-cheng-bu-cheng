@@ -1,5 +1,6 @@
 class_name Projectile
 extends Node3D
+const ARROW_MODEL := "res://assets/glb/props/arrow.glb"
 ## 快照式弹道：发射时锁定方向、伤害与射程；沿实际线段逐段检测，命中后按穿透次数递减。
 ## 不再追踪目标：目标移动后可能射空，这是武器手感的一部分。
 
@@ -72,26 +73,39 @@ func setup_ray(
 
 
 func _build_mesh() -> void:
-	mesh = MeshInstance3D.new()
-	var box := BoxMesh.new()
 	var width := 0.12 * visual_scale * (1.5 if is_heavy else 1.0)
 	var length := 0.8 * visual_scale * (1.25 if is_heavy else 1.0)
-	box.size = Vector3(width, width, length)
-	mesh.mesh = box
-	var material := StandardMaterial3D.new()
-	material.albedo_color = tint
-	material.emission_enabled = true
-	material.emission = tint
-	material.emission_energy_multiplier = 0.9 if is_heavy else 0.55
-	mesh.material_override = material
-	add_child(mesh)
+	var arrow_loaded := false
+	if ResourceLoader.exists(ARROW_MODEL):
+		var packed := load(ARROW_MODEL)
+		if packed is PackedScene:
+			var arrow := (packed as PackedScene).instantiate() as Node3D
+			if arrow != null:
+				add_child(arrow)
+				# 模型前端为 Godot +Z；Projectile 的 look_at 前方是 -Z。
+				arrow.rotation.y = PI
+				arrow.scale = Vector3.ONE * (0.9 * visual_scale * (1.25 if is_heavy else 1.0))
+				VoxelModel.apply_vertex_colors(arrow)
+				arrow_loaded = true
+	if not arrow_loaded:
+		mesh = MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(width, width, length)
+		mesh.mesh = box
+		var material := StandardMaterial3D.new()
+		material.albedo_color = tint
+		material.emission_enabled = true
+		material.emission = tint
+		material.emission_energy_multiplier = 0.9 if is_heavy else 0.55
+		mesh.material_override = material
+		add_child(mesh)
 
 	var halo := MeshInstance3D.new()
 	var halo_mesh := BoxMesh.new()
 	halo_mesh.size = Vector3(width * (4.2 if is_heavy else 3.0), width * 3.0, length * 2.2)
 	halo.mesh = halo_mesh
 	var halo_material := StandardMaterial3D.new()
-	halo_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.18 if not is_heavy else 0.26)
+	halo_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.035 if not is_heavy else 0.07)
 	halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -106,7 +120,7 @@ func _build_mesh() -> void:
 		trail_mesh.size = Vector3(width * 1.35, width * 1.35, length * 2.4)
 		trail.mesh = trail_mesh
 		var trail_material := StandardMaterial3D.new()
-		trail_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.12)
+		trail_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.018)
 		trail_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		trail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		trail_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
