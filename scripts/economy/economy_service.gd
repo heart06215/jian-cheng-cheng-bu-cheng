@@ -24,9 +24,9 @@ func _ready() -> void:
 func reset_data() -> void:
 	stock = {"food": 0, "materials": 0, "gold": 0}
 	reserves = {"food": 0, "materials": 0, "gold": 0}
-	levels = {"farm": 1, "fishing": 0, "logging": 1, "trade": 0}
+	levels = {"farm": 1, "logging": 1, "trade": 0}
 	policy = "farm"
-	season_mult = {"farm": 1.0, "fishing": 1.0, "logging": 1.0, "trade": 1.0}
+	season_mult = {"farm": 1.0, "logging": 1.0, "trade": 1.0}
 	active = false
 	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	town_level = 1

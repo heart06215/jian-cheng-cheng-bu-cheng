@@ -37,7 +37,7 @@ func _test_prep() -> void:
 	add_child(prep)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(prep.industry_rows.size() == 4, "产业行构建完成")
+	check(prep.industry_rows.size() == 3, "产业行构建完成")
 	check(prep.recruit_rows.size() == 4, "招募行构建完成")
 	check(prep.tower_labels.size() == 4, "塔位行构建完成")
 	check(Run.can_change_route("spear"), "未招兵时路线可改")

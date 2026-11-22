@@ -62,7 +62,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	roster.clear()
 	for entry: Variant in Content.list_of("units"):
 		if entry is Dictionary:
-			roster[String(entry["id"])] = {"count": 0, "route": "horde", "tier": "elite"}
+			roster[String(entry["id"])] = {"count": 0, "quantity_level": 0, "quality_level": 0}
 	var slot_count := int(Content.balance.get("tower_slots", 4))
 	tower_slots.clear()
 	for i in slot_count:
@@ -90,7 +90,21 @@ func add_modifier(key: String, value: float) -> void:
 
 func route_of(unit_id: String) -> String:
 	var entry: Dictionary = roster.get(unit_id, {})
-	return String(entry.get("route", "horde"))
+	var quantity := int(entry.get("quantity_level", 0))
+	var quality := int(entry.get("quality_level", 0))
+	if quantity > quality:
+		return "horde"
+	if quality > quantity:
+		return "elite"
+	return "balanced"
+
+
+func quantity_level_of(unit_id: String) -> int:
+	return int(roster.get(unit_id, {}).get("quantity_level", 0))
+
+
+func quality_level_of(unit_id: String) -> int:
+	return int(roster.get(unit_id, {}).get("quality_level", 0))
 
 
 func count_of(unit_id: String) -> int:
@@ -103,19 +117,27 @@ func can_change_route(unit_id: String) -> bool:
 
 
 func set_route(unit_id: String, route: String) -> bool:
+	# 兼容旧存档/旧界面：不再作为玩家手动开关，映射为一次数量/质量倾向。
 	if not roster.has(unit_id):
 		return false
 	if route != "horde" and route != "elite":
 		return false
 	if count_of(unit_id) > 0:
 		return false
-	roster[unit_id]["route"] = route
+	if route == "horde":
+		roster[unit_id]["quantity_level"] = int(roster[unit_id].get("quantity_level", 0)) + 1
+	else:
+		roster[unit_id]["quality_level"] = mini(2, int(roster[unit_id].get("quality_level", 0)) + 1)
 	return true
 
 
 func tier_of(unit_id: String) -> String:
-	var entry: Dictionary = roster.get(unit_id, {})
-	return String(entry.get("tier", "elite"))
+	var quality := quality_level_of(unit_id)
+	if quality <= 0:
+		return "militia"
+	if quality == 1:
+		return "soldier"
+	return "elite"
 
 
 func can_change_tier(unit_id: String) -> bool:
@@ -125,16 +147,55 @@ func can_change_tier(unit_id: String) -> bool:
 func set_tier(unit_id: String, tier: String) -> bool:
 	if not roster.has(unit_id):
 		return false
-	if not Content.balance.get("tiers", {}).has(tier):
-		return false
 	if count_of(unit_id) > 0:
 		return false
-	roster[unit_id]["tier"] = tier
+	var levels := {"militia": 0, "soldier": 1, "elite": 2}
+	if not levels.has(tier):
+		return false
+	roster[unit_id]["quality_level"] = int(levels[tier])
 	return true
 
 
 func tier_cfg(unit_id: String) -> Dictionary:
 	return Content.balance.get("tiers", {}).get(tier_of(unit_id), {})
+
+
+func unit_upgrade_cost(unit_id: String, kind: String) -> Dictionary:
+	var unit: Dictionary = Content.unit(unit_id)
+	var base: Dictionary = unit.get("cost", {})
+	var level := quantity_level_of(unit_id) if kind == "quantity" else quality_level_of(unit_id)
+	var mult := 1.0 + 0.85 * float(level)
+	var result := {}
+	for key: String in base.keys():
+		result[key] = int(ceil(float(base[key]) * mult * 1.15))
+	return result
+
+
+func upgrade_quantity(unit_id: String) -> bool:
+	if not roster.has(unit_id):
+		return false
+	if quantity_level_of(unit_id) >= 3:
+		return false
+	if total_units() + 2 > capacity():
+		return false
+	var cost := unit_upgrade_cost(unit_id, "quantity")
+	if not Economy.try_spend(cost):
+		return false
+	roster[unit_id]["quantity_level"] = quantity_level_of(unit_id) + 1
+	roster[unit_id]["count"] = count_of(unit_id) + 2
+	return true
+
+
+func upgrade_quality(unit_id: String) -> bool:
+	if not roster.has(unit_id):
+		return false
+	if quality_level_of(unit_id) >= 2:
+		return false
+	var cost := unit_upgrade_cost(unit_id, "quality")
+	if not Economy.try_spend(cost):
+		return false
+	roster[unit_id]["quality_level"] = quality_level_of(unit_id) + 1
+	return true
 
 
 func set_wall_material(material: String) -> bool:

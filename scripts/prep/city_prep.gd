@@ -106,7 +106,7 @@ func _setup_ui() -> void:
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title_box)
 	title_box.add_child(UIKit.label(String(Run.chapter.get("name", "永昌堡")) + " · 城池经营", 25, UIKit.COL_GOLD))
-	title_box.add_child(UIKit.label("点击城内的农田、渔港、伐木场、市集、兵营、铁匠铺、城门与塔位进行经营。", 14, UIKit.COL_MUTED))
+	title_box.add_child(UIKit.label("点击城内的农田/渔港、伐木场、市集、兵营、铁匠铺、城门与塔位进行经营。", 14, UIKit.COL_MUTED))
 	resource_label = UIKit.label("", 17)
 	title_box.add_child(resource_label)
 	rate_label = UIKit.label("", 13, UIKit.COL_MUTED)
@@ -161,8 +161,7 @@ func _setup_ui() -> void:
 
 
 func _build_markers() -> void:
-	_add_marker("farm", Vector3(-23, 0, -27), "农田", Color(0.55, 0.78, 0.42))
-	_add_marker("fishing", Vector3(-12, 0, -28.5), "渔港", Color(0.42, 0.70, 0.82))
+	_add_marker("farm", Vector3(-23, 0, -27), "农田/渔港", Color(0.55, 0.78, 0.42))
 	_add_marker("logging", Vector3(11, 0, -27.5), "伐木场", Color(0.72, 0.55, 0.34))
 	_add_marker("trade", Vector3(23, 0, -28), "市集", Color(0.88, 0.70, 0.34))
 	_add_marker("barracks", Vector3(-17, 0, -37), "兵营", Color(0.80, 0.42, 0.34))
@@ -248,14 +247,14 @@ func _open_context(prep_id: String) -> void:
 	if prep_id.begins_with("tower_"):
 		title = "防御塔位 %s" % prep_id.trim_prefix("tower_")
 	else:
-		title = {"farm": "农田", "fishing": "渔港", "logging": "伐木场", "trade": "市集", "barracks": "兵营", "armory": "铁匠铺", "wall": "城门 / 城墙"}.get(prep_id, prep_id)
+		title = {"farm": "农田/渔港", "logging": "伐木场", "trade": "市集", "barracks": "兵营", "armory": "铁匠铺", "wall": "城门 / 城墙"}.get(prep_id, prep_id)
 	close_row.add_child(UIKit.label(title, 22, UIKit.COL_GOLD))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_row.add_child(gap)
 	close_row.add_child(UIKit.button("关闭", _close_context, 76))
 
-	if prep_id in ["farm", "fishing", "logging", "trade"]:
+	if prep_id in ["farm", "logging", "trade"]:
 		_make_industry_context(prep_id)
 	elif prep_id == "barracks":
 		_make_barracks_context()
@@ -314,31 +313,32 @@ func _make_barracks_context() -> void:
 		var top := UIKit.hbox(4)
 		box.add_child(top)
 		top.add_child(UIKit.label("%s ×%d" % [String(unit.get("name", unit_id)), Run.count_of(unit_id)], 15))
-		var tier_button := UIKit.button("档：" + String(Content.balance.get("tiers", {}).get(Run.tier_of(unit_id), {}).get("name", "精英")), func() -> void:
-			var order := ["militia", "soldier", "elite"]
-			var next: String = String(order[(order.find(Run.tier_of(unit_id)) + 1) % order.size()])
-			if Run.set_tier(unit_id, next):
+		var route_label: String = String({"horde": "人海", "elite": "精兵", "balanced": "均衡"}.get(Run.route_of(unit_id), "均衡"))
+		top.add_child(UIKit.label("数量 Lv.%d ｜ 质量 Lv.%d ｜ %s" % [Run.quantity_level_of(unit_id), Run.quality_level_of(unit_id), route_label], 12, UIKit.COL_MUTED))
+		var qty := UIKit.button("扩编 +2", func() -> void:
+			if Run.upgrade_quantity(unit_id):
 				_open_context("barracks")
+				_refresh()
 			else:
-				_toast("已有兵力，档次锁定")
-		, 74)
-		tier_button.disabled = not Run.can_change_tier(unit_id)
-		top.add_child(tier_button)
-		var route_button := UIKit.button("线：" + ("人海" if Run.route_of(unit_id) == "horde" else "精兵"), func() -> void:
-			var next := "elite" if Run.route_of(unit_id) == "horde" else "horde"
-			if Run.set_route(unit_id, next):
+				_toast("资源/兵力上限不足")
+		, 82)
+		qty.disabled = Run.quantity_level_of(unit_id) >= 3
+		top.add_child(qty)
+		var qual_name: String = "民兵" if Run.quality_level_of(unit_id) == 0 else ("士兵" if Run.quality_level_of(unit_id) == 1 else "精英")
+		var qual := UIKit.button("精训 → " + ("士兵" if Run.quality_level_of(unit_id) == 0 else "精英"), func() -> void:
+			if Run.upgrade_quality(unit_id):
 				_open_context("barracks")
+				_refresh()
 			else:
-				_toast("已有兵力，路线锁定")
-		, 86)
-		route_button.disabled = not Run.can_change_route(unit_id)
-		top.add_child(route_button)
+				_toast("资源不足或已是精英")
+		, 102)
+		qual.disabled = Run.quality_level_of(unit_id) >= 2
+		top.add_child(qual)
 		var add1 := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 48)
 		top.add_child(add1)
 		var add5 := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 48)
 		top.add_child(add5)
-		box.add_child(UIKit.label("单价 " + UIKit.cost_text(Run.unit_cost(unit_id)), 12, UIKit.COL_MUTED))
-
+		box.add_child(UIKit.label("单价 " + UIKit.cost_text(Run.unit_cost(unit_id)) + " ｜ 当前：" + qual_name, 12, UIKit.COL_MUTED))
 
 func _recruit(unit_id: String, amount: int) -> void:
 	var space := Run.capacity() - Run.total_units()
@@ -443,7 +443,7 @@ func _refresh() -> void:
 		String(Content.industry(Economy.policy).get("name", Economy.policy)),
 		int(round(Economy.reserve_ratio() * 100.0)),
 	]
-	if context_panel.visible and selected_id in ["farm", "fishing", "logging", "trade"]:
+	if context_panel.visible and selected_id in ["farm", "logging", "trade"]:
 		pass
 
 
