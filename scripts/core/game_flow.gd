@@ -7,7 +7,7 @@ const SCENES := {
 	"menu": "res://scenes/menus/main_menu.tscn",
 	"tech": "res://scenes/menus/tech_tree.tscn",
 	"chapters": "res://scenes/menus/chapter_select.tscn",
-	"prep": "res://scenes/prep/preparation.tscn",
+	"prep": "res://scenes/prep/city_preparation.tscn",
 	"battle": "res://scenes/battle/battle.tscn",
 	"results": "res://scenes/menus/results.tscn",
 }

@@ -72,7 +72,7 @@ func _shot_prep() -> void:
 	Economy.stock = {"food": 1200.0, "materials": 1200.0, "gold": 400.0}
 	Run.roster["spear"] = {"count": 12, "route": "horde"}
 	Run.roster["archer"] = {"count": 10, "route": "elite"}
-	var prep: Control = load("res://scenes/prep/preparation.tscn").instantiate()
+	var prep: Node = load("res://scenes/prep/city_preparation.tscn").instantiate()
 	add_child(prep)
 	await _frames(20)
 	await _capture("03_preparation.png")

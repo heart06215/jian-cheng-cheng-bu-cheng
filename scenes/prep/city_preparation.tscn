@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/prep/city_prep.gd" id="1_city_prep"]
+
+[node name="CityPreparation" type="Node3D"]
+script = ExtResource("1_city_prep")
