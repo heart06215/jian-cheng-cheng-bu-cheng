@@ -173,6 +173,79 @@ def build_tree(asset_id: str, pink: bool) -> None:
     export_asset(asset_id, "prop", "gen_diorama.py", [mesh], [], f"assets/glb/props/{asset_id}.glb", "像素3D花树：阶梯花冠、深木树干")
 
 
+
+
+def build_waterfall() -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    # 岩壁/阶梯水口 + 下方水池；水柱用多段方块，不用透明面。
+    b.box((0.0, 0.0, 0.35), (3.2, 2.0, 0.7), color(C["stone"]))
+    for side in (-1.0, 1.0):
+        b.box((side * 1.35, 0.0, 2.6), (0.5, 2.2, 4.8), color(C["stone_dark"]))
+        b.box((side * 1.35, 0.0, 5.05), (0.9, 2.4, 0.35), color(C["stone"]))
+    # 阶梯水面
+    for i in range(7):
+        z = 4.2 - i * 0.5
+        width = 1.5 + i * 0.08
+        b.box((0.0, 0.0, z), (width, 0.7, 0.45), color(C["water"]))
+        if i % 2 == 0:
+            b.box((0.0, -0.2, z + 0.24), (width * 0.8, 0.18, 0.08), color("#B7D7D8"))
+    b.box((0.0, 0.0, 0.55), (3.8, 2.6, 0.14), color(C["water"]))
+    for x in (-1.2, 0.0, 1.2):
+        b.box((x, 0.0, 0.72), (0.3, 0.3, 0.12), color("#B7D7D8"))
+    mesh = b.build("waterfall")
+    export_asset("waterfall", "fort", "gen_diorama.py", [mesh], [],
+                 "assets/glb/fort/waterfall.glb", "像素3D阶梯瀑布：岩壁、水柱、白沫与水池")
+
+
+def build_smithy() -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    b.box((0.0, 0.0, 0.3), (4.4, 3.8, 0.6), color(C["stone_dark"]))
+    b.box((0.0, 0.0, 1.65), (3.6, 3.0, 2.7), color(C["wall_shadow"]))
+    b.box((-1.1, 0.0, 3.2), (1.0, 1.4, 1.2), color(C["stone"]))
+    b.box((-1.1, 0.0, 4.05), (0.8, 1.1, 0.4), color(C["stone_dark"]))
+    b.box((0.0, -1.55, 1.1), (1.3, 0.1, 1.7), color(C["wood_dark"]))
+    b.box((0.9, -1.55, 1.3), (0.9, 0.1, 0.9), color(C["window"]))
+    b.box((0.9, -1.6, 1.3), (0.5, 0.04, 0.5), color(C["window_hot"]))
+    _roof(b, 3.6, 3.0, 3.1, 2)
+    mesh = b.build("smithy")
+    export_asset("smithy", "fort", "gen_diorama.py", [mesh], [],
+                 "assets/glb/fort/smithy.glb", "像素3D铁匠铺：石基、木墙、暖炉与烟囱")
+
+
+def build_granary() -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    b.box((0.0, 0.0, 0.35), (4.4, 3.6, 0.7), color(C["stone"]))
+    for x in (-1.7, 1.7):
+        b.box((x, 0.0, 1.8), (0.28, 0.28, 3.6), color(C["wood_dark"]))
+    b.box((0.0, 0.0, 2.2), (3.4, 2.8, 1.8), color(C["wood"]))
+    b.box((0.0, 0.0, 3.25), (3.7, 3.1, 0.3), color(C["wood_dark"]))
+    _roof(b, 3.5, 3.0, 3.55, 2)
+    b.box((0.0, -1.45, 1.4), (1.4, 0.1, 1.5), color(C["wood_dark"]))
+    mesh = b.build("granary")
+    export_asset("granary", "fort", "gen_diorama.py", [mesh], [],
+                 "assets/glb/fort/granary.glb", "像素3D粮仓：石基、木仓、阶梯瓦顶")
+
+
+def build_watchtower() -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    b.box((0.0, 0.0, 0.35), (3.2, 3.2, 0.7), color(C["stone"]))
+    for x, y in ((-1.1, -1.1), (1.1, -1.1), (-1.1, 1.1), (1.1, 1.1)):
+        b.box((x, y, 2.2), (0.28, 0.28, 4.4), color(C["wood_dark"]))
+    for z in (1.2, 2.6, 4.0):
+        b.box((0.0, 0.0, z), (2.8, 2.8, 0.18), color(C["wood"]))
+    b.box((0.0, 0.0, 4.5), (3.2, 3.2, 0.35), color(C["wood_dark"]))
+    b.box((0.0, 0.0, 5.05), (2.6, 2.6, 0.5), color(C["roof"]))
+    b.box((0.0, 0.0, 5.45), (1.8, 1.8, 0.3), color(C["roof_light"]))
+    b.box((0.0, -1.25, 4.8), (0.8, 0.1, 0.45), color(C["window"]))
+    mesh = b.build("watchtower")
+    export_asset("watchtower", "fort", "gen_diorama.py", [mesh], [],
+                 "assets/glb/fort/watchtower.glb", "像素3D望楼：石基、木构、阶梯檐")
+
+
 def main() -> None:
     build_house("house_a", 4.8, 4.6, 3.0, 2)
     build_house("house_b", 4.8, 4.6, 2.5, 1, shop=True)
@@ -180,6 +253,10 @@ def main() -> None:
     build_city_hall()
     build_tree("tree_a", True)
     build_tree("tree_b", False)
+    build_waterfall()
+    build_smithy()
+    build_granary()
+    build_watchtower()
 
 
 if __name__ == "__main__":

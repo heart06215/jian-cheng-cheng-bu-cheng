@@ -197,7 +197,7 @@ func tech_bonuses() -> Dictionary:
 			if value is Dictionary:
 				var bucket: Dictionary = result.get(key, {})
 				for sub_key: String in value.keys():
-					bucket[sub_key] = int(bucket.get(sub_key, 0)) + int(value[sub_key])
+					bucket[sub_key] = float(bucket.get(sub_key, 0.0)) + float(value[sub_key])
 				result[key] = bucket
 			else:
 				result[key] = float(result.get(key, 0.0)) + float(value)

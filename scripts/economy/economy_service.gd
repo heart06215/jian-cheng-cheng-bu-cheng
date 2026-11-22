@@ -14,6 +14,7 @@ var policy: String = "farm"
 var season_mult: Dictionary = {}
 var active: bool = false
 var lifetime_produced: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+var town_level: int = 1
 
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func reset_data() -> void:
 	season_mult = {"farm": 1.0, "fishing": 1.0, "logging": 1.0, "trade": 1.0}
 	active = false
 	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	town_level = 1
 	changed.emit()
 
 
@@ -63,6 +65,24 @@ func yield_bonus() -> float:
 	return Run.modifier("economy_yield")
 
 
+func _refresh_town_level() -> void:
+	var total := 0
+	for key: String in levels.keys():
+		total += int(levels.get(key, 0))
+	if total >= 18:
+		town_level = 4
+	elif total >= 12:
+		town_level = 3
+	elif total >= 6:
+		town_level = 2
+	else:
+		town_level = 1
+
+
+func town_bonus() -> float:
+	return [0.0, 0.0, 0.08, 0.16, 0.24][clampi(town_level, 0, 4)]
+
+
 func rate_for(industry_id: String) -> float:
 	var industry: Dictionary = Content.industry(industry_id)
 	if industry.is_empty():
@@ -78,7 +98,7 @@ func rate_for(industry_id: String) -> float:
 		float(cfg.get("policy_primary", 1.5)),
 		float(cfg.get("policy_other", 0.8)),
 		yield_bonus()
-	)
+	) * (1.0 + town_bonus())
 
 
 func rates_by_resource() -> Dictionary:
@@ -180,6 +200,7 @@ func upgrade_industry(industry_id: String) -> bool:
 	if not try_spend(cost):
 		return false
 	levels[industry_id] = level + 1
+	_refresh_town_level()
 	changed.emit()
 	return true
 
@@ -223,6 +244,7 @@ func export_state() -> Dictionary:
 		"reserves": reserves.duplicate(),
 		"levels": levels.duplicate(),
 		"policy": policy,
+		"town_level": town_level,
 		"season_mult": season_mult.duplicate(),
 		"lifetime_produced": lifetime_produced.duplicate(),
 	}
@@ -233,6 +255,7 @@ func import_state(state: Dictionary) -> void:
 	reserves = state.get("reserves", reserves).duplicate()
 	levels = state.get("levels", levels).duplicate()
 	policy = String(state.get("policy", policy))
+	town_level = int(state.get("town_level", 1))
 	season_mult = state.get("season_mult", season_mult).duplicate()
 	lifetime_produced = state.get("lifetime_produced", lifetime_produced).duplicate()
 	changed.emit()

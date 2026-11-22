@@ -89,6 +89,45 @@ def _wall_stone(b: VoxelBuilder, m: dict) -> None:
         b.box((x, 0.0, 5.9), (0.6, 2.1, 0.3), color(m["light"]))
 
 
+
+
+def build_damaged_wall(material: str) -> None:
+    reset_scene()
+    b = VoxelBuilder()
+    m = MAT[material]
+    # 保留完整墙脚，顶部做阶梯式坍口；材质不同，破损方式不同。
+    b.box((0.0, 0.0, 0.85), (8.0, 2.2, 1.7), color(m["base"] if material != "wood" else m["main"]))
+    if material == "wood":
+        for i in (0, 1, 3, 4, 6, 7):
+            x = -3.5 + i
+            b.box((x, 0.0, 2.4), (0.5, 1.9, 1.5), color(m["main"] if i % 2 == 0 else m["light"]))
+        for x in (-1.1, 2.2):
+            b.box((x, 0.0, 1.9), (0.3, 0.3, 2.4), color(m["dark"]))
+    elif material == "earth":
+        for i in range(7):
+            if i in (2, 4):
+                continue
+            x = -3.2 + i
+            b.box((x, 0.0, 2.1), (0.95, 2.0, 1.0), color(m["main"] if i % 2 == 0 else m["light"]))
+        b.box((-0.5, -1.05, 2.9), (0.2, 0.2, 0.8), color(m["accent"]))
+    else:
+        for i in range(8):
+            if i in (1, 3, 6):
+                continue
+            x = -3.5 + i
+            b.box((x, 0.0, 2.1), (0.9, 1.8, 1.0), color(m["main"] if i % 2 == 0 else m["light"]))
+        b.box((1.2, 0.0, 2.9), (0.8, 1.8, 0.35), color(m["light"]))
+    # 墙脚碎石/断木
+    for x in (-2.8, -1.0, 0.8, 2.6):
+        b.box((x, -1.2, 0.3), (0.8, 0.5, 0.7), color(m["dark"]))
+    mesh = b.build("wall_" + material + "_damaged")
+    export_asset(
+        "wall_" + material + "_damaged", "fort", "gen_walls.py", [mesh], [],
+        f"assets/glb/fort/wall_{material}_damaged.glb",
+        f"像素3D破损{'木' if material == 'wood' else '土' if material == 'earth' else '石'}墙：阶梯坍口与墙脚碎石",
+    )
+
+
 def build_wall(material: str) -> None:
     reset_scene()
     b = VoxelBuilder()
@@ -173,6 +212,7 @@ def build_tower(material: str, type_id: str) -> None:
 def main() -> None:
     for material in ("wood", "earth", "stone"):
         build_wall(material)
+        build_damaged_wall(material)
         for type_id in ("bow", "cannon", "firelance"):
             build_tower(material, type_id)
 

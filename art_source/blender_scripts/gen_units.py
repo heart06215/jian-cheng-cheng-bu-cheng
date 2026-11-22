@@ -69,6 +69,7 @@ def build_human(
     cape: bool = False,
     horns: bool = False,
     boss: bool = False,
+    tier: str = "elite",
     notes: str = "",
 ) -> None:
     reset_scene()
@@ -119,11 +120,12 @@ def build_human(
         b.box((0.2 * s, 0.0, 1.88 * s), (0.08 * s, 0.08 * s, 0.26 * s), color(P["gold"]), "head")
     if asset_id == "hero":
         b.box((0.0, 0.0, 1.82 * s), (0.07 * s, 0.3 * s, 0.12 * s), color(P["banner"]), "head")
-    add_weapon(b, weapon, s, bone_weapon)
+    if weapon != "":
+        add_weapon(b, weapon, s, bone_weapon)
 
     mesh = b.build(asset_id)
     armature = build_armature(asset_id, human_bones(s), mesh)
-    humanoid_actions(armature, scale=s, boss=boss, weapon=weapon)
+    humanoid_actions(armature, scale=s, boss=boss, weapon=weapon, tier=tier)
     if asset_id == "hero":
         make_action(armature, "dodge", [
             (1, {}),

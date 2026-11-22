@@ -10,6 +10,7 @@ var roster: Dictionary = {}
 var tower_slots: Array[String] = []
 var hero_weapon: String = "sword"
 var wall_material: String = "stone"
+var weapon_modifiers: Dictionary = {}
 var modifiers: Dictionary = {}
 var prep_cards_taken: int = 0
 var capacity_bonus: int = 0
@@ -42,6 +43,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	hero_bow_tier = 0
 	tower_bow_tier = 0
 	grants.clear()
+	weapon_modifiers.clear()
 	taken_upgrades.clear()
 	event_queue.clear()
 	events_resolved = 0
@@ -75,6 +77,11 @@ func rng_tag(tag: String) -> RandomNumberGenerator:
 
 func modifier(key: String) -> float:
 	return float(modifiers.get(key, 0.0))
+
+
+func weapon_modifier(weapon_id: String, stat: String) -> float:
+	var bucket: Dictionary = weapon_modifiers.get(stat, {})
+	return float(bucket.get(weapon_id, 0.0))
 
 
 func add_modifier(key: String, value: float) -> void:

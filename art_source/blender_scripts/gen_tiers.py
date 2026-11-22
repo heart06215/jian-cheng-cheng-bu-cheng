@@ -53,6 +53,7 @@ def build(asset_id: str, kind: str, tier: str) -> None:
         helmet_color=helmet,
         weapon=weapon,
         shield=(kind == "sword" and tier == "soldier"),
+        tier=tier,
         notes=f"{tier} {kind}：像素3D三档单位",
     )
     if kind in ("archer",):

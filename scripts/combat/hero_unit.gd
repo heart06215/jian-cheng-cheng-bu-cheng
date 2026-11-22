@@ -32,6 +32,7 @@ var home_anchor: Vector3 = Vector3.ZERO
 var last_attack_time: float = -10.0
 var combo_count: int = 0
 var combo_last_time: float = -10.0
+var weapon_model: Node3D
 
 
 func setup_hero(weapon_key: String) -> void:
@@ -44,9 +45,9 @@ func setup_hero(weapon_key: String) -> void:
 	var stats := {
 		"name": "主将",
 		"hp": float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp")),
-		"damage": float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage")),
-		"range": float(weapon.get("range", 2.4)),
-		"interval": float(weapon.get("interval", 0.5)),
+		"damage": float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage") + Run.weapon_modifier(weapon_id, "damage")),
+		"range": float(weapon.get("range", 2.4)) + Run.weapon_modifier(weapon_id, "range"),
+		"interval": float(weapon.get("interval", 0.5)) * maxf(0.45, 1.0 + Run.weapon_modifier(weapon_id, "interval")),
 		"speed": float(hero_cfg.get("speed", 6.0)),
 		"ranged": String(weapon.get("type", "melee")) == "ranged",
 		"projectile_speed": float(weapon.get("projectile_speed", 30.0)),
@@ -55,6 +56,7 @@ func setup_hero(weapon_key: String) -> void:
 		"model_path": String(hero_cfg.get("model_path", "")),
 	}
 	configure(stats, Team.ALLY)
+	_attach_weapon()
 	collision_layer = 2
 	collision_mask = 1
 	dodge_cd_total = float(hero_cfg.get("dodge_cooldown", 2.2))
@@ -63,13 +65,40 @@ func setup_hero(weapon_key: String) -> void:
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 
 
+func _attach_weapon() -> void:
+	if model_instance == null:
+		return
+	var skeleton := find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton == null:
+		return
+	var path := "res://assets/glb/weapons/hero_%s.glb" % weapon_id
+	if not ResourceLoader.exists(path):
+		return
+	var packed := load(path)
+	if not (packed is PackedScene):
+		return
+	var attachment := BoneAttachment3D.new()
+	attachment.bone_name = "weapon_r"
+	skeleton.add_child(attachment)
+	weapon_model = (packed as PackedScene).instantiate() as Node3D
+	if weapon_model == null:
+		attachment.queue_free()
+		return
+	attachment.add_child(weapon_model)
+	# 武器源文件的长轴朝 Godot +Z；握持时转为向上，贴合手臂。
+	weapon_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	VoxelModel.apply_vertex_colors(weapon_model)
+
+
 func refresh_modifiers() -> void:
 	var hero_cfg: Dictionary = Content.balance.get("hero", {})
 	var new_max := float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp"))
 	var gain := maxf(0.0, new_max - max_hp)
 	max_hp = new_max
 	hp = minf(max_hp, hp + gain)
-	attack_damage = float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage"))
+	attack_damage = float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage") + Run.weapon_modifier(weapon_id, "damage"))
+	attack_range = float(weapon.get("range", 2.4)) + Run.weapon_modifier(weapon_id, "range")
+	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.45, 1.0 + Run.weapon_modifier(weapon_id, "interval"))
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	hp_changed.emit(hp, max_hp)
 
@@ -200,7 +229,7 @@ func attack_if_ready() -> void:
 		var now := GameClock.game_seconds
 		combo_count = combo_count + 1 if now - combo_last_time <= 1.2 else 1
 		combo_last_time = now
-		var arc := float(weapon.get("arc", 90.0))
+		var arc := float(weapon.get("arc", 90.0)) + Run.weapon_modifier(weapon_id, "arc")
 		var reach := attack_range
 		var damage_value := attack_damage
 		if bool(Run.grants.get("whirlwind", false)) and combo_count >= 3:
@@ -228,7 +257,7 @@ func attack_if_ready() -> void:
 	var damage_mult := 1.0
 	var speed_mult := 1.0
 	var interval_mult := 1.0
-	var penetration := 1
+	var penetration := 1 + int(Run.weapon_modifier(weapon_id, "penetration"))
 	var size_mult := 1.0
 	var heavy := false
 	match tier:

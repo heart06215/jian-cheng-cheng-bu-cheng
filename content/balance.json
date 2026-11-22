@@ -50,7 +50,7 @@
   "industries": {
     "policy_primary": 1.5,
     "policy_other": 0.8,
-    "max_level": 5
+    "max_level": 8
   },
   "hero": {
     "hp": 240,

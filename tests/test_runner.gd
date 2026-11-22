@@ -27,6 +27,7 @@ func _ready() -> void:
 	_test_audio_assets()
 	_test_save_robustness()
 	_test_tier_and_wall_assets()
+	_test_weapon_tech_and_town()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -312,6 +313,24 @@ func _test_audio_assets() -> void:
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
 
 
+func _test_weapon_tech_and_town() -> void:
+	var node: Dictionary = Content.tech("weapon_sword_1")
+	check(not node.is_empty(), "兵器科技节点存在")
+	check(String(node.get("branch", "")) == "weapon", "兵器科技归属兵器分支")
+	var old_tech: Array[String] = Meta.unlocked_tech.duplicate()
+	Meta.unlocked_tech.append("weapon_sword_1")
+	var bonuses: Dictionary = Meta.tech_bonuses()
+	var damage_bucket: Variant = bonuses.get("weapon_damage", {})
+	check(damage_bucket is Dictionary and is_equal_approx(float(damage_bucket.get("sword", 0.0)), 0.12), "兵器科技进入武器加成")
+	Meta.unlocked_tech = old_tech
+	Run.start(Content.chapter("ch01"), 4242)
+	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
+	Economy.levels = {"farm": 3, "fishing": 3, "logging": 0, "trade": 0}
+	Economy._refresh_town_level()
+	check(Economy.town_level == 2, "建筑总等级提升聚落等级")
+	check(Economy.town_bonus() > 0.0, "聚落等级提供产出加成")
+
+
 func _test_tier_and_wall_assets() -> void:
 	for entry: Variant in Content.list_of("units"):
 		if not (entry is Dictionary):
@@ -326,6 +345,10 @@ func _test_tier_and_wall_assets() -> void:
 		for type_id: String in ["bow", "cannon", "firelance"]:
 			var tower_path := "res://assets/glb/towers/tower_%s_%s.glb" % [type_id, material]
 			check(ResourceLoader.exists(tower_path), "塔材质模型存在: %s/%s" % [type_id, material])
+		var damaged_path := "res://assets/glb/fort/wall_%s_damaged.glb" % material
+		check(ResourceLoader.exists(damaged_path), "城墙破损模型存在: " + material)
+	for path: String in ["res://assets/glb/fort/smithy.glb", "res://assets/glb/fort/granary.glb", "res://assets/glb/fort/watchtower.glb", "res://assets/glb/fort/waterfall.glb"]:
+		check(ResourceLoader.exists(path), "场景扩展模型存在: " + path)
 	Run.start(Content.chapter("ch01"), 4242)
 	check(Run.set_tier("spear", "militia"), "无兵时可切换民兵")
 	Run.roster["spear"]["count"] = 1

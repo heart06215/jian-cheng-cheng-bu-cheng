@@ -15,10 +15,19 @@ const WALL_MODELS := {
 	"earth": "res://assets/glb/fort/wall_earth.glb",
 	"stone": "res://assets/glb/fort/wall_stone.glb",
 }
+const WALL_DAMAGED_MODELS := {
+	"wood": "res://assets/glb/fort/wall_wood_damaged.glb",
+	"earth": "res://assets/glb/fort/wall_earth_damaged.glb",
+	"stone": "res://assets/glb/fort/wall_stone_damaged.glb",
+}
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
 const BASTION_MODEL := "res://assets/glb/fort/bastion.glb"
 const BATTLEFIELD_GROUND := "res://assets/glb/fort/battlefield_ground.glb"
 const CITY_HALL := "res://assets/glb/fort/city_hall.glb"
+const SMITHY := "res://assets/glb/fort/smithy.glb"
+const GRANARY := "res://assets/glb/fort/granary.glb"
+const WATCHTOWER := "res://assets/glb/fort/watchtower.glb"
+const WATERFALL := "res://assets/glb/fort/waterfall.glb"
 const HOUSE_MODELS := [
 	"res://assets/glb/fort/house_a.glb",
 	"res://assets/glb/fort/house_b.glb",
@@ -160,6 +169,7 @@ func _build_ground() -> void:
 	_box(Vector3(1.7, 0.04, 56.0), Vector3(-22.0, 0.045, 8.0), Color(0.06, 0.20, 0.24))
 	for x: float in [-22.9, -21.1]:
 		_box(Vector3(0.35, 0.16, 56.0), Vector3(x, 0.10, 8.0), Color(0.32, 0.34, 0.31))
+	_spawn_model(WATERFALL, Vector3(-28.5, 0, -15.5))
 	# 叠在旧地面着色器上的像素3D细节，不覆盖整块地面。
 	_spawn_model(BATTLEFIELD_GROUND, Vector3(0, 0.055, 8))
 	var rng := RandomNumberGenerator.new()
@@ -394,6 +404,9 @@ func _build_city() -> void:
 	# 城内花树/街灯：对照参考图的粉花树 + 暖色灯笼。
 	_spawn_model(TREE_MODELS[0], Vector3(-16.0, 0, -21.5), 0.0, 1.15)
 	_spawn_model(TREE_MODELS[0], Vector3(16.0, 0, -21.5), 0.0, 1.15)
+	_spawn_model(SMITHY, Vector3(-27, 0, -39), PI)
+	_spawn_model(GRANARY, Vector3(27, 0, -39), PI)
+	_spawn_model(WATCHTOWER, Vector3(0, 0, -23), PI)
 	for x: float in [-5.5, 5.5]:
 		_add_torch(Vector3(x, 0, -24.5))
 		_add_torch(Vector3(x, 0, -34.0))
@@ -556,6 +569,9 @@ func set_damage_ratio(ratio: float) -> void:
 		var segment: Node3D = wall_segments[segment_index]
 		segment.visible = false
 		var position: Vector3 = wall_segment_positions[segment_index]
+		var damaged_path: String = WALL_DAMAGED_MODELS.get(String(Run.wall_material), "")
+		if damaged_path != "":
+			_spawn_model(damaged_path, position)
 		for piece in 4:
 			var rubble := _box(
 				Vector3(rng.randf_range(0.8, 1.8), rng.randf_range(0.4, 1.0), rng.randf_range(0.8, 1.6)),

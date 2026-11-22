@@ -66,6 +66,7 @@ BONES_HUMAN = [
     ("head", (0.0, 0.0, 1.40), (0.0, 0.0, 1.82), "spine"),
     ("arm_l", (0.34, 0.0, 1.30), (0.34, 0.0, 0.86), "spine"),
     ("arm_r", (-0.34, 0.0, 1.30), (-0.34, 0.0, 0.86), "spine"),
+    ("weapon_r", (-0.34, 0.0, 0.86), (-0.34, 0.0, 0.48), "arm_r"),
     ("leg_l", (0.15, 0.0, 0.80), (0.15, 0.0, 0.02), "hips"),
     ("leg_r", (-0.15, 0.0, 0.80), (-0.15, 0.0, 0.02), "hips"),
 ]
@@ -234,7 +235,7 @@ def make_action(armature, name: str, keys: list[tuple[int, dict]]) -> None:
     clear_pose(armature)
 
 
-def humanoid_actions(armature, scale: float = 1.0, boss: bool = False, weapon: str = "melee") -> None:
+def humanoid_actions(armature, scale: float = 1.0, boss: bool = False, weapon: str = "melee", tier: str = "elite") -> None:
     """更接近动作游戏的可读性：预备、命中、收势三段式；待机有呼吸与重心。
 
     weapon 决定近战挥砍或远程拉弓/举铳；命中帧仍对齐代码 0.12s 前摇。
@@ -265,7 +266,27 @@ def humanoid_actions(armature, scale: float = 1.0, boss: bool = False, weapon: s
               "head": (0.0, 0.0, -0.06)}),
         (25, {}),
     ])
-    if weapon in ("bow", "firelance"):
+    if tier == "militia":
+        # 民兵：动作短、幅度小，像匆忙应战。
+        if weapon in ("bow", "firelance"):
+            make_action(armature, "attack", [
+                (1, {}),
+                (4, {"arm_l": (-0.75, 0.0, 0.0), "arm_r": (0.2, 0.0, 0.0),
+                     "spine": (0.0, 0.0, 0.08)}),
+                (8, {"arm_l": (-1.15, 0.0, 0.0), "arm_r": (-0.1, 0.0, 0.0),
+                     "spine": (0.02, 0.0, -0.04)}),
+                (12, {}),
+            ])
+        else:
+            make_action(armature, "attack", [
+                (1, {}),
+                (4, {"arm_r": (0.8, 0.0, -0.25), "spine": (0.0, 0.0, 0.22),
+                     "leg_l": (0.1, 0.0, 0.0)}),
+                (8, {"arm_r": (-1.35, 0.0, 0.2), "spine": (0.04, 0.0, -0.26),
+                     "leg_r": (0.14, 0.0, 0.0)}),
+                (12, {}),
+            ])
+    elif weapon in ("bow", "firelance"):
         # 远程：举器/拉弦 → 击发 → 后坐 → 收势
         make_action(armature, "attack", [
             (1, {}),
@@ -305,6 +326,14 @@ def humanoid_actions(armature, scale: float = 1.0, boss: bool = False, weapon: s
         (9, {"spine": (0.04, 0.0, 0.0)}),
         (12, {}),
     ])
+    if tier == "militia":
+        make_action(armature, "hit", [
+            (1, {}),
+            (3, {"spine": (-0.5, 0.0, 0.26), "head": (-0.35, 0.0, 0.18),
+                 "arm_l": (0.5, 0.0, 0.0), "arm_r": (-0.5, 0.0, 0.0)}),
+            (7, {"spine": (-0.2, 0.0, -0.12), "head": (-0.12, 0.0, -0.08)}),
+            (11, {}),
+        ])
     make_action(armature, "death", [
         (1, {}),
         (6, {"root": (0.3, 0.0, 0.0), "spine": (-0.3, 0.0, 0.18),

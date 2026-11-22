@@ -322,11 +322,13 @@ func _refresh() -> void:
 	_refresh_wall_material()
 	resource_label.text = UIKit.format_resources(Economy.stock, Economy.reserves)
 	var rates: Dictionary = Economy.rates_by_resource()
-	rate_label.text = "产出  食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 储量剩余 %d%% ｜ 快进 ×%d" % [
+	rate_label.text = "产出  食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 储量剩余 %d%% ｜ 聚落 Lv.%d（+%d%%）｜ 快进 ×%d" % [
 		float(rates.get("food", 0.0)),
 		float(rates.get("materials", 0.0)),
 		float(rates.get("gold", 0.0)),
 		int(round(Economy.reserve_ratio() * 100.0)),
+		Economy.town_level,
+		int(round(Economy.town_bonus() * 100.0)),
 		int(speed_mult),
 	]
 	var policy_name := String(Content.industry(Economy.policy).get("name", Economy.policy))

@@ -37,6 +37,13 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 	for key: String in ["ally_hp", "ally_damage", "tower_damage", "hero_damage", "hero_max_hp", "wall_max_hp", "repair_discount", "economy_yield"]:
 		if tech.has(key):
 			Run.add_modifier(key, float(tech[key]))
+	for stat: String in ["damage", "interval", "range", "penetration", "arc"]:
+		var bucket: Variant = tech.get("weapon_" + stat, {})
+		if bucket is Dictionary:
+			for weapon_id: String in bucket.keys():
+				if not Run.weapon_modifiers.has(stat):
+					Run.weapon_modifiers[stat] = {}
+				Run.weapon_modifiers[stat][weapon_id] = float(Run.weapon_modifiers[stat].get(weapon_id, 0.0)) + float(bucket[weapon_id])
 	Run.capacity_bonus = int(tech.get("capacity", 0))
 	Run.prep_card_limit = 3 + int(tech.get("prep_cards", 0))
 	Run.regen_unlocked = bool(tech.get("regen_unlock", 0))

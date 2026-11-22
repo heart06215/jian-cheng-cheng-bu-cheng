@@ -6,6 +6,7 @@ const BRANCHES := [
 	{"id": "defense", "name": "城防", "color": Color(0.55, 0.65, 0.78)},
 	{"id": "military", "name": "军事", "color": Color(0.82, 0.60, 0.40)},
 	{"id": "hero", "name": "英雄", "color": Color(0.85, 0.70, 0.36)},
+	{"id": "weapon", "name": "兵器", "color": Color(0.86, 0.48, 0.35)},
 ]
 
 var points_label: Label
