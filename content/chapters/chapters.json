@@ -1,27 +1,27 @@
 [
   {
     "id": "ch01",
-    "name": "筑堡之后·初守",
-    "era": "1560 年 · 秋（虚构战役设定）",
-    "season_note": "永昌堡于1559年11月建成；本关的战斗与季节均为虚构设定，非史书所载事件。",
-    "desc": "永昌堡于1559年11月建成，由英桥王氏自筹资金兴建。本关设想建堡后不久海寇再犯：你在有限的乡里物力中整军备战、守住城墙。此为历史背景下的虚构模拟，不对应史实战役。",
+    "name": "王沛王德抗倭",
+    "era": "嘉靖三十七年（1558）· 史实事件 / 虚构战场",
+    "season_note": "1558年王沛、王德在抗倭战斗中牺牲；此时永昌堡尚未建成（1559年建成）。本关战场为历史背景下的虚构营寨，不宣称发生在永昌堡内。",
+    "desc": "王沛、王德叔侄率乡勇抗倭，最终在战斗中牺牲。你指挥一支乡勇，在援军抵达前掩护族人撤退、守住临时营寨。此为史实事件之后的游戏化虚构战场，战斗过程与结局不对应具体史载战例。",
     "is_fictional": true,
     "locked": false,
-    "enemy_scale": 1.0,
-    "battle_seconds": 240.0,
-    "boss_kill_threshold": 360,
-    "boss_deadline": 165.0,
-    "kill_reference": 700,
-    "wall_hp": 4200.0,
+    "enemy_scale": 0.95,
+    "battle_seconds": 210.0,
+    "boss_kill_threshold": 300,
+    "boss_deadline": 150.0,
+    "kill_reference": 620,
+    "wall_hp": 3000.0,
     "start": {
-      "food": 420,
-      "materials": 460,
-      "gold": 140
+      "food": 380,
+      "materials": 400,
+      "gold": 120
     },
     "reserves": {
-      "food": 1600,
-      "materials": 1800,
-      "gold": 660
+      "food": 1450,
+      "materials": 1600,
+      "gold": 600
     },
     "season_mult": {
       "farm": 1.15,
@@ -29,32 +29,35 @@
       "logging": 1.0,
       "trade": 1.0
     },
-    "objective": "募兵出城，守住下方城门。击败敌方主将，或坚持到决战计时结束即可胜利。",
-    "weather": "clear"
+    "objective": "在援军抵达前守住营寨：撑到决战计时结束，或击退敌首。",
+    "weather": "rain",
+    "history_status": "史实事件（王沛、王德牺牲）；战场为虚构",
+    "source": "温州博物馆 S1；docs/history/sources.md",
+    "boss_id": "warlord_feng"
   },
   {
     "id": "ch02",
-    "name": "沿海警讯·物资抉择",
-    "era": "1561 年 · 春（虚构战役设定）",
-    "season_note": "季节与事件为虚构设定，用于呈现“物资抉择”的玩法压力，不对应史书所载事件。",
-    "desc": "春汛与海警同时到来：渔获尚可，农耕未起，商路不稳。你要在有限的储量里决定先保军备还是先保民生。此为历史背景下的虚构模拟。",
+    "name": "刘香围攻永昌堡",
+    "era": "崇祯五年（1632）· 史实事件 / 游戏化战斗",
+    "season_note": "据《永昌堡十三进士与抗倭纪略》第012页，崇祯五年海盗刘香围攻永昌堡，王至彪率义师与巡检司官兵共同御敌；本关数值与战斗演出为游戏化模拟。",
+    "desc": "崇祯五年，海盗刘香围攻永昌堡。王至彪率义师与巡检司官兵共同御敌，城防经受住了围攻。你将指挥守军顶住海盗的连续冲击，等待敌首露出破绽。",
     "is_fictional": true,
     "locked": false,
     "enemy_scale": 1.15,
-    "battle_seconds": 240.0,
-    "boss_kill_threshold": 300,
-    "boss_deadline": 160.0,
-    "kill_reference": 330,
-    "wall_hp": 4200.0,
+    "battle_seconds": 260.0,
+    "boss_kill_threshold": 330,
+    "boss_deadline": 170.0,
+    "kill_reference": 720,
+    "wall_hp": 4600.0,
     "start": {
-      "food": 340,
-      "materials": 380,
-      "gold": 110
+      "food": 400,
+      "materials": 440,
+      "gold": 130
     },
     "reserves": {
-      "food": 1350,
-      "materials": 1500,
-      "gold": 560
+      "food": 1500,
+      "materials": 1700,
+      "gold": 620
     },
     "season_mult": {
       "farm": 0.9,
@@ -62,32 +65,35 @@
       "logging": 0.95,
       "trade": 1.1
     },
-    "objective": "在资源更紧的开局下守住城门，撑到决战计时结束或斩将。",
-    "weather": "rain"
+    "objective": "守住城门，击退刘香；撑到决战计时结束亦可。",
+    "weather": "wind",
+    "history_status": "史实事件（刘香围攻）；战斗为游戏化",
+    "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
+    "boss_id": "liu_xiang"
   },
   {
     "id": "ch03",
-    "name": "永昌坚守·大型敌潮",
-    "era": "1562 年 · 夏（虚构战役设定）",
-    "season_note": "季节与战况为虚构设定，不对应史书所载事件。",
-    "desc": "海寇合股而来，攻城槌与精锐混在普通敌潮里。城墙更高、更厚，但敌军也更多。此为历史背景下的虚构模拟。",
+    "name": "何兆龙之乱·独守八十余日",
+    "era": "顺治五年（1648）· 史实事件 / 游戏化战斗",
+    "season_note": "据《永昌堡十三进士与抗倭纪略》第012页，顺治五年山寇何兆龙引海盗船千余来犯，永兴堡、宁村所相继被攻破，独永昌堡严防八十余日；本关数值与战斗演出为游戏化模拟。",
+    "desc": "顺治五年，山寇何兆龙引海盗船千余来犯，周边堡所相继失守，永昌堡独自支撑八十余日。粮料更紧、敌潮更重，你必须在长期围困中守住城门。",
     "is_fictional": true,
     "locked": false,
     "enemy_scale": 1.3,
-    "battle_seconds": 270.0,
+    "battle_seconds": 300.0,
     "boss_kill_threshold": 360,
-    "boss_deadline": 165.0,
-    "kill_reference": 380,
-    "wall_hp": 4500.0,
+    "boss_deadline": 180.0,
+    "kill_reference": 820,
+    "wall_hp": 5200.0,
     "start": {
-      "food": 380,
-      "materials": 420,
-      "gold": 120
+      "food": 360,
+      "materials": 400,
+      "gold": 110
     },
     "reserves": {
-      "food": 1500,
-      "materials": 1700,
-      "gold": 600
+      "food": 1380,
+      "materials": 1550,
+      "gold": 540
     },
     "season_mult": {
       "farm": 1.0,
@@ -95,7 +101,10 @@
       "logging": 1.1,
       "trade": 1.0
     },
-    "objective": "在更强的敌潮与攻城单位下守住城门，寻找斩将机会。",
-    "weather": "wind"
+    "objective": "在长期围困中守住城门：斩首何兆龙，或坚持到决战计时结束。",
+    "weather": "rain",
+    "history_status": "史实事件（何兆龙之乱）；战斗为游戏化",
+    "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
+    "boss_id": "he_zhaolong"
   }
 ]

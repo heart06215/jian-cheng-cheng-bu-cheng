@@ -100,36 +100,37 @@ func _build_mesh() -> void:
 		mesh.material_override = material
 		add_child(mesh)
 
-	var halo := MeshInstance3D.new()
-	var halo_mesh := BoxMesh.new()
-	halo_mesh.size = Vector3(width * (4.2 if is_heavy else 3.0), width * 3.0, length * 2.2)
-	halo.mesh = halo_mesh
-	var halo_material := StandardMaterial3D.new()
-	halo_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.035 if not is_heavy else 0.07)
-	halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	halo.material_override = halo_material
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(halo)
-
-	if not Meta.reduced_vfx:
+	# 箭矢不发光：不再叠加大光晕/拖尾，避免看成激光。
+	# 只有火炮/重弹保留轻微光晕；箭矢本体由 arrow.glb 显示。
+	if aoe_radius > 0.0 or is_heavy:
+		var halo := MeshInstance3D.new()
+		var halo_mesh := BoxMesh.new()
+		halo_mesh.size = Vector3(width * 2.2, width * 1.8, length * 1.6)
+		halo.mesh = halo_mesh
+		var halo_material := StandardMaterial3D.new()
+		halo_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.08)
+		halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		halo.material_override = halo_material
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(halo)
+	if not Meta.reduced_vfx and (aoe_radius > 0.0 or is_heavy):
 		var trail := MeshInstance3D.new()
 		var trail_mesh := BoxMesh.new()
-		trail_mesh.size = Vector3(width * 1.35, width * 1.35, length * 2.4)
+		trail_mesh.size = Vector3(width * 0.8, width * 0.8, length * 1.6)
 		trail.mesh = trail_mesh
 		var trail_material := StandardMaterial3D.new()
-		trail_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.018)
+		trail_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.025)
 		trail_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		trail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		trail_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		trail_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		trail.material_override = trail_material
-		trail.position.z = length * 1.35
+		trail.position.z = length * 1.1
 		trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(trail)
-
 
 func _physics_process(delta: float) -> void:
 	var d := GameClock.game_delta(delta)

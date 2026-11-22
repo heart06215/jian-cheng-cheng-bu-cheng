@@ -187,7 +187,7 @@ func _test_battle() -> void:
 
 func _test_weather() -> void:
 	var saved := Run.snapshot()
-	Run.start(Content.chapter("ch02"), 4242)
+	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	Run.roster["spear"] = {"count": 2, "route": "horde"}
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()

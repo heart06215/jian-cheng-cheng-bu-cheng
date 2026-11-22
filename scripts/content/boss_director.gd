@@ -7,8 +7,13 @@ var boss_cfg: Dictionary = {}
 var spawned: bool = false
 
 
-func setup(seed_value: int) -> void:
+func setup(seed_value: int, forced_boss_id: String = "") -> void:
 	rng.seed = hash(str(seed_value) + "|boss")
+	if forced_boss_id != "":
+		var forced: Dictionary = Content.boss(forced_boss_id)
+		if not forced.is_empty():
+			boss_cfg = forced
+			return
 	var pool: Array = Content.list_of("bosses")
 	if pool.is_empty():
 		return

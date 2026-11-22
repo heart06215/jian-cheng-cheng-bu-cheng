@@ -1,5 +1,5 @@
 extends Control
-## 章节选择：当前版本开放第一章，其余为锁定占位。
+## 章节选择：三章均开放；章节卡片标注史实事件与游戏化战斗边界。
 
 func _ready() -> void:
 	UIKit.apply(self)
@@ -25,7 +25,7 @@ func _build() -> void:
 	header.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 130))
 
 	root.add_child(UIKit.label(
-		"章节固定历史背景与核心目标，随机化资源储量、敌人组合与主将。第一章为历史背景下的虚构模拟。",
+		"章节锚定史料事件，固定历史背景与核心目标，随机化资源储量、敌人组合与主将；具体战斗为游戏化模拟，章节卡片标注史实/虚构边界。",
 		16,
 		UIKit.COL_MUTED
 	))
@@ -56,7 +56,10 @@ func _make_card(chapter: Dictionary) -> Control:
 	info.add_child(title_row)
 	title_row.add_child(UIKit.label(String(chapter.get("name", "未命名章节")), 24, UIKit.COL_INK))
 	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, Color(0.44, 0.30, 0.13)))
-	if bool(chapter.get("is_fictional", true)):
+	var history_status := String(chapter.get("history_status", ""))
+	if history_status != "":
+		title_row.add_child(UIKit.label(history_status, 13, UIKit.COL_RED))
+	elif bool(chapter.get("is_fictional", true)):
 		title_row.add_child(UIKit.label("虚构模拟", 14, UIKit.COL_RED))
 
 	var desc := UIKit.label(String(chapter.get("desc", "")), 17, UIKit.COL_INK)
@@ -70,6 +73,11 @@ func _make_card(chapter: Dictionary) -> Control:
 		objective.custom_minimum_size = Vector2(820, 0)
 		info.add_child(objective)
 	info.add_child(UIKit.label(String(chapter.get("season_note", "")), 14, Color(0.38, 0.32, 0.22)))
+	if String(chapter.get("source", "")) != "":
+		var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.32, 0.28, 0.20))
+		source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		source.custom_minimum_size = Vector2(820, 0)
+		info.add_child(source)
 	info.add_child(UIKit.label(
 		"决战时长 %.0f 秒（游戏时间）　击杀死线 %d　主将保底 %.0f 秒" % [
 			float(chapter.get("battle_seconds", 240.0)),

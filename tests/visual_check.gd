@@ -134,7 +134,7 @@ func _shot_arrow() -> void:
 	# 放一支近乎静止的箭在镜头前，检查箭矢模型/朝向/拖尾。
 	var p: Vector3 = battle.hero_unit.global_position
 	battle.spawn_projectile_ray(
-		battle.hero_unit, p + Vector3(0, 1.35, 0.5), Vector3(0, 0, 1),
+		battle.hero_unit, p + Vector3(2.2, 1.35, 0.5), Vector3(0, 0, 1),
 		1.0, 0.05, 4.0, 0.2, 1, 0.0, Color(1.0, 0.9, 0.55), 1.4
 	)
 	GameClock.set_modal_pause(true)

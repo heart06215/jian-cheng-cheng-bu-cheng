@@ -94,5 +94,41 @@
     "excerpt_is_paraphrase": true,
     "confidence": "high",
     "is_fictional": true
+  },
+  {
+    "id": "wangpei_wangde_battle_1558",
+    "title": "王沛、王德抗倭牺牲",
+    "category": "史实",
+    "claim": "1558年，王沛、王德叔侄在抗倭战斗中牺牲；此后王叔果、王叔杲推动筑堡。",
+    "source_name": "温州博物馆：国家重点文物保护单位·永昌堡",
+    "source_url": "https://www.wzmuseum.cn/Art/Art_96/Art_96_4206.aspx",
+    "source_excerpt": "1558年，倭寇再次入侵时，叔侄二人在战斗中壮烈牺牲。",
+    "excerpt_is_paraphrase": false,
+    "confidence": "high",
+    "is_fictional": false
+  },
+  {
+    "id": "liuxiang_siege_1632",
+    "title": "崇祯五年刘香围攻永昌堡",
+    "category": "史实",
+    "claim": "崇祯五年（1632），海盗刘香围攻永昌堡，王至彪率义师与巡检司官兵共同御敌。",
+    "source_name": "《永昌堡十三进士与抗倭纪略》第012页",
+    "source_url": "requests/永昌堡十三进士与抗倭纪略内文9.14.pdf#page=12",
+    "source_excerpt": "崇祯五年（1632），海盗刘香围攻永昌堡，王至彪率义师与巡检司官兵共同御敌，王钦豫《一笑录》记录了守城时的惊心动魄。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "medium",
+    "is_fictional": false
+  },
+  {
+    "id": "hezhaolong_siege_1648",
+    "title": "顺治五年何兆龙之乱",
+    "category": "史实",
+    "claim": "顺治五年（1648），山寇何兆龙引海盗船千余来犯，永兴堡、宁村所相继被攻破，独永昌堡严防八十余日。",
+    "source_name": "《永昌堡十三进士与抗倭纪略》第012页",
+    "source_url": "requests/永昌堡十三进士与抗倭纪略内文9.14.pdf#page=12",
+    "source_excerpt": "顺治五年（1648），山寇何兆龙引海盗船千余来犯，永兴堡、宁村所相继被攻破，独永昌堡严防八十余日。",
+    "excerpt_is_paraphrase": true,
+    "confidence": "medium",
+    "is_fictional": false
   }
 ]

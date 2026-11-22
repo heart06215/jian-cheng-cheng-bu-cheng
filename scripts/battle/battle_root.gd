@@ -112,7 +112,7 @@ func _ready() -> void:
 	wave_director = WaveDirector.new()
 	wave_director.setup(Run.seed_value)
 	boss_director = BossDirector.new()
-	boss_director.setup(Run.seed_value)
+	boss_director.setup(Run.seed_value, String(chapter.get("boss_id", "")))
 	boss_name = String(boss_director.boss_cfg.get("name", ""))
 	rng.seed = hash(str(Run.seed_value) + "|battle")
 	AudioManager.play_music("battle")
