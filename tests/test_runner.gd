@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_save_robustness()
 	_test_tier_and_wall_assets()
 	_test_weapon_tech_and_town()
+	_test_tutorial_chapter()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -311,6 +312,24 @@ func _test_audio_assets() -> void:
 	for path: String in AudioManager.MUSIC_PATHS.values():
 		check(ResourceLoader.exists(path), "音乐存在: " + path)
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
+
+
+func _test_tutorial_chapter() -> void:
+	var tutorial: Dictionary = Content.chapter("ch01")
+	check(bool(tutorial.get("tutorial", false)), "ch01 是教程关")
+	check(float(tutorial.get("scripted_defeat_at", 0.0)) > 0.0, "教程关有剧情杀时间")
+	check((tutorial.get("tutorial_techs", []) as Array).size() >= 20, "教程关临时开放大量科技")
+	var old_tech: Array[String] = Meta.unlocked_tech.duplicate()
+	Meta.unlocked_tech.clear()
+	Run.start(tutorial, 4242)
+	Flow.apply_run_bonuses(tutorial)
+	check(Run.weapon_modifier("sword", "damage") > 0.0, "教程科技临时生效")
+	check(Run.prep_card_limit >= 5, "教程关增加备战卡次数")
+	var later: Dictionary = Content.chapter("ch02")
+	Run.start(later, 4242)
+	Flow.apply_run_bonuses(later)
+	check(is_zero_approx(Run.weapon_modifier("sword", "damage")), "后两关不继承教程科技")
+	Meta.unlocked_tech = old_tech
 
 
 func _test_weapon_tech_and_town() -> void:

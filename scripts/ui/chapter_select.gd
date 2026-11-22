@@ -57,6 +57,8 @@ func _make_card(chapter: Dictionary) -> Control:
 	title_row.add_child(UIKit.label(String(chapter.get("name", "未命名章节")), 24, UIKit.COL_INK))
 	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, Color(0.44, 0.30, 0.13)))
 	var history_status := String(chapter.get("history_status", ""))
+	if bool(chapter.get("tutorial", false)):
+		title_row.add_child(UIKit.label("教程关 · 剧情杀", 13, UIKit.COL_RED))
 	if history_status != "":
 		title_row.add_child(UIKit.label(history_status, 13, UIKit.COL_RED))
 	elif bool(chapter.get("is_fictional", true)):

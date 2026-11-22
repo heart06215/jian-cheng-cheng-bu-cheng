@@ -49,6 +49,7 @@ var _smoke_elapsed: float = 0.0
 var _wall_broken_end: bool = false
 var _boss_killed_end: bool = false
 var _timeout_end: bool = false
+var _scripted_defeat_end: bool = false
 var _end_resolved: bool = false
 var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
@@ -450,7 +451,11 @@ func _process(delta: float) -> void:
 	fort.set_damage_ratio(defense.hp_ratio())
 	if hud != null:
 		hud.refresh()
-	if battle_time >= battle_duration and not _timeout_end:
+	var scripted_at := float(chapter.get("scripted_defeat_at", 0.0))
+	if scripted_at > 0.0 and battle_time >= scripted_at and not _scripted_defeat_end:
+		_scripted_defeat_end = true
+		_queue_resolution()
+	elif battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
 
@@ -1290,7 +1295,11 @@ func spawn_projectile_ray(
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null
-	spawn_muzzle_flash(origin, color, 1.35 if source is TowerSlot else 0.85)
+	var show_muzzle := source is TowerSlot or heavy
+	if source is HeroUnit:
+		show_muzzle = String((source as HeroUnit).weapon_id) == "firelance"
+	if show_muzzle:
+		spawn_muzzle_flash(origin, color, 1.35 if source is TowerSlot else 0.7)
 	var node := Projectile.new()
 	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio)
 	projectiles_root.add_child(node)
@@ -1613,6 +1622,8 @@ func _on_wall_broken() -> void:
 func _end_decision() -> String:
 	if _end_resolved or ended:
 		return ""
+	if _scripted_defeat_end:
+		return "scripted"
 	if _wall_broken_end:
 		return "wall"
 	if _boss_killed_end:
@@ -1648,6 +1659,8 @@ func _resolve_end() -> void:
 		return
 	_end_resolved = true
 	match decision:
+		"scripted":
+			end_battle(false, String(chapter.get("scripted_defeat_reason", "剧情杀")))
 		"wall":
 			end_battle(false, "城防耐久归零")
 		"boss":

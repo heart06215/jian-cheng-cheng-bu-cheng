@@ -57,6 +57,8 @@ func _build() -> void:
 	header.add_child(title_box)
 	var title_row := UIKit.hbox(12)
 	title_row.add_child(UIKit.title(String(Run.chapter.get("name", "章节")), 30, UIKit.COL_GOLD))
+	if bool(Run.chapter.get("tutorial", false)):
+		title_row.add_child(UIKit.label("教程关：科技临时全开，结局为剧情杀", 14, UIKit.COL_RED))
 	title_row.add_child(UIKit.seal("备战", 38))
 	title_box.add_child(title_row)
 	title_box.add_child(UIKit.label(

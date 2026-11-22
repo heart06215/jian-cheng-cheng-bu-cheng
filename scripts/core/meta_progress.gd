@@ -186,8 +186,13 @@ func unlock_tech(id: String) -> bool:
 
 
 func tech_bonuses() -> Dictionary:
+	return tech_bonuses_for(unlocked_tech)
+
+
+func tech_bonuses_for(tech_ids: Array) -> Dictionary:
 	var result: Dictionary = {}
-	for tech_id: String in unlocked_tech:
+	for tech_id_value: Variant in tech_ids:
+		var tech_id := String(tech_id_value)
 		var node: Dictionary = Content.tech(tech_id)
 		if node.is_empty():
 			continue

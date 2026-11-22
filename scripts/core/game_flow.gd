@@ -34,6 +34,18 @@ func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 
 func apply_run_bonuses(chapter: Dictionary) -> void:
 	var tech := Meta.tech_bonuses()
+	# 教程关临时开放科技，不写入局外解锁；后两关从零开始。
+	if bool(chapter.get("tutorial", false)):
+		var tutorial: Dictionary = Meta.tech_bonuses_for(chapter.get("tutorial_techs", []))
+		for key: String in tutorial.keys():
+			var value: Variant = tutorial[key]
+			if value is Dictionary:
+				var bucket: Dictionary = tech.get(key, {})
+				for sub_key: String in value.keys():
+					bucket[sub_key] = float(bucket.get(sub_key, 0.0)) + float(value[sub_key])
+				tech[key] = bucket
+			else:
+				tech[key] = float(tech.get(key, 0.0)) + float(value)
 	for key: String in ["ally_hp", "ally_damage", "tower_damage", "hero_damage", "hero_max_hp", "wall_max_hp", "repair_discount", "economy_yield"]:
 		if tech.has(key):
 			Run.add_modifier(key, float(tech[key]))
@@ -45,7 +57,7 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 					Run.weapon_modifiers[stat] = {}
 				Run.weapon_modifiers[stat][weapon_id] = float(Run.weapon_modifiers[stat].get(weapon_id, 0.0)) + float(bucket[weapon_id])
 	Run.capacity_bonus = int(tech.get("capacity", 0))
-	Run.prep_card_limit = 3 + int(tech.get("prep_cards", 0))
+	Run.prep_card_limit = 3 + int(tech.get("prep_cards", 0)) + int(chapter.get("tutorial_prep_cards", 0))
 	Run.regen_unlocked = bool(tech.get("regen_unlock", 0))
 	var starting_units: Dictionary = tech.get("start_units", {})
 	for unit_id: String in starting_units.keys():
