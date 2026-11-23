@@ -9,6 +9,7 @@
 | 体素美术（角色/敌人/Boss/城墙/塔/道具） | GPT-6.2 Astra | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **进行中：A/B 基线已接入，Astra 接手精修/替换（P0 11/25）** |
 | 历史文案、章节开场、图鉴、UI 短文案 | Gemini / Flash | [`flash_copywriting.md`](flash_copywriting.md) | 初稿已写：`narrative_copy_gemini.md` |
 | 音效（后续换开源库） + ≤5 分钟演示视频 | 视频待指派 | [`audio_and_trailer.md`](audio_and_trailer.md) | 音效已降密度；视频未做 |
+| 美学/设计/UI 整体提升 | Opus 5.5 | [`opus55_aesthetic_ui.md`](opus55_aesthetic_ui.md) | 待接手；少量硬边界，其余自由发挥 |
 | 独立审查（规则/性能/许可/历史表达） | 独立 AI 审查者 | 见 `docs/qa/test_matrix.md` | 待开工 |
 
 ## 交接规则（所有工作包通用）
