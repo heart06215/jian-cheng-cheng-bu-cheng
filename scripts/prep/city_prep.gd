@@ -373,8 +373,8 @@ func _make_armory_context() -> void:
 
 func _make_wall_context() -> void:
 	context_box.add_child(UIKit.label("城墙材质（本局外观）：木 / 土 / 石。", 14, UIKit.COL_MUTED))
-	for material: String in ["wood", "earth", "stone"]:
-		var names := {"wood": "木墙", "earth": "土墙", "stone": "石墙"}
+	for material: String in ["earth", "wood", "stone"]:
+		var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
 		var b := UIKit.button(("✓ " if Run.wall_material == material else "") + names[material], func() -> void:
 			Run.set_wall_material(material)
 			_toast("城墙材质：" + names[material] + "（重新进入本场景生效）")

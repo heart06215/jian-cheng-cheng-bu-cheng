@@ -9,7 +9,7 @@ var rng := RandomNumberGenerator.new()
 var roster: Dictionary = {}
 var tower_slots: Array[String] = []
 var hero_weapon: String = "sword"
-var wall_material: String = "stone"
+var wall_material: String = "earth"
 var weapon_modifiers: Dictionary = {}
 var modifiers: Dictionary = {}
 var prep_cards_taken: int = 0
@@ -58,7 +58,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	started = true
 	deployed = false
 	hero_weapon = "sword"
-	wall_material = "stone"
+	wall_material = "earth"
 	roster.clear()
 	for entry: Variant in Content.list_of("units"):
 		if entry is Dictionary:
@@ -198,11 +198,23 @@ func upgrade_quality(unit_id: String) -> bool:
 	return true
 
 
+const WALL_TIER := {"earth": 1, "wood": 2, "stone": 3}
+const WALL_LABEL := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
+
+
 func set_wall_material(material: String) -> bool:
-	if material != "wood" and material != "earth" and material != "stone":
+	if not WALL_TIER.has(material):
 		return false
 	wall_material = material
 	return true
+
+
+func wall_tier() -> int:
+	return int(WALL_TIER.get(wall_material, 1))
+
+
+func wall_material_label() -> String:
+	return String(WALL_LABEL.get(wall_material, WALL_LABEL["earth"]))
 
 
 func total_units() -> int:

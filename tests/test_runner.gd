@@ -372,8 +372,8 @@ func _test_tier_and_wall_assets() -> void:
 	check(Run.set_tier("spear", "militia"), "无兵时可切换民兵")
 	Run.roster["spear"]["count"] = 1
 	check(not Run.set_tier("spear", "soldier"), "有兵后档次锁定")
-	check(Run.wall_material == "stone", "默认石墙")
-	check(Run.set_wall_material("wood"), "可切换木墙")
+	check(Run.wall_material == "earth", "默认一级土墙")
+	check(Run.set_wall_material("wood") and Run.wall_tier() == 2, "可切换二级木墙")
 
 
 func _test_save_robustness() -> void:

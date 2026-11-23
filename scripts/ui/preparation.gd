@@ -164,7 +164,7 @@ func _build() -> void:
 	right_box.add_child(wall_material_label)
 	var wall_row := UIKit.hbox(4)
 	right_box.add_child(wall_row)
-	for entry: Array in [["wood", "木墙"], ["earth", "土墙"], ["stone", "石墙"]]:
+	for entry: Array in [["earth", "一级土墙"], ["wood", "二级木墙"], ["stone", "三级石墙"]]:
 		var material_id := String(entry[0])
 		var b := UIKit.button(String(entry[1]), func() -> void:
 			Run.set_wall_material(material_id)
@@ -230,8 +230,7 @@ func _make_industry_row(entry: Dictionary) -> Control:
 
 func _refresh_wall_material() -> void:
 	if wall_material_label != null:
-		var names := {"wood": "木墙", "earth": "土墙", "stone": "石墙"}
-		wall_material_label.text = "城墙材质：%s（本局外观）" % String(names.get(Run.wall_material, "石墙"))
+		wall_material_label.text = "城墙材质：%s（本局外观）" % Run.wall_material_label()
 	for key: String in wall_material_buttons.keys():
 		var button: Button = wall_material_buttons[key]
 		button.disabled = false
