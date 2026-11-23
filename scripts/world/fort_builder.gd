@@ -60,6 +60,7 @@ var _window_material: StandardMaterial3D
 func build() -> void:
 	_build_ground()
 	_build_wall()
+	_build_side_walls()
 	_build_gate()
 	_build_bastions()
 	_build_city()
@@ -170,6 +171,14 @@ func _build_ground() -> void:
 	for x: float in [-22.9, -21.1]:
 		_box(Vector3(0.35, 0.16, 56.0), Vector3(x, 0.10, 8.0), Color(0.32, 0.34, 0.31))
 	_spawn_model(WATERFALL, Vector3(-28.5, 0, -15.5))
+	# 道路向远处延伸，避免镜头看到“空地边缘”。
+	_box(Vector3(12.0, 0.04, 210.0), Vector3(0, 0.025, 148.0), Color(0.30, 0.32, 0.27), self,
+		_ground_material(Color(0.25, 0.28, 0.24), Color(0.38, 0.38, 0.31), 0.55))
+	for x: float in [-4.6, 4.6]:
+		_box(Vector3(0.18, 0.03, 205.0), Vector3(x, 0.05, 148.0), Color(0.23, 0.22, 0.18))
+	for z: int in range(48, 230, 14):
+		_box(Vector3(0.8, 0.1, 0.35), Vector3(5.5, 0.06, z), Color(0.35, 0.33, 0.28))
+		_box(Vector3(0.8, 0.1, 0.35), Vector3(-5.5, 0.06, z), Color(0.35, 0.33, 0.28))
 	# 叠在旧地面着色器上的像素3D细节，不覆盖整块地面。
 	_spawn_model(BATTLEFIELD_GROUND, Vector3(0, 0.055, 8))
 	var rng := RandomNumberGenerator.new()
@@ -255,6 +264,24 @@ func _build_wall() -> void:
 	if loaded >= 4:
 		return
 	_build_wall_boxes()
+
+
+func _build_side_walls() -> void:
+	var wall_path: String = WALL_MODELS.get(String(Run.wall_material), WALL_KIT)
+	for side: float in [-1.0, 1.0]:
+		for z: int in [-24, -32, -40, -48]:
+			var pos := Vector3(side * WALL_HALF_WIDTH, 0, z)
+			var segment := _spawn_model(wall_path, pos, PI * 0.5)
+			if segment == null:
+				_box(Vector3(2.2, WALL_HEIGHT, 8.0), Vector3(pos.x, WALL_HEIGHT * 0.5, z), _wall_base)
+		var body := StaticBody3D.new()
+		body.position = Vector3(side * WALL_HALF_WIDTH, WALL_HEIGHT * 0.5, -34.0)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(2.2, WALL_HEIGHT, 34.0)
+		shape.shape = box
+		body.add_child(shape)
+		add_child(body)
 
 
 func _build_wall_boxes() -> void:
@@ -380,9 +407,14 @@ func _build_city() -> void:
 		Vector3(-17, 0, -37), Vector3(-6, 0, -36.5), Vector3(7, 0, -37), Vector3(18, 0, -36),
 	]
 	var loaded := 0
+	var rotations := [PI, PI + 0.28, PI - 0.32, PI + 0.2, PI - 0.24, PI + 0.36, PI - 0.18, PI + 0.26]
+	var tints := [Color(1.0, 1.0, 1.0), Color(0.96, 0.98, 1.0), Color(1.02, 0.98, 0.9), Color(0.98, 1.0, 0.94),
+		Color(1.0, 0.96, 0.9), Color(0.96, 1.0, 1.0), Color(1.0, 0.98, 0.92), Color(0.98, 0.96, 1.0)]
 	for i in house_slots.size():
 		var house_path: String = HOUSE_MODELS[i % HOUSE_MODELS.size()]
-		if _spawn_model(house_path, house_slots[i], PI) != null:
+		var house := _spawn_model(house_path, house_slots[i], rotations[i])
+		if house != null:
+			_tint_model(house, tints[i])
 			_add_warm_windows(house_slots[i], 2.0)
 			loaded += 1
 	if loaded < 3:
@@ -427,6 +459,19 @@ func _build_city() -> void:
 	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(11.5, 0, -22.5))
 	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-16, 0, -22.5))
 	_spawn_model("res://assets/glb/props/banner.glb", Vector3(16, 0, -22.5))
+
+
+func _tint_model(node: Node3D, tint: Color) -> void:
+	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface: int in mesh_instance.mesh.get_surface_count():
+			var material := mesh_instance.get_active_material(surface)
+			if material is StandardMaterial3D:
+				var copy := (material as StandardMaterial3D).duplicate() as StandardMaterial3D
+				copy.albedo_color = tint
+				mesh_instance.set_surface_override_material(surface, copy)
 
 
 func _add_torch(pos: Vector3) -> void:
@@ -508,6 +553,10 @@ func _build_field_decor() -> void:
 	for i in 11:
 		var x := -60.0 + i * 12.0
 		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 0, 88.0 + (i % 2) * 4.0), 0.0, 1.5) != null:
+			loaded += 1
+	for i in 14:
+		var x := -90.0 + i * 13.0
+		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 0, 122.0 + (i % 3) * 8.0), 0.0, 1.6) != null:
 			loaded += 1
 	for i in 4:
 		var side := -1.0 if i % 2 == 0 else 1.0
