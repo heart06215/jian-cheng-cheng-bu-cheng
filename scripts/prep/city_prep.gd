@@ -1,9 +1,25 @@
 extends Node3D
 ## 3D 城池备战：在永昌堡城内点击建筑经营，而不是在文字表格里操作。
 ## 只保留“升级建筑”，不加入建造/摆放；战斗前仍不限时。
+## 呈现层：建筑头顶是“匾额”而不是调试光圈；悬停高亮 + 地面光环 + 建筑灯；
+## 右侧是建筑卷宗面板；镜头可滚轮缩放、Q/E 或右键拖动环视（仅改变观看角度，不影响玩法）。
 
 const SPEEDS := [1.0, 4.0, 8.0]
 const MARKER_COLOR := Color(0.95, 0.72, 0.28)
+const PIVOT := Vector3(0, 2, -36)
+const CAM_DIST_MIN := 42.0
+const CAM_DIST_MAX := 78.0
+const CAM_YAW_RANGE := 0.9
+
+const BUILDINGS := {
+	"farm": {"glyph": "粮", "name": "农田/渔港", "role": "产出食物 · 募兵与维持的根本", "color": Color(0.62, 0.84, 0.46)},
+	"logging": {"glyph": "材", "name": "伐木场", "role": "手动采伐建材 · 修城与换塔", "color": Color(0.84, 0.62, 0.40)},
+	"trade": {"glyph": "金", "name": "市集", "role": "产出黄金 · 改造与复活", "color": Color(0.98, 0.80, 0.38)},
+	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不能补兵", "color": Color(0.92, 0.46, 0.36)},
+	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
+	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙材质 · 本局外观", "color": Color(0.74, 0.80, 0.88)},
+}
+const TOWER_INFO := {"glyph": "塔", "role": "防御塔型 · 战前改型立即生效", "color": Color(0.72, 0.64, 0.98)}
 
 var fort: FortBuilder
 var camera: Camera3D
@@ -11,8 +27,9 @@ var ui_root: Control
 var resource_label: Label
 var rate_label: Label
 var hint_label: Label
-var context_panel: PanelContainer
+var context_panel: PanelContainer = null
 var context_box: VBoxContainer
+var toast_panel: PanelContainer
 var toast_label: Label
 var toast_left: float = 0.0
 var speed_mult: float = 4.0
@@ -21,6 +38,23 @@ var prep_cards_taken: int = 0
 var modal_open: bool = false
 var markers: Array[Area3D] = []
 var selected_id: String = ""
+var hovered_id: String = ""
+var marker_fx: Dictionary = {}
+var res_badges: Dictionary = {}
+var rate_labels: Dictionary = {}
+var troop_label: Label
+var prep_button: Button
+var speed_buttons: Array[Button] = []
+var _time: float = 0.0
+
+var cam_yaw: float = 0.0
+var cam_yaw_target: float = 0.0
+var cam_yaw_home: float = 0.0
+var cam_pitch: float = 0.0
+var cam_dist: float = 60.0
+var cam_dist_target: float = 60.0
+var pivot: Vector3 = PIVOT
+var pivot_target: Vector3 = PIVOT
 
 
 func _ready() -> void:
@@ -38,34 +72,55 @@ func _ready() -> void:
 		_show_intro(true)
 
 
+func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+# ---------------------------------------------------------------- 场景与镜头
+
 func _setup_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.035, 0.07, 0.12)
-	sky_material.sky_horizon_color = Color(0.15, 0.23, 0.29)
-	sky_material.sky_curve = 0.10
-	sky_material.ground_bottom_color = Color(0.012, 0.018, 0.022)
-	sky_material.ground_horizon_color = Color(0.07, 0.09, 0.10)
+	sky_material.sky_top_color = Color(0.040, 0.065, 0.115)
+	sky_material.sky_horizon_color = Color(0.26, 0.22, 0.20)
+	sky_material.sky_curve = 0.12
+	sky_material.ground_bottom_color = Color(0.012, 0.016, 0.020)
+	sky_material.ground_horizon_color = Color(0.10, 0.09, 0.09)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.05
+	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.2
+	env.tonemap_exposure = 1.18
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.05
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.10, 0.14, 0.18)
-	env.fog_density = 0.0022
+	env.fog_light_color = Color(0.16, 0.15, 0.17)
+	env.fog_density = 0.0024
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.06
+	env.adjustment_contrast = 1.04
 	world_env.environment = env
 	add_child(world_env)
+
+	# 暖色主光（黄昏）+ 冷色补光：屋顶不再是一片深蓝，墙面能读出体积。
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(0.70, 0.80, 1.0)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-40.0, -48.0, 0.0)
+	sun.light_color = Color(1.0, 0.84, 0.66)
+	sun.light_energy = 1.15
 	sun.shadow_enabled = true
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-30.0, 140.0, 0.0)
+	fill.light_color = Color(0.48, 0.60, 0.88)
+	fill.light_energy = 0.38
+	fill.shadow_enabled = false
+	add_child(fill)
 
 
 func _setup_city() -> void:
@@ -80,98 +135,222 @@ func _setup_camera() -> void:
 	camera.fov = 42.0
 	camera.current = true
 	add_child(camera)
-	camera.position = Vector3(34, 34, -68)
-	camera.look_at(Vector3(0, 2, -29), Vector3.UP)
+	var offset := Vector3(34, 32, -39)
+	cam_dist = offset.length()
+	cam_dist_target = cam_dist
+	cam_pitch = asin(offset.y / cam_dist)
+	cam_yaw = atan2(offset.x, offset.z)
+	cam_yaw_target = cam_yaw
+	cam_yaw_home = cam_yaw
+	_apply_camera()
+	# 轻微远景虚化，制造“沙盘”感；近处建筑保持清晰。
+	var attrs := CameraAttributesPractical.new()
+	attrs.dof_blur_far_enabled = true
+	attrs.dof_blur_far_distance = 92.0
+	attrs.dof_blur_far_transition = 40.0
+	attrs.dof_blur_amount = 0.05
+	camera.attributes = attrs
 
+
+func _apply_camera() -> void:
+	if camera == null:
+		return
+	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
+	camera.position = pivot + dir * cam_dist
+	camera.look_at(pivot, Vector3.UP)
+
+
+# ---------------------------------------------------------------- UI
 
 func _setup_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 4
 	add_child(layer)
 	ui_root = Control.new()
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui_root)
 	UIKit.full_rect(ui_root)
 	UIKit.apply(ui_root)
 
-	var top := UIKit.panel(UIKit.COL_PANEL)
+	# 顶栏：章节名 | 资源徽记 | 速度 | 功能 | 开始决战
+	var top_style := UIKit.style(Color(0.033, 0.047, 0.073, 0.90), Color(0.384, 0.48, 0.634, 0.75), 0, 0, 22, 12)
+	top_style.border_width_bottom = 1
+	var top := PanelContainer.new()
+	top.add_theme_stylebox_override("panel", top_style)
+	top.mouse_filter = Control.MOUSE_FILTER_STOP
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 18
-	top.offset_right = -18
-	top.offset_top = 14
-	top.offset_bottom = 110
+	top.offset_bottom = 88
 	ui_root.add_child(top)
-	var row := UIKit.hbox(14)
+	var row := UIKit.hbox(18)
 	top.add_child(row)
-	var title_box := UIKit.vbox(2)
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var title_box := UIKit.vbox(0)
 	row.add_child(title_box)
-	title_box.add_child(UIKit.label(String(Run.chapter.get("name", "永昌堡")) + " · 城池经营", 25, UIKit.COL_GOLD))
-	title_box.add_child(UIKit.label("点击城内的农田/渔港、伐木场、市集、兵营、铁匠铺、城门与塔位进行经营。", 14, UIKit.COL_MUTED))
-	resource_label = UIKit.label("", 17)
-	title_box.add_child(resource_label)
-	rate_label = UIKit.label("", 13, UIKit.COL_MUTED)
-	title_box.add_child(rate_label)
+	title_box.add_child(UIKit.title(String(Run.chapter.get("name", "永昌堡")), 26, UIKit.COL_GOLD))
+	title_box.add_child(UIKit.label("城池经营 · 备战不限时", 13, UIKit.COL_MUTED))
+
+	row.add_child(_vline())
+
+	var res_row := UIKit.hbox(22)
+	res_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(res_row)
+	for key: String in ["food", "materials", "gold"]:
+		var col := UIKit.vbox(0)
+		res_row.add_child(col)
+		var badge := UIKit.res_badge(key, 20)
+		col.add_child(badge)
+		res_badges[key] = badge.get_meta("value_label")
+		var rl := UIKit.label("", 12, UIKit.COL_MUTED)
+		col.add_child(rl)
+		rate_labels[key] = rl
+	var troop_col := UIKit.vbox(0)
+	res_row.add_child(troop_col)
+	var troop_row := UIKit.hbox(6)
+	troop_col.add_child(troop_row)
+	var troop_glyph := UIKit.styled_panel(Color(0.92, 0.46, 0.36, 0.16), Color(0.92, 0.46, 0.36, 0.7), 1, 3, 5, 0)
+	troop_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	troop_glyph.add_child(UIKit.title("兵", 15, Color(0.92, 0.46, 0.36)))
+	troop_row.add_child(troop_glyph)
+	troop_label = UIKit.label("", 20)
+	troop_row.add_child(troop_label)
+	rate_label = UIKit.label("", 12, UIKit.COL_MUTED)
+	troop_col.add_child(rate_label)
+	resource_label = troop_label
+
+	row.add_child(UIKit.hspacer())
 
 	var speed_box := UIKit.vbox(2)
+	speed_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(speed_box)
-	speed_box.add_child(UIKit.label("经营快进", 13, UIKit.COL_MUTED))
-	var speed_row := UIKit.hbox(4)
+	speed_box.add_child(UIKit.label("经营快进", 12, UIKit.COL_MUTED))
+	var speed_row := UIKit.hbox(0)
 	speed_box.add_child(speed_row)
+	var group := ButtonGroup.new()
 	for mult: float in SPEEDS:
-		var b := UIKit.button("×%d" % int(mult), func() -> void: _set_speed(mult), 54)
+		var b := UIKit.button("×%d" % int(mult), func() -> void: _set_speed(mult), 50)
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = is_equal_approx(mult, speed_mult)
+		b.add_theme_stylebox_override("pressed", UIKit.style(Color(0.85, 0.68, 0.35, 0.28), UIKit.COL_GOLD, 1, 2, 10, 5))
+		b.add_theme_stylebox_override("normal", UIKit.style(Color(0.059, 0.084, 0.13), Color(0.258, 0.323, 0.426), 1, 2, 10, 5))
+		b.add_theme_stylebox_override("hover", UIKit.style(Color(0.112, 0.16, 0.247), Color(0.70, 0.55, 0.30), 1, 2, 10, 5))
 		speed_row.add_child(b)
-	row.add_child(UIKit.button("整军议事", _open_prep_cards, 110))
-	row.add_child(UIKit.button("章节纪事", _show_intro, 110))
-	row.add_child(UIKit.button("图鉴", func() -> void: CodexPanel.open(ui_root), 90))
-	row.add_child(UIKit.button("返回章节", func() -> void: Flow.to_chapter_select(), 110))
-	var start := UIKit.button("开始决战", _start_battle, 170)
-	start.add_theme_font_size_override("font_size", 18)
+		speed_buttons.append(b)
+
+	row.add_child(_vline())
+	prep_button = UIKit.ghost_button("整军议事", _open_prep_cards, 0, 16)
+	prep_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(prep_button)
+	var start := UIKit.primary_button("开始决战  ›", _start_battle, 180, 20)
+	start.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	start.custom_minimum_size = Vector2(180, 50)
 	row.add_child(start)
 
-	context_panel = UIKit.panel(UIKit.COL_PANEL_LIGHT)
-	context_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	context_panel.offset_left = 18
-	context_panel.offset_right = 520
-	context_panel.offset_top = -390
-	context_panel.offset_bottom = -18
-	context_panel.visible = false
-	ui_root.add_child(context_panel)
-	var scroll := ScrollContainer.new()
-	context_panel.add_child(scroll)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	context_box = UIKit.vbox(6)
-	context_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(context_box)
+	# 左下角：次级入口
+	var side_style := UIKit.style(Color(0.029, 0.042, 0.065, 0.72), Color(0.384, 0.48, 0.634, 0.35), 1, 4, 6, 6)
+	var side := PanelContainer.new()
+	side.add_theme_stylebox_override("panel", side_style)
+	side.mouse_filter = Control.MOUSE_FILTER_STOP
+	side.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	side.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	side.offset_left = 20
+	side.offset_top = -64
+	side.offset_bottom = -18
+	ui_root.add_child(side)
+	var side_row := UIKit.hbox(0)
+	side.add_child(side_row)
+	side_row.add_child(UIKit.ghost_button("章节纪事", _show_intro, 0, 15))
+	side_row.add_child(UIKit.ghost_button("图鉴", func() -> void: CodexPanel.open(ui_root), 0, 15))
+	side_row.add_child(UIKit.ghost_button("返回章节", func() -> void: Flow.to_chapter_select(), 0, 15))
 
-	hint_label = UIKit.label("点击建筑进行经营；高亮环表示可交互。", 14, UIKit.COL_GOLD)
-	hint_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	hint_label.offset_left = -430
-	hint_label.offset_right = -20
-	hint_label.offset_top = -52
-	hint_label.offset_bottom = -16
-	ui_root.add_child(hint_label)
+	# 底部操作提示
+	var hint_panel := UIKit.styled_panel(Color(0.029, 0.042, 0.065, 0.72), Color(0.384, 0.48, 0.634, 0.4), 1, 14, 16, 6)
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hint_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint_panel.offset_top = -60
+	hint_panel.offset_bottom = -18
+	ui_root.add_child(hint_panel)
+	hint_label = UIKit.label("", 14, Color(0.90, 0.82, 0.66))
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_panel.add_child(hint_label)
+	_set_hint_default()
 
+	toast_panel = UIKit.styled_panel(Color(0.053, 0.076, 0.117, 0.92), UIKit.COL_GOLD, 1, 16, 20, 8)
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast_panel.offset_top = -112
+	toast_panel.offset_bottom = -70
+	toast_panel.visible = false
+	ui_root.add_child(toast_panel)
 	toast_label = UIKit.label("", 16, UIKit.COL_GOLD)
-	toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	toast_label.offset_left = -240
-	toast_label.offset_right = 240
-	toast_label.offset_top = -44
-	toast_label.offset_bottom = -12
-	ui_root.add_child(toast_label)
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_panel.add_child(toast_label)
 
+
+func _vline() -> Control:
+	var line := ColorRect.new()
+	line.color = Color(0.384, 0.48, 0.634, 0.35)
+	line.custom_minimum_size = Vector2(1, 46)
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return line
+
+
+func _set_hint_default() -> void:
+	if hint_label != null:
+		hint_label.text = "左键 选择　·　双击 聚焦　·　滚轮 缩放　·　Q / E 或右键拖动 环视　·　F 复位　·　Esc 关闭卷宗"
+
+
+# ---------------------------------------------------------------- 建筑标识
 
 func _build_markers() -> void:
-	_add_marker("farm", Vector3(-23, 0, -27), "农田/渔港", Color(0.55, 0.78, 0.42))
-	_add_marker("logging", Vector3(11, 0, -27.5), "伐木场", Color(0.72, 0.55, 0.34))
-	_add_marker("trade", Vector3(23, 0, -28), "市集", Color(0.88, 0.70, 0.34))
-	_add_marker("barracks", Vector3(-17, 0, -37), "兵营", Color(0.80, 0.42, 0.34))
-	_add_marker("armory", Vector3(18, 0, -36), "铁匠铺", Color(0.88, 0.52, 0.30))
-	_add_marker("wall", Vector3(0, 0, -19.2), "城门 / 城墙", Color(0.68, 0.72, 0.78))
+	# 2026-11-23 新布局：与 FortBuilder._build_city() 及 Astra 文档 §3.2.1 落位表一致。
+	_add_marker("farm", Vector3(-22, 0, -45.5))
+	_add_marker("logging", Vector3(24.5, 0, -45))
+	_add_marker("trade", Vector3(15.5, 0, -38.5))
+	_add_marker("barracks", Vector3(-20, 0, -26.5))
+	_add_marker("armory", Vector3(17, 0, -26.5))
+	_add_marker("wall", Vector3(0, 0, -19.2))
 	for i in fort.tower_positions.size():
-		_add_marker("tower_%d" % i, fort.tower_positions[i], "塔位 %d" % (i + 1), Color(0.65, 0.58, 0.92))
+		_add_marker("tower_%d" % i, fort.tower_positions[i])
 
 
-func _add_marker(prep_id: String, pos: Vector3, text: String, color: Color) -> void:
+func _info(prep_id: String) -> Dictionary:
+	if prep_id.begins_with("tower_"):
+		var info: Dictionary = TOWER_INFO.duplicate()
+		info["name"] = "塔位 %d" % (int(prep_id.trim_prefix("tower_")) + 1)
+		return info
+	return BUILDINGS.get(prep_id, {"glyph": "·", "name": prep_id, "role": "", "color": MARKER_COLOR})
+
+
+func _plaque_text(prep_id: String) -> String:
+	var info := _info(prep_id)
+	var text := "%s  %s" % [String(info.get("glyph", "")), String(info.get("name", prep_id))]
+	if prep_id in ["farm", "logging", "trade"]:
+		text += "  Lv.%d" % int(Economy.levels.get(prep_id, 0))
+	elif prep_id.begins_with("tower_"):
+		var index := int(prep_id.trim_prefix("tower_"))
+		if index >= 0 and index < Run.tower_slots.size():
+			text = "%s  %s" % [String(info.get("glyph", "")), String(Content.tower(String(Run.tower_slots[index])).get("name", info.get("name", "")))]
+	return text
+
+
+func _text_units(text: String) -> float:
+	var units := 0.0
+	for i in text.length():
+		units += 0.56 if text.unicode_at(i) < 128 else 1.0
+	return units
+
+
+func _add_marker(prep_id: String, pos: Vector3) -> void:
+	var info := _info(prep_id)
+	var color: Color = info.get("color", MARKER_COLOR)
+	var is_tower := prep_id.begins_with("tower_")
+
 	var area := Area3D.new()
 	area.position = pos
 	area.collision_layer = 1
@@ -185,74 +364,262 @@ func _add_marker(prep_id: String, pos: Vector3, text: String, color: Color) -> v
 	shape.position.y = 2.4
 	area.add_child(shape)
 
+	# 地面光环：只在悬停/选中时明显。
 	var ring := MeshInstance3D.new()
 	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 1.55
-	ring_mesh.outer_radius = 1.85
-	ring_mesh.rings = 6
-	ring_mesh.ring_segments = 28
+	ring_mesh.inner_radius = 2.0 if is_tower else 3.05
+	ring_mesh.outer_radius = 2.25 if is_tower else 3.35
+	ring_mesh.rings = 4
+	ring_mesh.ring_segments = 48
 	ring.mesh = ring_mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = 1.4
-	ring.material_override = material
-	ring.position.y = 4.9
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.albedo_color = Color(color.r, color.g, color.b, 0.0)
+	ring.material_override = ring_mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position.y = 0.14
 	area.add_child(ring)
+
+	# 建筑灯：给每类建筑一个可辨识的色温（地标感），选中时增强。
+	var light := OmniLight3D.new()
+	light.light_color = color.lerp(Color(1.0, 0.72, 0.42), 0.35)
+	light.light_energy = 0.55
+	light.omni_range = 7.5
+	light.shadow_enabled = false
+	light.position = Vector3(0, 3.2, -1.2)
+	area.add_child(light)
+
+	# 匾额：深色底牌 + 文字，替代原来的光圈与小字。
+	var text := _plaque_text(prep_id)
+	var plaque_y := 4.2 if is_tower else 6.3
+	var plaque := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.75 + _text_units(text) * 0.36, 0.78)
+	plaque.mesh = quad
+	var plaque_mat := StandardMaterial3D.new()
+	plaque_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	plaque_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	plaque_mat.albedo_color = Color(0.034, 0.048, 0.075, 0.80)
+	plaque_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	plaque_mat.no_depth_test = true
+	plaque_mat.render_priority = 1
+	plaque.material_override = plaque_mat
+	plaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plaque.position.y = plaque_y
+	area.add_child(plaque)
+
+	var stripe := MeshInstance3D.new()
+	var stripe_quad := QuadMesh.new()
+	stripe_quad.size = Vector2(quad.size.x, 0.07)
+	stripe.mesh = stripe_quad
+	var stripe_mat := StandardMaterial3D.new()
+	stripe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stripe_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stripe_mat.albedo_color = Color(color.r, color.g, color.b, 0.85)
+	stripe_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	stripe_mat.no_depth_test = true
+	stripe_mat.render_priority = 2
+	stripe.material_override = stripe_mat
+	stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stripe.position.y = plaque_y - 0.42
+	area.add_child(stripe)
 
 	var label := Label3D.new()
 	label.text = text
-	label.font_size = 30
-	label.pixel_size = 0.012
+	label.font = UIKit.font()
+	label.font_size = 34
+	label.pixel_size = 0.0105
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.outline_size = 8
-	label.outline_modulate = Color(0.04, 0.03, 0.02, 0.95)
-	label.modulate = color.lightened(0.25)
-	label.position.y = 4.6
+	label.render_priority = 3
+	label.outline_size = 0
+	label.modulate = Color(0.96, 0.92, 0.84)
+	label.position.y = plaque_y
 	area.add_child(label)
+
 	markers.append(area)
+	marker_fx[prep_id] = {
+		"ring": ring, "ring_mat": ring_mat, "light": light, "plaque": plaque, "quad": quad,
+		"plaque_mat": plaque_mat, "stripe_quad": stripe_quad, "stripe_mat": stripe_mat,
+		"label": label, "color": color,
+	}
+
+
+func _update_marker_fx(delta: float) -> void:
+	for prep_id: String in marker_fx.keys():
+		var fx: Dictionary = marker_fx[prep_id]
+		var color: Color = fx["color"]
+		var is_sel := prep_id == selected_id
+		var is_hover := prep_id == hovered_id
+		var target_alpha := 0.0
+		if is_sel:
+			target_alpha = 0.75 + 0.2 * sin(_time * 4.0)
+		elif is_hover:
+			target_alpha = 0.6
+		var ring_mat: StandardMaterial3D = fx["ring_mat"]
+		var a := lerpf(ring_mat.albedo_color.a, target_alpha, 1.0 - exp(-delta * 10.0))
+		ring_mat.albedo_color = Color(color.r * 1.3, color.g * 1.3, color.b * 1.3, a)
+		var ring: MeshInstance3D = fx["ring"]
+		var s := 1.0 + (0.05 * sin(_time * 4.0) if is_sel else 0.0)
+		ring.scale = Vector3(s, 1.0, s)
+		var light: OmniLight3D = fx["light"]
+		light.light_energy = lerpf(light.light_energy, 2.4 if is_sel else (1.5 if is_hover else 0.55), 1.0 - exp(-delta * 8.0))
+		var plaque_mat: StandardMaterial3D = fx["plaque_mat"]
+		if is_sel or is_hover:
+			plaque_mat.albedo_color = Color(color.r * 0.28, color.g * 0.22, color.b * 0.16, 0.92)
+		else:
+			plaque_mat.albedo_color = Color(0.034, 0.048, 0.075, 0.80)
+		var label: Label3D = fx["label"]
+		label.modulate = Color(1.0, 0.95, 0.80) if (is_sel or is_hover) else Color(0.863, 0.882, 0.902)
+
+
+func _refresh_plaques() -> void:
+	for prep_id: String in marker_fx.keys():
+		var fx: Dictionary = marker_fx[prep_id]
+		var label: Label3D = fx["label"]
+		var text := _plaque_text(prep_id)
+		if label.text != text:
+			label.text = text
+			var quad: QuadMesh = fx["quad"]
+			quad.size = Vector2(0.75 + _text_units(text) * 0.36, 0.78)
+			var stripe_quad: QuadMesh = fx["stripe_quad"]
+			stripe_quad.size = Vector2(quad.size.x, 0.07)
+
+
+# ---------------------------------------------------------------- 输入
+
+func _pick(screen_pos: Vector2) -> String:
+	if camera == null:
+		return ""
+	var from := camera.project_ray_origin(screen_pos)
+	var to := from + camera.project_ray_normal(screen_pos) * 260.0
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	query.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var collider: Variant = hit.get("collider")
+		if collider is Area3D and collider.has_meta("prep_id"):
+			return String(collider.get_meta("prep_id"))
+	# 兜底：点匾额/建筑轮廓附近也能选中，避免玩家点不到。
+	var best_id := ""
+	var best_distance := 78.0
+	for area: Area3D in markers:
+		if not is_instance_valid(area):
+			continue
+		var screen := camera.unproject_position(area.global_position + Vector3(0, 3.2, 0))
+		if camera.is_position_behind(area.global_position + Vector3(0, 3.2, 0)):
+			continue
+		var distance := screen.distance_to(screen_pos)
+		if distance < best_distance:
+			best_distance = distance
+			best_id = String(area.get_meta("prep_id", ""))
+	return best_id
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if modal_open or context_panel.visible:
+	if modal_open:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if camera == null:
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		if motion.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			cam_yaw_target = clampf(cam_yaw_target - motion.relative.x * 0.006, cam_yaw_home - CAM_YAW_RANGE, cam_yaw_home + CAM_YAW_RANGE)
 			return
-		var from := camera.project_ray_origin(event.position)
-		var to := from + camera.project_ray_normal(event.position) * 200.0
-		var query := PhysicsRayQueryParameters3D.create(from, to)
-		query.collide_with_areas = true
-		query.collide_with_bodies = false
-		query.collision_mask = 1
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
-		if not hit.is_empty():
-			var collider: Variant = hit.get("collider")
-			if collider is Area3D and collider.has_meta("prep_id"):
-				_open_context(String(collider.get_meta("prep_id")))
+		_set_hovered(_pick(motion.position))
+		return
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		match mb.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				cam_dist_target = clampf(cam_dist_target - 3.5, CAM_DIST_MIN, CAM_DIST_MAX)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				cam_dist_target = clampf(cam_dist_target + 3.5, CAM_DIST_MIN, CAM_DIST_MAX)
+			MOUSE_BUTTON_RIGHT:
+				if _context_open():
+					_close_context()
+			MOUSE_BUTTON_LEFT:
+				var picked := _pick(mb.position)
+				if picked != "" and mb.double_click:
+					_focus_on(picked)
+				elif picked != "":
+					AudioManager.play_sfx("ui_click", -18.0)
+					_open_context(picked)
+				elif _context_open():
+					_close_context()
+		return
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo and key.keycode == KEY_ESCAPE and _context_open():
+			_close_context()
+			get_viewport().set_input_as_handled()
+		elif key.pressed and not key.echo and key.keycode == KEY_F:
+			_reset_view()
+
+
+func _set_hovered(prep_id: String) -> void:
+	if prep_id == hovered_id:
+		return
+	hovered_id = prep_id
+	if prep_id == "":
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		_set_hint_default()
+	else:
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+		var info := _info(prep_id)
+		hint_label.text = "左键 经营「%s」　·　%s" % [String(info.get("name", "")), String(info.get("role", ""))]
+
+
+# ---------------------------------------------------------------- 卷宗面板
+
+func _context_open() -> bool:
+	return context_panel != null and is_instance_valid(context_panel)
 
 
 func _open_context(prep_id: String) -> void:
 	selected_id = prep_id
-	modal_open = true
-	context_panel.visible = true
-	for child: Node in context_box.get_children():
-		child.queue_free()
-	var close_row := UIKit.hbox(6)
-	context_box.add_child(close_row)
-	var title := ""
+	if _context_open():
+		context_panel.queue_free()
+	var info := _info(prep_id)
+	var color: Color = info.get("color", MARKER_COLOR)
+
+	var panel_style := UIKit.style(Color(0.038, 0.055, 0.085, 0.95), Color(color.r, color.g, color.b, 0.75), 1, 4, 22, 18)
+	panel_style.border_width_top = 3
+	context_panel = PanelContainer.new()
+	context_panel.add_theme_stylebox_override("panel", panel_style)
+	context_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	context_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	context_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	context_panel.offset_left = -470
+	context_panel.offset_right = -20
+	context_panel.offset_top = 104
+	context_panel.offset_bottom = 104
+	context_panel.custom_minimum_size = Vector2(450, 0)
+	ui_root.add_child(context_panel)
+	context_box = UIKit.vbox(8)
+	context_panel.add_child(context_box)
+
+	var head := UIKit.hbox(12)
+	context_box.add_child(head)
+	var glyph := UIKit.styled_panel(Color(color.r, color.g, color.b, 0.18), Color(color.r, color.g, color.b, 0.8), 1, 4, 10, 2)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	glyph.add_child(UIKit.title(String(info.get("glyph", "")), 30, color))
+	head.add_child(glyph)
+	var head_text := UIKit.vbox(0)
+	head.add_child(head_text)
+	var title := String(info.get("name", prep_id))
 	if prep_id.begins_with("tower_"):
-		title = "防御塔位 %s" % prep_id.trim_prefix("tower_")
-	else:
-		title = {"farm": "农田/渔港", "logging": "伐木场", "trade": "市集", "barracks": "兵营", "armory": "铁匠铺", "wall": "城门 / 城墙"}.get(prep_id, prep_id)
-	close_row.add_child(UIKit.label(title, 22, UIKit.COL_GOLD))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	close_row.add_child(gap)
-	close_row.add_child(UIKit.button("关闭", _close_context, 76))
+		title = "防御塔位 %d" % (int(prep_id.trim_prefix("tower_")) + 1)
+	head_text.add_child(UIKit.title(title, 28, UIKit.COL_PAPER))
+	head_text.add_child(UIKit.label(String(info.get("role", "")), 13, Color(color.r, color.g, color.b, 0.9)))
+	head.add_child(UIKit.hspacer())
+	var close := UIKit.ghost_button("✕", _close_context, 0, 18)
+	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	close.tooltip_text = "关闭（Esc / 右键）"
+	head.add_child(close)
+	context_box.add_child(UIKit.ornament(400.0, Color(color.r, color.g, color.b, 0.5), true))
 
 	if prep_id in ["farm", "logging", "trade"]:
 		_make_industry_context(prep_id)
@@ -267,116 +634,190 @@ func _open_context(prep_id: String) -> void:
 
 
 func _close_context() -> void:
-	context_panel.visible = false
-	modal_open = false
+	if _context_open():
+		context_panel.queue_free()
+	context_panel = null
 	selected_id = ""
+
+
+func _note(text: String) -> Label:
+	var l := UIKit.label(text, 13, UIKit.COL_MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(400, 0)
+	return l
 
 
 func _make_industry_context(industry_id: String) -> void:
 	var industry := Content.industry(industry_id)
 	var level := int(Economy.levels.get(industry_id, 0))
 	var cost := Economy.industry_cost(industry_id)
-	context_box.add_child(UIKit.label("等级 %d ｜ 产出 %.2f/s ｜ 资源：%s" % [level, Economy.rate_for(industry_id), String(industry.get("resource", ""))], 15))
-	context_box.add_child(UIKit.label(String(industry.get("desc", "")), 13, UIKit.COL_MUTED))
-	var row := UIKit.hbox(6)
-	context_box.add_child(row)
-	var upgrade := UIKit.button("升级（%s）" % UIKit.cost_text(cost), func() -> void:
+	var res_key := String(industry.get("resource", ""))
+	var stats := UIKit.hbox(30)
+	context_box.add_child(stats)
+	stats.add_child(UIKit.stat_block("Lv.%d" % level, "当前等级", UIKit.COL_PAPER, 28))
+	var output_text := "手动采伐" if industry_id == "logging" else "%.2f/s" % Economy.rate_for(industry_id)
+	stats.add_child(UIKit.stat_block(output_text, "产出 · " + String(Economy.RES_NAMES.get(res_key, res_key)), UIKit.res_color(res_key), 28))
+	var is_policy := Economy.policy == industry_id
+	stats.add_child(UIKit.stat_block("主攻" if is_policy else "—", "经营方案", UIKit.COL_JADE if is_policy else UIKit.COL_FAINT, 28))
+	context_box.add_child(_note(String(industry.get("desc", ""))))
+	context_box.add_child(UIKit.spacer(4))
+	var upgrade := UIKit.primary_button("升级  ·  %s" % UIKit.cost_text(cost), func() -> void:
 		if Economy.upgrade_industry(industry_id):
 			_refresh()
 			_open_context(industry_id)
+			_toast("%s 升至 Lv.%d" % [String(industry.get("name", industry_id)), int(Economy.levels.get(industry_id, 0))])
+			_celebrate(industry_id, "Lv.%d" % int(Economy.levels.get(industry_id, 0)))
 		else:
-			_toast("资源不足或已达上限")
-	, 0)
-	upgrade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(upgrade)
-	var policy := UIKit.button("设为主攻方案", func() -> void:
+			_toast_fail("资源不足或已达上限")
+	, 0, 18)
+	upgrade.disabled = not Economy.can_afford(cost)
+	context_box.add_child(upgrade)
+	var policy := UIKit.button("✓ 当前主攻方案" if is_policy else "设为主攻方案", func() -> void:
 		Economy.set_policy(industry_id)
 		_apply_town_ui()
+		_celebrate(industry_id, "主攻")
 		_toast("一键方案：" + String(industry.get("name", industry_id)))
+		_open_context(industry_id)
 	, 0)
-	policy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(policy)
+	policy.disabled = is_policy
+	context_box.add_child(policy)
 	context_box.add_child(UIKit.label("当前主攻：%s" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
+	if industry_id == "logging":
+		context_box.add_child(UIKit.label("建材不随时间上涨；点击伐木场采伐一次，受储量和 0.7 秒冷却限制。", 13, UIKit.COL_MUTED))
+		var amount := int(round(Economy.gather_amount("logging")))
+		var gather := UIKit.primary_button("采伐一次  +%d 建材" % amount, _gather_logging, 0, 18)
+		gather.disabled = not Economy.can_gather("logging") or amount <= 0
+		context_box.add_child(gather)
+
+
+func _gather_logging() -> void:
+	var result := Economy.manual_gather("logging")
+	if result.is_empty():
+		_toast_fail("采伐冷却中，或建材储量已耗尽")
+		return
+	var gained := int(round(float(result.get("gained", 0.0))))
+	_refresh()
+	_open_context("logging")
+	_celebrate("logging", "+%d" % gained)
+	_toast("采伐：+%d 建材" % gained)
 
 
 func _make_barracks_context() -> void:
-	context_box.add_child(UIKit.label("已招募 %d / %d 人；开战后不能补兵。" % [Run.total_units(), Run.capacity()], 14, UIKit.COL_MUTED))
+	var head := UIKit.hbox(8)
+	context_box.add_child(head)
+	head.add_child(UIKit.label("兵力", 14, UIKit.COL_MUTED))
+	var cap_bar := UIKit.bar(Color(0.92, 0.46, 0.36), 10.0, 250.0)
+	cap_bar.max_value = maxf(1.0, float(Run.capacity()))
+	cap_bar.value = float(Run.total_units())
+	cap_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(cap_bar)
+	head.add_child(UIKit.label("%d / %d" % [Run.total_units(), Run.capacity()], 15))
+	context_box.add_child(_note("开战后不能补兵；数量扩编提高上限，精训提高单兵品质。"))
 	for entry: Variant in Content.list_of("units"):
 		if not (entry is Dictionary):
 			continue
 		var unit_id := String(entry.get("id", ""))
 		var unit: Dictionary = entry
-		var panel := UIKit.panel(UIKit.COL_PANEL)
-		context_box.add_child(panel)
-		var box := UIKit.vbox(3)
-		panel.add_child(box)
-		var top := UIKit.hbox(4)
+		var card := UIKit.styled_panel(Color(0.059, 0.084, 0.13, 0.95), Color(0.269, 0.336, 0.443, 0.7), 1, 3, 12, 8)
+		context_box.add_child(card)
+		var box := UIKit.vbox(4)
+		card.add_child(box)
+		var top := UIKit.hbox(6)
 		box.add_child(top)
-		top.add_child(UIKit.label("%s ×%d" % [String(unit.get("name", unit_id)), Run.count_of(unit_id)], 15))
+		top.add_child(UIKit.label(String(unit.get("name", unit_id)), 17, UIKit.COL_PAPER))
+		top.add_child(UIKit.label("×%d" % Run.count_of(unit_id), 17, UIKit.COL_GOLD))
 		var route_label: String = String({"horde": "人海", "elite": "精兵", "balanced": "均衡"}.get(Run.route_of(unit_id), "均衡"))
-		top.add_child(UIKit.label("数量 Lv.%d ｜ 质量 Lv.%d ｜ %s" % [Run.quantity_level_of(unit_id), Run.quality_level_of(unit_id), route_label], 12, UIKit.COL_MUTED))
+		var qual_name: String = "民兵" if Run.quality_level_of(unit_id) == 0 else ("士兵" if Run.quality_level_of(unit_id) == 1 else "精英")
+		top.add_child(UIKit.hspacer())
+		top.add_child(UIKit.chip("%s · %s" % [qual_name, route_label], Color(0.661, 0.666, 0.675), 12))
+		var actions := UIKit.hbox(4)
+		box.add_child(actions)
+		var add1 := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 46)
+		actions.add_child(add1)
+		var add5 := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 46)
+		actions.add_child(add5)
 		var qty := UIKit.button("扩编 +2", func() -> void:
 			if Run.upgrade_quantity(unit_id):
 				_open_context("barracks")
 				_refresh()
+				_celebrate("barracks", "扩编")
 			else:
-				_toast("资源/兵力上限不足")
-		, 82)
+				_toast_fail("资源/兵力上限不足")
+		, 0)
 		qty.disabled = Run.quantity_level_of(unit_id) >= 3
-		top.add_child(qty)
-		var qual_name: String = "民兵" if Run.quality_level_of(unit_id) == 0 else ("士兵" if Run.quality_level_of(unit_id) == 1 else "精英")
+		qty.tooltip_text = "数量 Lv.%d" % Run.quantity_level_of(unit_id)
+		actions.add_child(qty)
 		var qual := UIKit.button("精训 → " + ("士兵" if Run.quality_level_of(unit_id) == 0 else "精英"), func() -> void:
 			if Run.upgrade_quality(unit_id):
 				_open_context("barracks")
 				_refresh()
+				_celebrate("barracks", "精训")
 			else:
-				_toast("资源不足或已是精英")
-		, 102)
+				_toast_fail("资源不足或已是精英")
+		, 0)
 		qual.disabled = Run.quality_level_of(unit_id) >= 2
-		top.add_child(qual)
-		var add1 := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 48)
-		top.add_child(add1)
-		var add5 := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 48)
-		top.add_child(add5)
-		box.add_child(UIKit.label("单价 " + UIKit.cost_text(Run.unit_cost(unit_id)) + " ｜ 当前：" + qual_name, 12, UIKit.COL_MUTED))
+		qual.tooltip_text = "质量 Lv.%d" % Run.quality_level_of(unit_id)
+		actions.add_child(qual)
+		box.add_child(UIKit.label("单价 " + UIKit.cost_text(Run.unit_cost(unit_id)), 12, UIKit.COL_MUTED))
+
 
 func _recruit(unit_id: String, amount: int) -> void:
 	var space := Run.capacity() - Run.total_units()
 	if amount > space:
-		_toast("兵力上限不足")
+		_toast_fail("兵力上限不足")
 		return
 	var cost := Run.total_cost_for(unit_id, Run.route_of(unit_id), amount)
 	if not Economy.try_spend(cost):
-		_toast("资源不足：" + UIKit.cost_text(cost))
+		_toast_fail("资源不足：" + UIKit.cost_text(cost))
 		return
 	Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + amount
 	_refresh()
 	_open_context("barracks")
+	_celebrate("barracks", "+%d" % amount, amount >= 5)
 
 
 func _make_armory_context() -> void:
-	context_box.add_child(UIKit.label("主武器本局锁定；选择后出城时生效。", 14, UIKit.COL_MUTED))
+	context_box.add_child(_note("主武器本局锁定；选择后出城时生效。"))
 	for entry: Variant in Content.list_of("weapons"):
 		if not (entry is Dictionary):
 			continue
 		var weapon_id := String(entry.get("id", ""))
 		var selected := Run.hero_weapon == weapon_id
-		var b := UIKit.button(("✓ " if selected else "") + String(entry.get("name", weapon_id)), func() -> void:
+		var card_style := UIKit.style(
+			Color(0.98, 0.58, 0.30, 0.12) if selected else Color(0.059, 0.084, 0.13, 0.95),
+			Color(0.98, 0.58, 0.30, 0.85) if selected else Color(0.269, 0.336, 0.443, 0.7),
+			1, 3, 12, 8
+		)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", card_style)
+		context_box.add_child(card)
+		var box := UIKit.vbox(2)
+		card.add_child(box)
+		var top := UIKit.hbox(6)
+		box.add_child(top)
+		top.add_child(UIKit.label(String(entry.get("name", weapon_id)), 17, UIKit.COL_PAPER))
+		top.add_child(UIKit.hspacer())
+		var b := UIKit.button("已装备" if selected else "装备", func() -> void:
 			Run.hero_weapon = weapon_id
 			_open_context("armory")
 			_refresh()
-		, 0)
+			_celebrate("armory", String(entry.get("name", weapon_id)))
+		, 84)
 		b.disabled = selected
-		context_box.add_child(b)
-		context_box.add_child(UIKit.label(String(entry.get("desc", "")), 12, UIKit.COL_MUTED))
+		top.add_child(b)
+		var desc := UIKit.label(String(entry.get("desc", "")), 12, UIKit.COL_MUTED)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(380, 0)
+		box.add_child(desc)
 
 
 func _make_wall_context() -> void:
-	context_box.add_child(UIKit.label("城墙材质（本局外观）：木 / 土 / 石。", 14, UIKit.COL_MUTED))
+	context_box.add_child(_note("城墙材质（本局外观）：土 / 木 / 石。"))
 	for material: String in ["earth", "wood", "stone"]:
 		var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
 		var b := UIKit.button(("✓ " if Run.wall_material == material else "") + names[material], func() -> void:
 			Run.set_wall_material(material)
+			_celebrate("wall", String(names[material]).get_slice("·", 1))
 			_toast("城墙材质：" + names[material] + "（重新进入本场景生效）")
 			_open_context("wall")
 		, 0)
@@ -387,23 +828,45 @@ func _make_wall_context() -> void:
 func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
-	context_box.add_child(UIKit.label("战前改型立即生效；战中改造需付费施工。", 13, UIKit.COL_MUTED))
+	context_box.add_child(_note("战前改型立即生效；战中改造需付费施工。"))
 	for type_id: String in ["bow_tower", "cannon_tower", "firelance_tower"]:
+		var cfg := Content.tower(type_id)
 		var selected := Run.tower_slots[index] == type_id
-		var cost := Run.tower_cost(Content.tower(type_id).get("cost", {}))
-		var b := UIKit.button(("✓ " if selected else "") + String(Content.tower(type_id).get("name", type_id)) + "  " + UIKit.cost_text(cost), func() -> void:
+		var cost := Run.tower_cost(cfg.get("cost", {}))
+		var card_style := UIKit.style(
+			Color(0.72, 0.64, 0.98, 0.12) if selected else Color(0.059, 0.084, 0.13, 0.95),
+			Color(0.72, 0.64, 0.98, 0.85) if selected else Color(0.269, 0.336, 0.443, 0.7),
+			1, 3, 12, 8
+		)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", card_style)
+		context_box.add_child(card)
+		var box := UIKit.vbox(2)
+		card.add_child(box)
+		var top := UIKit.hbox(6)
+		box.add_child(top)
+		top.add_child(UIKit.label(String(cfg.get("name", type_id)), 17, UIKit.COL_PAPER))
+		top.add_child(UIKit.hspacer())
+		var b := UIKit.button("当前" if selected else UIKit.cost_text(cost), func() -> void:
 			if Run.tower_slots[index] == type_id:
 				return
 			if not Economy.try_spend(cost):
-				_toast("资源不足")
+				_toast_fail("资源不足")
 				return
 			Run.tower_slots[index] = type_id
 			_open_context("tower_%d" % index)
 			_refresh()
-		, 0)
+			_celebrate("tower_%d" % index, String(cfg.get("name", type_id)))
+		, 120)
 		b.disabled = selected
-		context_box.add_child(b)
+		top.add_child(b)
+		var desc := UIKit.label(String(cfg.get("desc", "")), 12, UIKit.COL_MUTED)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(380, 0)
+		box.add_child(desc)
 
+
+# ---------------------------------------------------------------- 流程
 
 func _set_speed(mult: float) -> void:
 	speed_mult = mult
@@ -419,6 +882,7 @@ func _start_battle() -> void:
 func _process(delta: float) -> void:
 	if not Run.started:
 		return
+	_time += delta
 	Economy.production_tick(delta * speed_mult)
 	refresh_timer -= delta
 	if refresh_timer <= 0.0:
@@ -426,25 +890,44 @@ func _process(delta: float) -> void:
 		_refresh()
 	if toast_left > 0.0:
 		toast_left -= delta
-		toast_label.visible = toast_left > 0.0
+		toast_panel.visible = toast_left > 0.0
+	if not modal_open:
+		var spin := 0.0
+		if Input.is_key_pressed(KEY_Q):
+			spin -= 1.0
+		if Input.is_key_pressed(KEY_E):
+			spin += 1.0
+		if spin != 0.0:
+			cam_yaw_target = clampf(cam_yaw_target + spin * delta * 1.1, cam_yaw_home - CAM_YAW_RANGE, cam_yaw_home + CAM_YAW_RANGE)
+	var k := 1.0 - exp(-delta * 7.0)
+	cam_yaw = lerpf(cam_yaw, cam_yaw_target, k)
+	cam_dist = lerpf(cam_dist, cam_dist_target, k)
+	pivot = pivot.lerp(pivot_target, k)
+	_apply_camera()
+	_update_marker_fx(delta)
 
 
 func _refresh() -> void:
-	if resource_label == null:
+	if troop_label == null:
 		return
-	resource_label.text = "食物 %.0f ｜ 建材 %.0f ｜ 黄金 %.0f ｜ 兵力 %d/%d" % [
-		Economy.amount("food"), Economy.amount("materials"), Economy.amount("gold"),
-		Run.total_units(), Run.capacity(),
-	]
 	var rates := Economy.rates_by_resource()
-	rate_label.text = "产出 食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 聚落 Lv.%d (+%d%%) ｜ 主攻：%s ｜ 剩余储量 %d%%" % [
-		float(rates.get("food", 0.0)), float(rates.get("materials", 0.0)), float(rates.get("gold", 0.0)),
-		Economy.town_level, int(round(Economy.town_bonus() * 100.0)),
-		String(Content.industry(Economy.policy).get("name", Economy.policy)),
-		int(round(Economy.reserve_ratio() * 100.0)),
-	]
-	if context_panel.visible and selected_id in ["farm", "logging", "trade"]:
-		pass
+	for key: String in ["food", "materials", "gold"]:
+		var v: Label = res_badges.get(key)
+		if v != null:
+			v.text = "%.0f" % Economy.amount(key)
+		var rl: Label = rate_labels.get(key)
+		if rl != null:
+			if key == "materials":
+				rl.text = "手动采伐" if float(rates.get(key, 0.0)) <= 0.0 else "+%.1f/s" % float(rates.get(key, 0.0))
+			else:
+				rl.text = "+%.1f/s" % float(rates.get(key, 0.0))
+	troop_label.text = "%d / %d" % [Run.total_units(), Run.capacity()]
+	rate_label.text = "聚落 Lv.%d · 储量 %d%%" % [Economy.town_level, int(round(Economy.reserve_ratio() * 100.0))]
+	if prep_button != null:
+		var left := maxi(0, Run.prep_card_limit - prep_cards_taken)
+		prep_button.text = "整军议事 · 余 %d" % left
+		prep_button.disabled = left <= 0
+	_refresh_plaques()
 
 
 func _apply_town_ui() -> void:
@@ -452,9 +935,174 @@ func _apply_town_ui() -> void:
 
 
 func _toast(text: String) -> void:
+	_toast_style(UIKit.COL_GOLD)
 	toast_label.text = text
-	toast_label.visible = true
+	toast_panel.visible = true
 	toast_left = 2.2
+
+
+func _toast_style(color: Color) -> void:
+	var st := toast_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if st != null:
+		st.border_color = color
+	toast_label.add_theme_color_override("font_color", color.lightened(0.1))
+
+
+## 失败反馈：红色提示 + 卷宗面板左右轻晃。
+func _toast_fail(text: String) -> void:
+	_toast(text)
+	_toast_style(Color(0.92, 0.38, 0.30))
+	AudioManager.play_sfx("ui_click", -10.0)
+	if _context_open() and not Meta.qa_mode:
+		var x := context_panel.position.x
+		var tw := context_panel.create_tween()
+		for dx: float in [10.0, -8.0, 6.0, -3.0, 0.0]:
+			tw.tween_property(context_panel, "position:x", x + dx, 0.045)
+
+
+# ---------------------------------------------------------------- 点击反馈与聚焦
+
+func _marker(prep_id: String) -> Area3D:
+	for m: Area3D in markers:
+		if is_instance_valid(m) and String(m.get_meta("prep_id", "")) == prep_id:
+			return m
+	return null
+
+
+func _focus_on(prep_id: String) -> void:
+	var area := _marker(prep_id)
+	if area == null:
+		return
+	pivot_target = PIVOT.lerp(area.position + Vector3(0, 2, 0), 0.65)
+	cam_dist_target = CAM_DIST_MIN + 4.0
+	_open_context(prep_id)
+
+
+func _reset_view() -> void:
+	pivot_target = PIVOT
+	cam_dist_target = 60.0
+	cam_yaw_target = cam_yaw_home
+
+
+func _unlit_add(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = color
+	return m
+
+
+## 经营成功的反馈：光柱 + 地面冲击环 + 火星 + 上浮文字 + 匾额弹跳 + 建筑灯闪亮。
+## 纯呈现层，不改任何数据；QA 模式下跳过。
+func _celebrate(prep_id: String, text: String = "", big: bool = false) -> void:
+	AudioManager.play_sfx("upgrade", -10.0)
+	if Meta.qa_mode:
+		return
+	var area := _marker(prep_id)
+	if area == null:
+		return
+	var color: Color = _info(prep_id).get("color", MARKER_COLOR)
+	var is_tower := prep_id.begins_with("tower_")
+	var fx_root := Node3D.new()
+	fx_root.position = area.position
+	add_child(fx_root)
+
+	var pillar := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.7
+	cyl.bottom_radius = 1.3 if is_tower else 1.9
+	cyl.height = 11.0
+	cyl.radial_segments = 24
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	pillar.mesh = cyl
+	var pm := _unlit_add(Color(color.r, color.g, color.b, 0.5))
+	pillar.material_override = pm
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pillar.position.y = 5.5
+	pillar.scale = Vector3(0.35, 0.15, 0.35)
+	fx_root.add_child(pillar)
+
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.0
+	tm.outer_radius = 1.22
+	tm.ring_segments = 48
+	ring.mesh = tm
+	var rm := _unlit_add(Color(color.r, color.g, color.b, 0.9))
+	ring.material_override = rm
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position.y = 0.2
+	fx_root.add_child(ring)
+
+	var sparks := CPUParticles3D.new()
+	sparks.one_shot = true
+	sparks.amount = (14 if Meta.reduced_vfx else 34) * (2 if big else 1)
+	sparks.lifetime = 1.1
+	sparks.explosiveness = 0.85
+	sparks.direction = Vector3.UP
+	sparks.spread = 32.0
+	sparks.initial_velocity_min = 4.0
+	sparks.initial_velocity_max = 9.5
+	sparks.gravity = Vector3(0, -7.0, 0)
+	sparks.scale_amount_min = 0.10
+	sparks.scale_amount_max = 0.22
+	var spark_mesh := SphereMesh.new()
+	spark_mesh.radius = 0.5
+	spark_mesh.height = 1.0
+	spark_mesh.radial_segments = 6
+	spark_mesh.rings = 3
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.vertex_color_use_as_albedo = true
+	spark_mesh.material = sm
+	sparks.mesh = spark_mesh
+	sparks.color = color.lightened(0.35)
+	sparks.position.y = 1.6
+	fx_root.add_child(sparks)
+	sparks.emitting = true
+
+	var plaque_y := 4.2 if is_tower else 6.3
+	var float_label: Label3D = null
+	if text != "":
+		float_label = Label3D.new()
+		float_label.text = text
+		float_label.font = UIKit.title_font()
+		float_label.font_size = 64 if big else 52
+		float_label.pixel_size = 0.012
+		float_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		float_label.no_depth_test = true
+		float_label.render_priority = 4
+		float_label.outline_size = 12
+		float_label.outline_modulate = Color(0.06, 0.03, 0.01, 0.95)
+		float_label.modulate = Color(1.0, 0.90, 0.62)
+		float_label.position.y = plaque_y + 0.9
+		fx_root.add_child(float_label)
+
+	var tw := fx_root.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(pillar, "scale", Vector3.ONE, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(pm, "albedo_color:a", 0.0, 0.75).set_delay(0.18)
+	tw.tween_property(ring, "scale", Vector3(4.2, 1.0, 4.2), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(rm, "albedo_color:a", 0.0, 0.7)
+	if float_label != null:
+		tw.tween_property(float_label, "position:y", plaque_y + 2.8, 1.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(float_label, "modulate:a", 0.0, 0.5).set_delay(0.8)
+		tw.tween_property(float_label, "outline_modulate:a", 0.0, 0.5).set_delay(0.8)
+	tw.chain().tween_interval(0.25)
+	tw.chain().tween_callback(fx_root.queue_free)
+
+	var fx: Dictionary = marker_fx.get(prep_id, {})
+	if not fx.is_empty():
+		var light: OmniLight3D = fx["light"]
+		light.light_energy = 7.0
+		for key: String in ["plaque", "label"]:
+			var n: Node3D = fx[key]
+			var bounce := n.create_tween()
+			bounce.tween_property(n, "scale", Vector3(1.28, 1.28, 1.28), 0.09).set_ease(Tween.EASE_OUT)
+			bounce.tween_property(n, "scale", Vector3.ONE, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 func _open_prep_cards() -> void:
@@ -470,6 +1118,8 @@ func _open_prep_cards() -> void:
 		var index := rng.randi_range(0, remaining.size() - 1)
 		picks.append(remaining[index])
 		remaining.remove_at(index)
+	_close_context()
+	_set_hovered("")
 	modal_open = true
 	UpgradeOverlay.open(ui_root, "整军议事 · 三选一", picks, _apply_prep_card)
 
@@ -502,6 +1152,8 @@ func _show_intro(mark_seen: bool = false) -> void:
 		return
 	if mark_seen:
 		Meta.set_flag("chapter_intro_" + Run.chapter_id, true)
+	_close_context()
+	_set_hovered("")
 	modal_open = true
 	var overlay := Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -514,19 +1166,24 @@ func _show_intro(mark_seen: bool = false) -> void:
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	UIKit.full_rect(center)
-	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	var panel := UIKit.paper_panel(UIKit.COL_BRONZE)
 	panel.custom_minimum_size = Vector2(780, 0)
 	center.add_child(panel)
-	var box := UIKit.vbox(10)
+	var box := UIKit.vbox(12)
 	panel.add_child(box)
-	box.add_child(UIKit.label("章节纪事 · " + String(narrative.get("title", "")), 26, UIKit.COL_GOLD))
-	var intro := UIKit.label(String(narrative.get("intro", "")), 17)
+	box.add_child(UIKit.label("章 节 纪 事", 14, Color(0.50, 0.36, 0.20)))
+	box.add_child(UIKit.title(String(narrative.get("title", "")), 34, UIKit.COL_RED))
+	box.add_child(UIKit.ornament(720.0, Color(0.50, 0.36, 0.20, 0.6)))
+	var intro := UIKit.label(String(narrative.get("intro", "")), 17, UIKit.COL_INK)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(intro)
-	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 14, UIKit.COL_RED)
+	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 13, Color(0.55, 0.22, 0.16))
 	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(disclaimer)
-	box.add_child(UIKit.button("开始经营", func() -> void:
+	var go := UIKit.primary_button("开始经营", func() -> void:
 		overlay.queue_free()
 		modal_open = false
-	, 0))
+	, 220, 19)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(go)
+	go.grab_focus.call_deferred()

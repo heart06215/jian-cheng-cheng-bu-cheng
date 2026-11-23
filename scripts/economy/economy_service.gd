@@ -15,6 +15,9 @@ var season_mult: Dictionary = {}
 var active: bool = false
 var lifetime_produced: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 var town_level: int = 1
+var last_gather_ms: Dictionary = {}
+const GATHER_COOLDOWN_MS := 700
+const MANUAL_INDUSTRIES := ["logging"]
 
 
 func _ready() -> void:
@@ -30,6 +33,7 @@ func reset_data() -> void:
 	active = false
 	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	town_level = 1
+	last_gather_ms.clear()
 	changed.emit()
 
 
@@ -106,8 +110,49 @@ func rates_by_resource() -> Dictionary:
 	for entry: Variant in Content.list_of("industries"):
 		if entry is Dictionary:
 			var key := String(entry.get("resource", ""))
-			result[key] = float(result.get(key, 0.0)) + rate_for(String(entry.get("id", "")))
+			result[key] = float(result.get(key, 0.0)) + auto_rate_for(String(entry.get("id", "")))
 	return result
+
+
+func can_gather(industry_id: String) -> bool:
+	if not MANUAL_INDUSTRIES.has(industry_id):
+		return false
+	if not last_gather_ms.has(industry_id):
+		return true
+	var now := Time.get_ticks_msec()
+	return now - int(last_gather_ms[industry_id]) >= GATHER_COOLDOWN_MS
+
+
+func gather_amount(industry_id: String) -> float:
+	if not MANUAL_INDUSTRIES.has(industry_id):
+		return 0.0
+	var industry: Dictionary = Content.industry(industry_id)
+	var key := String(industry.get("resource", "materials"))
+	return minf(float(reserves.get(key, 0.0)), maxf(8.0, rate_for(industry_id) * 10.0))
+
+
+func manual_gather(industry_id: String) -> Dictionary:
+	if not can_gather(industry_id):
+		return {}
+	var industry: Dictionary = Content.industry(industry_id)
+	if industry.is_empty():
+		return {}
+	var key := String(industry.get("resource", "materials"))
+	var gained := gather_amount(industry_id)
+	if gained <= 0.0:
+		return {}
+	stock[key] = float(stock.get(key, 0.0)) + gained
+	reserves[key] = maxf(0.0, float(reserves.get(key, 0.0)) - gained)
+	lifetime_produced[key] = float(lifetime_produced.get(key, 0.0)) + gained
+	last_gather_ms[industry_id] = Time.get_ticks_msec()
+	changed.emit()
+	return {"resource": key, "gained": gained}
+
+
+func auto_rate_for(industry_id: String) -> float:
+	if MANUAL_INDUSTRIES.has(industry_id):
+		return 0.0
+	return rate_for(industry_id)
 
 
 func production_tick(delta: float) -> void:
@@ -118,7 +163,7 @@ func production_tick(delta: float) -> void:
 			continue
 		var industry: Dictionary = entry
 		var industry_id := String(industry.get("id", ""))
-		var rate := rate_for(industry_id)
+		var rate := auto_rate_for(industry_id)
 		if rate <= 0.0:
 			continue
 		var key := String(industry.get("resource", ""))

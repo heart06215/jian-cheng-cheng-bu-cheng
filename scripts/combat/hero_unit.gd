@@ -332,6 +332,17 @@ func attack_if_ready() -> void:
 	_attack_animation()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if dead or auto_mode:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if battlefield != null and battlefield.has_method("can_accept_combat_input") and not battlefield.can_accept_combat_input():
+				return
+			attack_if_ready()
+
+
 func try_dodge() -> void:
 	if dodge_cd > 0.0 or dead:
 		return

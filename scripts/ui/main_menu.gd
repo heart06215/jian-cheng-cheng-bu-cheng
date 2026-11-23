@@ -1,5 +1,6 @@
 extends Control
-## 主菜单。
+## 主菜单：夜色中的永昌堡城门。左侧是“开一局”的入口，右侧是会呼吸的城门剪影。
+## 城门画面完全由代码绘制（无外部素材），灯笼闪烁、旗帜飘动、火星上升。
 
 
 func _ready() -> void:
@@ -10,111 +11,97 @@ func _ready() -> void:
 
 func _build() -> void:
 	UIKit.background(self, UIKit.COL_BG)
+	var art := MenuBackdrop.new()
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(art)
+	UIKit.full_rect(art)
 	UIKit.frame(self, 26)
-	_add_vignette()
-	_add_gate_art()
 
-	var margin := UIKit.margin(64)
+	var margin := UIKit.margin(76)
 	add_child(margin)
 	UIKit.full_rect(margin)
 	var root := UIKit.vbox(10)
 	margin.add_child(root)
 
-	root.add_child(UIKit.spacer(60))
-	var title_row := UIKit.hbox(18)
-	title_row.add_child(UIKit.title("永 昌 堡", 84, UIKit.COL_GOLD))
-	title_row.add_child(UIKit.seal("永昌", 52))
+	root.add_child(UIKit.spacer(34))
+	var kicker := UIKit.label("嘉靖三十八年筑 · 温州 · 抗倭城堡", 16, Color(0.447, 0.559, 0.738))
+	root.add_child(kicker)
+
+	var title_row := UIKit.hbox(22)
 	root.add_child(title_row)
-	root.add_child(UIKit.label("守城 Roguelite · 历史背景下的模拟守城", 24, UIKit.COL_MUTED))
-	root.add_child(UIKit.spacer(6))
+	var title_label := UIKit.title("永 昌 堡", 108, Color(0.92, 0.74, 0.38))
+	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	title_label.add_theme_constant_override("shadow_offset_x", 0)
+	title_label.add_theme_constant_override("shadow_offset_y", 4)
+	title_label.add_theme_constant_override("shadow_outline_size", 10)
+	title_row.add_child(title_label)
+	var seal_holder := VBoxContainer.new()
+	seal_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seal_holder.add_child(UIKit.spacer(22))
+	seal_holder.add_child(UIKit.seal("守城", 58))
+	title_row.add_child(seal_holder)
+
+	var subtitle := UIKit.label("守城 Roguelite · 历史背景下的模拟守城", 22, UIKit.COL_MUTED)
+	root.add_child(subtitle)
+	root.add_child(UIKit.spacer(4))
+	root.add_child(UIKit.ornament(440.0, Color(0.70, 0.53, 0.28, 0.85), true))
+	root.add_child(UIKit.spacer(4))
 
 	var desc := UIKit.label(
 		"筑堡、屯田、募兵，然后在同一片战场上自由切换“战略”与“英雄”两种模式，\n"
 		+ "守住共享城防耐久，迎战不断增强的海寇与随机主将。",
-		18,
-		UIKit.COL_TEXT
+		17,
+		Color(0.786, 0.802, 0.818)
 	)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(760, 0)
+	desc.custom_minimum_size = Vector2(520, 0)
+	desc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(desc)
 
-	root.add_child(UIKit.spacer(26))
-	var buttons := UIKit.vbox(10)
-	buttons.custom_minimum_size = Vector2(300, 0)
-	buttons.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	root.add_child(buttons)
-	buttons.add_child(UIKit.button("开始游戏", _on_start, 300))
-	buttons.add_child(UIKit.button("局外科技", func() -> void: Flow.to_tech_tree(), 300))
-	buttons.add_child(UIKit.button("史实与虚构图鉴", _on_codex, 300))
-	buttons.add_child(UIKit.button("操作说明", _on_help, 300))
-	buttons.add_child(UIKit.button("设置", _on_settings, 300))
-	buttons.add_child(UIKit.button("退出", _on_quit, 300))
+	root.add_child(UIKit.spacer(30))
+	var start := UIKit.primary_button("开 始 游 戏", _on_start, 340, 24)
+	start.custom_minimum_size = Vector2(340, 62)
+	start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	root.add_child(start)
+	root.add_child(UIKit.spacer(10))
+
+	var menu := UIKit.vbox(0)
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	menu.custom_minimum_size = Vector2(340, 0)
+	root.add_child(menu)
+	var entries := [
+		["局外科技", func() -> void: Flow.to_tech_tree()],
+		["史实与虚构图鉴", _on_codex],
+		["操作说明", _on_help],
+		["设置", _on_settings],
+		["退出", _on_quit],
+	]
+	var index := 0
+	for entry: Array in entries:
+		var b := UIKit.ghost_button(String(entry[0]), entry[1], 340, 19)
+		menu.add_child(b)
+		UIKit.pop_in(b, 0.35 + index * 0.06)
+		index += 1
 
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fill)
 
-	var footer := UIKit.hbox(24)
+	var footer := UIKit.hbox(10)
 	root.add_child(footer)
-	footer.add_child(UIKit.label(_meta_text(), 16, UIKit.COL_MUTED))
-	var footer_gap := Control.new()
-	footer_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(footer_gap)
-	footer.add_child(UIKit.label("v0.1.0 · 永昌堡", 15, Color(0.45, 0.48, 0.52)))
+	footer.add_child(UIKit.chip("发展点 %d" % Meta.growth_points, UIKit.COL_GOLD, 14))
+	footer.add_child(UIKit.chip("最佳评分 %d%%" % int(round(Meta.best_score * 100.0)), UIKit.COL_JADE, 14))
+	footer.add_child(UIKit.chip("出战 %d · 胜 %d" % [Meta.battles_played, Meta.victories], Color(0.661, 0.666, 0.675), 14))
+	footer.add_child(UIKit.hspacer())
+	footer.add_child(UIKit.label("v0.1.0 · 永昌堡", 14, Color(0.417, 0.423, 0.432)))
 
-
-func _add_vignette() -> void:
-	var accent := ColorRect.new()
-	accent.color = Color(0.85, 0.70, 0.36, 0.10)
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	accent.custom_minimum_size = Vector2(0, 4)
-	accent.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	accent.offset_top = 118
-	accent.offset_bottom = 122
-	add_child(accent)
-
-
-func _add_gate_art() -> void:
-	var art := Control.new()
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(art)
-	art.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	art.offset_left = -740
-	art.offset_right = -30
-	art.offset_top = -400
-	art.offset_bottom = -24
-
-	var stone := Color(0.52, 0.49, 0.43, 0.55)
-	var dark_stone := Color(0.34, 0.32, 0.28, 0.65)
-	var wood := Color(0.20, 0.14, 0.10, 0.85)
-	var banner := Color(0.62, 0.20, 0.17, 0.85)
-	var gold := Color(0.85, 0.70, 0.36, 0.5)
-
-	# 城墙与城垛
-	_box(art, 0, 210, 710, 160, stone)
-	for i in 7:
-		_box(art, 12 + i * 100, 172, 58, 40, stone)
-	# 城门洞与门楼
-	_box(art, 262, 250, 190, 120, dark_stone)
-	_box(art, 278, 262, 158, 96, wood)
-	_box(art, 250, 238, 214, 16, dark_stone)
-	_box(art, 238, 204, 238, 26, dark_stone)
-	_box(art, 258, 178, 198, 26, stone)
-	# 布旗
-	for x: int in [150, 500]:
-		_box(art, x, 226, 38, 112, banner)
-		_box(art, x, 226, 38, 12, gold)
-	# 城门金边
-	_box(art, 262, 242, 190, 6, gold)
-
-
-func _box(parent: Control, x: int, y: int, width: int, height: int, color_value: Color) -> void:
-	var rect := ColorRect.new()
-	rect.color = color_value
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.position = Vector2(x, y)
-	rect.size = Vector2(width, height)
-	parent.add_child(rect)
+	UIKit.pop_in(kicker, 0.0)
+	UIKit.pop_in(title_row, 0.05, 0.6)
+	UIKit.pop_in(subtitle, 0.18)
+	UIKit.pop_in(desc, 0.24)
+	UIKit.pop_in(start, 0.30)
+	start.grab_focus.call_deferred()
 
 
 func _meta_text() -> String:
@@ -147,25 +134,240 @@ func _on_help() -> void:
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	UIKit.full_rect(center)
-	var panel := UIKit.panel()
+	var panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.70, 0.53, 0.28, 0.9), 1, 4, 32, 26)
 	center.add_child(panel)
-	var box := UIKit.vbox(10)
+	var box := UIKit.vbox(12)
 	panel.add_child(box)
-	box.add_child(UIKit.label("操作说明（Windows 键鼠）", 24, UIKit.COL_GOLD))
+	box.add_child(UIKit.title("操作说明", 34, UIKit.COL_GOLD))
+	box.add_child(UIKit.ornament(560.0, Color(0.399, 0.499, 0.659, 0.7), true))
+
+	var keys := [
+		["W A S D", "移动"],
+		["鼠标", "指向决定攻击朝向"],
+		["左键", "攻击"],
+		["Space", "闪避"],
+		["E", "释放武器技能"],
+		["Tab", "切换 战略 / 英雄 模式"],
+		["Esc", "战况 / 暂停"],
+	]
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	for pair: Array in keys:
+		var cap := UIKit.key_cap(String(pair[0]), 15)
+		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
+		grid.add_child(cap)
+		grid.add_child(UIKit.label(String(pair[1]), 17))
+
+	box.add_child(UIKit.spacer(4))
 	var text := UIKit.label(
-		"WASD 移动　　鼠标指向决定攻击朝向　　左键攻击\n"
-		+ "Space 闪避　　E 释放武器技能　　Tab 切换战略 / 英雄模式\n\n"
-		+ "战略模式：全局时间 25%，镜头拉高，英雄由最低限度 AI 接管，\n"
+		"战略模式：全局时间 25%，镜头拉高，英雄由最低限度 AI 接管，\n"
 		+ "可以同时处理经营、修复城防与塔型改造。\n"
 		+ "英雄死亡不会直接失败：可花资源快速复活，或等待免费复活。",
-		18
+		16,
+		UIKit.COL_MUTED
 	)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(640, 0)
+	text.custom_minimum_size = Vector2(600, 0)
 	box.add_child(text)
-	var close := UIKit.button("知道了", func() -> void: overlay.queue_free(), 200)
+	var close := UIKit.primary_button("知道了", func() -> void: overlay.queue_free(), 200, 18)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	box.add_child(close)
+	close.grab_focus.call_deferred()
 
 
 func _on_quit() -> void:
 	get_tree().quit()
+
+
+## 背景：夜空、月、远山、雾、城墙与门楼剪影、灯笼、旗帜、火星。
+class MenuBackdrop extends Control:
+	var t: float = 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w <= 1.0 or h <= 1.0:
+			return
+		# 天空渐变（左上冷、右下暖）
+		draw_polygon(
+			PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
+			PackedColorArray([Color(0.040, 0.045, 0.055), Color(0.065, 0.068, 0.080), Color(0.17, 0.10, 0.055), Color(0.085, 0.060, 0.045)])
+		)
+		# 月与月晕
+		var moon := Vector2(w * 0.80, h * 0.21)
+		for i in 7:
+			draw_circle(moon, 54.0 + i * 24.0, Color(0.95, 0.85, 0.62, 0.028))
+		draw_circle(moon, 44.0, Color(0.92, 0.86, 0.71))
+		draw_circle(moon + Vector2(-12, -8), 9.0, Color(0.85, 0.78, 0.63))
+		draw_circle(moon + Vector2(14, 10), 6.0, Color(0.86, 0.79, 0.64))
+		# 远山 / 近山
+		_ridge(h * 0.60, 46.0, 0.0040, 0.0110, 1.3, Color(0.095, 0.095, 0.105))
+		_ridge(h * 0.67, 30.0, 0.0062, 0.0170, 2.1, Color(0.070, 0.064, 0.064))
+		# 雾带
+		var mist := Color(0.55, 0.48, 0.40, 0.0)
+		var mist_mid := Color(0.55, 0.48, 0.40, 0.16)
+		_vgrad(h * 0.60, h * 0.67, mist, mist_mid)
+		_vgrad(h * 0.67, h * 0.76, mist_mid, mist)
+
+		var ground_y := h * 0.82
+		var wall_top := h * 0.70
+		var wall_left := w * 0.44
+		var stone := Color(0.14, 0.112, 0.090)
+		var stone_dark := Color(0.105, 0.085, 0.068)
+		var gold := Color(0.90, 0.70, 0.36, 0.55)
+		var gx := w * 0.73
+
+		# 城墙与垛口
+		draw_rect(Rect2(wall_left, wall_top, w - wall_left, ground_y - wall_top), stone)
+		var x := wall_left
+		while x < w:
+			draw_rect(Rect2(x, wall_top - 16.0, 22.0, 16.0), stone)
+			x += 38.0
+		for k in 5:
+			var yy := wall_top + 16.0 + k * 18.0
+			draw_line(Vector2(wall_left, yy), Vector2(w, yy), Color(0, 0, 0, 0.18), 1.0)
+
+		# 门台
+		var platform_top := h * 0.625
+		draw_rect(Rect2(gx - 150.0, platform_top, 300.0, ground_y - platform_top), Color(0.155, 0.125, 0.098))
+		draw_line(Vector2(gx - 150.0, platform_top), Vector2(gx + 150.0, platform_top), Color(0.30, 0.24, 0.16, 0.8), 2.0)
+		# 门洞 + 暖光
+		var flick := 0.85 + 0.15 * sin(t * 5.3) * sin(t * 2.1 + 0.7)
+		var arch_top := h * 0.705
+		draw_rect(Rect2(gx - 46.0, arch_top, 92.0, ground_y - arch_top), Color(0.035, 0.026, 0.020))
+		draw_circle(Vector2(gx, arch_top), 46.0, Color(0.035, 0.026, 0.020))
+		draw_rect(Rect2(gx - 34.0, arch_top + 8.0, 68.0, ground_y - arch_top - 8.0), Color(0.98, 0.56, 0.20, 0.10 * flick))
+		draw_line(Vector2(gx, arch_top - 46.0), Vector2(gx, ground_y), Color(0.25, 0.16, 0.09, 0.6), 2.0)
+
+		# 门楼下层
+		var body_top := h * 0.545
+		draw_rect(Rect2(gx - 112.0, body_top, 224.0, platform_top - body_top), Color(0.115, 0.088, 0.070))
+		for c in 5:
+			var cx := gx - 100.0 + c * 50.0
+			draw_line(Vector2(cx, body_top), Vector2(cx, platform_top), Color(0.32, 0.22, 0.12, 0.8), 2.0)
+		for c in 4:
+			var wx := gx - 92.0 + c * 50.0
+			draw_rect(Rect2(wx, body_top + 14.0, 34.0, 22.0), Color(1.0, 0.62, 0.26, 0.42 + 0.12 * flick))
+		# 下层檐
+		_roof(gx, body_top + 6.0, 178.0, 148.0, 40.0, gold)
+		# 门楼上层
+		var upper_top := h * 0.468
+		draw_rect(Rect2(gx - 78.0, upper_top, 156.0, body_top - upper_top - 24.0), Color(0.115, 0.088, 0.070))
+		for c in 3:
+			var ux := gx - 64.0 + c * 46.0
+			draw_rect(Rect2(ux, upper_top + 8.0, 36.0, 16.0), Color(1.0, 0.64, 0.28, 0.36 + 0.10 * flick))
+		_roof(gx, upper_top + 4.0, 130.0, 104.0, 42.0, gold)
+		# 匾额
+		draw_rect(Rect2(gx - 30.0, body_top - 18.0, 60.0, 16.0), Color(0.40, 0.10, 0.07))
+		draw_rect(Rect2(gx - 30.0, body_top - 18.0, 60.0, 16.0), gold, false, 1.0)
+
+		# 灯笼
+		for side: float in [-1.0, 1.0]:
+			var lp := Vector2(gx + side * 128.0, platform_top + 18.0)
+			var f := 0.82 + 0.18 * sin(t * 6.1 + side * 1.7)
+			for g in 6:
+				draw_circle(lp, 46.0 - g * 7.0, Color(1.0, 0.55, 0.20, 0.035 * f))
+			draw_line(lp + Vector2(0, -20), lp + Vector2(0, -8), Color(0.2, 0.14, 0.08), 2.0)
+			draw_rect(Rect2(lp.x - 8.0, lp.y - 9.0, 16.0, 20.0), Color(0.78, 0.20, 0.12))
+			draw_rect(Rect2(lp.x - 5.0, lp.y - 6.0, 10.0, 14.0), Color(1.0, 0.70, 0.35, 0.65 * f))
+
+		# 旗帜
+		for pole_x: float in [gx - 250.0, gx + 236.0, gx + 400.0]:
+			_banner(pole_x, wall_top - 16.0)
+
+		# 地面与门前光池
+		draw_rect(Rect2(0, ground_y, w, h - ground_y), Color(0.055, 0.042, 0.034))
+		draw_set_transform(Vector2(gx, ground_y + 6.0), 0.0, Vector2(3.2, 0.5))
+		for g in 5:
+			draw_circle(Vector2.ZERO, 70.0 - g * 12.0, Color(1.0, 0.58, 0.24, 0.035 * flick))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		# 火星
+		for i in 28:
+			var speed := 16.0 + float(i % 5) * 7.0
+			var px := w * 0.42 + fmod(float(i) * 137.3 + sin(t * 0.6 + i) * 18.0, w * 0.58)
+			var travel := fmod(t * speed + float(i) * 53.0, h * 0.62)
+			var py := ground_y - travel
+			var a := clampf(1.0 - travel / (h * 0.62), 0.0, 1.0) * 0.55
+			draw_circle(Vector2(px, py), 1.4 + float(i % 3) * 0.5, Color(1.0, 0.66, 0.30, a))
+
+		# 帝国时代式左侧菜单立柱：深蓝半透明 + 右缘金线与冷色细线，保证文字可读
+		var col_w := w * 0.40
+		var navy := Color(0.030, 0.045, 0.075, 0.84)
+		var navy0 := Color(0.030, 0.045, 0.075, 0.0)
+		draw_rect(Rect2(0, 0, col_w, h), navy)
+		draw_polygon(
+			PackedVector2Array([Vector2(col_w, 0), Vector2(col_w + 180.0, 0), Vector2(col_w + 180.0, h), Vector2(col_w, h)]),
+			PackedColorArray([Color(0.030, 0.045, 0.075, 0.45), navy0, navy0, Color(0.030, 0.045, 0.075, 0.45)])
+		)
+		draw_line(Vector2(col_w, 0), Vector2(col_w, h), Color(0.90, 0.75, 0.45, 0.55), 1.0)
+		draw_line(Vector2(col_w + 4.0, 0), Vector2(col_w + 4.0, h), Color(0.36, 0.46, 0.60, 0.35), 1.0)
+
+	func _ridge(base: float, amp: float, f1: float, f2: float, phase: float, color: Color) -> void:
+		var w := size.x
+		var h := size.y
+		var pts := PackedVector2Array()
+		pts.append(Vector2(0, h))
+		var x := 0.0
+		while x <= w + 40.0:
+			var y := base - (sin(x * f1 + phase) * amp + sin(x * f2 + phase * 2.0) * amp * 0.45 + amp * 0.6)
+			pts.append(Vector2(x, y))
+			x += 36.0
+		pts.append(Vector2(w + 40.0, h))
+		draw_colored_polygon(pts, color)
+
+	func _vgrad(y0: float, y1: float, c0: Color, c1: Color) -> void:
+		var w := size.x
+		draw_polygon(
+			PackedVector2Array([Vector2(0, y0), Vector2(w, y0), Vector2(w, y1), Vector2(0, y1)]),
+			PackedColorArray([c0, c0, c1, c1])
+		)
+
+	## 歇山顶剪影：两端起翘，底边描金。
+	func _roof(cx: float, eave_y: float, tip: float, half: float, height: float, gold: Color) -> void:
+		var roof := Color(0.055, 0.045, 0.040)
+		var pts := PackedVector2Array([
+			Vector2(cx - tip, eave_y - 12.0),
+			Vector2(cx - half, eave_y),
+			Vector2(cx + half, eave_y),
+			Vector2(cx + tip, eave_y - 12.0),
+			Vector2(cx + half * 0.62, eave_y - height),
+			Vector2(cx - half * 0.62, eave_y - height),
+		])
+		draw_colored_polygon(pts, roof)
+		draw_polyline(PackedVector2Array([
+			Vector2(cx - tip, eave_y - 12.0), Vector2(cx - half, eave_y),
+			Vector2(cx + half, eave_y), Vector2(cx + tip, eave_y - 12.0),
+		]), gold, 2.0)
+		var ridge_y := eave_y - height
+		draw_line(Vector2(cx - half * 0.62, ridge_y), Vector2(cx + half * 0.62, ridge_y), gold, 2.0)
+		for side: float in [-1.0, 1.0]:
+			var rx := cx + side * half * 0.62
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(rx, ridge_y), Vector2(rx + side * 10.0, ridge_y - 10.0), Vector2(rx - side * 2.0, ridge_y - 4.0),
+			]), gold)
+
+	func _banner(pole_x: float, base_y: float) -> void:
+		var top := base_y - 120.0
+		draw_line(Vector2(pole_x, base_y), Vector2(pole_x, top - 6.0), Color(0.22, 0.16, 0.10), 3.0)
+		var upper := PackedVector2Array()
+		var lower := PackedVector2Array()
+		for j in 6:
+			var fx := pole_x + 2.0 + j * 13.0
+			var wave := sin(t * 2.3 + pole_x * 0.01 + j * 0.85) * 3.2 * (float(j) / 5.0)
+			upper.append(Vector2(fx, top + wave))
+			lower.append(Vector2(fx, top + 56.0 + wave * 1.3 - float(j) * 1.2))
+		var pts := PackedVector2Array()
+		for p in upper:
+			pts.append(p)
+		for k in range(lower.size() - 1, -1, -1):
+			pts.append(lower[k])
+		draw_colored_polygon(pts, Color(0.60, 0.15, 0.10, 0.92))
+		draw_polyline(upper, Color(0.92, 0.70, 0.36, 0.6), 1.5)

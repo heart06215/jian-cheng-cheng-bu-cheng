@@ -28,11 +28,13 @@ const SMITHY := "res://assets/glb/fort/smithy.glb"
 const GRANARY := "res://assets/glb/fort/granary.glb"
 const WATCHTOWER := "res://assets/glb/fort/watchtower.glb"
 const WATERFALL := "res://assets/glb/fort/waterfall.glb"
-const HOUSE_MODELS := [
-	"res://assets/glb/fort/house_a.glb",
-	"res://assets/glb/fort/house_b.glb",
-	"res://assets/glb/fort/house_c.glb",
-]
+## 2026-11-23：城内取消民居（house_*.glb 弃用）。以下为新增功能建筑与水系路径，文件缺失时用方块占位。
+const BARRACKS := "res://assets/glb/fort/barracks.glb"
+const MARKET := "res://assets/glb/fort/market_stall.glb"
+const LOGGING_CAMP := "res://assets/glb/fort/logging_camp.glb"
+const FARM_FISHERY := "res://assets/glb/fort/farm_fishery.glb"  # 农田与渔港合并为一个大院
+const RIVERBANK := "res://assets/glb/fort/riverbank.glb"
+const BRIDGE := "res://assets/glb/fort/bridge.glb"
 const TREE_MODELS := ["res://assets/glb/props/tree_a.glb", "res://assets/glb/props/tree_b.glb"]
 const PROP_MODELS := [
 	"res://assets/glb/props/rock_a.glb",
@@ -396,81 +398,383 @@ func _build_bastions() -> void:
 
 
 func _build_city() -> void:
-	# 城池下方（镜头近侧/南侧）靠河：水面、石岸、桥与渡口。
-	_box(Vector3(72.0, 0.05, 7.0), Vector3(0, 0.03, -53.0), Color(0.06, 0.23, 0.29))
-	for z: float in [-49.6, -56.4]:
-		_box(Vector3(72.0, 0.18, 0.45), Vector3(0, 0.10, z), Color(0.34, 0.36, 0.33))
-	# 石桥与桥栏，作为城池下方的主入口视线焦点。
-	_box(Vector3(5.2, 0.22, 8.2), Vector3(0, 0.16, -53.0), Color(0.45, 0.44, 0.39))
-	for x: float in [-2.3, 2.3]:
-		_box(Vector3(0.22, 0.8, 7.4), Vector3(x, 0.6, -53.0), Color(0.32, 0.31, 0.27))
-	# 小渡口与水面草
-	_box(Vector3(5.0, 0.16, 2.0), Vector3(-18, 0.12, -51.4), Color(0.30, 0.21, 0.14))
-	for x: float in [-28.0, -12.0, 12.0, 28.0]:
-		_box(Vector3(0.6, 0.28, 0.6), Vector3(x, 0.18, -53.0), Color(0.14, 0.34, 0.18))
-	# 城内两条纵向河渠，避开民居与中央街道
-	for x: float in [-7.5, 7.5]:
-		_box(Vector3(2.4, 0.05, 22.0), Vector3(x, 0.03, -33.0), Color(0.16, 0.30, 0.36))
-		for edge: float in [-1.5, 1.5]:
-			_box(Vector3(0.4, 0.08, 22.0), Vector3(x + edge, 0.06, -33.0), Color(0.44, 0.42, 0.37))
+	# 2026-11-23 新布局（见 docs/handoff/astra_voxel_assets.md §3.2）：
+	# 城内不再有民居，只保留功能/地标建筑；镜头近侧（−Z）靠河。
+	# 正式模型存在则加载，缺失时用带“地标部件”的方块占位，保证现在就能认出每座建筑。
+	_build_river()
+	_build_streets()
 
-	var house_slots := [
-		Vector3(-23, 0, -27), Vector3(-12, 0, -28.5), Vector3(11, 0, -27.5), Vector3(23, 0, -28),
-		Vector3(-17, 0, -37), Vector3(-6, 0, -36.5), Vector3(7, 0, -37), Vector3(18, 0, -36),
-	]
-	var loaded := 0
-	var rotations := [PI, PI + 0.28, PI - 0.32, PI + 0.2, PI - 0.24, PI + 0.36, PI - 0.18, PI + 0.26]
-	var tints := [Color(1.0, 1.0, 1.0), Color(0.96, 0.98, 1.0), Color(1.02, 0.98, 0.9), Color(0.98, 1.0, 0.94),
-		Color(1.0, 0.96, 0.9), Color(0.96, 1.0, 1.0), Color(1.0, 0.98, 0.92), Color(0.98, 0.96, 1.0)]
-	for i in house_slots.size():
-		var house_path: String = HOUSE_MODELS[i % HOUSE_MODELS.size()]
-		var house := _spawn_model(house_path, house_slots[i], rotations[i])
-		if house != null:
-			_tint_model(house, tints[i])
-			_add_warm_windows(house_slots[i], 2.0)
-			loaded += 1
-	if loaded < 3:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 20261121
-		for i in 8:
-			var x := -27.0 + (i % 4) * 15.0
-			var z := -27.5 - floori(i / 4.0) * 13.0
-			var w := rng.randf_range(4.5, 6.5)
-			var h := rng.randf_range(2.6, 4.0)
-			_box(Vector3(w, h, w), Vector3(x, h * 0.5, z), Color(0.52, 0.48, 0.42))
-			_box(Vector3(w + 1.2, 0.5, w + 1.2), Vector3(x, h + 0.25, z), Color(0.32, 0.26, 0.21))
+	# 军事区（靠城门）
+	_place_building(BARRACKS, Vector3(-20, 0, -26.5), PI * 0.5, "barracks")
+	_place_building(SMITHY, Vector3(17, 0, -26.5), -PI * 0.5, "smithy")
+	_place_building(WATCHTOWER, Vector3(6, 0, -23.5), -PI * 0.5, "watchtower")
+	# 商贸区（十字街口）
+	_place_building(GRANARY, Vector3(-16, 0, -38.5), 0.0, "granary")
+	_place_building(MARKET, Vector3(15.5, 0, -38.5), 0.0, "market")
+	# 礼制中轴：宗祠朝向石桥
+	_place_building(CITY_HALL, Vector3(0, 0, -42), PI, "city_hall")
+	# 生产区（靠河）
+	_place_building(LOGGING_CAMP, Vector3(24.5, 0, -45), PI, "logging")
+	# 农田/渔港：一个大院。原点在陆上部分底面中心，栈桥向河面（世界 −Z）伸出。
+	_place_building(FARM_FISHERY, Vector3(-22, 0, -45.5), PI, "farm_fishery")
 
-	if _spawn_model(CITY_HALL, Vector3(0, 0, -45), PI) == null:
-		_box(Vector3(10, 5, 7), Vector3(0, 2.5, -45), Color(0.58, 0.54, 0.47))
-		_box(Vector3(12, 0.6, 8.4), Vector3(0, 5.3, -45), Color(0.30, 0.25, 0.21))
-	else:
-		_add_warm_windows(Vector3(0, 0, -45), 3.0)
-	# 城内花树/街灯：对照参考图的粉花树 + 暖色灯笼。
-	_spawn_model(TREE_MODELS[0], Vector3(-16.0, 0, -21.5), 0.0, 1.15)
-	_spawn_model(TREE_MODELS[0], Vector3(16.0, 0, -21.5), 0.0, 1.15)
-	_spawn_model(SMITHY, Vector3(-27, 0, -39), PI)
-	_spawn_model(GRANARY, Vector3(27, 0, -39), PI)
-	_spawn_model(WATCHTOWER, Vector3(0, 0, -23), PI)
-	for x: float in [-5.5, 5.5]:
-		_add_torch(Vector3(x, 0, -24.5))
-		_add_torch(Vector3(x, 0, -34.0))
+	# 广场与生活道具：空地靠道具和树填，不靠房子填。
+	_spawn_model("res://assets/glb/props/well.glb", Vector3(0, 0, -33))
+	_spawn_model("res://assets/glb/props/cart.glb", Vector3(10.5, 0, -34.2), PI * 0.5)
+	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(-3.5, 0, -22.4))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-3.2, 0, -21.4))
+	_spawn_model("res://assets/glb/props/banner.glb", Vector3(3.2, 0, -21.4))
+	for p: Vector3 in [Vector3(-28.5, 0, -32.5), Vector3(28.5, 0, -32.5), Vector3(-12.5, 0, -45.5), Vector3(12.5, 0, -45.5)]:
+		_spawn_model(TREE_MODELS[0], p, 0.0, 1.05)
+
+	# 街灯：主街两侧 + 横街 + 河街，暖色灯笼形成夜间“动线”。
+	for z: float in [-23.5, -28.0]:
+		_add_torch(Vector3(-3.2, 0, z))
+		_add_torch(Vector3(3.2, 0, z))
+	for x: float in [-11.0, 11.0, -22.0, 22.0]:
+		_add_torch(Vector3(x, 0, -31.2))
+	for x: float in [-8.5, 8.5]:
+		_add_torch(Vector3(x, 0, -46.8))
+	# 宗祠门前与桥头的暖光，形成“过桥 → 见宗祠”的中轴对景。
 	var hall_fill := OmniLight3D.new()
-	hall_fill.position = Vector3(0, 2.8, -51.5)
-	hall_fill.omni_range = 10.0
-	hall_fill.light_energy = 2.4
+	hall_fill.position = Vector3(0, 2.8, -48.0)
+	hall_fill.omni_range = 9.0
+	hall_fill.light_energy = 2.0
 	hall_fill.light_color = Color(1.0, 0.55, 0.24)
 	hall_fill.shadow_enabled = false
 	add_child(hall_fill)
 
-	# 城内农田与生活道具
-	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(-20, 0, -30.0))
-	_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(20, 0, -30.0))
-	_spawn_model("res://assets/glb/props/well.glb", Vector3(-4, 0, -31))
-	_spawn_model("res://assets/glb/props/cart.glb", Vector3(4, 0, -31.5))
-	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(-11.5, 0, -22.5))
-	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(11.5, 0, -22.5))
-	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-16, 0, -22.5))
-	_spawn_model("res://assets/glb/props/banner.glb", Vector3(16, 0, -22.5))
+
+func _build_river() -> void:
+	# 河面 z −56.5…−49.5；驳岸顶 y=0.5；桥位 x −2.25…2.25 留空给石桥桥台。
+	_box(Vector3(72.0, 0.05, 7.0), Vector3(0, 0.03, -53.0), Color(0.06, 0.23, 0.29))
+	var bank_loaded := ResourceLoader.exists(RIVERBANK)
+	for x: float in [-30.25, -22.25, -14.25, -6.25, 6.25, 14.25, 22.25, 30.25]:
+		if bank_loaded:
+			_spawn_model(RIVERBANK, Vector3(x, 0, -49.5), PI)
+			_spawn_model(RIVERBANK, Vector3(x, 0, -56.5), 0.0)
+		else:
+			for z: float in [-49.5, -56.5]:
+				_box(Vector3(8.0, 0.75, 1.0), Vector3(x, 0.125, z), Color(0.48, 0.46, 0.41))
+				_box(Vector3(8.0, 0.25, 1.1), Vector3(x, 0.55, z), Color(0.64, 0.62, 0.56))
+	if _spawn_model(BRIDGE, Vector3(0, 0, -53.0)) == null:
+		_placeholder_bridge(Vector3(0, 0, -53.0))
+	# 南岸芦苇
+	for x: float in [-28.0, -12.0, 12.0, 28.0]:
+		_box(Vector3(1.5, 0.5, 0.5), Vector3(x, 0.25, -57.3), Color(0.22, 0.30, 0.17))
+
+
+func _build_streets() -> void:
+	var paving := Color(0.50, 0.47, 0.40)
+	var lane := Color(0.44, 0.41, 0.35)
+	# 主街：城门 → 广场
+	_box(Vector3(5.0, 0.04, 10.0), Vector3(0, 0.02, -25.0), paving)
+	# 广场
+	_box(Vector3(10.0, 0.045, 6.0), Vector3(0, 0.022, -33.0), paving)
+	# 横街
+	_box(Vector3(56.0, 0.035, 4.0), Vector3(0, 0.018, -33.0), lane)
+	# 两条侧巷绕过宗祠通往河街
+	for x: float in [-8.5, 8.5]:
+		_box(Vector3(3.0, 0.035, 12.0), Vector3(x, 0.018, -42.0), lane)
+	# 河街（西段让给农渔大院，从 x=−15.5 起）
+	_box(Vector3(45.5, 0.035, 3.0), Vector3(7.25, 0.018, -48.0), lane)
+	# 宗祠前到桥头的中轴步道
+	_box(Vector3(4.5, 0.04, 2.5), Vector3(0, 0.02, -47.8), paving)
+
+
+## 加载正式模型；缺失时用方块占位（占位同样带地标部件，便于现在就能区分建筑）。
+func _place_building(path: String, pos: Vector3, rot_y: float, kind: String) -> Node3D:
+	var node := _spawn_model(path, pos, rot_y)
+	if node != null:
+		return node
+	var holder := Node3D.new()
+	holder.name = "Placeholder_" + kind
+	holder.position = pos
+	holder.rotation.y = rot_y
+	add_child(holder)
+	match kind:
+		"barracks":
+			_ph_barracks(holder)
+		"smithy":
+			_ph_smithy(holder)
+		"market":
+			_ph_market(holder)
+		"logging":
+			_ph_logging(holder)
+		"farm_fishery":
+			_ph_farm_fishery(holder)
+		"granary":
+			_ph_granary(holder)
+		"watchtower":
+			_ph_watchtower(holder)
+		"city_hall":
+			_ph_city_hall(holder)
+	return holder
+
+
+# ---- 占位体（局部坐标：底面中心为原点，正面朝 +Z；0.25 m 网格） ----
+
+const PH_STONE := Color(0.48, 0.46, 0.41)
+const PH_LIGHT_STONE := Color(0.64, 0.62, 0.56)
+const PH_WOOD := Color(0.42, 0.29, 0.20)
+const PH_DARK_WOOD := Color(0.25, 0.17, 0.12)
+const PH_TILE := Color(0.31, 0.35, 0.37)
+const PH_EARTH := Color(0.62, 0.52, 0.36)
+const PH_CLOTH := Color(0.79, 0.75, 0.62)
+const PH_GOLD := Color(0.79, 0.64, 0.29)
+const PH_RED := Color(0.64, 0.23, 0.18)
+const PH_IRON := Color(0.43, 0.42, 0.39)
+const PH_INK := Color(0.14, 0.13, 0.11)
+
+
+## 阶梯屋顶：从 y0 开始，每级退 step_in、升 0.25。
+func _ph_roof(parent: Node3D, width: float, depth: float, y0: float, levels: int, step_in: float, color: Color, center: Vector3 = Vector3.ZERO) -> float:
+	var y := y0
+	for i in levels:
+		var d := maxf(0.5, depth - i * step_in * 2.0)
+		_box(Vector3(width, 0.25, d), center + Vector3(0, y + 0.125, 0), color, parent)
+		y += 0.25
+	return y
+
+
+func _ph_lantern(parent: Node3D, pos: Vector3) -> void:
+	var l := _box(Vector3(0.5, 0.5, 0.5), pos, PH_GOLD, parent, _warm_glow_material())
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _ph_barracks(h: Node3D) -> void:
+	_box(Vector3(9.5, 0.5, 6.5), Vector3(0, 0.25, 0), PH_STONE, h)
+	_box(Vector3(9.0, 2.75, 5.5), Vector3(0, 0.5 + 1.375, 0), PH_WOOD, h)
+	for x: float in [-4.25, -2.25, 2.25, 4.25]:
+		_box(Vector3(0.5, 2.75, 0.25), Vector3(x, 1.875, 2.85), PH_DARK_WOOD, h)
+	_box(Vector3(2.0, 2.25, 0.25), Vector3(0, 1.625, 2.8), PH_DARK_WOOD, h)
+	_box(Vector3(2.0, 0.5, 0.25), Vector3(0, 3.0, 2.85), PH_CLOTH, h)
+	_ph_roof(h, 10.0, 6.5, 3.25, 4, 0.5, PH_TILE)
+	_ph_lantern(h, Vector3(-1.5, 2.4, 3.1))
+	_ph_lantern(h, Vector3(1.5, 2.4, 3.1))
+	# 校场（正面前方）
+	_box(Vector3(7.0, 0.06, 7.0), Vector3(0, 0.03, 9.0), PH_EARTH, h)
+	for c: Vector2 in [Vector2(-3.25, 5.75), Vector2(3.25, 5.75), Vector2(-3.25, 12.25), Vector2(3.25, 12.25)]:
+		_box(Vector3(0.25, 1.0, 0.25), Vector3(c.x, 0.5, c.y), PH_DARK_WOOD, h)
+	# 地标：7 m 营旗
+	_box(Vector3(0.25, 7.0, 0.25), Vector3(2.5, 3.5, 10.5), PH_DARK_WOOD, h)
+	_box(Vector3(0.5, 0.5, 0.5), Vector3(2.5, 7.25, 10.5), PH_GOLD, h)
+	_box(Vector3(0.25, 1.75, 2.5), Vector3(2.5, 6.0, 9.15), PH_RED, h)
+	_box(Vector3(0.25, 1.25, 0.75), Vector3(2.5, 5.75, 7.6), PH_RED, h)
+	# 兵器架 + 战鼓
+	_box(Vector3(2.0, 0.25, 0.5), Vector3(-2.0, 1.5, 7.0), PH_DARK_WOOD, h)
+	for x: float in [-2.75, -2.25, -1.75, -1.25]:
+		_box(Vector3(0.25, 1.75, 0.25), Vector3(x, 0.875, 7.0), PH_WOOD, h)
+		_box(Vector3(0.25, 0.25, 0.25), Vector3(x, 1.875, 7.0), PH_IRON, h)
+	_box(Vector3(1.0, 1.0, 1.0), Vector3(-2.0, 0.75, 11.0), PH_RED, h)
+	_box(Vector3(1.25, 0.25, 1.25), Vector3(-2.0, 0.125, 11.0), PH_DARK_WOOD, h)
+
+
+func _ph_smithy(h: Node3D) -> void:
+	_box(Vector3(7.0, 0.25, 6.0), Vector3(0, 0.125, 0), PH_STONE, h)
+	_box(Vector3(7.0, 2.75, 3.0), Vector3(0, 1.625, -1.5), Color(0.40, 0.38, 0.34), h)
+	for x: float in [-3.25, -1.1, 1.1, 3.25]:
+		_box(Vector3(0.5, 2.75, 0.5), Vector3(x, 1.625, 2.75), PH_DARK_WOOD, h)
+	_ph_roof(h, 7.5, 6.5, 3.0, 3, 0.75, Color(0.22, 0.23, 0.24))
+	# 炉膛 + 火光（自发光）
+	_box(Vector3(1.5, 1.25, 1.25), Vector3(-1.5, 0.875, 0.3), PH_STONE, h)
+	var fire := _box(Vector3(0.75, 0.5, 0.1), Vector3(-1.5, 0.75, 0.95), PH_GOLD, h, _warm_glow_material())
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := OmniLight3D.new()
+	light.position = Vector3(-1.5, 1.0, 1.6)
+	light.light_color = Color(1.0, 0.48, 0.18)
+	light.light_energy = 1.8
+	light.omni_range = 5.0
+	light.shadow_enabled = false
+	h.add_child(light)
+	# 地标：粗烟囱
+	_box(Vector3(1.0, 3.0, 1.0), Vector3(-1.5, 3.5, 0.3), PH_STONE, h)
+	_box(Vector3(0.75, 0.5, 0.75), Vector3(-1.5, 5.25, 0.3), Color(0.36, 0.34, 0.31), h)
+	# 铁砧、风箱、炭堆
+	_box(Vector3(0.5, 0.5, 0.5), Vector3(1.0, 0.5, 1.2), PH_WOOD, h)
+	_box(Vector3(0.75, 0.5, 0.5), Vector3(1.0, 1.0, 1.2), PH_IRON, h)
+	_box(Vector3(1.0, 0.5, 0.75), Vector3(-2.75, 0.5, 0.4), Color(0.54, 0.42, 0.28), h)
+	_box(Vector3(1.0, 0.5, 1.0), Vector3(2.5, 0.5, 0.0), PH_INK, h)
+
+
+func _ph_market(h: Node3D) -> void:
+	_box(Vector3(10.0, 0.25, 6.0), Vector3(0, 0.125, 0), PH_LIGHT_STONE, h)
+	var goods := [PH_STONE, PH_RED, PH_EARTH]
+	for i in 3:
+		var cx := -3.25 + i * 3.25
+		for c: Vector2 in [Vector2(-1.4, -1.4), Vector2(1.4, -1.4), Vector2(-1.4, 1.4), Vector2(1.4, 1.4)]:
+			_box(Vector3(0.25, 2.5, 0.25), Vector3(cx + c.x, 1.5, c.y), PH_DARK_WOOD, h)
+		# 条纹布棚：布米底 + 金色条
+		_box(Vector3(3.25, 0.25, 3.25), Vector3(cx, 2.875, 0), PH_CLOTH, h)
+		for sx: float in [-1.0, 0.0, 1.0]:
+			_box(Vector3(0.5, 0.27, 3.27), Vector3(cx + sx, 2.875, 0), PH_GOLD, h)
+		_box(Vector3(2.5, 1.0, 0.75), Vector3(cx, 0.75, 1.1), PH_WOOD, h)
+		for g in 3:
+			_box(Vector3(0.5, 0.5, 0.5), Vector3(cx - 0.75 + g * 0.75, 1.5, 1.1), goods[i], h)
+	# 地标：竖幌子
+	_box(Vector3(0.25, 4.0, 0.25), Vector3(5.25, 2.0, 2.25), PH_DARK_WOOD, h)
+	_box(Vector3(0.25, 2.0, 0.75), Vector3(5.25, 2.75, 1.7), PH_GOLD, h)
+	_box(Vector3(2.0, 1.0, 1.0), Vector3(-3.25, 0.75, -2.5), PH_DARK_WOOD, h)
+	_ph_lantern(h, Vector3(0, 2.4, 0))
+
+
+func _ph_logging(h: Node3D) -> void:
+	_box(Vector3(8.0, 0.08, 6.0), Vector3(0, 0.04, 0), PH_EARTH, h)
+	# 单坡工棚
+	for x: float in [-3.75, -2.0, -0.25]:
+		_box(Vector3(0.25, 2.5, 0.25), Vector3(x, 1.25, 1.2), PH_DARK_WOOD, h)
+	_box(Vector3(3.75, 3.0, 0.25), Vector3(-2.0, 1.5, -1.4), PH_WOOD, h)
+	_box(Vector3(4.25, 0.25, 1.25), Vector3(-2.0, 3.0, -0.9), PH_DARK_WOOD, h)
+	_box(Vector3(4.25, 0.25, 1.25), Vector3(-2.0, 2.75, 0.3), PH_DARK_WOOD, h)
+	_box(Vector3(4.25, 0.25, 0.75), Vector3(-2.0, 2.5, 1.3), PH_DARK_WOOD, h)
+	# 地标：井字原木堆（6 层交叉）
+	for layer in 6:
+		var y := 0.25 + layer * 0.5
+		for k: float in [-1.0, 0.0, 1.0]:
+			if layer % 2 == 0:
+				_box(Vector3(0.5, 0.5, 3.0), Vector3(2.0 + k, y, 0), PH_WOOD, h)
+				_box(Vector3(0.26, 0.26, 3.02), Vector3(2.0 + k, y, 0), PH_EARTH, h)
+			else:
+				_box(Vector3(3.0, 0.5, 0.5), Vector3(2.0, y, k), PH_WOOD, h)
+				_box(Vector3(3.02, 0.26, 0.26), Vector3(2.0, y, k), PH_EARTH, h)
+	# 锯架、树桩
+	_box(Vector3(2.0, 0.75, 0.5), Vector3(-1.5, 0.375, 2.3), PH_DARK_WOOD, h)
+	_box(Vector3(2.5, 0.5, 0.5), Vector3(-1.5, 1.0, 2.3), PH_WOOD, h)
+	for p: Vector2 in [Vector2(0.6, 2.4), Vector2(3.4, 2.4), Vector2(3.4, -2.4)]:
+		_box(Vector3(0.75, 0.5, 0.75), Vector3(p.x, 0.25, p.y), PH_WOOD, h)
+
+
+func _ph_farm_fishery(h: Node3D) -> void:
+	# 局部坐标：陆上院落 12 × 7（x −6…6，z −3.5…3.5），+Z 朝河；栈桥 z 3.5…7.5 伸到河面上。
+	_box(Vector3(12.0, 0.08, 7.0), Vector3(0, 0.04, 0), PH_EARTH, h)
+	# 院墙：矮夯土墙 + 木桩，朝河一侧中间留门
+	_box(Vector3(12.0, 0.75, 0.25), Vector3(0, 0.375, -3.4), PH_EARTH, h)
+	for x: float in [-5.9, 5.9]:
+		_box(Vector3(0.25, 0.75, 7.0), Vector3(x, 0.375, 0), PH_EARTH, h)
+	for seg: Vector2 in [Vector2(-3.75, 4.5), Vector2(3.75, 4.5)]:
+		_box(Vector3(seg.y, 0.75, 0.25), Vector3(seg.x, 0.375, 3.4), PH_EARTH, h)
+	for x: float in [-1.5, 1.5]:
+		_box(Vector3(0.5, 1.5, 0.5), Vector3(x, 0.75, 3.4), PH_DARK_WOOD, h)
+	# 稻田 4 块（左半院）：田埂 + 秧苗色
+	for c: Vector2 in [Vector2(-4.25, -1.5), Vector2(-1.75, -1.5), Vector2(-4.25, 1.0), Vector2(-1.75, 1.0)]:
+		_box(Vector3(2.25, 0.06, 2.25), Vector3(c.x, 0.11, c.y), Color(0.24, 0.36, 0.38), h)
+		for k: float in [-0.75, 0.0, 0.75]:
+			_box(Vector3(2.0, 0.2, 0.25), Vector3(c.x, 0.2, c.y + k), Color(0.36, 0.42, 0.24), h)
+	# 右半院：打谷场 + 稻草垛（地标之一）
+	_box(Vector3(5.0, 0.06, 3.0), Vector3(3.0, 0.11, -1.75), Color(0.70, 0.62, 0.44), h)
+	for c: Vector2 in [Vector2(1.75, -2.2), Vector2(4.25, -2.2)]:
+		_box(Vector3(1.5, 0.75, 1.5), Vector3(c.x, 0.5, c.y), PH_EARTH, h)
+		_box(Vector3(1.0, 0.5, 1.0), Vector3(c.x, 1.125, c.y), PH_CLOTH, h)
+		_box(Vector3(0.5, 0.5, 0.5), Vector3(c.x, 1.625, c.y), PH_EARTH, h)
+	# 开敞农具棚（单坡）
+	for x: float in [1.25, 3.0, 4.75]:
+		_box(Vector3(0.25, 2.25, 0.25), Vector3(x, 1.125, 1.75), PH_DARK_WOOD, h)
+	_box(Vector3(4.25, 0.25, 1.5), Vector3(3.0, 2.375, 1.5), PH_DARK_WOOD, h)
+	_box(Vector3(4.25, 0.25, 1.0), Vector3(3.0, 2.125, 0.4), PH_DARK_WOOD, h)
+	for p: Vector2 in [Vector2(1.75, 0.8), Vector2(2.4, 0.8), Vector2(4.3, 0.6)]:
+		_box(Vector3(0.5, 0.5, 0.5), Vector3(p.x, 0.35, p.y), PH_EARTH, h)
+	# 地标：晾网架（竖网格，最高 3.25 m），立在院门边
+	for x: float in [4.0, 5.5]:
+		_box(Vector3(0.25, 3.0, 0.25), Vector3(x, 1.5, 2.9), PH_DARK_WOOD, h)
+	_box(Vector3(1.75, 0.25, 0.25), Vector3(4.75, 3.125, 2.9), PH_DARK_WOOD, h)
+	for i in 3:
+		_box(Vector3(0.1, 2.25, 0.1), Vector3(4.25 + i * 0.5, 1.8, 2.9), PH_CLOTH, h)
+	for j in 4:
+		_box(Vector3(1.4, 0.1, 0.1), Vector3(4.75, 0.9 + j * 0.55, 2.9), PH_CLOTH, h)
+	# 栈桥：从院门伸到河面（驳岸顶 0.5 m 之上）
+	_box(Vector3(3.0, 0.25, 4.0), Vector3(0, 0.625, 5.5), PH_WOOD, h)
+	for x: float in [-1.25, 1.25]:
+		for z: float in [5.0, 7.25]:
+			_box(Vector3(0.25, 1.25, 0.25), Vector3(x, 0.0, z), PH_DARK_WOOD, h)
+		_box(Vector3(0.25, 0.75, 0.25), Vector3(x, 1.125, 7.25), PH_DARK_WOOD, h)
+	# 渔船
+	_box(Vector3(1.25, 0.5, 3.0), Vector3(2.6, 0.2, 6.0), PH_WOOD, h)
+	_box(Vector3(0.75, 0.26, 2.0), Vector3(2.6, 0.36, 6.0), PH_DARK_WOOD, h)
+	_box(Vector3(0.5, 0.5, 0.5), Vector3(-0.75, 0.95, 6.5), PH_EARTH, h)
+
+
+func _ph_granary(h: Node3D) -> void:
+	for x: float in [-2.25, 0.0, 2.25]:
+		for z: float in [-1.0, 1.0]:
+			_box(Vector3(0.5, 0.75, 0.5), Vector3(x - 1.25, 0.375, z), PH_DARK_WOOD, h)
+	_box(Vector3(4.0, 0.25, 4.0), Vector3(-1.25, 0.875, 0), PH_WOOD, h)
+	_box(Vector3(4.0, 2.5, 3.5), Vector3(-1.25, 2.25, 0), PH_WOOD, h)
+	_ph_roof(h, 4.5, 4.5, 3.5, 3, 0.5, PH_TILE, Vector3(-1.25, 0, 0))
+	# 地标：阶梯近似的圆形粮囤
+	var cx := 2.0
+	for layer in 6:
+		var y := 0.25 + layer * 0.5
+		_box(Vector3(2.5, 0.5, 1.5), Vector3(cx, y, 0), PH_EARTH, h)
+		_box(Vector3(1.5, 0.5, 2.5), Vector3(cx, y, 0), PH_EARTH, h)
+		_box(Vector3(2.0, 0.5, 2.0), Vector3(cx, y, 0), PH_EARTH, h)
+	_box(Vector3(2.0, 0.5, 2.0), Vector3(cx, 3.25, 0), PH_CLOTH, h)
+	_box(Vector3(1.25, 0.5, 1.25), Vector3(cx, 3.75, 0), PH_CLOTH, h)
+	_box(Vector3(0.5, 0.5, 0.5), Vector3(cx, 4.25, 0), PH_EARTH, h)
+
+
+func _ph_watchtower(h: Node3D) -> void:
+	_box(Vector3(4.0, 1.0, 4.0), Vector3(0, 0.5, 0), PH_STONE, h)
+	for c: Vector2 in [Vector2(-1.75, -1.75), Vector2(1.75, -1.75), Vector2(-1.75, 1.75), Vector2(1.75, 1.75)]:
+		_box(Vector3(0.5, 7.0, 0.5), Vector3(c.x, 4.5, c.y), PH_DARK_WOOD, h)
+	for y: float in [3.5, 6.0]:
+		_box(Vector3(4.0, 0.25, 0.25), Vector3(0, y, 1.75), PH_DARK_WOOD, h)
+		_box(Vector3(4.0, 0.25, 0.25), Vector3(0, y, -1.75), PH_DARK_WOOD, h)
+	_box(Vector3(4.5, 0.25, 4.5), Vector3(0, 8.0, 0), PH_WOOD, h)
+	_box(Vector3(4.5, 0.75, 0.25), Vector3(0, 8.5, 2.15), PH_WOOD, h)
+	_box(Vector3(4.5, 0.75, 0.25), Vector3(0, 8.5, -2.15), PH_WOOD, h)
+	var y := _ph_roof(h, 5.0, 5.0, 9.25, 3, 0.75, PH_TILE)
+	_box(Vector3(0.5, 0.5, 0.5), Vector3(0, y + 0.25, 0), PH_TILE, h)
+	_ph_lantern(h, Vector3(0, 8.75, 0))
+
+
+func _ph_city_hall(h: Node3D) -> void:
+	_box(Vector3(12.5, 0.75, 9.5), Vector3(0, 0.375, 0), PH_LIGHT_STONE, h)
+	for i in 3:
+		_box(Vector3(4.0, 0.25, 0.5), Vector3(0, 0.125 + i * 0.25, 5.0 - i * 0.5), PH_LIGHT_STONE, h)
+	_box(Vector3(11.0, 3.0, 6.5), Vector3(0, 2.25, -0.75), PH_CLOTH, h)
+	_box(Vector3(11.0, 0.5, 6.6), Vector3(0, 1.0, -0.75), PH_STONE, h)
+	for i in 6:
+		_box(Vector3(0.5, 3.0, 0.5), Vector3(-5.0 + i * 2.0, 2.25, 3.9), PH_DARK_WOOD, h)
+	_box(Vector3(2.5, 2.5, 0.25), Vector3(0, 2.0, 2.55), PH_DARK_WOOD, h)
+	_box(Vector3(3.0, 0.75, 0.25), Vector3(0, 3.6, 2.6), PH_INK, h)
+	# 地标：重檐（下檐 + 墙身 + 上檐）
+	var y := _ph_roof(h, 12.5, 9.5, 3.75, 4, 0.5, PH_TILE)
+	_box(Vector3(9.0, 0.75, 4.5), Vector3(0, y + 0.375, -0.25), PH_CLOTH, h)
+	y = _ph_roof(h, 10.5, 6.5, y + 0.75, 4, 0.5, PH_TILE, Vector3(0, 0, -0.25))
+	for x: float in [-4.75, 4.75]:
+		_box(Vector3(0.5, 0.5, 0.75), Vector3(x, y + 0.25, -0.25), PH_TILE, h)
+	_ph_lantern(h, Vector3(-3.0, 3.0, 4.2))
+	_ph_lantern(h, Vector3(3.0, 3.0, 4.2))
+	for x: float in [-2.75, 2.75]:
+		_box(Vector3(1.0, 1.25, 1.5), Vector3(x, 0.625, 5.6), PH_LIGHT_STONE, h)
+
+
+func _placeholder_bridge(pos: Vector3) -> void:
+	var h := Node3D.new()
+	h.name = "Placeholder_bridge"
+	h.position = pos
+	add_child(h)
+	# 桥面阶梯：两端 0.5 m 升到中间约 1.6 m
+	var steps := [0.5, 0.75, 1.0, 1.25, 1.5, 1.5, 1.25, 1.0, 0.75, 0.5]
+	for i in steps.size():
+		var z := -4.0 + 0.4 + i * 0.8
+		var top: float = steps[i]
+		_box(Vector3(4.5, 0.25, 0.8), Vector3(0, top - 0.125, z), PH_LIGHT_STONE, h)
+	# 桥台与拱：两端实心桥台，中间 4 级留空 = 阶梯拱洞；两侧桥栏随桥面升降。
+	for i in steps.size():
+		var z := -4.0 + 0.4 + i * 0.8
+		var top: float = steps[i]
+		if i < 3 or i > 6:
+			var hgt := top + 0.5
+			_box(Vector3(4.5, hgt - 0.25, 0.8), Vector3(0, (hgt - 0.25) * 0.5 - 0.5, z), PH_STONE, h)
+		else:
+			_box(Vector3(4.5, 0.25, 0.8), Vector3(0, top - 0.375, z), PH_STONE, h)
+		for side: float in [-2.1, 2.1]:
+			_box(Vector3(0.3, 0.75, 0.8), Vector3(side, top + 0.375, z), PH_STONE, h)
+	for side: float in [-2.1, 2.1]:
+		for z: float in [-3.6, 0.0, 3.6]:
+			var top2: float = 1.5 if z == 0.0 else 0.5
+			_box(Vector3(0.5, 1.0, 0.5), Vector3(side, top2 + 0.5, z), PH_LIGHT_STONE, h)
 
 
 func _tint_model(node: Node3D, tint: Color) -> void:

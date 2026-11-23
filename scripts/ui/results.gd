@@ -1,5 +1,9 @@
 extends Control
 ## 结算界面：击杀 70% + 城防 30%，胜利额外奖励。
+## 先给情绪（胜/败大字 + 评分），再给收获（发展点），最后才是明细与下一局动机。
+
+var _score_label: Label
+var _growth_label: Label
 
 
 func _ready() -> void:
@@ -14,98 +18,211 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	UIKit.background(self, UIKit.COL_BG)
-	UIKit.frame(self, 20)
 	var result: Dictionary = Flow.results
 	var victory := bool(result.get("victory", false))
 	var reason := String(result.get("reason", ""))
 	var title := "城 防 失 守"
+	var seal_text := "城破"
 	if reason.begins_with("斩将"):
 		title = "斩 将 成 功"
+		seal_text = "大捷"
 	elif reason.begins_with("坚守"):
 		title = "守 城 成 功"
+		seal_text = "城存"
+	var accent: Color = UIKit.COL_GOLD if victory else Color(0.86, 0.30, 0.22)
 
-	var margin := UIKit.margin(64)
+	UIKit.background(self, UIKit.COL_BG)
+	var backdrop := ResultBackdrop.new()
+	backdrop.victory = victory
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	UIKit.full_rect(backdrop)
+	UIKit.frame(self, 20)
+
+	var margin := UIKit.margin(68)
 	add_child(margin)
 	UIKit.full_rect(margin)
-	var root := UIKit.vbox(12)
+	var root := UIKit.hbox(56)
 	margin.add_child(root)
 
-	root.add_child(UIKit.spacer(28))
-	root.add_child(UIKit.title(title, 54, UIKit.COL_GOLD if victory else UIKit.COL_RED))
-	root.add_child(UIKit.label(reason, 20, UIKit.COL_MUTED))
-	root.add_child(UIKit.label("战局编号 %s ｜ 章节 %s" % [
-		str(result.get("seed", 0)),
-		String(result.get("chapter_id", "")),
-	], 14, UIKit.COL_MUTED))
-	root.add_child(UIKit.spacer(18))
+	# ---------- 左：情绪与收获 ----------
+	var left := UIKit.vbox(10)
+	left.custom_minimum_size = Vector2(600, 0)
+	root.add_child(left)
+	left.add_child(UIKit.spacer(18))
+	var chapter_id := String(result.get("chapter_id", ""))
+	var chapter_name := ""
+	if chapter_id != "":
+		chapter_name = String(Content.chapter(chapter_id).get("name", ""))
+	left.add_child(UIKit.label(("战报 · " + chapter_name) if chapter_name != "" else "战报", 16, UIKit.COL_MUTED))
 
-	var stats := UIKit.panel(UIKit.COL_PANEL_LIGHT)
-	stats.custom_minimum_size = Vector2(720, 0)
-	root.add_child(stats)
-	var grid := UIKit.vbox(8)
-	stats.add_child(grid)
+	var title_row := UIKit.hbox(20)
+	left.add_child(title_row)
+	var title_label := UIKit.title(title, 78, accent)
+	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	title_label.add_theme_constant_override("shadow_offset_y", 4)
+	title_row.add_child(title_label)
+	var seal_box := UIKit.vbox(0)
+	seal_box.add_child(UIKit.spacer(18))
+	seal_box.add_child(UIKit.seal(seal_text, 60))
+	title_row.add_child(seal_box)
 
-	_add_row(grid, "击杀数", "%d" % int(result.get("kills", 0)))
-	_add_row(grid, "剩余城防", "%d / %d（%d%%）" % [
+	left.add_child(UIKit.label(reason, 20, Color(0.805, 0.822, 0.839)))
+	left.add_child(UIKit.ornament(460.0, Color(accent.r, accent.g, accent.b, 0.7), true))
+	left.add_child(UIKit.spacer(8))
+
+	# 评分大字
+	var score := int(round(float(result.get("base_score", 0.0)) * 100.0))
+	var score_row := UIKit.hbox(14)
+	left.add_child(score_row)
+	_score_label = UIKit.label(str(score), 112, UIKit.COL_PAPER)
+	score_row.add_child(_score_label)
+	var score_side := UIKit.vbox(2)
+	score_side.add_child(UIKit.spacer(34))
+	score_side.add_child(UIKit.label("%", 40, UIKit.COL_PAPER))
+	score_side.add_child(UIKit.label("本局评分", 15, UIKit.COL_MUTED))
+	score_side.add_child(UIKit.label("击杀 70% · 城防 30%", 13, UIKit.COL_FAINT))
+	score_row.add_child(score_side)
+
+	# 收获
+	var growth := int(result.get("growth_points", 0))
+	var gain := UIKit.styled_panel(Color(0.85, 0.68, 0.35, 0.10), Color(0.85, 0.68, 0.35, 0.65), 1, 4, 20, 14)
+	gain.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left.add_child(gain)
+	var gain_row := UIKit.hbox(16)
+	gain.add_child(gain_row)
+	_growth_label = UIKit.label("+%d" % growth, 40, UIKit.COL_GOLD)
+	gain_row.add_child(_growth_label)
+	var gain_text := UIKit.vbox(2)
+	gain_row.add_child(gain_text)
+	gain_text.add_child(UIKit.spacer(4))
+	gain_text.add_child(UIKit.label("永久发展点", 17, UIKit.COL_TEXT))
+	var bonus := int(Content.balance_value("score.victory_bonus", 25))
+	gain_text.add_child(UIKit.label(
+		("含胜利加成 +%d" % bonus) if victory else "失败仍按战绩结算",
+		13, UIKit.COL_MUTED
+	))
+	left.add_child(UIKit.label(
+		"累计发展点 %d ｜ 最佳评分 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
+		15, UIKit.COL_MUTED
+	))
+
+	var left_fill := Control.new()
+	left_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(left_fill)
+
+	var buttons := UIKit.hbox(12)
+	left.add_child(buttons)
+	var seed_value := int(result.get("seed", 0))
+	var next_btn := UIKit.primary_button("再 战 一 章", func() -> void: Flow.to_chapter_select(), 220, 20)
+	next_btn.custom_minimum_size = Vector2(220, 52)
+	buttons.add_child(next_btn)
+	if seed_value != 0 and chapter_id != "":
+		var same := UIKit.button("再战同局", func() -> void: Flow.start_chapter(chapter_id, seed_value), 150)
+		same.custom_minimum_size = Vector2(150, 52)
+		buttons.add_child(same)
+	var menu_btn := UIKit.ghost_button("返回主菜单", func() -> void: Flow.to_menu(), 0, 18)
+	menu_btn.custom_minimum_size = Vector2(0, 52)
+	buttons.add_child(menu_btn)
+	left.add_child(UIKit.label(
+		"战局编号 %s ｜ 发展点会提高下一局的起始资源与可用储量" % str(result.get("seed", 0)),
+		13, Color(0.446, 0.452, 0.46)
+	))
+
+	# ---------- 右：战况明细 ----------
+	var right := UIKit.vbox(14)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(right)
+	right.add_child(UIKit.spacer(26))
+	right.add_child(UIKit.label("战 况", 15, UIKit.COL_GOLD))
+
+	var tiles := GridContainer.new()
+	tiles.columns = 2
+	tiles.add_theme_constant_override("h_separation", 14)
+	tiles.add_theme_constant_override("v_separation", 14)
+	right.add_child(tiles)
+
+	var wall_ratio := float(result.get("wall_ratio", 0.0))
+	tiles.add_child(_tile("%d" % int(result.get("kills", 0)), "击杀", UIKit.COL_TEXT))
+	var wall_tile := _tile("%d%%" % int(round(wall_ratio * 100.0)), "剩余城防  %d / %d" % [
 		int(round(float(result.get("wall_hp", 0.0)))),
 		int(round(float(result.get("wall_max_hp", 0.0)))),
-		int(round(float(result.get("wall_ratio", 0.0)) * 100.0)),
-	])
-	_add_row(grid, "基础评分（击杀 70% / 城防 30%）", "%d%%" % int(round(float(result.get("base_score", 0.0)) * 100.0)))
-	var bonus := int(Content.balance_value("score.victory_bonus", 25))
-	_add_row(grid, "胜利额外加成", ("+%d 发展点" % bonus) if victory else "无（失败仍按战绩结算）")
-	_add_row(grid, "获得永久发展点数", "%d" % int(result.get("growth_points", 0)))
-	_add_row(grid, "出战时长（游戏时间）", "%.0f 秒" % float(result.get("elapsed", 0.0)))
+	], _wall_color(wall_ratio))
+	var wall_bar := UIKit.bar(_wall_color(wall_ratio), 6.0)
+	wall_bar.value = clampf(wall_ratio * 100.0, 0.0, 100.0)
+	wall_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(wall_tile.get_child(0) as VBoxContainer).add_child(wall_bar)
+	tiles.add_child(wall_tile)
+	tiles.add_child(_tile("%.0f 秒" % float(result.get("elapsed", 0.0)), "出战时长（游戏时间）", UIKit.COL_TEXT))
+	var deaths := int(result.get("hero_deaths", 0))
+	tiles.add_child(_tile("%d" % deaths, "英雄倒地", UIKit.COL_TEXT if deaths == 0 else Color(0.90, 0.56, 0.42)))
 
 	if result.has("boss_name"):
-		_add_row(grid, "本局主将", String(result.get("boss_name", "")))
-	_add_row(grid, "英雄倒地次数", "%d" % int(result.get("hero_deaths", 0)))
-
-	root.add_child(UIKit.spacer(12))
-	root.add_child(UIKit.label(
-		"累计发展点数 %d ｜ 最佳评分 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
-		17,
-		UIKit.COL_MUTED
-	))
-	root.add_child(UIKit.spacer(16))
+		var boss := UIKit.styled_panel(Color(0.62, 0.16, 0.11, 0.12), Color(0.62, 0.16, 0.11, 0.6), 1, 4, 18, 12)
+		right.add_child(boss)
+		var boss_row := UIKit.hbox(12)
+		boss.add_child(boss_row)
+		boss_row.add_child(UIKit.label("本局主将", 14, Color(0.92, 0.52, 0.42)))
+		boss_row.add_child(UIKit.title(String(result.get("boss_name", "")), 22, UIKit.COL_PAPER))
 
 	var narrative_text := String(result.get("narrative", ""))
 	if narrative_text != "":
-		var narrative_panel := UIKit.panel(UIKit.COL_PANEL)
-		narrative_panel.custom_minimum_size = Vector2(720, 0)
-		root.add_child(narrative_panel)
+		var narrative_panel := UIKit.paper_panel(UIKit.COL_BRONZE)
+		right.add_child(narrative_panel)
 		var narrative_box := UIKit.vbox(4)
 		narrative_panel.add_child(narrative_box)
-		narrative_box.add_child(UIKit.label("战局纪事", 15, UIKit.COL_GOLD))
-		var narrative_label := UIKit.label(narrative_text, 16)
+		narrative_box.add_child(UIKit.title("战局纪事", 20, UIKit.COL_RED))
+		var narrative_label := UIKit.label(narrative_text, 15, UIKit.COL_INK)
 		narrative_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		narrative_box.add_child(narrative_label)
 
-	var advice := _advice(result)
-	var advice_panel := UIKit.panel(UIKit.COL_PANEL)
-	advice_panel.custom_minimum_size = Vector2(720, 0)
-	root.add_child(advice_panel)
+	var advice_style := UIKit.style(Color(0.061, 0.087, 0.135, 0.95), UIKit.COL_GOLD, 0, 3, 18, 14)
+	advice_style.border_width_left = 3
+	var advice_panel := PanelContainer.new()
+	advice_panel.add_theme_stylebox_override("panel", advice_style)
+	right.add_child(advice_panel)
 	var advice_box := UIKit.vbox(4)
 	advice_panel.add_child(advice_box)
-	advice_box.add_child(UIKit.label("下一局建议", 15, UIKit.COL_GOLD))
-	var advice_label := UIKit.label(advice, 16)
+	advice_box.add_child(UIKit.label("军师进言 · 下一局", 14, UIKit.COL_GOLD))
+	var advice_label := UIKit.label(_advice(result), 16)
 	advice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	advice_box.add_child(advice_label)
 
-	var buttons := UIKit.hbox(12)
-	root.add_child(buttons)
-	var seed_value := int(result.get("seed", 0))
-	var chapter_id := String(result.get("chapter_id", ""))
-	if seed_value != 0 and chapter_id != "":
-		buttons.add_child(UIKit.button("再战同局", func() -> void: Flow.start_chapter(chapter_id, seed_value), 180))
-	buttons.add_child(UIKit.button("再战一章", func() -> void: Flow.to_chapter_select(), 180))
-	buttons.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 180))
+	# 动效
+	UIKit.pop_in(title_row, 0.0, 0.7)
+	UIKit.pop_in(score_row, 0.35)
+	UIKit.pop_in(gain, 0.75)
+	UIKit.pop_in(right, 0.5, 0.5)
+	if not Meta.qa_mode:
+		_count_up(_score_label, score, 0.35, 1.1, "%d")
+		_count_up(_growth_label, growth, 0.85, 0.9, "+%d")
+		AudioManager.play_sfx("ui_click", -14.0)
+	next_btn.grab_focus.call_deferred()
 
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(fill)
-	root.add_child(UIKit.label("永久成长：发展点数会提高下一局的起始资源与可用储量。", 14, Color(0.48, 0.5, 0.54)))
+
+func _tile(value: String, caption: String, color: Color) -> PanelContainer:
+	var p := UIKit.styled_panel(Color(0.061, 0.087, 0.135, 0.92), Color(0.269, 0.336, 0.443, 0.8), 1, 4, 18, 14)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := UIKit.vbox(4)
+	p.add_child(box)
+	box.add_child(UIKit.label(value, 34, color))
+	box.add_child(UIKit.label(caption, 14, UIKit.COL_MUTED))
+	return p
+
+
+func _wall_color(ratio: float) -> Color:
+	if ratio >= 0.6:
+		return UIKit.COL_JADE
+	if ratio >= 0.3:
+		return Color(0.92, 0.70, 0.36)
+	return Color(0.88, 0.34, 0.26)
+
+
+func _count_up(target: Label, final_value: int, delay: float, duration: float, fmt: String) -> void:
+	target.text = fmt % 0
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_method(func(v: float) -> void: target.text = fmt % int(round(v)), 0.0, float(final_value), duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func _add_row(parent: VBoxContainer, title: String, value: String) -> void:
@@ -129,3 +246,26 @@ func _advice(result: Dictionary) -> String:
 	if kills < int(kill_reference * 0.55):
 		return "击杀偏少：试试精兵远程 + 火铳塔，把火力集中在敌军进入塔射程的入口。"
 	return "守得很稳：可以尝试更激进的高经济开局，用局外发展点数滚雪球，再挑战更高难度章节。"
+
+
+class ResultBackdrop extends Control:
+	var victory: bool = true
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var glow := Color(0.95, 0.68, 0.30) if victory else Color(0.80, 0.20, 0.14)
+		var c := Vector2(w * 0.24, h * 0.30)
+		for i in 9:
+			draw_circle(c, 120.0 + i * 70.0, Color(glow.r, glow.g, glow.b, 0.022))
+		# 右侧淡淡的巨字水印
+		var f := UIKit.title_font()
+		var mark := "胜" if victory else "败"
+		draw_string(f, Vector2(w * 0.70, h * 0.92), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 520, Color(glow.r, glow.g, glow.b, 0.045))
+		# 底部暖/冷雾
+		var clear := Color(glow.r * 0.3, glow.g * 0.2, glow.b * 0.1, 0.0)
+		var low := Color(glow.r * 0.3, glow.g * 0.2, glow.b * 0.1, 0.35)
+		draw_polygon(
+			PackedVector2Array([Vector2(0, h * 0.6), Vector2(w, h * 0.6), Vector2(w, h), Vector2(0, h)]),
+			PackedColorArray([clear, clear, low, low])
+		)

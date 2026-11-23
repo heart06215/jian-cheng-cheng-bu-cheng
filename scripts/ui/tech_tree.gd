@@ -1,24 +1,32 @@
 extends Control
-## 局外科技树：真正的分支树界面（节点 + 前置连线 + 可滚动画布）。
+## 局外科技：左侧五个分支页签（带进度），中间只展示当前分支的节点路径，右侧是选中节点的详情与解锁。
+## 节点三态：已解锁（鎏金 + ✓）/ 可解锁（亮边呼吸）/ 未满足前置（暗色 + 锁）。
+## 前置连线：已打通为实线箭头，未打通为虚线。单击选中，双击直接解锁。
 
 const BRANCHES := [
-	{"id": "economy", "name": "经济", "color": Color(0.62, 0.74, 0.46), "base": 30.0},
-	{"id": "defense", "name": "城防", "color": Color(0.55, 0.65, 0.78), "base": 230.0},
-	{"id": "military", "name": "军事", "color": Color(0.82, 0.60, 0.40), "base": 430.0},
-	{"id": "hero", "name": "英雄", "color": Color(0.85, 0.70, 0.36), "base": 630.0},
-	{"id": "weapon", "name": "兵器", "color": Color(0.86, 0.48, 0.35), "base": 850.0},
+	{"id": "economy", "name": "经济", "desc": "起始资源、产业产出与可用储量", "color": Color(0.62, 0.80, 0.46)},
+	{"id": "defense", "name": "城防", "desc": "城防耐久、修复费用与自愈", "color": Color(0.58, 0.70, 0.86)},
+	{"id": "military", "name": "军事", "desc": "友军伤害、生命与兵力上限", "color": Color(0.90, 0.58, 0.40)},
+	{"id": "hero", "name": "英雄", "desc": "主将伤害、生命与随从", "color": Color(0.92, 0.74, 0.36)},
+	{"id": "weapon", "name": "兵器", "desc": "四种主武器各自的专精路线", "color": Color(0.92, 0.46, 0.36)},
 ]
-const NODE_W := 260.0
-const NODE_H := 142.0
-const ROW_GAP := 22.0
-const COL_GAP := 72.0
-const FIRST_X := 360.0
+const TIERS := ["壹", "贰", "叁", "肆", "伍", "陆"]
+const CANVAS_W := 850.0
+const CANVAS_H := 600.0
+const COL_GAP := 64.0
+const HEADER_H := 76.0
 
 var points_label: Label
 var tree_box: Control
-var scroll: ScrollContainer
+var tab_box: VBoxContainer
+var detail_box: VBoxContainer
+var toast_panel: PanelContainer
 var toast_label: Label
 var toast_left: float = 0.0
+var current_branch: String = "economy"
+var selected_id: String = ""
+var _pulse: Array = []
+var _time: float = 0.0
 
 
 func _ready() -> void:
@@ -27,194 +35,630 @@ func _ready() -> void:
 	_build()
 
 
+# ---------------------------------------------------------------- 数据
+
+func _branch(branch_id: String) -> Dictionary:
+	for b: Dictionary in BRANCHES:
+		if String(b["id"]) == branch_id:
+			return b
+	return BRANCHES[0]
+
+
+func _branch_nodes(branch_id: String) -> Array:
+	var out: Array = []
+	for entry: Variant in Content.list_of("tech"):
+		if entry is Dictionary and String(entry.get("branch", "")) == branch_id:
+			out.append(entry)
+	return out
+
+
+## 把一个分支拆成若干条链（每个无前置的根节点一条），按 JSON 顺序。
+func _chains(branch_id: String) -> Array:
+	var nodes := _branch_nodes(branch_id)
+	var chains: Array = []
+	var used: Dictionary = {}
+	for node: Dictionary in nodes:
+		if not (node.get("requires", []) as Array).is_empty():
+			continue
+		var chain: Array = [node]
+		used[String(node.get("id", ""))] = true
+		var current: Dictionary = node
+		var guard := 0
+		while guard < 16:
+			guard += 1
+			var next := _child_of(String(current.get("id", "")), nodes)
+			if next.is_empty() or used.has(String(next.get("id", ""))):
+				break
+			chain.append(next)
+			used[String(next.get("id", ""))] = true
+			current = next
+		chains.append(chain)
+	# 兜底：没被链收录的节点单独成行，保证不丢节点。
+	for node: Dictionary in nodes:
+		if not used.has(String(node.get("id", ""))):
+			chains.append([node])
+	return chains
+
+
+func _child_of(tech_id: String, nodes: Array) -> Dictionary:
+	for node: Dictionary in nodes:
+		for requirement: Variant in node.get("requires", []):
+			if String(requirement) == tech_id:
+				return node
+	return {}
+
+
+func _state(node: Dictionary) -> String:
+	var tech_id := String(node.get("id", ""))
+	if Meta.has_tech(tech_id):
+		return "unlocked"
+	for requirement: Variant in node.get("requires", []):
+		if not Meta.unlocked_tech.has(String(requirement)):
+			return "locked"
+	return "available"
+
+
+func _affordable(node: Dictionary) -> bool:
+	return Meta.growth_points >= int(node.get("cost", 0))
+
+
+func _depth(node: Dictionary) -> int:
+	var depth := 0
+	var current := node
+	var guard := 0
+	while guard < 16 and not (current.get("requires", []) as Array).is_empty():
+		guard += 1
+		current = Content.tech(String((current.get("requires", []) as Array)[0]))
+		if current.is_empty():
+			break
+		depth += 1
+	return depth
+
+
+func _default_selection(branch_id: String) -> String:
+	var flat: Array = []
+	for chain: Array in _chains(branch_id):
+		flat.append_array(chain)
+	if flat.is_empty():
+		return ""
+	for node: Dictionary in flat:
+		if _state(node) == "available":
+			return String(node.get("id", ""))
+	for node: Dictionary in flat:
+		if _state(node) == "locked":
+			return String(node.get("id", ""))
+	return String((flat.back() as Dictionary).get("id", ""))
+
+
+func _pick_start_branch() -> String:
+	for b: Dictionary in BRANCHES:
+		for node: Dictionary in _branch_nodes(String(b["id"])):
+			if _state(node) == "available" and _affordable(node):
+				return String(b["id"])
+	return String(BRANCHES[0]["id"])
+
+
+# ---------------------------------------------------------------- 构建
+
 func _build() -> void:
 	UIKit.background(self, UIKit.COL_BG)
+	var backdrop := TechBackdrop.new()
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	UIKit.full_rect(backdrop)
 	UIKit.frame(self, 16)
+
 	var margin := UIKit.margin(40)
 	add_child(margin)
 	UIKit.full_rect(margin)
-	var root := UIKit.vbox(10)
+	var root := UIKit.vbox(12)
 	margin.add_child(root)
 
 	var header := UIKit.hbox(16)
 	root.add_child(header)
-	header.add_child(UIKit.title("局外科技 · 树", 38))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(gap)
-	points_label = UIKit.label("", 20, UIKit.COL_GOLD)
-	header.add_child(points_label)
-	header.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 140))
+	var head_text := UIKit.vbox(2)
+	header.add_child(head_text)
+	head_text.add_child(UIKit.title("局外科技", 40, UIKit.COL_GOLD))
+	head_text.add_child(UIKit.label("用每局结算获得的发展点，永久强化之后的每一局。", 14, UIKit.COL_MUTED))
+	header.add_child(UIKit.hspacer())
+	var points := UIKit.styled_panel(Color(0.85, 0.68, 0.35, 0.10), Color(0.85, 0.68, 0.35, 0.7), 1, 4, 18, 6)
+	points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(points)
+	var points_row := UIKit.hbox(10)
+	points.add_child(points_row)
+	var cap := UIKit.label("可用发展点", 14, UIKit.COL_MUTED)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	points_row.add_child(cap)
+	points_label = UIKit.label("", 30, UIKit.COL_GOLD)
+	points_row.add_child(points_label)
+	var back := UIKit.ghost_button("‹ 返回主菜单", func() -> void: Flow.to_menu(), 0, 17)
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(back)
 
-	root.add_child(UIKit.label(
-		"沿墨线从根节点向前置节点推进。科技永久生效；红色未解锁、绿色已解锁。",
-		15,
-		UIKit.COL_MUTED
-	))
+	var legend := UIKit.hbox(10)
+	root.add_child(legend)
+	legend.add_child(UIKit.chip("✓ 已解锁", UIKit.COL_GOLD, 13))
+	legend.add_child(UIKit.chip("● 可解锁", UIKit.COL_JADE, 13))
+	legend.add_child(UIKit.chip("锁 未满足前置", Color(0.575, 0.584, 0.594), 13))
+	var legend_note := UIKit.label("单击节点查看，双击直接解锁；科技永久生效，开局自动计入。", 13, UIKit.COL_FAINT)
+	legend_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	legend.add_child(legend_note)
 
-	scroll = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	root.add_child(scroll)
+	var body := UIKit.hbox(20)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+
+	tab_box = UIKit.vbox(8)
+	tab_box.custom_minimum_size = Vector2(230, 0)
+	body.add_child(tab_box)
+
+	var canvas_panel := UIKit.styled_panel(Color(0.03, 0.043, 0.066, 0.92), Color(0.351, 0.439, 0.58, 0.55), 1, 4, 0, 0)
+	canvas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(canvas_panel)
+	var canvas_center := CenterContainer.new()
+	canvas_panel.add_child(canvas_center)
 	tree_box = Control.new()
-	tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tree_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(tree_box)
+	tree_box.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
+	canvas_center.add_child(tree_box)
 
-	toast_label = UIKit.label("", 16, UIKit.COL_GOLD)
-	root.add_child(toast_label)
+	var detail_panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.384, 0.48, 0.634, 0.7), 1, 4, 24, 20)
+	detail_panel.custom_minimum_size = Vector2(380, 0)
+	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(detail_panel)
+	detail_box = UIKit.vbox(10)
+	detail_panel.add_child(detail_box)
+
+	toast_panel = UIKit.styled_panel(Color(0.053, 0.076, 0.117, 0.94), UIKit.COL_GOLD, 1, 16, 22, 8)
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast_panel.offset_top = -92
+	toast_panel.offset_bottom = -50
+	toast_panel.visible = false
+	add_child(toast_panel)
+	toast_label = UIKit.label("", 17, UIKit.COL_GOLD)
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_panel.add_child(toast_label)
+
+	current_branch = _pick_start_branch()
+	selected_id = _default_selection(current_branch)
 	_refresh()
-
-
-func _node_depth(node: Dictionary, cache: Dictionary) -> int:
-	var tech_id := String(node.get("id", ""))
-	if cache.has(tech_id):
-		return int(cache[tech_id])
-	var depth := 0
-	for requirement: Variant in node.get("requires", []):
-		var parent: Dictionary = Content.tech(String(requirement))
-		if not parent.is_empty():
-			depth = maxi(depth, _node_depth(parent, cache) + 1)
-	cache[tech_id] = depth
-	return depth
+	UIKit.pop_in(body, 0.05, 0.45)
 
 
 func _refresh() -> void:
-	points_label.text = "可用发展点数：%d" % Meta.growth_points
-	for child: Node in tree_box.get_children():
+	points_label.text = "%d" % Meta.growth_points
+	_build_tabs()
+	_build_canvas()
+	_build_detail()
+
+
+func _ignore_mouse(node: Node) -> void:
+	for child: Node in node.get_children():
+		if child is Control:
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ignore_mouse(child)
+
+
+func _clear(node: Node) -> void:
+	for child: Node in node.get_children():
+		node.remove_child(child)
 		child.queue_free()
 
+
+# ---------------------------------------------------------------- 分支页签
+
+func _build_tabs() -> void:
+	_clear(tab_box)
+	tab_box.add_child(UIKit.label("分 支", 13, UIKit.COL_FAINT))
+	for branch: Dictionary in BRANCHES:
+		tab_box.add_child(_make_tab(branch))
+	var total := 0
+	var done := 0
+	for entry: Variant in Content.list_of("tech"):
+		if entry is Dictionary:
+			total += 1
+			if Meta.has_tech(String(entry.get("id", ""))):
+				done += 1
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tab_box.add_child(fill)
+	tab_box.add_child(UIKit.label("总进度  %d / %d" % [done, total], 14, UIKit.COL_MUTED))
+	var bar := UIKit.bar(UIKit.COL_GOLD, 6.0)
+	bar.max_value = maxf(1.0, float(total))
+	bar.value = float(done)
+	tab_box.add_child(bar)
+
+
+func _make_tab(branch: Dictionary) -> Button:
+	var branch_id := String(branch["id"])
+	var c: Color = branch["color"]
+	var active := branch_id == current_branch
+	var nodes := _branch_nodes(branch_id)
+	var done := 0
+	var has_ready := false
+	for node: Dictionary in nodes:
+		var st := _state(node)
+		if st == "unlocked":
+			done += 1
+		elif st == "available" and _affordable(node):
+			has_ready = true
+
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(230, 74)
+	b.focus_mode = Control.FOCUS_NONE
+	var normal := UIKit.style(
+		Color(c.r, c.g, c.b, 0.15) if active else Color(0.045, 0.064, 0.1, 0.92),
+		Color(c.r, c.g, c.b, 0.95 if active else 0.30), 1, 4, 0, 0
+	)
+	normal.border_width_left = 4
+	var hover: StyleBoxFlat = normal.duplicate()
+	hover.bg_color = Color(c.r, c.g, c.b, 0.20 if active else 0.09)
+	hover.border_color = Color(c.r, c.g, c.b, 0.85)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.add_theme_stylebox_override("focus", normal)
+	b.pressed.connect(func() -> void:
+		if current_branch == branch_id:
+			return
+		AudioManager.play_sfx("ui_click", -20.0)
+		current_branch = branch_id
+		selected_id = _default_selection(branch_id)
+		_refresh.call_deferred()
+	)
+
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 18)
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_theme_constant_override("margin_top", 10)
+	m.add_theme_constant_override("margin_bottom", 10)
+	b.add_child(m)
+	UIKit.full_rect(m)
+	var v := UIKit.vbox(6)
+	m.add_child(v)
+	var row := UIKit.hbox(8)
+	v.add_child(row)
+	row.add_child(UIKit.title(String(branch["name"]), 24, c if active else c.darkened(0.2)))
+	row.add_child(UIKit.hspacer())
+	if has_ready:
+		row.add_child(UIKit.chip("可解锁", UIKit.COL_JADE, 11))
+	var count := UIKit.label("%d/%d" % [done, nodes.size()], 14, UIKit.COL_TEXT if active else UIKit.COL_MUTED)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(count)
+	var bar := UIKit.bar(c, 5.0)
+	bar.max_value = maxf(1.0, float(nodes.size()))
+	bar.value = float(done)
+	v.add_child(bar)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ignore_mouse(m)
+	return b
+
+
+# ---------------------------------------------------------------- 节点画布
+
+func _build_canvas() -> void:
+	_clear(tree_box)
+	_pulse.clear()
 	var graph := TechGraph.new()
-	graph.custom_minimum_size = Vector2(1500, 1420)
+	graph.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
 	graph.size = graph.custom_minimum_size
+	graph.mouse_filter = Control.MOUSE_FILTER_PASS
 	tree_box.add_child(graph)
 
-	var cache: Dictionary = {}
-	var centers: Dictionary = {}
+	var branch := _branch(current_branch)
+	var c: Color = branch["color"]
+
+	var head := UIKit.hbox(12)
+	head.position = Vector2(26, 18)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	graph.add_child(head)
+	head.add_child(UIKit.title(String(branch["name"]), 28, c))
+	var desc := UIKit.label(String(branch.get("desc", "")), 14, UIKit.COL_MUTED)
+	desc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(desc)
+
+	var chains := _chains(current_branch)
+	if chains.is_empty():
+		var empty := UIKit.label("该分支暂无科技。", 16, UIKit.COL_MUTED)
+		empty.position = Vector2(26, HEADER_H + 20)
+		graph.add_child(empty)
+		return
+	var rows := chains.size()
+	var cols := 1
+	for chain: Array in chains:
+		cols = maxi(cols, chain.size())
+	var multi := rows > 1
+	var node_w := 210.0 if multi else 220.0
+	var node_h := 104.0 if multi else 156.0
+	var row_gap := 22.0
+	var label_w := 70.0 if multi else 0.0
+	var total_w := label_w + cols * node_w + (cols - 1) * COL_GAP
+	var total_h := rows * node_h + (rows - 1) * row_gap
+	var x0 := (CANVAS_W - total_w) * 0.5 + label_w
+	var y0 := HEADER_H + maxf(30.0, (CANVAS_H - HEADER_H - total_h) * 0.5)
+
+	# 阶位表头
+	for col in cols:
+		var tier_cost := ""
+		for chain: Array in chains:
+			if col < chain.size():
+				tier_cost = "%d 点" % int((chain[col] as Dictionary).get("cost", 0))
+				break
+		var tier := UIKit.label("第%s阶  ·  %s" % [String(TIERS[mini(col, TIERS.size() - 1)]), tier_cost], 13, UIKit.COL_FAINT)
+		tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tier.position = Vector2(x0 + col * (node_w + COL_GAP), y0 - 28)
+		tier.size = Vector2(node_w, 20)
+		graph.add_child(tier)
+
 	var edges: Array = []
-	var max_x := 1280.0
-	var max_y := 1200.0
-
-	# 中央根节点 + 五个分支标签
-	var root_panel := UIKit.paper_panel(UIKit.COL_BRONZE)
-	root_panel.position = Vector2(20, 720)
-	root_panel.custom_minimum_size = Vector2(170, 92)
-	root_panel.size = root_panel.custom_minimum_size
-	var root_box := UIKit.vbox(2)
-	root_panel.add_child(root_box)
-	root_box.add_child(UIKit.label("永昌堡", 22, UIKit.COL_RED))
-	root_box.add_child(UIKit.label("科技树", 14, UIKit.COL_INK))
-	graph.add_child(root_panel)
-	var root_center := root_panel.position + Vector2(85, 46)
-
-	for branch: Dictionary in BRANCHES:
-		var branch_id := String(branch["id"])
-		var base_y := float(branch["base"])
-		var branch_label := UIKit.label(String(branch["name"]), 22, branch["color"])
-		branch_label.position = Vector2(205, base_y + 8)
-		branch_label.custom_minimum_size = Vector2(130, 32)
-		graph.add_child(branch_label)
-		var branch_center := Vector2(270, base_y + 24)
-		edges.append({"from": root_center, "to": Vector2(205, base_y + 24), "color": branch["color"], "width": 3.0})
-
-		var nodes: Array = []
-		for entry: Variant in Content.list_of("tech"):
-			if entry is Dictionary and String(entry.get("branch", "")) == branch_id:
-				nodes.append(entry)
-		nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var da := _node_depth(a, cache)
-			var db := _node_depth(b, cache)
-			if da == db:
-				return String(a.get("id", "")) < String(b.get("id", ""))
-			return da < db
-		)
-		var by_depth: Dictionary = {}
-		for node: Dictionary in nodes:
-			var depth := _node_depth(node, cache)
-			if not by_depth.has(depth):
-				by_depth[depth] = []
-			by_depth[depth].append(node)
-		for depth: int in by_depth.keys():
-			for row: int in (by_depth[depth] as Array).size():
-				var node: Dictionary = by_depth[depth][row]
-				var card := _make_node(node)
-				card.position = Vector2(FIRST_X + depth * (NODE_W + COL_GAP), base_y + row * (NODE_H + ROW_GAP))
-				card.custom_minimum_size = Vector2(NODE_W, NODE_H)
-				card.size = card.custom_minimum_size
-				graph.add_child(card)
-				centers[String(node.get("id", ""))] = card.position + Vector2(NODE_W * 0.5, NODE_H * 0.5)
-				max_x = maxf(max_x, card.position.x + NODE_W)
-				max_y = maxf(max_y, card.position.y + NODE_H)
-				var requirements: Array = node.get("requires", [])
-				if requirements.is_empty():
-					edges.append({"from": branch_center, "to": card.position + Vector2(0, NODE_H * 0.5), "color": branch["color"], "width": 3.0})
-				else:
-					for requirement: Variant in requirements:
-						var parent_id := String(requirement)
-						if centers.has(parent_id):
-							var unlocked := Meta.has_tech(parent_id)
-							edges.append({
-								"from": centers[parent_id],
-								"to": card.position + Vector2(0, NODE_H * 0.5),
-								"color": Color(0.36, 0.58, 0.34) if unlocked else branch["color"].darkened(0.15),
-								"width": 3.0,
-							})
-				# 防止一列多节点时连线互相覆盖：节点进入后可被前置节点正确引用。
-
-	graph.custom_minimum_size = Vector2(max_x + 80, max_y + 90)
-	tree_box.custom_minimum_size = graph.custom_minimum_size
+	for r in rows:
+		var chain: Array = chains[r]
+		var y := y0 + r * (node_h + row_gap)
+		if multi:
+			var first_name := String((chain[0] as Dictionary).get("name", ""))
+			var row_name := first_name.split("·")[0] if first_name.contains("·") else ""
+			if row_name != "":
+				var rl := UIKit.title(row_name, 22, c.lightened(0.1))
+				rl.position = Vector2(x0 - label_w, y + node_h * 0.5 - 16)
+				rl.size = Vector2(label_w - 12, 32)
+				graph.add_child(rl)
+		for i in chain.size():
+			var node: Dictionary = chain[i]
+			var pos := Vector2(x0 + i * (node_w + COL_GAP), y)
+			var card := _make_node(node, Vector2(node_w, node_h), c, multi)
+			card.position = pos
+			card.size = Vector2(node_w, node_h)
+			graph.add_child(card)
+			if i > 0:
+				var parent_id := String((chain[i - 1] as Dictionary).get("id", ""))
+				var open := Meta.has_tech(parent_id)
+				edges.append({
+					"from": pos - Vector2(COL_GAP, -node_h * 0.5),
+					"to": pos + Vector2(-4, node_h * 0.5),
+					"color": c if open else Color(0.302, 0.377, 0.498, 0.75),
+					"width": 3.0 if open else 2.0,
+					"dashed": not open,
+					"arrow": true,
+				})
 	graph.set_edges(edges)
-	graph.queue_redraw()
 
 
-func _make_node(node: Dictionary) -> Control:
+func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -> Button:
 	var tech_id := String(node.get("id", ""))
-	var unlocked := Meta.has_tech(tech_id)
-	var can_unlock := true
-	for requirement: Variant in node.get("requires", []):
-		if not Meta.unlocked_tech.has(String(requirement)):
-			can_unlock = false
+	var state := _state(node)
+	var selected := tech_id == selected_id
 	var cost := int(node.get("cost", 0))
 
-	var card := UIKit.paper_panel(UIKit.COL_BRONZE)
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var box := UIKit.vbox(3)
-	card.add_child(box)
-	box.add_child(UIKit.label(String(node.get("name", tech_id)), 17, UIKit.COL_RED if unlocked else UIKit.COL_INK))
-	var desc := UIKit.label(String(node.get("desc", "")), 13, UIKit.COL_INK)
+	var bg: Color
+	var border: Color
+	var name_color: Color
+	var desc_color: Color
+	match state:
+		"unlocked":
+			bg = Color(0.127, 0.181, 0.281, 0.96)
+			border = UIKit.COL_GOLD
+			name_color = Color(1.0, 0.88, 0.60)
+			desc_color = Color(0.90, 0.84, 0.72)
+		"available":
+			bg = Color(0.061, 0.087, 0.135, 0.97)
+			border = c
+			name_color = UIKit.COL_PAPER
+			desc_color = Color(0.786, 0.802, 0.818)
+		_:
+			bg = Color(0.036, 0.052, 0.08, 0.92)
+			border = Color(0.32, 0.28, 0.22, 0.7)
+			name_color = Color(0.517, 0.524, 0.532)
+			desc_color = Color(0.426, 0.432, 0.439)
+	var st := UIKit.style(bg, border, 2 if selected else 1, 5, 14, 10)
+	if selected:
+		st.shadow_color = Color(c.r, c.g, c.b, 0.40)
+		st.shadow_size = 14
+		st.border_color = Color(1.0, 0.92, 0.66)
+	var hover: StyleBoxFlat = st.duplicate()
+	hover.bg_color = bg.lightened(0.06)
+
+	var card := Button.new()
+	card.focus_mode = Control.FOCUS_NONE
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.add_theme_stylebox_override("normal", st)
+	card.add_theme_stylebox_override("hover", hover)
+	card.add_theme_stylebox_override("pressed", hover)
+	card.add_theme_stylebox_override("focus", st)
+	card.tooltip_text = String(node.get("desc", ""))
+	card.pressed.connect(func() -> void:
+		if selected_id != tech_id:
+			AudioManager.play_sfx("ui_click", -22.0)
+			selected_id = tech_id
+			_refresh.call_deferred()
+	)
+	card.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).double_click and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_unlock(tech_id)
+	)
+
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 14)
+	m.add_theme_constant_override("margin_right", 12)
+	m.add_theme_constant_override("margin_top", 10)
+	m.add_theme_constant_override("margin_bottom", 10)
+	card.add_child(m)
+	UIKit.full_rect(m)
+	var box := UIKit.vbox(4 if compact else 8)
+	m.add_child(box)
+	var row := UIKit.hbox(8)
+	box.add_child(row)
+	var glyph := "✓" if state == "unlocked" else ("●" if state == "available" else "锁")
+	var glyph_color: Color = UIKit.COL_GOLD if state == "unlocked" else (UIKit.COL_JADE if state == "available" else Color(0.412, 0.415, 0.42))
+	var g := UIKit.title(glyph, 15, glyph_color)
+	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(g)
+	var full_name := String(node.get("name", tech_id))
+	var shown_name := full_name.split("·")[1] if compact and full_name.contains("·") else full_name
+	row.add_child(UIKit.title(shown_name, 20 if compact else 24, name_color))
+	row.add_child(UIKit.hspacer())
+	var cost_text := "已得" if state == "unlocked" else "%d 点" % cost
+	var cost_color: Color = UIKit.COL_GOLD if (state == "unlocked" or (state == "available" and _affordable(node))) else Color(0.503, 0.506, 0.513)
+	var cost_label := UIKit.label(cost_text, 13, cost_color)
+	cost_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(cost_label)
+	var desc := UIKit.label(String(node.get("desc", "")), 13 if compact else 15, desc_color)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(node_size.x - 30, 0)
 	box.add_child(desc)
-	if unlocked:
-		box.add_child(UIKit.label("已解锁", 13, Color(0.22, 0.42, 0.22)))
-	elif not can_unlock:
-		var names: Array[String] = []
-		for requirement: Variant in node.get("requires", []):
-			names.append(String(Content.tech(String(requirement)).get("name", requirement)))
-		box.add_child(UIKit.label("前置：" + "、".join(names), 12, Color(0.38, 0.32, 0.22)))
-	else:
-		var button := UIKit.button(
-			("解锁（%d 点）" % cost) if Meta.growth_points >= cost else ("点数不足（需 %d）" % cost),
-			func() -> void: _unlock(tech_id),
-			0
-		)
-		button.disabled = Meta.growth_points < cost
-		box.add_child(button)
+	if not compact and state == "available":
+		var fill := Control.new()
+		fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(fill)
+		box.add_child(UIKit.label("双击解锁" if _affordable(node) else "点数不足", 12, UIKit.COL_JADE if _affordable(node) else UIKit.COL_FAINT))
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ignore_mouse(m)
+
+	if state == "available":
+		_pulse.append({"style": st, "hover": hover, "color": c, "selected": selected})
 	return card
 
 
-func _unlock(tech_id: String) -> void:
-	if Meta.unlock_tech(tech_id):
-		toast_label.text = "已解锁：%s" % String(Content.tech(tech_id).get("name", tech_id))
-		AudioManager.play_sfx("upgrade", -8.0)
-		toast_left = 2.0
-		_refresh()
+# ---------------------------------------------------------------- 详情
+
+func _build_detail() -> void:
+	_clear(detail_box)
+	var node: Dictionary = Content.tech(selected_id)
+	if node.is_empty():
+		detail_box.add_child(UIKit.label("选择一个节点查看详情。", 16, UIKit.COL_MUTED))
+		return
+	var branch := _branch(String(node.get("branch", current_branch)))
+	var c: Color = branch["color"]
+	var state := _state(node)
+	var cost := int(node.get("cost", 0))
+	var depth := _depth(node)
+
+	detail_box.add_child(UIKit.label("%s  ·  第%s阶" % [String(branch["name"]), String(TIERS[mini(depth, TIERS.size() - 1)])], 14, c))
+	var name_label := UIKit.title(String(node.get("name", selected_id)), 36, UIKit.COL_PAPER)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.custom_minimum_size = Vector2(330, 0)
+	detail_box.add_child(name_label)
+	match state:
+		"unlocked":
+			detail_box.add_child(UIKit.chip("✓ 已解锁 · 永久生效", UIKit.COL_GOLD, 13))
+		"available":
+			detail_box.add_child(UIKit.chip("● 可解锁", UIKit.COL_JADE, 13))
+		_:
+			detail_box.add_child(UIKit.chip("锁 未满足前置", Color(0.575, 0.584, 0.594), 13))
+	detail_box.add_child(UIKit.ornament(330.0, Color(c.r, c.g, c.b, 0.55), true))
+
+	var desc := UIKit.label(String(node.get("desc", "")), 18, UIKit.COL_TEXT)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(330, 0)
+	detail_box.add_child(desc)
+	detail_box.add_child(UIKit.spacer(6))
+
+	detail_box.add_child(UIKit.label("前 置", 13, UIKit.COL_FAINT))
+	var requirements: Array = node.get("requires", [])
+	if requirements.is_empty():
+		detail_box.add_child(UIKit.label("无 · 分支起点", 15, UIKit.COL_MUTED))
 	else:
-		toast_label.text = "无法解锁：点数不足或前置未满足"
-		toast_left = 2.0
+		for requirement: Variant in requirements:
+			var req_id := String(requirement)
+			var ok := Meta.unlocked_tech.has(req_id)
+			var req_row := UIKit.hbox(8)
+			detail_box.add_child(req_row)
+			req_row.add_child(UIKit.title("✓" if ok else "✗", 15, UIKit.COL_JADE if ok else Color(0.90, 0.46, 0.38)))
+			var req_name := UIKit.label(String(Content.tech(req_id).get("name", req_id)), 15, UIKit.COL_TEXT if ok else Color(0.90, 0.62, 0.54))
+			req_row.add_child(req_name)
+			if not ok:
+				var go := UIKit.ghost_button("查看 ›", func() -> void:
+					selected_id = req_id
+					_refresh.call_deferred()
+				, 0, 13)
+				req_row.add_child(go)
+	var next := _child_of(selected_id, _branch_nodes(String(node.get("branch", current_branch))))
+	if not next.is_empty():
+		detail_box.add_child(UIKit.spacer(2))
+		detail_box.add_child(UIKit.label("后 续", 13, UIKit.COL_FAINT))
+		detail_box.add_child(UIKit.label("解锁后开放「%s」" % String(next.get("name", "")), 15, UIKit.COL_MUTED))
+
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_box.add_child(fill)
+
+	if state != "unlocked":
+		var stats := UIKit.hbox(34)
+		detail_box.add_child(stats)
+		stats.add_child(UIKit.stat_block("%d" % cost, "所需发展点", UIKit.COL_GOLD, 30))
+		var hold_color: Color = UIKit.COL_TEXT if Meta.growth_points >= cost else Color(0.92, 0.52, 0.42)
+		stats.add_child(UIKit.stat_block("%d" % Meta.growth_points, "当前持有", hold_color, 30))
+
+	var button_text := "解 锁"
+	var enabled := false
+	match state:
+		"unlocked":
+			button_text = "已 解 锁"
+		"locked":
+			button_text = "需先解锁前置"
+		_:
+			if Meta.growth_points >= cost:
+				enabled = true
+			else:
+				button_text = "点数不足（还差 %d）" % (cost - Meta.growth_points)
+	var unlock := UIKit.primary_button(button_text, func() -> void: _unlock(selected_id), 0, 20)
+	unlock.custom_minimum_size = Vector2(0, 54)
+	unlock.disabled = not enabled
+	detail_box.add_child(unlock)
+	if state == "available" and not enabled:
+		detail_box.add_child(UIKit.label("发展点来自每局结算：击杀 70% + 城防 30%，胜利另有加成。", 12, UIKit.COL_FAINT))
+
+
+# ---------------------------------------------------------------- 交互
+
+func _unlock(tech_id: String) -> void:
+	var node: Dictionary = Content.tech(tech_id)
+	if Meta.unlock_tech(tech_id):
+		_toast("已解锁：%s" % String(node.get("name", tech_id)))
+		AudioManager.play_sfx("upgrade", -8.0)
+		var next := _child_of(tech_id, _branch_nodes(String(node.get("branch", current_branch))))
+		selected_id = String(next.get("id", "")) if not next.is_empty() else tech_id
+		_refresh.call_deferred()
+	elif not node.is_empty() and Meta.has_tech(tech_id):
+		_toast("「%s」已经解锁" % String(node.get("name", tech_id)))
+	else:
+		_toast("无法解锁：点数不足或前置未满足")
+
+
+func _toast(text: String) -> void:
+	toast_label.text = text
+	toast_panel.visible = true
+	toast_left = 2.0
 
 
 func _process(delta: float) -> void:
+	_time += delta
 	if toast_left > 0.0:
 		toast_left -= delta
-		toast_label.visible = toast_left > 0.0
+		toast_panel.visible = toast_left > 0.0
+	var wave := 0.55 + 0.45 * (0.5 + 0.5 * sin(_time * 3.2))
+	for p: Dictionary in _pulse:
+		if bool(p["selected"]):
+			continue
+		var c: Color = p["color"]
+		var col := Color(c.r, c.g, c.b, wave)
+		(p["style"] as StyleBoxFlat).border_color = col
+		(p["hover"] as StyleBoxFlat).border_color = col
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
+			Flow.to_menu()
+
+
+class TechBackdrop extends Control:
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var c := Vector2(w * 0.5, h * 1.05)
+		for i in 8:
+			draw_circle(c, 160.0 + i * 90.0, Color(0.85, 0.55, 0.25, 0.022))

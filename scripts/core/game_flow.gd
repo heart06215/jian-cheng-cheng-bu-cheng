@@ -28,7 +28,10 @@ func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 	Run.start(chapter, seed_value)
 	apply_run_bonuses(chapter)
 	state = State.PREPARATION
-	_change_scene(SCENES.prep)
+	var era := String(chapter.get("era", ""))
+	if era.contains("·"):
+		era = era.split("·")[0].strip_edges()
+	_change_scene(SCENES.prep, String(chapter.get("name", "")), era)
 	return true
 
 
@@ -71,7 +74,7 @@ func begin_battle() -> void:
 		return
 	Run.deployed = true
 	state = State.COMBAT
-	_change_scene(SCENES.battle)
+	_change_scene(SCENES.battle, "决 战", String(Run.chapter.get("name", "")))
 
 
 func finish_battle(result: Dictionary) -> void:
@@ -104,5 +107,96 @@ func to_chapter_select() -> void:
 	_change_scene(SCENES.chapters)
 
 
-func _change_scene(path: String) -> void:
-	get_tree().change_scene_to_file(path)
+## 场景切换：墨色淡出 → 换场景 → 淡入。可带一行楷体标题（进入备战 / 决战时的章节卡）。
+## QA 截图模式与无头模式下直接切换，保证测试时序不变。
+const FADE_OUT := 0.24
+const FADE_IN := 0.34
+const CAPTION_HOLD := 0.75
+
+var _fade_layer: CanvasLayer = null
+var _fade_rect: ColorRect = null
+var _caption_box: VBoxContainer = null
+var _caption_title: Label = null
+var _caption_sub: Label = null
+var _transitioning: bool = false
+var _pending_path: String = ""
+
+
+func is_transitioning() -> bool:
+	return _transitioning
+
+
+func _change_scene(path: String, caption: String = "", subcaption: String = "") -> void:
+	if Meta.qa_mode or DisplayServer.get_name() == "headless":
+		get_tree().change_scene_to_file(path)
+		return
+	if _transitioning:
+		_pending_path = path
+		return
+	_transitioning = true
+	_pending_path = path
+	_ensure_fade()
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	var has_caption := caption != ""
+	_caption_title.text = caption
+	_caption_sub.text = subcaption
+	_caption_sub.visible = subcaption != ""
+	_caption_box.modulate.a = 0.0
+
+	var out := _fade_layer.create_tween()
+	out.set_ignore_time_scale(true)
+	out.tween_property(_fade_rect, "color:a", 1.0, FADE_OUT * (1.4 if has_caption else 1.0)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	if has_caption:
+		out.tween_property(_caption_box, "modulate:a", 1.0, 0.28)
+	await out.finished
+
+	get_tree().change_scene_to_file(_pending_path)
+	_pending_path = ""
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if has_caption:
+		await get_tree().create_timer(CAPTION_HOLD, true, false, true).timeout
+
+	var back := _fade_layer.create_tween()
+	back.set_ignore_time_scale(true)
+	if has_caption:
+		back.tween_property(_caption_box, "modulate:a", 0.0, 0.22)
+	back.tween_property(_fade_rect, "color:a", 0.0, FADE_IN).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	await back.finished
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_transitioning = false
+	if _pending_path != "":
+		var next := _pending_path
+		_pending_path = ""
+		_change_scene(next)
+
+
+func _ensure_fade() -> void:
+	if _fade_layer != null and is_instance_valid(_fade_layer):
+		return
+	_fade_layer = CanvasLayer.new()
+	_fade_layer.layer = 100
+	_fade_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_fade_layer)
+	_fade_rect = ColorRect.new()
+	_fade_rect.color = Color(0.023, 0.033, 0.051, 0.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_layer.add_child(_fade_rect)
+	_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_rect.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_caption_box = VBoxContainer.new()
+	_caption_box.add_theme_constant_override("separation", 10)
+	_caption_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(_caption_box)
+	_caption_title = UIKit.title("", 64, UIKit.COL_GOLD)
+	_caption_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption_box.add_child(_caption_title)
+	var orn := UIKit.ornament(360.0, Color(0.70, 0.53, 0.28, 0.8))
+	orn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_caption_box.add_child(orn)
+	_caption_sub = UIKit.label("", 20, UIKit.COL_MUTED)
+	_caption_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption_box.add_child(_caption_sub)

@@ -1,4 +1,4 @@
-# 资产接口契约（v1.0，冻结）
+# 资产接口契约（v1.1，2026-11-23 更新：城池建筑与甲胄三档预算）
 
 > 适用范围：所有进入游戏的 3D 体素模型、动画与素材清单。
 > 变更流程：先改本文并通知代码侧，再改资产；违者返工。
@@ -32,7 +32,10 @@ assets/glb/units/      hero.glb, unit_spear.glb, unit_sword.glb, unit_archer.glb
 assets/glb/weapons/    hero_sword.glb, hero_spear.glb, hero_bow.glb, hero_firelance.glb
 assets/glb/enemies/    enemy_grunt.glb, enemy_raider.glb, enemy_bowman.glb, enemy_ram.glb
 assets/glb/bosses/     boss_warlord_feng.glb, ...
-assets/glb/fort/       wall_kit.glb, gate.glb, bastion.glb, ground_tile.glb, house_a.glb, ...
+assets/glb/fort/       wall_kit.glb, wall_{earth,wood,stone}[_damaged].glb, gate.glb, gate_damaged.glb, bastion.glb, ground_tile.glb,
+                       barracks.glb, smithy.glb, market_stall.glb, granary.glb, city_hall.glb, logging_camp.glb,
+                       farm_fishery.glb, watchtower.glb, riverbank.glb, bridge.glb
+                       （house_*.glb 已弃用：城内不再有民居，2026-11-23）
 assets/glb/towers/     tower_bow.glb, tower_cannon.glb, tower_firelance.glb
 assets/glb/props/      tree_a.glb, rock_a.glb, barricade.glb, banner.glb, cart.glb, well.glb, field_patch.glb
 ```
@@ -73,6 +76,13 @@ assets/glb/props/      tree_a.glb, rock_a.glb, barricade.glb, banner.glb, cart.g
 | 塔 | ≤ 1600 | ≤ 300 | 1 | ≤ 1 MB |
 | 城墙段 | ≤ 900 | ≤ 200 | 1 | ≤ 1 MB |
 | 道具 | ≤ 500 | ≤ 100 | 1 | ≤ 0.5 MB |
+| 功能建筑（兵营/铁匠铺/市集/粮仓/伐木场/望楼） | ≤ 1400 | ≤ 300 | 1 | ≤ 1 MB |
+| 农渔大院（农田 + 渔港合并） | ≤ 1800 | ≤ 350 | 1 | ≤ 1.2 MB |
+| 宗祠、城门楼 | ≤ 2000 | ≤ 400 | 1 | ≤ 1.5 MB |
+| 河岸段 | ≤ 600 | — | 1 | ≤ 0.5 MB |
+| 石桥 | ≤ 1200 | ≤ 250 | 1 | ≤ 1 MB |
+| 普通单位·士兵档 | ≤ 600 | ≤ 160 | 1 | ≤ 1 MB |
+| 普通单位·民兵档 | ≤ 450 | ≤ 120 | 1 | ≤ 1 MB |
 
 - 单个角色节点结构：`MeshInstance3D + Skeleton3D + AnimationPlayer`（不得有额外的逐体素节点）。
 - 静态资产不得包含脚本或动画。

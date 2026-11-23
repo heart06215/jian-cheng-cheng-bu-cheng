@@ -29,6 +29,7 @@ func _ready() -> void:
 	_test_tier_and_wall_assets()
 	_test_weapon_tech_and_town()
 	_test_tutorial_chapter()
+	_test_manual_materials()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -312,6 +313,20 @@ func _test_audio_assets() -> void:
 	for path: String in AudioManager.MUSIC_PATHS.values():
 		check(ResourceLoader.exists(path), "音乐存在: " + path)
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
+
+
+func _test_manual_materials() -> void:
+	Run.start(Content.chapter("ch01"), 4242)
+	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
+	Economy.levels = {"farm": 1, "logging": 1, "trade": 0}
+	Economy.stock["materials"] = 0.0
+	Economy.reserves["materials"] = 100.0
+	Economy.production_tick(10.0)
+	check(is_zero_approx(Economy.amount("materials")), "建材不会随时间上涨")
+	check(Economy.can_gather("logging"), "伐木场可手动采伐")
+	var gathered := Economy.manual_gather("logging")
+	check(not gathered.is_empty() and Economy.amount("materials") > 0.0, "伐木场交互获得建材")
+	check(not Economy.can_gather("logging"), "采伐有冷却")
 
 
 func _test_tutorial_chapter() -> void:

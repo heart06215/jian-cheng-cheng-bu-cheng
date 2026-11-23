@@ -1,6 +1,9 @@
 class_name BattleHUD
 extends Control
 ## 决战 HUD：资源、共享城防、倒计时、Boss、英雄状态、修复、塔型改造与强化三选一。
+## 2026-11-23 按帝国时代式 RTS 布局重排：左上资源条、正中城防悬旗、右上模式/菜单、
+## 底部一整条指挥栏（主将头像 | 技能格 | 塔位指挥卡）。
+## 城防低于 35% 时屏幕边缘出现脉动红晕。
 
 var battle: Node = null
 
@@ -40,130 +43,317 @@ var _upgrade_callback: Callable = Callable()
 var _reroll_callback: Callable = Callable()
 var reroll_button: Button
 
+# 新的呈现层引用
+var res_values: Dictionary = {}
+var wall_fill: StyleBoxFlat
+var wall_title: Label
+var timer_caption: Label
+var boss_hp_label: Label
+var mode_panel_style: UIKit.AoeFrame
+var secondary_box: Control
+var tower_rows: VBoxContainer
+var tower_summary: Label
+var tower_toggle: Button
+var tower_expanded: bool = false
+var toast_panel: PanelContainer
+var end_panel: PanelContainer
+var danger_edge: DangerEdge
+var skill_tile: AbilityTile
+var dodge_tile: AbilityTile
+var secondary_tile: AbilityTile
+var tower_cards: Array = []
+var tower_progress: Array = []
+var _current_tower_style: UIKit.AoeFrame = null
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_current_tower_style = UIKit.frame_style(Color(0.30, 0.24, 0.12, 0.95), Color(0.18, 0.14, 0.07, 0.95), UIKit.COL_GOLD, 6, 4, false)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	UIKit.frame(self, 8)
 
 
+func _hud_panel(min_width: float = 0.0, border_alpha: float = 0.6) -> PanelContainer:
+	var p := UIKit.frame_panel(Color(0.075, 0.105, 0.155, 0.88), Color(0.040, 0.058, 0.090, 0.88), Color(0.30, 0.40, 0.54, border_alpha + 0.2), 14, 9, false)
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if min_width > 0.0:
+		p.custom_minimum_size = Vector2(min_width, 0)
+	return p
+
+
+func _small(button: Button, size: int = 14) -> Button:
+	button.add_theme_font_size_override("font_size", size)
+	return button
+
+
+func _vline(height: float = 96.0) -> Control:
+	var l := ColorRect.new()
+	l.color = Color(0.30, 0.40, 0.54, 0.55)
+	l.custom_minimum_size = Vector2(1, height)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _section_title(text: String) -> Label:
+	var l := UIKit.label(text, 12, UIKit.COL_FAINT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## 布局（参考帝国时代式 RTS HUD）：
+##   左上 资源条（粮/材/金/兵 + 储量）   正中 城防 + 倒计时“悬旗”   右上 模式切换 / 修城 / 菜单
+##   主将血条在正中悬旗下方独占一行
+##   底部一整条指挥栏：[主将头像 + 生命] | [技能格 E / Space / R] | [4 个塔位卡片，含改造按钮]
 func _build() -> void:
-	var margin := UIKit.margin(14)
-	add_child(margin)
-	UIKit.full_rect(margin)
-	var root := UIKit.vbox(8)
-	margin.add_child(root)
+	danger_edge = DangerEdge.new()
+	danger_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(danger_edge)
+	UIKit.full_rect(danger_edge)
 
-	var top := UIKit.hbox(12)
-	root.add_child(top)
-
-	# 资源
-	var res_panel := UIKit.panel()
-	res_panel.custom_minimum_size = Vector2(560, 0)
-	top.add_child(res_panel)
-	var res_box := UIKit.vbox(4)
+	# ---------- 左上：资源条 ----------
+	var res_panel := UIKit.frame_panel(Color(0.075, 0.105, 0.155, 0.90), Color(0.040, 0.058, 0.090, 0.90), UIKit.COL_LINE, 14, 7, false)
+	res_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	res_panel.offset_left = 14
+	res_panel.offset_top = 14
+	res_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(res_panel)
+	var res_box := UIKit.vbox(2)
 	res_panel.add_child(res_box)
-	res_label = UIKit.label("", 17)
+	var res_row := UIKit.hbox(16)
+	res_box.add_child(res_row)
+	for key: String in ["food", "materials", "gold"]:
+		var badge := UIKit.res_badge(key, 19)
+		res_row.add_child(badge)
+		res_values[key] = badge.get_meta("value_label")
+	res_row.add_child(_vline(24.0))
+	var troop := UIKit.hbox(6)
+	res_row.add_child(troop)
+	var tg := UIKit.styled_panel(Color(0.36, 0.62, 0.95, 0.16), Color(0.36, 0.62, 0.95, 0.7), 1, 1, 5, 0)
+	tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tg.add_child(UIKit.title("兵", 15, UIKit.COL_BLUE))
+	troop.add_child(tg)
+	var troop_value := UIKit.label("0", 19)
+	troop.add_child(troop_value)
+	res_values["troops"] = troop_value
+	res_label = UIKit.label("", 12, UIKit.COL_MUTED)
 	res_box.add_child(res_label)
-	rate_label = UIKit.label("", 14, UIKit.COL_MUTED)
+	rate_label = UIKit.label("", 12, UIKit.COL_FAINT)
 	res_box.add_child(rate_label)
 
-	# 城防
-	var wall_panel := UIKit.panel()
-	wall_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(wall_panel)
+	# ---------- 正中：城防悬旗 ----------
+	var banner_style := UIKit.frame_style(Color(0.085, 0.115, 0.165, 0.94), Color(0.040, 0.058, 0.090, 0.94), UIKit.COL_LINE, 22, 8, true)
+	banner_style.top_accent = UIKit.COL_GOLD
+	banner_style.top_accent_h = 2.0
+	var wall_panel := PanelContainer.new()
+	wall_panel.add_theme_stylebox_override("panel", banner_style)
+	wall_panel.custom_minimum_size = Vector2(560, 0)
+	wall_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	wall_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	wall_panel.offset_top = 10
+	wall_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(wall_panel)
 	var wall_box := UIKit.vbox(4)
 	wall_panel.add_child(wall_box)
-	var wall_row := UIKit.hbox(12)
+	var wall_row := UIKit.hbox(10)
 	wall_box.add_child(wall_row)
-	wall_label = UIKit.label("城防耐久", 17, UIKit.COL_TEXT)
+	wall_title = UIKit.title("城防", 20, UIKit.COL_GOLD)
+	wall_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wall_row.add_child(wall_title)
+	wall_label = UIKit.label("城防耐久", 16, UIKit.COL_TEXT)
+	wall_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(wall_label)
-	var gap1 := Control.new()
-	gap1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wall_row.add_child(gap1)
-	timer_label = UIKit.label("", 17, UIKit.COL_GOLD)
+	wall_row.add_child(UIKit.hspacer())
+	timer_caption = UIKit.label("决战剩余", 12, UIKit.COL_MUTED)
+	timer_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wall_row.add_child(timer_caption)
+	timer_label = UIKit.title("", 30, UIKit.COL_GOLD)
 	wall_row.add_child(timer_label)
-	wall_bar = UIKit.bar(UIKit.COL_RED, 20.0)
+	var sec := UIKit.label("秒", 12, UIKit.COL_MUTED)
+	sec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wall_row.add_child(sec)
+	wall_bar = ProgressBar.new()
+	wall_bar.show_percentage = false
+	wall_bar.custom_minimum_size = Vector2(0, 16)
+	wall_bar.max_value = 100.0
+	wall_bar.value = 100.0
+	wall_fill = StyleBoxFlat.new()
+	wall_fill.bg_color = UIKit.COL_RED
+	wall_bar.add_theme_stylebox_override("fill", wall_fill)
 	wall_box.add_child(wall_bar)
-	stats_label = UIKit.label("", 13, UIKit.COL_MUTED)
+	stats_label = UIKit.label("", 12, UIKit.COL_MUTED)
+	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wall_box.add_child(stats_label)
 
-	boss_panel = UIKit.panel(UIKit.COL_PANEL)
-	boss_panel.visible = false
-	wall_box.add_child(boss_panel)
-	var boss_box := UIKit.vbox(2)
-	boss_panel.add_child(boss_box)
-	boss_label = UIKit.label("主将", 14, Color(0.9, 0.55, 0.45))
-	boss_box.add_child(boss_label)
-	boss_bar = UIKit.bar(Color(0.72, 0.24, 0.2), 12.0)
-	boss_box.add_child(boss_bar)
-
-	# 模式与操作
-	var mode_panel := UIKit.panel()
-	mode_panel.custom_minimum_size = Vector2(270, 0)
-	top.add_child(mode_panel)
+	# ---------- 右上：模式 / 修城 / 菜单 ----------
+	mode_panel_style = UIKit.frame_style(Color(0.075, 0.105, 0.155, 0.90), Color(0.040, 0.058, 0.090, 0.90), UIKit.COL_LINE, 12, 8, false)
+	var mode_panel := PanelContainer.new()
+	mode_panel.add_theme_stylebox_override("panel", mode_panel_style)
+	mode_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	mode_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	mode_panel.offset_right = -14
+	mode_panel.offset_top = 14
+	mode_panel.custom_minimum_size = Vector2(300, 0)
+	add_child(mode_panel)
 	var mode_box := UIKit.vbox(6)
 	mode_panel.add_child(mode_box)
-	mode_label = UIKit.label("英雄模式 ×1.0", 17, UIKit.COL_GOLD)
-	mode_box.add_child(mode_label)
-	strategy_button = UIKit.button("切换战略模式 (Tab)", _toggle_strategy)
-	mode_box.add_child(strategy_button)
-	repair_button = UIKit.button("修复城防", _repair_wall)
-	mode_box.add_child(repair_button)
-	mode_box.add_child(UIKit.button("战况 / 暂停 (Esc)", toggle_info_panel))
+	var mode_row := UIKit.hbox(8)
+	mode_box.add_child(mode_row)
+	mode_label = UIKit.title("英雄模式", 18, UIKit.COL_GOLD)
+	mode_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mode_row.add_child(mode_label)
+	mode_row.add_child(UIKit.hspacer())
+	var menu_btn := _small(UIKit.ghost_button("≡ 菜单", toggle_info_panel, 0, 14), 14)
+	menu_btn.tooltip_text = "战况 / 暂停（Esc）"
+	mode_row.add_child(menu_btn)
+	var btn_row := UIKit.hbox(6)
+	mode_box.add_child(btn_row)
+	strategy_button = _small(UIKit.button("战略模式  Tab", _toggle_strategy), 13)
+	strategy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(strategy_button)
+	repair_button = _small(UIKit.button("修城", _repair_wall), 13)
+	repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(repair_button)
 
-	var expand := Control.new()
-	expand.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(expand)
+	# ---------- 主将血条（悬旗下方独占一行） ----------
+	var boss_style := UIKit.frame_style(Color(0.16, 0.04, 0.035, 0.92), Color(0.08, 0.02, 0.02, 0.92), Color(0.88, 0.32, 0.24, 0.9), 18, 8, true)
+	boss_style.corner_color = Color(0.98, 0.46, 0.36)
+	boss_panel = PanelContainer.new()
+	boss_panel.add_theme_stylebox_override("panel", boss_style)
+	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_panel.visible = false
+	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_panel.offset_left = -300
+	boss_panel.offset_right = 300
+	boss_panel.offset_top = 112
+	boss_panel.offset_bottom = 112
+	add_child(boss_panel)
+	var boss_box := UIKit.vbox(4)
+	boss_panel.add_child(boss_box)
+	var boss_row := UIKit.hbox(10)
+	boss_box.add_child(boss_row)
+	boss_row.add_child(UIKit.chip("敌将", Color(0.98, 0.46, 0.36), 12))
+	boss_label = UIKit.title("主将", 20, Color(0.99, 0.90, 0.84))
+	boss_row.add_child(boss_label)
+	boss_row.add_child(UIKit.hspacer())
+	boss_hp_label = UIKit.label("", 14, Color(0.96, 0.72, 0.64))
+	boss_hp_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	boss_row.add_child(boss_hp_label)
+	boss_bar = UIKit.bar(Color(0.86, 0.24, 0.18), 12.0)
+	boss_box.add_child(boss_bar)
 
-	var bottom := UIKit.hbox(12)
-	root.add_child(bottom)
+	# ---------- 底部指挥栏 ----------
+	var bar_style := UIKit.frame_style(Color(0.070, 0.098, 0.145, 0.95), Color(0.030, 0.045, 0.072, 0.97), UIKit.COL_LINE, 18, 10, false)
+	bar_style.top_accent = UIKit.COL_GOLD
+	bar_style.top_accent_h = 2.0
+	bar_style.top_line = Color(1, 1, 1, 0.06)
+	var command := PanelContainer.new()
+	command.add_theme_stylebox_override("panel", bar_style)
+	command.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	command.offset_left = 14
+	command.offset_right = -14
+	command.offset_top = -150
+	command.offset_bottom = -10
+	command.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(command)
+	var cmd_row := UIKit.hbox(18)
+	command.add_child(cmd_row)
 
-	# 英雄
-	var hero_panel := UIKit.panel()
-	hero_panel.custom_minimum_size = Vector2(420, 0)
-	bottom.add_child(hero_panel)
-	var hero_box := UIKit.vbox(4)
-	hero_panel.add_child(hero_box)
-	hero_label = UIKit.label("主将", 16)
-	hero_box.add_child(hero_label)
-	hero_bar = UIKit.bar(UIKit.COL_GREEN, 16.0)
+	# 左：主将
+	var hero_col := UIKit.hbox(12)
+	hero_col.custom_minimum_size = Vector2(380, 0)
+	cmd_row.add_child(hero_col)
+	var weapon_name := String(Content.weapon(String(Run.hero_weapon)).get("name", "主将"))
+	var portrait := UIKit.seal(weapon_name.substr(0, 1), 74)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hero_col.add_child(portrait)
+	var hero_box := UIKit.vbox(5)
+	hero_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hero_col.add_child(hero_box)
+	var hero_row := UIKit.hbox(8)
+	hero_box.add_child(hero_row)
+	hero_row.add_child(UIKit.title("主将", 20, UIKit.COL_GOLD))
+	var wtag := UIKit.chip(weapon_name, UIKit.COL_BLUE, 12)
+	hero_row.add_child(wtag)
+	hero_row.add_child(UIKit.hspacer())
+	hero_label = UIKit.label("主将", 14)
+	hero_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hero_row.add_child(hero_label)
+	hero_bar = UIKit.bar(UIKit.COL_GREEN, 14.0)
 	hero_box.add_child(hero_bar)
-	var hero_state := UIKit.hbox(14)
-	hero_box.add_child(hero_state)
-	skill_label = UIKit.label("", 14, UIKit.COL_MUTED)
-	hero_state.add_child(skill_label)
-	dodge_label = UIKit.label("", 14, UIKit.COL_MUTED)
-	hero_state.add_child(dodge_label)
-	secondary_label = UIKit.label("", 14, UIKit.COL_MUTED)
-	hero_state.add_child(secondary_label)
-	revive_button = UIKit.button("快速复活", _revive_hero)
+	revive_button = UIKit.primary_button("快速复活", _revive_hero, 0, 15)
 	revive_button.visible = false
-	hero_state.add_child(revive_button)
+	hero_box.add_child(revive_button)
 
-	var gap2 := Control.new()
-	gap2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(gap2)
+	cmd_row.add_child(_vline())
 
-	# 塔位
-	var tower_panel := UIKit.panel()
-	tower_panel.custom_minimum_size = Vector2(520, 0)
-	bottom.add_child(tower_panel)
-	var tower_box := UIKit.vbox(4)
-	tower_panel.add_child(tower_box)
-	tower_box.add_child(UIKit.label("固定塔位（战中改造需付费并施工）", 14, UIKit.COL_MUTED))
+	# 中：技能格
+	var skill_col := UIKit.vbox(4)
+	skill_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cmd_row.add_child(skill_col)
+	skill_col.add_child(_section_title("技 能"))
+	var tiles := UIKit.hbox(8)
+	skill_col.add_child(tiles)
+	skill_tile = _ability_tile("技", "E", "武器技能")
+	tiles.add_child(skill_tile)
+	skill_label = skill_tile.get_meta("value_label")
+	dodge_tile = _ability_tile("闪", "Space", "闪避")
+	tiles.add_child(dodge_tile)
+	dodge_label = dodge_tile.get_meta("value_label")
+	secondary_tile = _ability_tile("副", "R", "副技能")
+	tiles.add_child(secondary_tile)
+	secondary_label = secondary_tile.get_meta("value_label")
+	secondary_box = secondary_tile
+
+	cmd_row.add_child(_vline())
+
+	# 右：塔位卡片（帝国时代式指挥卡，始终可见）
+	var tower_col := UIKit.vbox(4)
+	tower_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tower_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cmd_row.add_child(tower_col)
+	var tower_head := UIKit.hbox(10)
+	tower_col.add_child(tower_head)
+	tower_head.add_child(_section_title("塔 位 · 点击改造（需付费施工，施工期间停火）"))
+	tower_head.add_child(UIKit.hspacer())
+	tower_summary = UIKit.label("", 12, UIKit.COL_MUTED)
+	tower_head.add_child(tower_summary)
+	tower_toggle = Button.new()
+	tower_toggle.visible = false
+	tower_head.add_child(tower_toggle)
+	tower_rows = UIKit.vbox(0)
+	tower_col.add_child(tower_rows)
+	var cards := UIKit.hbox(8)
+	tower_rows.add_child(cards)
 	for i in 4:
-		var row := UIKit.hbox(6)
-		tower_box.add_child(row)
+		var card := UIKit.frame_panel(Color(0.10, 0.135, 0.19, 0.95), Color(0.060, 0.085, 0.125, 0.95), UIKit.COL_LINE_SOFT, 10, 6, false)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cards.add_child(card)
+		tower_cards.append(card)
+		var cb := UIKit.vbox(4)
+		card.add_child(cb)
 		var label := UIKit.label("塔位%d" % (i + 1), 13)
-		label.custom_minimum_size = Vector2(190, 0)
-		row.add_child(label)
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.custom_minimum_size = Vector2(120, 0)
+		cb.add_child(label)
 		tower_labels.append(label)
+		var prog := UIKit.bar(UIKit.COL_BLUE, 4.0)
+		prog.visible = false
+		prog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(prog)
+		tower_progress.append(prog)
+		var row := UIKit.hbox(4)
+		cb.add_child(row)
 		var buttons: Array[Button] = []
 		for type_id: String in ["bow_tower", "cannon_tower", "firelance_tower"]:
-			var b := UIKit.button(_tower_short_name(type_id), Callable(), 0)
-			b.add_theme_font_size_override("font_size", 12)
+			var b := UIKit.button(_tower_glyph(type_id), Callable(), 0)
+			b.custom_minimum_size = Vector2(38, 32)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_override("font", UIKit.title_font())
+			b.add_theme_font_size_override("font_size", 15)
+			b.set_meta("type_id", type_id)
 			b.pressed.connect(func() -> void: _convert_tower(i, type_id))
 			row.add_child(b)
 			buttons.append(b)
@@ -174,21 +364,41 @@ func _build() -> void:
 	gate_marker.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	gate_marker.offset_left = -90
 	gate_marker.offset_right = 90
-	gate_marker.offset_top = -40
-	gate_marker.offset_bottom = -12
+	gate_marker.offset_top = -190
+	gate_marker.offset_bottom = -162
 	gate_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gate_marker.visible = false
 	add_child(gate_marker)
 
-	toast_label = UIKit.label("", 17, UIKit.COL_GOLD)
+	# 提示条：屏幕上方三分之一处。
+	toast_panel = UIKit.frame_panel(Color(0.085, 0.115, 0.165, 0.94), Color(0.045, 0.065, 0.10, 0.94), UIKit.COL_GOLD, 22, 8, false)
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_panel.offset_top = 236
+	toast_panel.offset_bottom = 236
+	toast_panel.visible = false
+	add_child(toast_panel)
+	toast_label = UIKit.label("", 17, UIKit.COL_GOLD_BRIGHT)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.visible = false
-	root.add_child(toast_label)
+	toast_panel.add_child(toast_label)
 
-	end_label = UIKit.label("", 40, UIKit.COL_GOLD)
+	# 终局横幅
+	var end_style := UIKit.style(Color(0.02, 0.03, 0.05, 0.92), UIKit.COL_GOLD, 0, 0, 40, 22)
+	end_style.border_width_top = 1
+	end_style.border_width_bottom = 1
+	end_panel = PanelContainer.new()
+	end_panel.add_theme_stylebox_override("panel", end_style)
+	end_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_panel.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	end_panel.offset_top = -64
+	end_panel.offset_bottom = 64
+	end_panel.visible = false
+	add_child(end_panel)
+	end_label = UIKit.title("", 48, UIKit.COL_GOLD)
 	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	end_label.visible = false
-	root.add_child(end_label)
+	end_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	end_panel.add_child(end_label)
 
 	# 强化三选一覆盖层
 	overlay = Control.new()
@@ -197,26 +407,75 @@ func _build() -> void:
 	add_child(overlay)
 	UIKit.full_rect(overlay)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
+	dim.color = Color(0.01, 0.02, 0.04, 0.80)
 	overlay.add_child(dim)
 	UIKit.full_rect(dim)
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	UIKit.full_rect(center)
-	var up_panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	var up_style := UIKit.frame_style(Color(0.075, 0.105, 0.155, 0.98), Color(0.040, 0.058, 0.090, 0.98), UIKit.COL_LINE, 26, 22, true)
+	up_style.top_accent = UIKit.COL_GOLD
+	up_style.top_accent_h = 2.0
+	var up_panel := PanelContainer.new()
+	up_panel.add_theme_stylebox_override("panel", up_style)
 	center.add_child(up_panel)
-	var up_box := UIKit.vbox(10)
+	var up_box := UIKit.vbox(12)
 	up_panel.add_child(up_box)
-	upgrade_title = UIKit.label("战场强化 · 游戏已暂停", 26, UIKit.COL_GOLD)
+	upgrade_title = UIKit.title("战场强化 · 游戏已暂停", 30, UIKit.COL_GOLD)
+	upgrade_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	up_box.add_child(upgrade_title)
-	card_box = UIKit.hbox(12)
+	var up_sub := UIKit.label("三张之中择其一 · 数字键 1 / 2 / 3 快速选择", 14, UIKit.COL_MUTED)
+	up_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	up_box.add_child(up_sub)
+	var orn := UIKit.ornament(900.0, Color(0.90, 0.75, 0.45, 0.55))
+	orn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	up_box.add_child(orn)
+	card_box = UIKit.hbox(18)
+	card_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	up_box.add_child(card_box)
 	reroll_button = UIKit.button("换一批", func() -> void:
 		if _reroll_callback.is_valid():
 			_reroll_callback.call()
 	, 200)
 	reroll_button.visible = false
+	reroll_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	up_box.add_child(reroll_button)
+
+
+## 技能格：72×72 方格 + 大字图标 + 右上键帽 + 冷却遮罩；返回的格子 meta "value_label" 为冷却文字。
+func _ability_tile(glyph: String, key: String, caption: String) -> AbilityTile:
+	var t := AbilityTile.new()
+	t.glyph = glyph
+	t.key = key
+	t.custom_minimum_size = Vector2(72, 72)
+	t.tooltip_text = "%s（%s）" % [caption, key]
+	t.mouse_filter = Control.MOUSE_FILTER_PASS
+	var v := UIKit.label("", 12, UIKit.COL_MUTED)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	v.offset_top = -18
+	v.offset_bottom = -2
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(v)
+	t.set_meta("value_label", v)
+	return t
+
+
+func _set_cd(target: Label, cd: float) -> void:
+	if cd <= 0.01:
+		target.text = "就绪"
+		target.add_theme_color_override("font_color", UIKit.COL_GOLD_BRIGHT)
+	else:
+		target.text = "%.1fs" % cd
+		target.add_theme_color_override("font_color", UIKit.COL_TEXT)
+
+
+func _wall_color(ratio: float) -> Color:
+	if ratio >= 0.6:
+		return Color(0.36, 0.62, 0.95)
+	if ratio >= 0.35:
+		return Color(0.95, 0.68, 0.28)
+	return Color(0.98, 0.28, 0.20)
 
 
 func _tower_short_name(type_id: String) -> String:
@@ -231,14 +490,37 @@ func _tower_short_name(type_id: String) -> String:
 			return type_id
 
 
+func _tower_glyph(type_id: String) -> String:
+	match type_id:
+		"bow_tower":
+			return "弓"
+		"cannon_tower":
+			return "炮"
+		"firelance_tower":
+			return "铳"
+		_:
+			return "?"
+
+
 func refresh() -> void:
 	if battle == null or not is_instance_valid(battle):
 		return
 	var defense: DefenseService = battle.defense
-	res_label.text = UIKit.format_resources(Economy.stock, Economy.reserves)
+	for key: String in ["food", "materials", "gold"]:
+		var v: Label = res_values.get(key)
+		if v != null:
+			v.text = "%d" % int(floor(float(Economy.stock.get(key, 0.0))))
+	var troop_value: Label = res_values.get("troops")
+	if troop_value != null:
+		troop_value.text = "%d" % battle.allies.size()
+	res_label.text = "储量余  粮 %d · 材 %d · 金 %d" % [
+		int(floor(float(Economy.reserves.get("food", 0.0)))),
+		int(floor(float(Economy.reserves.get("materials", 0.0)))),
+		int(floor(float(Economy.reserves.get("gold", 0.0)))),
+	]
 	var rates: Dictionary = Economy.rates_by_resource()
 	var policy_name := String(Content.industry(Economy.policy).get("name", Economy.policy))
-	rate_label.text = "产出  食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 方案：%s ｜ 储量剩余 %d%%" % [
+	rate_label.text = "每秒 +%.1f / +%.1f / +%.1f · 方案 %s · 储量 %d%%" % [
 		float(rates.get("food", 0.0)),
 		float(rates.get("materials", 0.0)),
 		float(rates.get("gold", 0.0)),
@@ -246,15 +528,20 @@ func refresh() -> void:
 		int(round(Economy.reserve_ratio() * 100.0)),
 	]
 
+	var ratio: float = defense.hp_ratio()
 	wall_bar.max_value = defense.max_hp
 	wall_bar.value = defense.hp
-	wall_label.text = "城防耐久 %d / %d（%d%%）" % [
+	wall_fill.bg_color = _wall_color(ratio)
+	wall_label.text = "%d / %d（%d%%）" % [
 		int(round(defense.hp)),
 		int(round(defense.max_hp)),
-		int(round(defense.hp_ratio() * 100.0)),
+		int(round(ratio * 100.0)),
 	]
+	wall_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.52) if ratio < 0.35 else UIKit.COL_TEXT)
+	danger_edge.intensity = clampf((0.35 - ratio) / 0.35, 0.0, 1.0)
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
-	timer_label.text = "决战剩余 %.0f 秒" % remain
+	timer_label.text = "%d" % int(ceil(remain))
+	timer_label.add_theme_color_override("font_color", Color(1.0, 0.50, 0.38) if remain <= 30.0 else UIKit.COL_GOLD)
 	var ally_count: int = battle.allies.size()
 	var enemy_count: int = battle.enemies.size()
 	stats_label.text = "友军 %d ｜ 敌军 %d ｜ 击杀 %d ｜ 出兵上限 %d" % [
@@ -264,21 +551,28 @@ func refresh() -> void:
 	if GameClock.is_strategy():
 		mode_label.text = "战略模式 ×0.25"
 		mode_label.add_theme_color_override("font_color", UIKit.COL_BLUE)
+		mode_panel_style.border = Color(0.36, 0.62, 0.95, 0.95)
+		mode_panel_style.top_accent = UIKit.COL_BLUE
+		mode_panel_style.top_accent_h = 2.0
+		strategy_button.text = "英雄模式  Tab"
 	else:
 		mode_label.text = "英雄模式 ×1.0"
 		mode_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
+		mode_panel_style.border = UIKit.COL_LINE
+		mode_panel_style.top_accent = UIKit.COL_GOLD
+		mode_panel_style.top_accent_h = 2.0
+		strategy_button.text = "战略模式  Tab"
 
 	var cost: Dictionary = defense.repair_cost()
-	repair_button.text = "修复城防 +%d%%  %s" % [
-		int(round(defense.repair_amount() / maxf(1.0, defense.max_hp) * 100.0)),
-		UIKit.cost_text(cost),
-	]
+	repair_button.text = "修城 +%d%%" % int(round(defense.repair_amount() / maxf(1.0, defense.max_hp) * 100.0))
+	repair_button.tooltip_text = "修复城防：" + UIKit.cost_text(cost)
 	repair_button.disabled = defense.broken or defense.hp >= defense.max_hp or not Economy.can_afford(cost)
 
 	var boss_unit: Node = battle.boss
 	if boss_unit != null and is_instance_valid(boss_unit) and boss_unit.alive:
 		boss_panel.visible = true
-		boss_label.text = "主将：%s  %d / %d" % [String(boss_unit.display_name), int(boss_unit.hp), int(boss_unit.max_hp)]
+		boss_label.text = String(boss_unit.display_name)
+		boss_hp_label.text = "%d / %d" % [int(boss_unit.hp), int(boss_unit.max_hp)]
 		boss_bar.max_value = boss_unit.max_hp
 		boss_bar.value = boss_unit.hp
 	else:
@@ -288,36 +582,68 @@ func refresh() -> void:
 	hero_bar.max_value = hero.max_hp
 	hero_bar.value = hero.hp
 	if hero.dead:
-		hero_label.text = "主将战败 · 免费复活倒计时 %.1f 秒" % hero.revive_timer
+		hero_label.text = "战败 · 免费复活 %.1f 秒" % hero.revive_timer
+		hero_label.add_theme_color_override("font_color", Color(1.0, 0.58, 0.48))
 		hero_bar.value = 0.0
 		revive_button.visible = true
-		revive_button.text = "快速复活 %s" % UIKit.cost_text(battle.fast_revive_cost())
+		revive_button.text = "快速复活  %s" % UIKit.cost_text(battle.fast_revive_cost())
 		revive_button.disabled = not Economy.can_afford(battle.fast_revive_cost())
 	else:
-		hero_label.text = "主将生命 %d / %d" % [int(hero.hp), int(hero.max_hp)]
+		hero_label.text = "%d / %d" % [int(hero.hp), int(hero.max_hp)]
+		hero_label.add_theme_color_override("font_color", UIKit.COL_TEXT)
 		revive_button.visible = false
-	skill_label.text = "技能(E) " + ("就绪" if hero.skill_cd <= 0.01 else "%.1fs" % hero.skill_cd)
-	dodge_label.text = "闪避(Space) " + ("就绪" if hero.dodge_cd <= 0.01 else "%.1fs" % hero.dodge_cd)
+	_set_cd(skill_label, hero.skill_cd)
+	skill_tile.set_cd(hero.skill_cd)
+	_set_cd(dodge_label, hero.dodge_cd)
+	dodge_tile.set_cd(hero.dodge_cd)
 	if hero.has_secondary():
-		secondary_label.visible = true
-		secondary_label.text = "副技能(R) " + ("就绪" if hero.secondary_cd <= 0.01 else "%.1fs" % hero.secondary_cd)
+		secondary_tile.visible = true
+		_set_cd(secondary_label, hero.secondary_cd)
+		secondary_tile.set_cd(hero.secondary_cd)
 	else:
-		secondary_label.visible = false
+		secondary_tile.visible = false
 
+	var counts: Dictionary = {}
+	var building := 0
 	for i in tower_labels.size():
 		if i >= battle.towers.size():
 			continue
 		var slot: TowerSlot = battle.towers[i]
-		if slot.is_constructing():
-			tower_labels[i].text = "塔位%d 施工中 %d%%" % [i + 1, int(slot.construction_progress() * 100.0)]
+		var tower_name := String(slot.cfg.get("name", ""))
+		var current_id := String(slot.cfg.get("id", ""))
+		var constructing := slot.is_constructing()
+		var prog: ProgressBar = tower_progress[i]
+		prog.visible = constructing
+		if constructing:
+			building += 1
+			tower_labels[i].text = "塔位%d · 施工 %d%%" % [i + 1, int(slot.construction_progress() * 100.0)]
+			tower_labels[i].add_theme_color_override("font_color", UIKit.COL_BLUE)
+			prog.value = slot.construction_progress() * 100.0
 		else:
-			tower_labels[i].text = "塔位%d %s" % [i + 1, String(slot.cfg.get("name", ""))]
+			tower_labels[i].text = "塔位%d · %s" % [i + 1, tower_name]
+			tower_labels[i].add_theme_color_override("font_color", UIKit.COL_TEXT)
+			counts[tower_name] = int(counts.get(tower_name, 0)) + 1
 		for b: Button in tower_buttons[i]:
-			b.disabled = slot.is_constructing()
+			var type_id := String(b.get_meta("type_id", ""))
+			var is_current := type_id == current_id
+			var price := Run.tower_cost(Content.tower(type_id).get("cost", {}))
+			b.disabled = constructing or is_current
+			b.tooltip_text = ("当前塔型：" if is_current else "改造为") + String(Content.tower(type_id).get("name", type_id)) + ("" if is_current else "  " + UIKit.cost_text(price))
+			b.add_theme_color_override("font_disabled_color", UIKit.COL_GOLD_BRIGHT if is_current else Color(0.40, 0.45, 0.52))
+			if is_current:
+				b.add_theme_stylebox_override("disabled", _current_tower_style)
+			else:
+				b.remove_theme_stylebox_override("disabled")
+	var parts: Array[String] = []
+	for tn: String in counts.keys():
+		parts.append("%s×%d" % [tn, int(counts[tn])])
+	if building > 0:
+		parts.append("施工 %d" % building)
+	tower_summary.text = " · ".join(parts)
 
 	if toast_left > 0.0:
 		toast_left -= get_process_delta_time()
-		toast_label.visible = toast_left > 0.0
+		toast_panel.visible = toast_left > 0.0
 
 
 func set_gate_marker(text: String, show: bool) -> void:
@@ -333,8 +659,8 @@ func show_hint_panel(text: String, button_text: String, on_close: Callable) -> v
 	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	panel.offset_left = -370
 	panel.offset_right = 370
-	panel.offset_top = -190
-	panel.offset_bottom = -70
+	panel.offset_top = -300
+	panel.offset_bottom = -170
 	add_child(panel)
 	var box := UIKit.vbox(6)
 	panel.add_child(box)
@@ -371,61 +697,64 @@ func open_info() -> void:
 	info_open = true
 	abandon_armed = false
 	GameClock.set_modal_pause(true)
-	var overlay := Control.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(overlay)
-	UIKit.full_rect(overlay)
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
-	overlay.add_child(dim)
-	UIKit.full_rect(dim)
-	var center := CenterContainer.new()
-	overlay.add_child(center)
-	UIKit.full_rect(center)
-	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
-	panel.custom_minimum_size = Vector2(860, 0)
-	center.add_child(panel)
-	var box := UIKit.vbox(8)
-	panel.add_child(box)
-	box.add_child(UIKit.label("战况与关卡信息 · 已暂停", 26, UIKit.COL_GOLD))
-	box.add_child(UIKit.label("章节：%s" % String(battle.chapter.get("name", "")), 17))
+	var info := Control.new()
+	add_child(info)
+	UIKit.full_rect(info)
+	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
+	var content := UIKit.modal_frame(
+		info, "战 况 · 已暂停",
+		"%s  ·  战局编号 %d" % [String(battle.chapter.get("name", "")), int(Run.seed_value)],
+		980.0
+	)
+
 	var objective := String(battle.chapter.get("objective", ""))
 	if objective != "":
-		var objective_label := UIKit.label("目标：" + objective, 16, UIKit.COL_BLUE)
+		var obj_style := UIKit.style(Color(0.62, 0.16, 0.11, 0.14), UIKit.COL_RED, 0, 2, 16, 10)
+		obj_style.border_width_left = 3
+		var obj := PanelContainer.new()
+		obj.add_theme_stylebox_override("panel", obj_style)
+		content.add_child(obj)
+		var obj_box := UIKit.vbox(2)
+		obj.add_child(obj_box)
+		obj_box.add_child(UIKit.label("本 局 目 标", 12, Color(0.92, 0.52, 0.42)))
+		var objective_label := UIKit.label(objective, 16, UIKit.COL_TEXT)
 		objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(objective_label)
-	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
-	box.add_child(UIKit.label(
-		"战局编号 %d ｜ 模式 %s ｜ 剩余 %.0f 秒 ｜ 击杀 %d" % [
-			int(Run.seed_value),
-			"战略 ×0.25" if GameClock.is_strategy() else "英雄 ×1.0",
-			remain,
-			int(battle.kills),
-		],
-		15,
-		UIKit.COL_MUTED
-	))
-	box.add_child(UIKit.label(
-		"城防 %d / %d ｜ 友军 %d ｜ 敌军 %d ｜ 出兵上限 %d" % [
-			int(round(battle.defense.hp)), int(round(battle.defense.max_hp)),
-			battle.allies.size(), battle.enemies.size(), int(battle.enemy_alive_cap),
-		],
-		15,
-		UIKit.COL_MUTED
-	))
-	box.add_child(UIKit.hsep())
-	box.add_child(UIKit.label("构筑总览", 16, UIKit.COL_GOLD))
-	box.add_child(UIKit.label(
-		"英雄伤害 ×%.2f ｜ 友军伤害 ×%.2f ｜ 友军生命 ×%.2f ｜ 塔伤害 ×%.2f ｜ 经济 ×%.2f" % [
-			1.0 + Run.modifier("hero_damage"),
-			1.0 + Run.modifier("ally_damage"),
-			1.0 + Run.modifier("ally_hp"),
-			1.0 + Run.modifier("tower_damage"),
-			1.0 + Run.modifier("economy_yield"),
-		],
-		14,
-		UIKit.COL_MUTED
-	))
+		obj_box.add_child(objective_label)
+
+	# 关键数字
+	var stats := UIKit.hbox(14)
+	content.add_child(stats)
+	var ratio: float = battle.defense.hp_ratio()
+	stats.add_child(_info_tile("%d%%" % int(round(ratio * 100.0)), "城防  %d / %d" % [int(round(battle.defense.hp)), int(round(battle.defense.max_hp))], _wall_color(ratio).lightened(0.2)))
+	stats.add_child(_info_tile("%d 秒" % int(ceil(remain)), "决战剩余", UIKit.COL_GOLD))
+	stats.add_child(_info_tile("%d" % int(battle.kills), "击杀", UIKit.COL_TEXT))
+	stats.add_child(_info_tile("%d : %d" % [battle.allies.size(), battle.enemies.size()], "友军 : 敌军（上限 %d）" % int(battle.enemy_alive_cap), UIKit.COL_TEXT))
+	stats.add_child(_info_tile("战略" if GameClock.is_strategy() else "英雄", "×0.25" if GameClock.is_strategy() else "×1.0", UIKit.COL_BLUE if GameClock.is_strategy() else UIKit.COL_GOLD))
+
+	var cols := UIKit.hbox(20)
+	content.add_child(cols)
+
+	# 左：构筑倍率
+	var left := UIKit.vbox(8)
+	left.custom_minimum_size = Vector2(400, 0)
+	cols.add_child(left)
+	left.add_child(UIKit.section("构 筑 总 览"))
+	var mods := [
+		["英雄伤害", 1.0 + Run.modifier("hero_damage")],
+		["友军伤害", 1.0 + Run.modifier("ally_damage")],
+		["友军生命", 1.0 + Run.modifier("ally_hp")],
+		["塔伤害", 1.0 + Run.modifier("tower_damage")],
+		["经济", 1.0 + Run.modifier("economy_yield")],
+	]
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 4)
+	left.add_child(grid)
+	for m: Array in mods:
+		grid.add_child(UIKit.label(String(m[0]), 15, UIKit.COL_MUTED))
+		var v := float(m[1])
+		grid.add_child(UIKit.label("×%.2f" % v, 16, UIKit.COL_GOLD if v > 1.001 else UIKit.COL_TEXT))
 	var extra: Array[String] = []
 	if Run.hero_bow_tier > 0:
 		extra.append("弓专精 " + ["", "贯阵 I", "贯阵 II", "重矢"][mini(Run.hero_bow_tier, 3)])
@@ -436,35 +765,70 @@ func open_info() -> void:
 	if Run.grants.has("ally_haste"):
 		extra.append("友军攻速 +%d%%" % int(float(Run.grants["ally_haste"]) * 100.0))
 	if not extra.is_empty():
-		box.add_child(UIKit.label(" ｜ ".join(extra), 13, UIKit.COL_MUTED))
-	box.add_child(UIKit.hsep())
-	box.add_child(UIKit.label("本局强化", 16, UIKit.COL_GOLD))
+		var tags := HFlowContainer.new()
+		tags.add_theme_constant_override("h_separation", 6)
+		tags.add_theme_constant_override("v_separation", 6)
+		left.add_child(tags)
+		for e: String in extra:
+			tags.add_child(UIKit.chip(e, UIKit.COL_JADE, 12))
+
+	# 右：本局强化
+	var right := UIKit.vbox(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	right.add_child(UIKit.section("本 局 强 化  %d" % Run.taken_upgrades.size()))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 190)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(scroll)
+	var list := UIKit.vbox(4)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
 	if Run.taken_upgrades.is_empty():
-		box.add_child(UIKit.label("暂无。战前三选一与战中击杀都会加入这里。", 14, UIKit.COL_MUTED))
+		list.add_child(UIKit.label("暂无。战前三选一与战中击杀都会加入这里。", 14, UIKit.COL_MUTED))
 	else:
 		for entry: Variant in Run.taken_upgrades:
 			if entry is Dictionary:
-				box.add_child(UIKit.label(
-					"[%s] %s：%s" % [
-						"战前" if String(entry.get("phase", "")) == "prep" else "战中",
-						String(entry.get("name", "")),
-						String(entry.get("desc", "")),
-					],
-					14
-				))
-	box.add_child(UIKit.hsep())
-	box.add_child(UIKit.label(
-		"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Space 闪避 ｜ E 技能 ｜ Tab 战略模式",
-		14,
-		UIKit.COL_MUTED
-	))
+				var row := UIKit.hbox(8)
+				list.add_child(row)
+				var prep := String(entry.get("phase", "")) == "prep"
+				row.add_child(UIKit.chip("战前" if prep else "战中", UIKit.COL_BLUE if prep else Color(0.92, 0.56, 0.36), 11))
+				row.add_child(UIKit.label(String(entry.get("name", "")), 15, UIKit.COL_PAPER))
+				var d := UIKit.label(String(entry.get("desc", "")), 13, UIKit.COL_MUTED)
+				d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				row.add_child(d)
+
+	# 按键
+	var keys := UIKit.hbox(14)
+	content.add_child(keys)
+	for pair: Array in [["WASD", "移动"], ["左键", "攻击"], ["Space", "闪避"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]:
+		var k := UIKit.hbox(5)
+		k.add_child(UIKit.key_cap(String(pair[0]), 12))
+		k.add_child(UIKit.label(String(pair[1]), 13, UIKit.COL_MUTED))
+		keys.add_child(k)
+
 	var buttons := UIKit.hbox(10)
-	box.add_child(buttons)
-	buttons.add_child(UIKit.button("继续", close_info, 140))
-	buttons.add_child(UIKit.button("设置", func() -> void: SettingsPanel.open(self), 120))
-	abandon_button = UIKit.button("放弃本局", _confirm_abandon, 220)
+	content.add_child(buttons)
+	abandon_button = UIKit.ghost_button("放弃本局", _confirm_abandon, 0, 16)
+	abandon_button.add_theme_color_override("font_color", Color(0.86, 0.52, 0.44))
 	buttons.add_child(abandon_button)
-	info_overlay = overlay
+	buttons.add_child(UIKit.hspacer())
+	buttons.add_child(UIKit.button("设置", func() -> void: SettingsPanel.open(self), 120))
+	var resume := UIKit.primary_button("继 续 作 战", close_info, 200, 18)
+	buttons.add_child(resume)
+	resume.grab_focus.call_deferred()
+	info_overlay = info
+
+
+func _info_tile(value: String, caption: String, color: Color) -> PanelContainer:
+	var p := UIKit.styled_panel(Color(0.061, 0.087, 0.135, 0.92), Color(0.269, 0.336, 0.443, 0.8), 1, 4, 14, 10)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := UIKit.vbox(2)
+	p.add_child(box)
+	box.add_child(UIKit.label(value, 26, color))
+	box.add_child(UIKit.label(caption, 12, UIKit.COL_MUTED))
+	return p
 
 
 func close_info() -> void:
@@ -516,6 +880,7 @@ func show_toast(text: String) -> void:
 		return
 	toast_label.text = text
 	toast_label.visible = true
+	toast_panel.visible = true
 	toast_left = 2.6
 
 
@@ -526,14 +891,22 @@ func show_upgrade(cards: Array, callback: Callable, reroll_callback: Callable = 
 	reroll_button.text = reroll_text
 	reroll_button.disabled = not can_afford
 	for child: Node in card_box.get_children():
+		card_box.remove_child(child)
 		child.queue_free()
+	for child: Node in overlay.get_children():
+		if child is UIKit.NumberKeys:
+			overlay.remove_child(child)
+			child.queue_free()
+	var pick_buttons: Array = []
 	var first_button: Button = null
 	for card: Variant in cards:
 		if card is Dictionary:
 			var card_control := _make_card(card)
 			card_box.add_child(card_control)
+			pick_buttons.append(card_control.get_meta("pick_button", null))
 			if first_button == null:
 				first_button = card_control.get_meta("pick_button", null)
+	UIKit.attach_number_keys(overlay, pick_buttons)
 	overlay.visible = true
 	move_child(overlay, get_child_count() - 1)
 	if first_button != null:
@@ -545,40 +918,22 @@ func hide_upgrade() -> void:
 
 
 func _make_card(card: Dictionary) -> Control:
-	var rarity := String(card.get("rarity", "common"))
-	var panel := UIKit.paper_panel(UIKit.rarity_color(rarity))
-	panel.custom_minimum_size = Vector2(276, 250)
-	var box := UIKit.vbox(5)
-	panel.add_child(box)
-	var top := UIKit.hbox(6)
-	box.add_child(top)
-	top.add_child(UIKit.label(String(card.get("category", "战法")), 12, Color(0.38, 0.28, 0.16)))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(gap)
-	top.add_child(UIKit.label(UIKit.rarity_name(rarity), 12, UIKit.rarity_color(rarity)))
-	box.add_child(UIKit.label(String(card.get("name", "")), 22, UIKit.COL_RED))
-	var desc := UIKit.label(String(card.get("desc", "")), 14, UIKit.COL_INK)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(240, 80)
-	box.add_child(desc)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(fill)
-	var pick := UIKit.button("择之", func() -> void:
+	var index := card_box.get_child_count()
+	return UIKit.upgrade_card(card, func() -> void:
 		if _upgrade_callback.is_valid():
 			_upgrade_callback.call(card)
-	)
-	pick.focus_mode = Control.FOCUS_ALL
-	panel.set_meta("pick_button", pick)
-	box.add_child(pick)
-	return panel
+	, index)
 
 
 func show_end_notice(victory: bool, reason: String) -> void:
 	end_label.text = ("守城成功 · " if victory else "城防失守 · ") + reason
-	end_label.add_theme_color_override("font_color", UIKit.COL_GOLD if victory else UIKit.COL_RED)
+	end_label.add_theme_color_override("font_color", UIKit.COL_GOLD if victory else Color(0.95, 0.36, 0.28))
 	end_label.visible = true
+	var end_style := end_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if end_style != null:
+		end_style.border_color = UIKit.COL_GOLD if victory else UIKit.COL_RED
+	end_panel.visible = true
+	UIKit.pop_in(end_panel, 0.0, 0.5)
 
 
 func _toggle_strategy() -> void:
@@ -615,3 +970,66 @@ func _convert_tower(index: int, type_id: String) -> void:
 	if not battle.request_tower_conversion(index, type_id):
 		show_toast("改造失败：施工中或已是该塔型")
 		return
+
+
+## 城防危急时的屏幕边缘红晕（纯绘制，不拦截鼠标）。
+class DangerEdge extends Control:
+	var intensity: float = 0.0
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if intensity <= 0.01:
+			return
+		var w := size.x
+		var h := size.y
+		var d := 110.0
+		var a := intensity * (0.26 + 0.12 * sin(_t * 5.0))
+		var red := Color(0.78, 0.07, 0.04, a)
+		var clear := Color(0.78, 0.07, 0.04, 0.0)
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, d), Vector2(0, d)]), PackedColorArray([red, red, clear, clear]))
+		draw_polygon(PackedVector2Array([Vector2(0, h - d), Vector2(w, h - d), Vector2(w, h), Vector2(0, h)]), PackedColorArray([clear, clear, red, red]))
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(d, 0), Vector2(d, h), Vector2(0, h)]), PackedColorArray([red, clear, clear, red]))
+		draw_polygon(PackedVector2Array([Vector2(w - d, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - d, h)]), PackedColorArray([clear, red, red, clear]))
+
+
+## 技能格：方形图标 + 右上键帽 + 自上而下的冷却遮罩（最大冷却时长自动记录）。
+class AbilityTile extends Control:
+	var glyph: String = ""
+	var key: String = ""
+	var cd: float = 0.0
+	var cd_max: float = 0.01
+
+	func set_cd(value: float) -> void:
+		if value > cd + 0.05:
+			cd_max = maxf(cd_max, value)
+		cd = maxf(0.0, value)
+		if cd <= 0.01:
+			cd_max = 0.01
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var is_ready := cd <= 0.01
+		draw_rect(r, Color(0.10, 0.14, 0.20, 0.98))
+		draw_rect(Rect2(Vector2(0, 0), Vector2(size.x, size.y * 0.5)), Color(1, 1, 1, 0.04))
+		var f := UIKit.title_font()
+		var fs := 30
+		var tw := f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var gc := Color(1.0, 0.95, 0.85) if is_ready else Color(0.62, 0.68, 0.76)
+		draw_string(f, Vector2((size.x - tw) * 0.5, size.y * 0.5 + fs * 0.30), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gc)
+		if not is_ready:
+			var frac := clampf(cd / maxf(cd_max, 0.01), 0.0, 1.0)
+			draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, size.y * frac)), Color(0.01, 0.02, 0.04, 0.62))
+		var border := UIKit.COL_GOLD if is_ready else UIKit.COL_LINE
+		draw_rect(r, border, false, 2.0 if is_ready else 1.0)
+		var kf := UIKit.font()
+		var kfs := 11
+		var kw := kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x + 8.0
+		var kr := Rect2(Vector2(size.x - kw - 2.0, 2.0), Vector2(kw, 15.0))
+		draw_rect(kr, Color(0.03, 0.045, 0.07, 0.95))
+		draw_rect(kr, Color(0.90, 0.75, 0.45, 0.8), false, 1.0)
+		draw_string(kf, Vector2(kr.position.x + 4.0, kr.position.y + 12.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs, UIKit.COL_GOLD)

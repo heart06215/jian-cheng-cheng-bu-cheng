@@ -76,6 +76,13 @@ func _shot_prep() -> void:
 	add_child(prep)
 	await _frames(20)
 	await _capture("03_preparation.png")
+	if prep.has_method("_open_context"):
+		prep.call("_open_context", "barracks")
+		await _frames(5)
+		await _capture("03b_barracks.png")
+		prep.call("_open_context", "logging")
+		await _frames(5)
+		await _capture("03c_logging.png")
 	prep.queue_free()
 	await _frames(2)
 

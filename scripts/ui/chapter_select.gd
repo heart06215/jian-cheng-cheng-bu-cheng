@@ -1,5 +1,9 @@
 extends Control
-## 章节选择：三章均开放；章节卡片标注史实事件与游戏化战斗边界。
+## 章节选择：三张并排的“战报卷轴”。先看到这一局打什么、难不难，再按需展开史料注记。
+## 史实/虚构边界仍然标注在卡片上（徽记 + 可展开注记），只是不再和玩法说明抢同一行。
+
+const NUMERALS := ["壹", "贰", "叁", "肆", "伍", "陆"]
+
 
 func _ready() -> void:
 	UIKit.apply(self)
@@ -9,100 +13,183 @@ func _ready() -> void:
 
 func _build() -> void:
 	UIKit.background(self, UIKit.COL_BG)
+	var glow := ChapterBackdrop.new()
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+	UIKit.full_rect(glow)
 	UIKit.frame(self, 18)
-	var margin := UIKit.margin(48)
+	var margin := UIKit.margin(52)
 	add_child(margin)
 	UIKit.full_rect(margin)
-	var root := UIKit.vbox(12)
+	var root := UIKit.vbox(10)
 	margin.add_child(root)
 
 	var header := UIKit.hbox(16)
 	root.add_child(header)
-	header.add_child(UIKit.title("选择历史章节", 34, UIKit.COL_GOLD))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(gap)
-	header.add_child(UIKit.button("返回主菜单", func() -> void: Flow.to_menu(), 130))
+	var head_text := UIKit.vbox(4)
+	header.add_child(head_text)
+	head_text.add_child(UIKit.title("选择历史章节", 42, UIKit.COL_GOLD))
+	head_text.add_child(UIKit.label("每一章锚定一段史料事件；具体战斗为游戏化模拟。资源储量、敌人组合与主将每局随机。", 15, UIKit.COL_MUTED))
+	header.add_child(UIKit.hspacer())
+	var back := UIKit.ghost_button("‹ 返回主菜单", func() -> void: Flow.to_menu(), 0, 17)
+	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	header.add_child(back)
 
-	root.add_child(UIKit.label(
-		"章节锚定史料事件，固定历史背景与核心目标，随机化资源储量、敌人组合与主将；具体战斗为游戏化模拟，章节卡片标注史实/虚构边界。",
-		16,
-		UIKit.COL_MUTED
-	))
+	root.add_child(UIKit.ornament(1496.0, Color(0.399, 0.499, 0.659, 0.45)))
 	root.add_child(UIKit.spacer(6))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
-	var list := UIKit.vbox(12)
+	var list := UIKit.hbox(20)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 
+	var index := 0
 	for entry: Variant in Content.list_of("chapters"):
 		if entry is Dictionary:
-			list.add_child(_make_card(entry))
+			var card := _make_card(entry, index)
+			list.add_child(card)
+			UIKit.pop_in(card, 0.08 + index * 0.09)
+			index += 1
 
 
-func _make_card(chapter: Dictionary) -> Control:
-	var card := UIKit.paper_panel(UIKit.COL_BRONZE)
-	var row := UIKit.hbox(24)
-	card.add_child(row)
-
-	var info := UIKit.vbox(6)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(info)
-
-	var title_row := UIKit.hbox(12)
-	info.add_child(title_row)
-	title_row.add_child(UIKit.label(String(chapter.get("name", "未命名章节")), 24, UIKit.COL_INK))
-	title_row.add_child(UIKit.label(String(chapter.get("era", "")), 16, Color(0.44, 0.30, 0.13)))
-	var history_status := String(chapter.get("history_status", ""))
-	if bool(chapter.get("tutorial", false)):
-		title_row.add_child(UIKit.label("教程关 · 史实结局", 13, UIKit.COL_RED))
-	if history_status != "":
-		title_row.add_child(UIKit.label(history_status, 13, UIKit.COL_RED))
-	elif bool(chapter.get("is_fictional", true)):
-		title_row.add_child(UIKit.label("虚构模拟", 14, UIKit.COL_RED))
-
-	var desc := UIKit.label(String(chapter.get("desc", "")), 17, UIKit.COL_INK)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(820, 0)
-	info.add_child(desc)
-
-	if String(chapter.get("objective", "")) != "":
-		var objective := UIKit.label("目标：" + String(chapter.get("objective", "")), 16, Color(0.18, 0.28, 0.34))
-		objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		objective.custom_minimum_size = Vector2(820, 0)
-		info.add_child(objective)
-	info.add_child(UIKit.label(String(chapter.get("season_note", "")), 14, Color(0.38, 0.32, 0.22)))
-	if String(chapter.get("source", "")) != "":
-		var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.32, 0.28, 0.20))
-		source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		source.custom_minimum_size = Vector2(820, 0)
-		info.add_child(source)
-	info.add_child(UIKit.label(
-		"决战时长 %.0f 秒（游戏时间）　击杀死线 %d　主将保底 %.0f 秒" % [
-			float(chapter.get("battle_seconds", 240.0)),
-			int(chapter.get("boss_kill_threshold", 260)),
-			float(chapter.get("boss_deadline", 165.0)),
-		],
-		14,
-		Color(0.38, 0.32, 0.22)
-	))
-
-	var side := UIKit.vbox(8)
-	side.custom_minimum_size = Vector2(220, 0)
-	row.add_child(side)
-
+func _make_card(chapter: Dictionary, index: int) -> Control:
 	var locked := bool(chapter.get("locked", false))
+	var tutorial := bool(chapter.get("tutorial", false))
+	var accent: Color = UIKit.COL_JADE if tutorial else UIKit.COL_GOLD
+
+	var normal_style := UIKit.style(Color(0.051, 0.073, 0.113, 0.97), Color(0.286, 0.358, 0.472, 0.85), 1, 4, 26, 22)
+	normal_style.border_width_top = 3
+	normal_style.border_color = Color(0.286, 0.358, 0.472, 0.85)
+	var hover_style: StyleBoxFlat = normal_style.duplicate()
+	hover_style.bg_color = Color(0.066, 0.095, 0.147, 0.98)
+	hover_style.border_color = Color(accent.r, accent.g, accent.b, 0.95)
+	hover_style.shadow_color = Color(accent.r, accent.g, accent.b, 0.18)
+	hover_style.shadow_size = 14
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", normal_style)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override("panel", hover_style))
+	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", normal_style))
+
+	var box := UIKit.vbox(10)
+	card.add_child(box)
+
+	# 章序 + 年代
+	var head := UIKit.hbox(14)
+	box.add_child(head)
+	var numeral := UIKit.title("第" + String(NUMERALS[mini(index, NUMERALS.size() - 1)]) + "章", 22, Color(accent.r, accent.g, accent.b, 0.95))
+	head.add_child(numeral)
+	head.add_child(UIKit.hspacer())
+	if tutorial:
+		head.add_child(UIKit.chip("教程关 · 史实结局", UIKit.COL_JADE, 13))
+
+	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 36, UIKit.COL_PAPER)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	box.add_child(name_label)
+	var era := String(chapter.get("era", ""))
+	if era.contains("·"):
+		era = era.split("·")[0].strip_edges()
+	box.add_child(UIKit.label(era, 15, Color(0.74, 0.62, 0.44)))
+
+	# 史实边界徽记
+	var tags := HFlowContainer.new()
+	tags.add_theme_constant_override("h_separation", 6)
+	tags.add_theme_constant_override("v_separation", 6)
+	box.add_child(tags)
+	var history_status := String(chapter.get("history_status", ""))
+	if history_status != "":
+		for part: String in history_status.split("；"):
+			var short := part.split("（")[0].strip_edges()
+			if short != "":
+				var is_history := short.begins_with("史实")
+				tags.add_child(UIKit.chip(short, Color(0.86, 0.40, 0.32) if is_history else Color(0.614, 0.624, 0.636), 13))
+	elif bool(chapter.get("is_fictional", true)):
+		tags.add_child(UIKit.chip("虚构模拟", Color(0.614, 0.624, 0.636), 13))
+
+	box.add_child(UIKit.ornament(240.0, Color(0.399, 0.499, 0.659, 0.6), true))
+
+	var desc := UIKit.label(String(chapter.get("desc", "")), 16, Color(0.805, 0.822, 0.839))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(300, 0)
+	box.add_child(desc)
+
+	# 目标：本局最该记住的一句话
+	var objective_text := String(chapter.get("objective", ""))
+	if objective_text != "":
+		var obj_style := UIKit.style(Color(0.62, 0.16, 0.11, 0.14), UIKit.COL_RED, 0, 2, 14, 10)
+		obj_style.border_width_left = 3
+		var obj := PanelContainer.new()
+		obj.add_theme_stylebox_override("panel", obj_style)
+		box.add_child(obj)
+		var obj_box := UIKit.vbox(2)
+		obj.add_child(obj_box)
+		obj_box.add_child(UIKit.label("本 局 目 标", 12, Color(0.92, 0.52, 0.42)))
+		var obj_label := UIKit.label(objective_text, 16, UIKit.COL_TEXT)
+		obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		obj_label.custom_minimum_size = Vector2(280, 0)
+		obj_box.add_child(obj_label)
+
+	# 关键数字
+	var stats := UIKit.hbox(26)
+	box.add_child(stats)
+	stats.add_child(UIKit.stat_block("%.0f 秒" % float(chapter.get("battle_seconds", 240.0)), "决战时长", UIKit.COL_TEXT, 26))
+	var threshold := int(chapter.get("boss_kill_threshold", 260))
+	var deadline := float(chapter.get("boss_deadline", 165.0))
+	if threshold >= 9999:
+		stats.add_child(UIKit.stat_block("史实结局", "王沛、王德战死", UIKit.COL_JADE, 26))
+	else:
+		stats.add_child(UIKit.stat_block("%d" % threshold, "斩将击杀线", UIKit.COL_TEXT, 26))
+	if deadline < 9999.0:
+		stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "主将保底", UIKit.COL_TEXT, 26))
+
+	# 史料注记（默认收起）
+	var notes := UIKit.vbox(4)
+	notes.visible = false
+	var season_note := String(chapter.get("season_note", ""))
+	if season_note != "":
+		var n := UIKit.label(season_note, 13, Color(0.486, 0.607, 0.801))
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		n.custom_minimum_size = Vector2(280, 0)
+		notes.add_child(n)
+	if String(chapter.get("source", "")) != "":
+		var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.405, 0.506, 0.668))
+		source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		source.custom_minimum_size = Vector2(280, 0)
+		notes.add_child(source)
+	if notes.get_child_count() > 0:
+		var toggle := UIKit.ghost_button("▸ 史料注记", Callable(), 0, 14)
+		toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		toggle.pressed.connect(func() -> void:
+			notes.visible = not notes.visible
+			toggle.text = ("▾ 史料注记" if notes.visible else "▸ 史料注记")
+		)
+		box.add_child(toggle)
+		box.add_child(notes)
+
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(fill)
+
+	# 出征
+	var action := UIKit.hbox(10)
+	box.add_child(action)
 	var seed_edit := LineEdit.new()
 	seed_edit.placeholder_text = "战局编号（可留空）"
-	seed_edit.custom_minimum_size = Vector2(200, 0)
+	seed_edit.custom_minimum_size = Vector2(150, 44)
 	seed_edit.editable = not locked
-	side.add_child(seed_edit)
-
+	seed_edit.tooltip_text = "填写同一编号可复现同一局的资源与敌情"
+	action.add_child(seed_edit)
 	var chapter_id := String(chapter.get("id", ""))
-	var start_btn := UIKit.button("未开放" if locked else "进入备战", Callable(), 200)
+	var start_btn := UIKit.primary_button("未开放" if locked else "进入备战", Callable(), 0, 19)
+	start_btn.custom_minimum_size = Vector2(0, 44)
+	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_btn.disabled = locked
 	if not locked:
 		start_btn.pressed.connect(func() -> void:
@@ -112,6 +199,18 @@ func _make_card(chapter: Dictionary) -> Control:
 				seed_value = int(text)
 			Flow.start_chapter(chapter_id, seed_value)
 		)
-	side.add_child(start_btn)
-	side.add_child(UIKit.label("无限时经营，资源总量有限", 13, Color(0.38, 0.32, 0.22)))
+	action.add_child(start_btn)
+	box.add_child(UIKit.label("备战不限时 · 资源总量有限 · 开战后不能补兵", 12, Color(0.405, 0.506, 0.668)))
 	return card
+
+
+class ChapterBackdrop extends Control:
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var top := Color(0.019, 0.027, 0.041, 0.0)
+		var warm := Color(0.20, 0.11, 0.05, 0.45)
+		draw_polygon(
+			PackedVector2Array([Vector2(0, h * 0.45), Vector2(w, h * 0.45), Vector2(w, h), Vector2(0, h)]),
+			PackedColorArray([top, top, warm, warm])
+		)
