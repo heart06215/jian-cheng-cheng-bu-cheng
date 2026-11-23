@@ -455,6 +455,59 @@ wall_kit、gate、bastion、tower_bow、tower_cannon、tower_firelance。
 - 允许的差异：单层/两层、阶梯山墙、临街铺面、门院、不同屋脊/窗棂/灯笼/招牌。
 - 朝向也要有变化：沿街门面朝街，不要全部朝同一方向；仍保持轴对齐体素。
 - 不要用贴图/低模斜面制造差异；差异靠体素结构。
+
+---
+
+## 17. 城池建筑全表（2026-11-23 用户确认）
+
+> **用户原话：** “城池的下面要靠河。”
+>
+> 解释：以玩家进入 3D 城池时的镜头为准，**屏幕下方/南侧、靠镜头的一边必须是河**，不能是草地或空地。河要有水面、石岸、桥/水门/渡口，并在 3D 备战与战略镜头里可见。
+>
+> 用户还要求：“把所有建筑在 Astra 文档放进去”。以下是完整建筑清单；之前 P1 表确实漏了铁匠铺、粮仓、望楼、兵营、市集、伐木场、渔港、瀑布/水系等，现已补全。
+
+### 17.1 当前实际放置/已有资产
+
+| 分类 | 建筑/资产 | 路径 | 当前状态 |
+|---|---|---|---|
+| 民居 | 民居 A/B/C，城内 8 栋 | `assets/glb/fort/house_a/b/c.glb` | 已有；需更多变体、朝向/外观区分 |
+| 宗祠 | 宗祠/大堂 | `assets/glb/fort/city_hall.glb` | 已有 |
+| 生产 | 农田/渔港（合并） | `assets/glb/props/field_patch.glb` ×2 | 农田块已有；**无独立渔港/码头模型** |
+| 生产 | 伐木场 | 路径未定 | **无独立模型，当前用民居占位** |
+| 生产 | 市集 | 路径未定 | **无独立模型，当前用民居占位** |
+| 军事 | 兵营 | 路径未定 | **无独立模型，当前用民居占位** |
+| 军事 | 铁匠铺/军械 | `assets/glb/fort/smithy.glb` | 已有；可兼作军械/主武器选择 |
+| 仓储 | 粮仓 | `assets/glb/fort/granary.glb` | 已有 |
+| 防御 | 望楼 | `assets/glb/fort/watchtower.glb` | 已有 |
+| 防御 | 城墙（土/木/石） | `assets/glb/fort/wall_earth/wood/stone.glb` | 已有；土1、木2、石3 |
+| 防御 | 破损墙（土/木/石各1） | `assets/glb/fort/wall_*_damaged.glb` | 已有；只做 1 档 |
+| 防御 | 城门/门楼 | `assets/glb/fort/gate.glb` | 已有 |
+| 防御 | 破损城门（1档） | `assets/glb/fort/gate_damaged.glb` | 资产包已有；场景未全部接入 |
+| 防御 | 敌台/塔基 | `assets/glb/fort/bastion.glb` | 已有 |
+| 防御 | 塔（3 型 × 3 材质） | `assets/glb/towers/tower_{bow,cannon,firelance}_{earth,wood,stone}.glb` | 已有 |
+| 生活 | 水井/粮车/拒马/战旗 | `assets/glb/props/well/cart/barricade/banner.glb` | 已有 |
+| 植被 | 树 A/B、岩石 | `assets/glb/props/tree_a/b.glb`、`rock_a.glb` | 已有 |
+| 水系 | 瀑布 | `assets/glb/fort/waterfall.glb` | 已有静态体素瀑布 |
+| 水系 | 城内河渠 | 代码盒体 | 已有；无独立河岸/桥模型 |
+| 水系 | **城池下方河流/桥/水门/渡口** | 代码盒体 | **本轮临时用代码盒体补了河/桥/岸；需要 Astra 做正式模型** |
+| 瓦砾 | 墙脚碎石/断木 | `assets/glb/props/rubble_a/b.glb` | 资产包里有，场景目前主要用代码盒体 |
+
+### 17.2 Astra 需要补/重做
+
+| 优先级 | 资产 | 要求 |
+|---|---|---|
+| P0 | `riverbank`、`bridge`、`water_gate` | 城池屏幕下方靠河；石岸、桥栏、水门要与城墙/城门咬合；轴对齐体素 |
+| P0 | `barracks.glb` | 独立兵营轮廓，能和民居区分；门口有旗/兵器架 |
+| P0 | `market_stall.glb` | 市集/摊位/布棚/货箱，能和民居区分 |
+| P1 | `logging_camp.glb` | 伐木场：木堆、锯架、棚屋，能和民居区分 |
+| P1 | `fishing_dock.glb` | 渔港/码头：木栈桥、渔网、船（可选）；即使农田渔港合并，也要有对应视觉 |
+| P1 | `river_straight.glb` / `river_bend.glb` | 可拼接河段/河湾；与护城河/水门连接 |
+| P1 | 建筑变体 4–6 种 | 民居/商铺/酒肆/门院/两层等，朝向沿街 |
+| P1 | `rubble` 场景版本 | 与三材质破损墙配合的碎石/断木堆 |
+| P2 | LOD/远景 | 河流/建筑远景 LOD，关闭阴影 |
+
+**注意：** 河流不是贴图/平面，要用体素河岸/桥/水门结构；河面可以是低面数静态水面，但不能让城池漂浮在草地上。
+
 ### 交付验收
 
 - 仍按 §8 检查：面法线只沿 ±X/±Y/±Z、1 材质、1 网格、脚底原点、Godot +Z。
