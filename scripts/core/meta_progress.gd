@@ -14,6 +14,8 @@ var battles_played: int = 0
 var victories: int = 0
 var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
 var log_entries: Array = []
+## 上一关结算后留给下一关开局的资源补给；进入下一关时消费一次。
+var carry_stock: Dictionary = {"food": 0, "materials": 0, "gold": 0}
 var qa_mode: bool = false
 var flags: Dictionary = {}
 var music_volume: float = 0.6
@@ -68,6 +70,11 @@ func load_meta() -> void:
 	var stored_flags: Variant = save.get("flags", {})
 	if stored_flags is Dictionary:
 		flags = stored_flags.duplicate()
+	var stored_carry: Variant = save.get("carry_stock", {})
+	carry_stock = {"food": 0, "materials": 0, "gold": 0}
+	if stored_carry is Dictionary:
+		for key: String in ["food", "materials", "gold"]:
+			carry_stock[key] = maxi(0, int(stored_carry.get(key, 0)))
 	var tech: Variant = save.get("unlocked_tech", [])
 	if tech is Array:
 		unlocked_tech.clear()
@@ -96,6 +103,7 @@ func save_meta() -> void:
 		"victories": victories,
 		"unlocked_tech": unlocked_tech,
 		"flags": flags,
+		"carry_stock": carry_stock,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
@@ -118,22 +126,34 @@ func save_meta() -> void:
 	changed.emit()
 
 
-func grant_battle_result(score: float, growth: int, victory: bool) -> void:
+func grant_battle_result(score: float, growth: int, victory: bool, supply: Dictionary = {}) -> void:
 	growth_points += maxi(growth, 0)
 	total_growth += maxi(growth, 0)
 	battles_played += 1
 	if victory:
 		victories += 1
 	best_score = maxf(best_score, score)
+	for key: String in ["food", "materials", "gold"]:
+		carry_stock[key] = maxi(0, int(carry_stock.get(key, 0))) + maxi(0, int(supply.get(key, 0)))
 	log_entries.append({
 		"score": score,
 		"growth": growth,
 		"victory": victory,
+		"supply": supply.duplicate(),
 		"unix": int(Time.get_unix_time_from_system()),
 	})
 	if log_entries.size() > 30:
 		log_entries.pop_front()
 	save_meta()
+
+
+## 进入下一关时调用：把上一关补给并入库存，并清零。
+func consume_carry_stock() -> Dictionary:
+	var result := carry_stock.duplicate()
+	carry_stock = {"food": 0, "materials": 0, "gold": 0}
+	if result.get("food", 0) != 0 or result.get("materials", 0) != 0 or result.get("gold", 0) != 0:
+		save_meta()
+	return result
 
 
 func growth_bonus() -> float:
@@ -156,6 +176,7 @@ func clear_save() -> void:
 	best_score = 0.0
 	battles_played = 0
 	victories = 0
+	carry_stock = {"food": 0, "materials": 0, "gold": 0}
 	log_entries.clear()
 	save_meta()
 

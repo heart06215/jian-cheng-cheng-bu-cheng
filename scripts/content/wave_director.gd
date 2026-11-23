@@ -16,7 +16,8 @@ func tick(d: float, bf: Node) -> void:
 	elapsed += d
 	if not initial_burst_done and elapsed >= 0.4:
 		initial_burst_done = true
-		for i in 8:
+		var opening := maxi(0, int(bf.opening_enemies))
+		for i in opening:
 			_spawn(bf, 0.0)
 
 	var duration: float = maxf(1.0, float(bf.battle_duration))

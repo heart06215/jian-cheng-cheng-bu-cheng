@@ -107,6 +107,23 @@ func _build() -> void:
 		15, UIKit.COL_MUTED
 	))
 
+	var supply: Dictionary = result.get("supply", {})
+	if not supply.is_empty():
+		var supply_panel := UIKit.styled_panel(Color(0.32, 0.52, 0.42, 0.12), Color(0.48, 0.72, 0.58, 0.55), 1, 4, 18, 10)
+		supply_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		left.add_child(supply_panel)
+		var supply_box := UIKit.vbox(2)
+		supply_panel.add_child(supply_box)
+		supply_box.add_child(UIKit.label("本关缴获 · 下一局开局补给", 14, UIKit.COL_JADE))
+		supply_box.add_child(UIKit.label(
+			"食物 +%d ｜ 建材 +%d ｜ 黄金 +%d" % [
+				int(supply.get("food", 0)),
+				int(supply.get("materials", 0)),
+				int(supply.get("gold", 0)),
+			],
+			17, UIKit.COL_TEXT
+		))
+
 	var left_fill := Control.new()
 	left_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(left_fill)
@@ -124,10 +141,16 @@ func _build() -> void:
 	var menu_btn := UIKit.ghost_button("返回主菜单", func() -> void: Flow.to_menu(), 0, 18)
 	menu_btn.custom_minimum_size = Vector2(0, 52)
 	buttons.add_child(menu_btn)
-	left.add_child(UIKit.label(
-		"战局编号 %s ｜ 发展点会提高下一局的起始资源与可用储量" % str(result.get("seed", 0)),
-		13, Color(0.446, 0.452, 0.46)
-	))
+	if seed_value != 0:
+		left.add_child(UIKit.label(
+			"战局编号 %s ｜ 发展点会提高下一局的起始资源与可用储量" % str(seed_value),
+			13, Color(0.446, 0.452, 0.46)
+		))
+	else:
+		left.add_child(UIKit.label(
+			"发展点会提高下一局的起始资源与可用储量",
+			13, Color(0.446, 0.452, 0.46)
+		))
 
 	# ---------- 右：战况明细 ----------
 	var right := UIKit.vbox(14)

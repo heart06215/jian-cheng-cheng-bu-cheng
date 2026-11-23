@@ -188,6 +188,8 @@ func _shot_results() -> void:
 		"growth_points": 55,
 		"elapsed": 240.0,
 		"boss_name": "海寇首领·冯三（虚构）",
+		"chapter_id": "ch02",
+		"supply": {"food": 180, "materials": 120, "gold": 48},
 	}
 	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
 	add_child(results)

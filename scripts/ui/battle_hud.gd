@@ -518,12 +518,8 @@ func refresh() -> void:
 		int(floor(float(Economy.reserves.get("materials", 0.0)))),
 		int(floor(float(Economy.reserves.get("gold", 0.0)))),
 	]
-	var rates: Dictionary = Economy.rates_by_resource()
 	var policy_name := String(Content.industry(Economy.policy).get("name", Economy.policy))
-	rate_label.text = "每秒 +%.1f / +%.1f / +%.1f · 方案 %s · 储量 %d%%" % [
-		float(rates.get("food", 0.0)),
-		float(rates.get("materials", 0.0)),
-		float(rates.get("gold", 0.0)),
+	rate_label.text = "本关无持续产出 · 战后结算补给 · 方案 %s · 储量 %d%%" % [
 		policy_name,
 		int(round(Economy.reserve_ratio() * 100.0)),
 	]

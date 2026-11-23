@@ -12,9 +12,9 @@ const CAM_DIST_MAX := 78.0
 const CAM_YAW_RANGE := 0.9
 
 const BUILDINGS := {
-	"farm": {"glyph": "粮", "name": "农田/渔港", "role": "产出食物 · 募兵与维持的根本", "color": Color(0.62, 0.84, 0.46)},
-	"logging": {"glyph": "材", "name": "伐木场", "role": "手动采伐建材 · 修城与换塔", "color": Color(0.84, 0.62, 0.40)},
-	"trade": {"glyph": "金", "name": "市集", "role": "产出黄金 · 改造与复活", "color": Color(0.98, 0.80, 0.38)},
+	"farm": {"glyph": "粮", "name": "农田/渔港", "role": "本关一次性收取食物 · 募兵与维持的根本", "color": Color(0.62, 0.84, 0.46)},
+	"logging": {"glyph": "材", "name": "伐木场", "role": "本关一次性收取建材 · 修城与换塔", "color": Color(0.84, 0.62, 0.40)},
+	"trade": {"glyph": "金", "name": "市集", "role": "本关一次性收取黄金 · 改造与复活", "color": Color(0.98, 0.80, 0.38)},
 	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不能补兵", "color": Color(0.92, 0.46, 0.36)},
 	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
 	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙材质 · 本局外观", "color": Color(0.74, 0.80, 0.88)},
@@ -219,23 +219,11 @@ func _setup_ui() -> void:
 
 	row.add_child(UIKit.hspacer())
 
-	var speed_box := UIKit.vbox(2)
-	speed_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(speed_box)
-	speed_box.add_child(UIKit.label("经营快进", 12, UIKit.COL_MUTED))
-	var speed_row := UIKit.hbox(0)
-	speed_box.add_child(speed_row)
-	var group := ButtonGroup.new()
-	for mult: float in SPEEDS:
-		var b := UIKit.button("×%d" % int(mult), func() -> void: _set_speed(mult), 50)
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = is_equal_approx(mult, speed_mult)
-		b.add_theme_stylebox_override("pressed", UIKit.style(Color(0.85, 0.68, 0.35, 0.28), UIKit.COL_GOLD, 1, 2, 10, 5))
-		b.add_theme_stylebox_override("normal", UIKit.style(Color(0.059, 0.084, 0.13), Color(0.258, 0.323, 0.426), 1, 2, 10, 5))
-		b.add_theme_stylebox_override("hover", UIKit.style(Color(0.112, 0.16, 0.247), Color(0.70, 0.55, 0.30), 1, 2, 10, 5))
-		speed_row.add_child(b)
-		speed_buttons.append(b)
+	var claim_box := UIKit.vbox(2)
+	claim_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(claim_box)
+	claim_box.add_child(UIKit.label("本关资源", 12, UIKit.COL_MUTED))
+	claim_box.add_child(UIKit.label("在产能建筑各收取一次", 13, UIKit.COL_GOLD))
 
 	row.add_child(_vline())
 	prep_button = UIKit.ghost_button("整军议事", _open_prep_cards, 0, 16)
@@ -655,8 +643,9 @@ func _make_industry_context(industry_id: String) -> void:
 	var stats := UIKit.hbox(30)
 	context_box.add_child(stats)
 	stats.add_child(UIKit.stat_block("Lv.%d" % level, "当前等级", UIKit.COL_PAPER, 28))
-	var output_text := "手动采伐" if industry_id == "logging" else "%.2f/s" % Economy.rate_for(industry_id)
-	stats.add_child(UIKit.stat_block(output_text, "产出 · " + String(Economy.RES_NAMES.get(res_key, res_key)), UIKit.res_color(res_key), 28))
+	var is_collected := Economy.is_collected(industry_id)
+	var output_text := "已收取" if is_collected else "本关一次"
+	stats.add_child(UIKit.stat_block(output_text, "本关资源 · " + String(Economy.RES_NAMES.get(res_key, res_key)), UIKit.res_color(res_key), 28))
 	var is_policy := Economy.policy == industry_id
 	stats.add_child(UIKit.stat_block("主攻" if is_policy else "—", "经营方案", UIKit.COL_JADE if is_policy else UIKit.COL_FAINT, 28))
 	context_box.add_child(_note(String(industry.get("desc", ""))))
@@ -682,24 +671,29 @@ func _make_industry_context(industry_id: String) -> void:
 	policy.disabled = is_policy
 	context_box.add_child(policy)
 	context_box.add_child(UIKit.label("当前主攻：%s" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
-	if industry_id == "logging":
-		context_box.add_child(UIKit.label("建材不随时间上涨；点击伐木场采伐一次，受储量和 0.7 秒冷却限制。", 13, UIKit.COL_MUTED))
-		var amount := int(round(Economy.gather_amount("logging")))
-		var gather := UIKit.primary_button("采伐一次  +%d 建材" % amount, _gather_logging, 0, 18)
-		gather.disabled = not Economy.can_gather("logging") or amount <= 0
-		context_box.add_child(gather)
+	context_box.add_child(UIKit.label("本关资源不随时间增长；每座产能建筑只能收取一次，升级后按当前等级和剩余储量计算。", 13, UIKit.COL_MUTED))
+	var amount := int(round(Economy.collection_amount(industry_id)))
+	var collect_text := "已收取本关资源"
+	if not is_collected and amount <= 0:
+		collect_text = "储量不足或尚未建设"
+	elif not is_collected:
+		collect_text = "收取本关资源  +%d %s" % [amount, String(Economy.RES_NAMES.get(res_key, res_key))]
+	var collect := UIKit.primary_button(collect_text, func() -> void: _collect_industry(industry_id), 0, 18)
+	collect.disabled = is_collected or amount <= 0
+	context_box.add_child(collect)
 
 
-func _gather_logging() -> void:
-	var result := Economy.manual_gather("logging")
+func _collect_industry(industry_id: String) -> void:
+	var result := Economy.collect_industry(industry_id)
 	if result.is_empty():
-		_toast_fail("采伐冷却中，或建材储量已耗尽")
+		_toast_fail("该建筑本关已收取，或储量不足")
 		return
 	var gained := int(round(float(result.get("gained", 0.0))))
+	var key := String(result.get("resource", "materials"))
 	_refresh()
-	_open_context("logging")
-	_celebrate("logging", "+%d" % gained)
-	_toast("采伐：+%d 建材" % gained)
+	_open_context(industry_id)
+	_celebrate(industry_id, "+%d" % gained)
+	_toast("收取 %s：+%d" % [String(Economy.RES_NAMES.get(key, key)), gained])
 
 
 func _make_barracks_context() -> void:
@@ -876,6 +870,10 @@ func _set_speed(mult: float) -> void:
 func _start_battle() -> void:
 	if Run.total_units() == 0:
 		_toast("没有友军也可以开战，但风险很高")
+	# 开局前每座产能建筑只能收一次；忘记点的在这里自动收齐，避免少资源。
+	var remaining := Economy.collect_all()
+	if not remaining.is_empty():
+		_toast("已收齐本关未领取的产业资源")
 	Flow.begin_battle()
 
 
@@ -910,17 +908,18 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	if troop_label == null:
 		return
-	var rates := Economy.rates_by_resource()
 	for key: String in ["food", "materials", "gold"]:
 		var v: Label = res_badges.get(key)
 		if v != null:
 			v.text = "%.0f" % Economy.amount(key)
 		var rl: Label = rate_labels.get(key)
 		if rl != null:
-			if key == "materials":
-				rl.text = "手动采伐" if float(rates.get(key, 0.0)) <= 0.0 else "+%.1f/s" % float(rates.get(key, 0.0))
+			if not Economy.has_industry_for_resource(key):
+				rl.text = "未建设"
+			elif Economy.has_uncollected_resource(key):
+				rl.text = "待收取"
 			else:
-				rl.text = "+%.1f/s" % float(rates.get(key, 0.0))
+				rl.text = "已收取"
 	troop_label.text = "%d / %d" % [Run.total_units(), Run.capacity()]
 	rate_label.text = "聚落 Lv.%d · 储量 %d%%" % [Economy.town_level, int(round(Economy.reserve_ratio() * 100.0))]
 	if prep_button != null:

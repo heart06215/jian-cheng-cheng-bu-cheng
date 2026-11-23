@@ -14,6 +14,7 @@ var boss_kill_threshold: int = 260
 var boss_deadline: float = 160.0
 var kill_reference: int = 300
 var enemy_alive_cap: int = 150
+var opening_enemies: int = 8
 var kills_per_upgrade: int = 18
 
 var defense: DefenseService
@@ -148,6 +149,7 @@ func _ensure_run_ready() -> void:
 	boss_kill_threshold = int(chapter.get("boss_kill_threshold", 260))
 	boss_deadline = float(chapter.get("boss_deadline", 160.0))
 	kill_reference = int(chapter.get("kill_reference", 300))
+	opening_enemies = maxi(0, int(chapter.get("opening_enemies", 8)))
 	enemy_alive_cap = int(Content.balance.get("enemy_alive_cap", 150))
 	kills_per_upgrade = int(Content.balance_value("battle.kills_per_upgrade", 18))
 	projectile_limit = int(Content.balance_value("battle.projectile_limit", 220))
@@ -1752,6 +1754,17 @@ func on_boss_killed(unit: Node) -> void:
 	_queue_resolution()
 
 
+## 每关结束给下一关的补给；不是随时间增长。失败也给，但少于胜利。
+func _battle_supply(victory: bool) -> Dictionary:
+	var ratio := clampf(float(kills) / maxf(1.0, float(kill_reference)), 0.0, 1.0)
+	var mult := 1.35 if victory else 0.8
+	return {
+		"food": int(round((70.0 + 110.0 * ratio) * mult)),
+		"materials": int(round((50.0 + 90.0 * ratio) * mult)),
+		"gold": int(round((24.0 + 46.0 * ratio) * mult)),
+	}
+
+
 func end_battle(victory: bool, reason: String) -> void:
 	if ended:
 		return
@@ -1761,6 +1774,7 @@ func end_battle(victory: bool, reason: String) -> void:
 	GameClock.stop()
 	var score := ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
 	var growth := ScoringService.growth_points(score, victory)
+	var supply := _battle_supply(victory)
 	var result := {
 		"victory": victory,
 		"reason": reason,
@@ -1770,6 +1784,7 @@ func end_battle(victory: bool, reason: String) -> void:
 		"wall_ratio": defense.hp_ratio(),
 		"base_score": score,
 		"growth_points": growth,
+		"supply": supply,
 		"elapsed": battle_time,
 		"narrative": String(Content.chapter_narrative(Run.chapter_id).get("victory" if victory else "defeat", "")),
 		"boss_name": boss_name,

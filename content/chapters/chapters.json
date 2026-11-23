@@ -63,7 +63,8 @@
       "weapon_firelance_3"
     ],
     "scripted_defeat_at": 150.0,
-    "scripted_defeat_reason": "史实结局：王沛、王德战死，营寨失守（战斗为游戏化模拟）"
+    "scripted_defeat_reason": "史实结局：王沛、王德战死，营寨失守（战斗为游戏化模拟）",
+    "opening_enemies": 8
   },
   {
     "id": "ch02",
@@ -99,7 +100,8 @@
     "weather": "wind",
     "history_status": "史实事件（刘香围攻）；战斗为游戏化",
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
-    "boss_id": "liu_xiang"
+    "boss_id": "liu_xiang",
+    "opening_enemies": 6
   },
   {
     "id": "ch03",
@@ -135,6 +137,7 @@
     "weather": "rain",
     "history_status": "史实事件（何兆龙之乱）；战斗为游戏化",
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
-    "boss_id": "he_zhaolong"
+    "boss_id": "he_zhaolong",
+    "opening_enemies": 4
   }
 ]

@@ -15,9 +15,11 @@ var season_mult: Dictionary = {}
 var active: bool = false
 var lifetime_produced: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 var town_level: int = 1
-var last_gather_ms: Dictionary = {}
-const GATHER_COOLDOWN_MS := 700
-const MANUAL_INDUSTRIES := ["logging"]
+## 本关是否已从该产业建筑收取过一次资源。资源不随时间增长。
+var collected: Dictionary = {}
+const PRODUCTION_IDS := ["farm", "logging", "trade"]
+## 一次性收取量按“当前产率 × 60 秒”折算，再受有限储量约束。
+const COLLECT_SECONDS := 60.0
 
 
 func _ready() -> void:
@@ -33,7 +35,7 @@ func reset_data() -> void:
 	active = false
 	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	town_level = 1
-	last_gather_ms.clear()
+	collected.clear()
 	changed.emit()
 
 
@@ -54,6 +56,15 @@ func setup(chapter: Dictionary, reserve_bonus: float = 0.0, start_bonus: float =
 		if jitter > 0.0:
 			jitter_mult = maxf(floor_ratio, 1.0 + reserve_rng.randf_range(-jitter, jitter))
 		reserves[key] = int(round(base_value * jitter_mult * (1.0 + reserve_bonus)))
+	collected.clear()
+	for industry_id: String in PRODUCTION_IDS:
+		collected[industry_id] = false
+	# 上一关结算得到的补给在下一关开局进入库存；每关只消费一次。
+	var carry: Dictionary = {}
+	if Meta != null and Meta.has_method("consume_carry_stock"):
+		carry = Meta.consume_carry_stock()
+	for key: String in RES_KEYS:
+		stock[key] = float(stock.get(key, 0.0)) + float(carry.get(key, 0))
 	active = true
 	changed.emit()
 
@@ -105,76 +116,99 @@ func rate_for(industry_id: String) -> float:
 	) * (1.0 + town_bonus())
 
 
+## 所有资源都不随时间增长。这里保留接口给旧界面/战斗调用，但不再产出。
 func rates_by_resource() -> Dictionary:
-	var result := {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	return {"food": 0.0, "materials": 0.0, "gold": 0.0}
+
+
+func industry_for_resource(key: String) -> String:
 	for entry: Variant in Content.list_of("industries"):
-		if entry is Dictionary:
-			var key := String(entry.get("resource", ""))
-			result[key] = float(result.get(key, 0.0)) + auto_rate_for(String(entry.get("id", "")))
-	return result
+		if entry is Dictionary and String(entry.get("resource", "")) == key:
+			return String(entry.get("id", ""))
+	return ""
 
 
-func can_gather(industry_id: String) -> bool:
-	if not MANUAL_INDUSTRIES.has(industry_id):
+func has_industry_for_resource(key: String) -> bool:
+	var industry_id := industry_for_resource(key)
+	return industry_id != "" and int(levels.get(industry_id, 0)) > 0
+
+
+func has_uncollected_resource(key: String) -> bool:
+	var industry_id := industry_for_resource(key)
+	if industry_id == "" or int(levels.get(industry_id, 0)) <= 0:
 		return false
-	if not last_gather_ms.has(industry_id):
-		return true
-	var now := Time.get_ticks_msec()
-	return now - int(last_gather_ms[industry_id]) >= GATHER_COOLDOWN_MS
+	return not bool(collected.get(industry_id, false))
 
 
-func gather_amount(industry_id: String) -> float:
-	if not MANUAL_INDUSTRIES.has(industry_id):
+func can_collect(industry_id: String) -> bool:
+	return active and PRODUCTION_IDS.has(industry_id) and not bool(collected.get(industry_id, false)) and collection_amount(industry_id) > 0.0
+
+
+## 一次性收取量：把当前等级/季节/主攻方案下的产量折算成 60 秒，再受剩余储量限制。
+func collection_amount(industry_id: String) -> float:
+	if not PRODUCTION_IDS.has(industry_id) or bool(collected.get(industry_id, false)):
 		return 0.0
 	var industry: Dictionary = Content.industry(industry_id)
-	var key := String(industry.get("resource", "materials"))
-	return minf(float(reserves.get(key, 0.0)), maxf(8.0, rate_for(industry_id) * 10.0))
+	if industry.is_empty() or int(levels.get(industry_id, 0)) <= 0:
+		return 0.0
+	var key := String(industry.get("resource", ""))
+	var raw := maxf(0.0, rate_for(industry_id) * COLLECT_SECONDS)
+	return floor(minf(float(reserves.get(key, 0.0)), raw))
 
 
-func manual_gather(industry_id: String) -> Dictionary:
-	if not can_gather(industry_id):
+func collect_industry(industry_id: String) -> Dictionary:
+	if not can_collect(industry_id):
 		return {}
 	var industry: Dictionary = Content.industry(industry_id)
-	if industry.is_empty():
-		return {}
 	var key := String(industry.get("resource", "materials"))
-	var gained := gather_amount(industry_id)
+	var gained := collection_amount(industry_id)
 	if gained <= 0.0:
 		return {}
 	stock[key] = float(stock.get(key, 0.0)) + gained
 	reserves[key] = maxf(0.0, float(reserves.get(key, 0.0)) - gained)
 	lifetime_produced[key] = float(lifetime_produced.get(key, 0.0)) + gained
-	last_gather_ms[industry_id] = Time.get_ticks_msec()
+	collected[industry_id] = true
 	changed.emit()
-	return {"resource": key, "gained": gained}
+	return {"resource": key, "gained": gained, "industry": industry_id}
 
 
-func auto_rate_for(industry_id: String) -> float:
-	if MANUAL_INDUSTRIES.has(industry_id):
-		return 0.0
-	return rate_for(industry_id)
+## 开局前兜底：把还没收取的产业一次性收齐，避免玩家忘记点击而少资源。
+func collect_all() -> Dictionary:
+	var result := {}
+	for industry_id: String in PRODUCTION_IDS:
+		var gained := collect_industry(industry_id)
+		if not gained.is_empty():
+			result[industry_id] = gained
+	return result
 
 
-func production_tick(delta: float) -> void:
-	if not active or delta <= 0.0:
-		return
-	for entry: Variant in Content.list_of("industries"):
-		if not (entry is Dictionary):
-			continue
-		var industry: Dictionary = entry
-		var industry_id := String(industry.get("id", ""))
-		var rate := auto_rate_for(industry_id)
-		if rate <= 0.0:
-			continue
-		var key := String(industry.get("resource", ""))
-		var available := float(reserves.get(key, 0.0))
-		if available <= 0.0:
-			continue
-		var gained := minf(available, rate * delta)
-		stock[key] = float(stock.get(key, 0.0)) + gained
-		reserves[key] = available - gained
-		lifetime_produced[key] = float(lifetime_produced.get(key, 0.0)) + gained
-	changed.emit()
+func is_collected(industry_id: String) -> bool:
+	return bool(collected.get(industry_id, false))
+
+
+func collected_count() -> int:
+	var total := 0
+	for industry_id: String in PRODUCTION_IDS:
+		if bool(collected.get(industry_id, false)):
+			total += 1
+	return total
+
+
+## 兼容旧调用：现在也只是一次性收取，不再有冷却。
+func can_gather(industry_id: String) -> bool:
+	return can_collect(industry_id)
+
+
+func gather_amount(industry_id: String) -> float:
+	return collection_amount(industry_id)
+
+
+func manual_gather(industry_id: String) -> Dictionary:
+	return collect_industry(industry_id)
+
+
+func production_tick(_delta: float) -> void:
+	pass
 
 
 func can_afford(cost: Dictionary) -> bool:

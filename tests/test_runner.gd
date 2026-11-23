@@ -29,7 +29,9 @@ func _ready() -> void:
 	_test_tier_and_wall_assets()
 	_test_weapon_tech_and_town()
 	_test_tutorial_chapter()
-	_test_manual_materials()
+	_test_start_collection()
+	_test_battle_supply()
+	_test_opening_enemies()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -84,13 +86,16 @@ func _test_industry() -> void:
 func _test_economy_finite() -> void:
 	Run.start(_chapter(), 777)
 	Economy.setup(_chapter(), 0.0, 0.0)
-	Economy.levels = {"farm": 5, "fishing": 0, "logging": 0, "trade": 0}
+	Economy.levels = {"farm": 5, "fishing": 0, "logging": 1, "trade": 0}
 	Economy.policy = "farm"
+	Economy.stock["food"] = 0.0
 	Economy.reserves["food"] = 7.0
-	var start_stock := Economy.amount("food")
 	for i in 200:
 		Economy.production_tick(1.0)
-	almost(Economy.amount("food") - start_stock, 7.0, "有限储量：采尽后不再产出")
+	check(is_zero_approx(Economy.amount("food")), "有限储量：等待不会自动产出")
+	var first := Economy.collect_industry("farm")
+	almost(float(first.get("gained", 0.0)), 7.0, "一次性收取受剩余储量限制")
+	check(Economy.collect_industry("farm").is_empty(), "同一建筑本关只能收取一次")
 	check(Economy.reserve_amount("food") >= 0.0, "储量不会为负")
 	check(Economy.amount("materials") <= 100000.0, "资源量保持有限")
 
@@ -100,15 +105,15 @@ func _test_economy_policy() -> void:
 	Economy.setup(_chapter(), 0.0, 0.0)
 	Economy.levels = {"farm": 1, "fishing": 0, "logging": 1, "trade": 0}
 	Economy.policy = "farm"
-	var farm_rate: float = Economy.rate_for("farm")
+	var farm_rate: float = Economy.collection_amount("farm")
 	Economy.policy = "logging"
-	var farm_rate_other: float = Economy.rate_for("farm")
-	check(farm_rate > farm_rate_other, "一键方案切换影响产出")
-	var before: float = Economy.amount("food")
+	var farm_rate_other: float = Economy.collection_amount("farm")
+	check(farm_rate > farm_rate_other, "一键方案切换影响一次性收取量")
 	Economy.stock["food"] = 0.0
 	Economy.reserves["food"] = 100.0
-	Economy.production_tick(2.0)
-	check(Economy.amount("food") > 0.0, "生产会入库")
+	Economy.collected["farm"] = false
+	var gained := Economy.collect_industry("farm")
+	check(float(gained.get("gained", 0.0)) > 0.0, "建筑收取资源进入库存")
 	check(Economy.can_afford({"food": 1}), "可以支付已有资源")
 	Economy.stock["gold"] = 0.0
 	check(not Economy.try_spend({"gold": 1}), "资源不足时拒绝支付")
@@ -315,18 +320,44 @@ func _test_audio_assets() -> void:
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
 
 
-func _test_manual_materials() -> void:
+func _test_start_collection() -> void:
 	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
-	Economy.levels = {"farm": 1, "logging": 1, "trade": 0}
-	Economy.stock["materials"] = 0.0
-	Economy.reserves["materials"] = 100.0
+	Economy.levels = {"farm": 1, "logging": 1, "trade": 1}
+	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	Economy.reserves = {"food": 100.0, "materials": 100.0, "gold": 100.0}
 	Economy.production_tick(10.0)
+	check(is_zero_approx(Economy.amount("food")), "食物不会随时间上涨")
 	check(is_zero_approx(Economy.amount("materials")), "建材不会随时间上涨")
-	check(Economy.can_gather("logging"), "伐木场可手动采伐")
-	var gathered := Economy.manual_gather("logging")
-	check(not gathered.is_empty() and Economy.amount("materials") > 0.0, "伐木场交互获得建材")
-	check(not Economy.can_gather("logging"), "采伐有冷却")
+	check(is_zero_approx(Economy.amount("gold")), "黄金不会随时间上涨")
+	check(Economy.can_collect("logging"), "伐木场本关可收取一次")
+	var gathered := Economy.collect_industry("logging")
+	check(not gathered.is_empty() and Economy.amount("materials") > 0.0, "伐木场收取建材")
+	check(not Economy.can_collect("logging"), "同一产业本关不能重复收取")
+	check(not Economy.collect_industry("farm").is_empty(), "农田收取食物")
+	check(not Economy.collect_industry("trade").is_empty(), "市集收取黄金")
+	check(Economy.collected_count() == 3, "三个产能建筑各收取一次")
+
+
+func _test_battle_supply() -> void:
+	Meta.carry_stock = {"food": 0, "materials": 0, "gold": 0}
+	Meta.grant_battle_result(0.5, 1, true, {"food": 10, "materials": 5, "gold": 2})
+	check(int(Meta.carry_stock.get("food", 0)) == 10, "战后补给先存入下一局")
+	Run.start(Content.chapter("ch01"), 5150)
+	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
+	check(Economy.amount("food") >= 390.0, "下一局开局领取食物补给")
+	check(int(Meta.carry_stock.get("food", 0)) == 0, "补给进入库存后清零")
+	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
+	check(is_zero_approx(Economy.amount("food") - 380.0), "补给不会重复发放")
+
+
+func _test_opening_enemies() -> void:
+	var ch01 := Content.chapter("ch01")
+	var ch02 := Content.chapter("ch02")
+	var ch03 := Content.chapter("ch03")
+	check(int(ch01.get("opening_enemies", 8)) == 8, "ch01 起始敌人为 8")
+	check(int(ch02.get("opening_enemies", 8)) < 8, "ch02 起始敌人已下调")
+	check(int(ch03.get("opening_enemies", 8)) < int(ch02.get("opening_enemies", 8)), "ch03 起始敌人进一步下调")
 
 
 func _test_tutorial_chapter() -> void:

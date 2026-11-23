@@ -211,6 +211,18 @@ func _make_industry_row(entry: Dictionary) -> Control:
 	box.add_child(label)
 	var row := UIKit.hbox(6)
 	box.add_child(row)
+	var collect_button := UIKit.button("收取", func() -> void:
+		var result := Economy.collect_industry(industry_id)
+		if result.is_empty():
+			_show_toast("本关已收取，或储量不足")
+		else:
+			_show_toast("收取 %s：+%d" % [
+				String(Economy.RES_NAMES.get(String(result.get("resource", "")), "资源")),
+				int(round(float(result.get("gained", 0.0)))),
+			])
+		_refresh()
+	, 88)
+	row.add_child(collect_button)
 	var policy_button := UIKit.button("一键方案", func() -> void:
 		Economy.set_policy(industry_id)
 		_refresh()
@@ -224,7 +236,7 @@ func _make_industry_row(entry: Dictionary) -> Control:
 	, 0)
 	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(upgrade_button)
-	industry_rows[industry_id] = {"label": label, "policy": policy_button, "upgrade": upgrade_button}
+	industry_rows[industry_id] = {"label": label, "collect": collect_button, "policy": policy_button, "upgrade": upgrade_button}
 	return box
 
 
@@ -322,15 +334,10 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	_refresh_wall_material()
 	resource_label.text = UIKit.format_resources(Economy.stock, Economy.reserves)
-	var rates: Dictionary = Economy.rates_by_resource()
-	rate_label.text = "产出  食 %.1f/s  材 %.1f/s  金 %.1f/s ｜ 储量剩余 %d%% ｜ 聚落 Lv.%d（+%d%%）｜ 快进 ×%d" % [
-		float(rates.get("food", 0.0)),
-		float(rates.get("materials", 0.0)),
-		float(rates.get("gold", 0.0)),
+	rate_label.text = "本关资源在产能建筑中收取一次，不随时间增长 ｜ 储量剩余 %d%% ｜ 聚落 Lv.%d（+%d%%）" % [
 		int(round(Economy.reserve_ratio() * 100.0)),
 		Economy.town_level,
 		int(round(Economy.town_bonus() * 100.0)),
-		int(speed_mult),
 	]
 	var policy_name := String(Content.industry(Economy.policy).get("name", Economy.policy))
 	strategy_label.text = "当前一键方案：%s（本产业 ×1.5，其余 ×0.8）" % policy_name
@@ -345,13 +352,16 @@ func _refresh() -> void:
 		var level := int(Economy.levels.get(industry_id, 0))
 		var cost := Economy.industry_cost(industry_id)
 		var is_policy := Economy.policy == industry_id
-		(data["label"] as Label).text = "%s  Lv%d  %.1f/s  %s" % [
+		var collect_amount := int(round(Economy.collection_amount(industry_id)))
+		var collected_text := "已收取" if Economy.is_collected(industry_id) else "待收取 +%d" % collect_amount
+		(data["label"] as Label).text = "%s  Lv%d  %s  %s" % [
 			String(entry.get("name", industry_id)),
 			level,
-			Economy.rate_for(industry_id),
+			collected_text,
 			"（当前方案）" if is_policy else "",
 		]
 		(data["label"] as Label).add_theme_color_override("font_color", UIKit.COL_GOLD if is_policy else UIKit.COL_TEXT)
+		(data["collect"] as Button).disabled = Economy.is_collected(industry_id) or collect_amount <= 0
 		(data["policy"] as Button).disabled = is_policy
 		var up_btn: Button = data["upgrade"]
 		up_btn.text = "满级" if level >= int(Content.balance_value("industries.max_level", 5)) else "升级 " + UIKit.cost_text(cost)
@@ -635,9 +645,12 @@ func _start_battle() -> void:
 		_confirm(
 			"零友军出战？",
 			"没有友军时，敌军会直接冲击城墙，失败风险很高。仍要开战吗？",
-			func() -> void: Flow.begin_battle()
+			func() -> void:
+				Economy.collect_all()
+				Flow.begin_battle()
 		)
 		return
+	Economy.collect_all()
 	Flow.begin_battle()
 
 

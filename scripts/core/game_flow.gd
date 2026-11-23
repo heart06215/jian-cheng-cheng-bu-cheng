@@ -84,7 +84,8 @@ func finish_battle(result: Dictionary) -> void:
 	var victory := bool(result.get("victory", false))
 	var score := float(result.get("base_score", 0.0))
 	var growth := int(result.get("growth_points", 0))
-	Meta.grant_battle_result(score, growth, victory)
+	var supply: Dictionary = result.get("supply", {})
+	Meta.grant_battle_result(score, growth, victory, supply)
 	state = State.RESULTS
 	_change_scene(SCENES.results)
 
