@@ -354,11 +354,11 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 #
 ### P1-23 英雄模式隐藏鼠标、鼠标瞄准、Tab 切战略（用户 2026-11-24 夜）
-- 状态：FIXED（本轮） — 英雄模式隐藏系统指针，鼠标移动直接改写主将朝向；战略模式、暂停、菜单、卡牌、过场或鼠标悬停 HUD 时恢复指针；Tab 仍由 `InputAdapter` 映射到 `toggle_strategy`。
+- 状态：FIXED（410e38b） — 英雄模式隐藏系统指针，鼠标移动直接改写主将朝向；战略模式、暂停、菜单、卡牌、过场或鼠标悬停 HUD 时恢复指针；Tab 仍由 `InputAdapter` 映射到 `toggle_strategy`。
 - 退出战斗时强制恢复 `Input.MOUSE_MODE_VISIBLE`，避免把系统指针留在隐藏状态。
 
 ### P1-24 近战刀光重做（用户 2026-11-24 夜）
-- 状态：OPEN → Sol `TASK-ART-007` — 当前临时刀光是扁平橙色 ImmediateMesh 扇形，贴地且带近白核心，用户评价“有点烂”。已在 `docs/handoff/astra_voxel_assets.md` 新写 `TASK-ART-007`，要求交付 `vfx_slash.glb`（120°）与 `vfx_slash_spin.glb`（360°）；代码 `spawn_slash` 已优先加载资产，文件不存在时才回退临时效果。
+- 状态：OPEN（Sol `TASK-ART-007`，2026-11-25 截止） — 当前临时刀光是扁平橙色 ImmediateMesh 扇形，贴地且带近白核心，用户评价“有点烂”。已在 `docs/handoff/astra_voxel_assets.md` 新写 `TASK-ART-007`，要求交付 `vfx_slash.glb`（120°）与 `vfx_slash_spin.glb`（360°）；代码 `spawn_slash` 已优先加载资产，文件不存在时才回退临时效果。
 
 ## P2-01 三个页面背景仍是暖棕色
 - 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。
