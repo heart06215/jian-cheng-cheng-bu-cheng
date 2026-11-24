@@ -2,13 +2,13 @@
 
 对应清单：`docs/qa/issues_for_deepseek_20261123.md`
 
-- 代码提交：`24e54bd` + 本轮
+- 代码提交：`bd299db`
 - 清单状态提交：`bd0bde3`
 - 逻辑测试：**242 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**56 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`a9714dcd1f9876545b88a1b7baf79bf58deb168a11e47351f1e5a4e3bc01c594`
+- SHA256：`4cb4501d9d29686e6995b8a8ae624fe4b747aa00a92da0f4629c1191a5a5fdb8`
 
 ## 截图
 

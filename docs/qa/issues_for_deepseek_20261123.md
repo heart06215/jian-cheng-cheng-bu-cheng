@@ -227,7 +227,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P1-11 接入 Sol 的 ART-003 交付，并为 ART-004 特效留好接口（2026-11-24）
 - 状态：FIXED（69f0ac0，资产导入） — 已把 ART-003 50 个 GLB + ART-004 75 个 GLB 及其 `.glb.import` 拷入 `assets/glb/`；城池/单位/主将/塔/城墙/城门/道具已加载；主将按武器选 `hero_with_*`，有 `run` 时疾跑用 `run`；城池截图中兵营、市集、农渔大院、桥、驳岸已是 Sol 模型。
-- FIXED（24e54bd / 本轮）：`vfx_explosion`、`vfx_burn`、`vfx_revive`、`proj_cannonball`、`vfx_blast_scorch`、`proj_firepot` 已接入；`WorldLOD` 已给城池/城墙/城门接 LOD1 距离切换，`VoxelModel` 已给单位/主将/敌人/Boss/塔接 LOD1。
+- FIXED（bd299db）：`vfx_explosion`、`vfx_burn`、`vfx_revive`、`proj_cannonball`、`vfx_blast_scorch`、`proj_firepot` 已接入；`WorldLOD` 已给城池/城墙/城门接 LOD1 距离切换，`VoxelModel` 已给单位/主将/敌人/Boss/塔接 LOD1。
 - **现状**：`deliver_ART003_20261124/` 里有 50 个 GLB（城池 11、守军三档 12、主将 4 身体 + 4 武器、敌人 4、主将 3、塔 12），已通过体素校验，但**还没拷进 `assets/glb/`**；`fort_builder.gd` 已引用 `barracks / market_stall / farm_fishery / bridge / riverbank / logging_camp`，文件不存在，所以游戏里仍是代码方块。
 - **怎么做**：
   1. 把交付包 `assets/glb/**` 拷进项目同名目录（覆盖旧版，连同 `.glb.import`）；`art_source/` 合并到项目 `art_source/`。
