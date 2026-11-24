@@ -92,6 +92,23 @@ func _build_boxes(tower_color: Color, height: float) -> void:
 	pole.material_override = _mat(Color(0.75, 0.68, 0.5))
 	body.add_child(pole)
 
+	# Sol 本批没有投石塔专用 GLB；代码体素给一个可读的抛臂占位。
+	if type_id == "stone_tower":
+		var arm := MeshInstance3D.new()
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(2.5, 0.16, 0.18)
+		arm.mesh = arm_mesh
+		arm.position = Vector3(0.25, height + 0.65, 0.25)
+		arm.material_override = _mat(Color(0.34, 0.23, 0.15))
+		body.add_child(arm)
+		var basket := MeshInstance3D.new()
+		var basket_mesh := BoxMesh.new()
+		basket_mesh.size = Vector3(0.5, 0.38, 0.5)
+		basket.mesh = basket_mesh
+		basket.position = Vector3(-0.95, height + 0.95, 0.25)
+		basket.material_override = _mat(Color(0.42, 0.35, 0.27))
+		body.add_child(basket)
+
 
 func _mat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
