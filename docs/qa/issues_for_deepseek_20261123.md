@@ -227,7 +227,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P1-11 接入 Sol 的 ART-003 交付，并为 ART-004 特效留好接口（2026-11-24）
 - 状态：FIXED（69f0ac0，资产导入） — 已把 ART-003 50 个 GLB + ART-004 75 个 GLB 及其 `.glb.import` 拷入 `assets/glb/`；城池/单位/主将/塔/城墙/城门/道具已加载；主将按武器选 `hero_with_*`，有 `run` 时疾跑用 `run`；城池截图中兵营、市集、农渔大院、桥、驳岸已是 Sol 模型。
-- WONTFIX（本轮未接线）：ART-004 的 LOD1 与 VFX（爆炸/灼烧/复活/炮弹/火罐）只导入资产，未全量接入战斗；留待卡牌 v2/特效专项。
+- FIXED（24e54bd）：ART-004 的 `vfx_explosion`、`vfx_burn`、`vfx_revive`、`proj_cannonball` 已接入；`vfx_blast_scorch`/`proj_firepot` 与 LOD1 已导入，LOD1 距离切换仍留待专项。
 - **现状**：`deliver_ART003_20261124/` 里有 50 个 GLB（城池 11、守军三档 12、主将 4 身体 + 4 武器、敌人 4、主将 3、塔 12），已通过体素校验，但**还没拷进 `assets/glb/`**；`fort_builder.gd` 已引用 `barracks / market_stall / farm_fishery / bridge / riverbank / logging_camp`，文件不存在，所以游戏里仍是代码方块。
 - **怎么做**：
   1. 把交付包 `assets/glb/**` 拷进项目同名目录（覆盖旧版，连同 `.glb.import`）；`art_source/` 合并到项目 `art_source/`。
@@ -242,9 +242,10 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P1-12 防御塔双路线、经济与城池继承（2026-11-24 追加需求）
 - **状态：FIXED（69f0ac0）**
-- 防御塔：防御土/木/石 × 攻击投矛/弩箭/大炮；低级升级不需要黄金，石防和大炮再追加黄金。
+- 防御塔：防御土/木/石 × 攻击投矛/弩箭/大炮；低级升级不需要黄金，石防和大炮再追加黄金。投矛塔复用 `hero_spear` 作投掷物；Sol 暂无专用投矛塔 GLB，暂用塔顶枪矛架占位。
 - 建筑交互：去掉建筑上方可点击小图标；名称标签常态显示，鼠标悬停时以建筑包围盒发光边提示；产能标签直接显示“可收/+N”。
 - 城池继承：第二关开局重置基础版；第二关内的产业/城墙/塔升级写入 `Meta.city_progress`；第三关继承；未升级则第三关仍基础版。
+- 特效：爆炸/灼烧/复活/炮弹使用 ART-004 GLB；证据：`scripts/battle/battle_root.gd`、`scripts/combat/projectile.gd`、`scripts/combat/combat_unit.gd`。
 - 经济：单位只消耗食物+黄金且食物>黄金；单位不含建材；建筑升级只消耗建材（石墙/石防/大炮额外黄金）。证据：`scripts/core/run_context.gd`、`scripts/core/meta_progress.gd`、`scripts/prep/city_prep.gd`、`scripts/combat/hero_unit.gd`、`tests/test_runner.gd`、`.screenshots/03a_hover.png`、`.screenshots/03g_tower.png`。
 
 ---
