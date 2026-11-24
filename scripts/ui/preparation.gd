@@ -312,8 +312,8 @@ func _make_tower_row(index: int) -> Control:
 
 func _tower_short_name(type_id: String) -> String:
 	match type_id:
-		"stone_tower":
-			return "投石"
+		"spear_tower":
+			return "投矛"
 		"bow_tower":
 			return "弩箭"
 		"cannon_tower":

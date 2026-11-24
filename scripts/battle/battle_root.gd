@@ -6,6 +6,9 @@ const ARENA_Z_MIN := -17.0
 const ARENA_Z_MAX := 34.0
 const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
 const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
+const VFX_EXPLOSION := "res://assets/glb/vfx/vfx_explosion.glb"
+const VFX_REVIVE := "res://assets/glb/vfx/vfx_revive.glb"
+const VFX_BLAST_SCORCH := "res://assets/glb/vfx/vfx_blast_scorch.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -73,6 +76,7 @@ var reroll_count: int = 0
 var _fx_box_mesh: BoxMesh
 var _fx_sphere_mesh: SphereMesh
 var _fx_arc_cache: Dictionary = {}
+var _effect_scene_cache: Dictionary = {}
 var damage_number_budget: int = 12
 var waves_enabled: bool = true
 const SEPARATION_CELL := 2.4
@@ -401,7 +405,7 @@ func _setup_towers() -> void:
 	for i in fort.tower_positions.size():
 		var slot := TowerSlot.new()
 		slot.name = "Tower%d" % i
-		var type_id: String = Run.tower_slots[i] if i < Run.tower_slots.size() else "stone_tower"
+		var type_id: String = Run.tower_slots[i] if i < Run.tower_slots.size() else "spear_tower"
 		var defense_id: String = Run.tower_defenses[i] if i < Run.tower_defenses.size() else "earth"
 		slot.setup(self, i, type_id, defense_id)
 		slot.position = fort.tower_positions[i]
@@ -1116,7 +1120,42 @@ func spawn_death_burst(point: Vector3, effect_color: Color, boss: bool = false) 
 	kill.tween_callback(root.queue_free)
 
 
+func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name: String = "play", fallback_life: float = 0.9) -> Node3D:
+	if Meta.reduced_vfx or vfx_budget <= 0 or not ResourceLoader.exists(path):
+		return null
+	vfx_budget -= 1
+	var packed: Resource = _effect_scene_cache.get(path)
+	if packed == null:
+		packed = load(path)
+		_effect_scene_cache[path] = packed
+	if not (packed is PackedScene):
+		return null
+	var node := (packed as PackedScene).instantiate() as Node3D
+	if node == null:
+		return null
+	add_child(node)
+	node.position = point
+	node.scale = Vector3.ONE * effect_scale
+	VoxelModel.apply_vertex_colors(node)
+	var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var life := fallback_life
+	if player != null and player.has_animation(anim_name):
+		player.play(anim_name)
+		life = maxf(0.2, player.get_animation(anim_name).length + 0.08)
+	get_tree().create_timer(life).timeout.connect(func() -> void:
+		if is_instance_valid(node):
+			node.queue_free()
+	)
+	return node
+
+
+func spawn_revive_effect(point: Vector3) -> void:
+	_spawn_glb_vfx(VFX_REVIVE, point, 1.0, "play", 0.8)
+
+
 func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
+	if radius >= 2.0 and radius <= 6.5:
+		_spawn_glb_vfx(VFX_EXPLOSION, point, clampf(radius / 3.2, 0.55, 1.55), "play", 0.7)
 	var root := Node3D.new()
 	root.position = point + Vector3(0, 0.08, 0)
 	add_child(root)

@@ -1,6 +1,8 @@
 class_name Projectile
 extends Node3D
 const ARROW_MODEL := "res://assets/glb/props/arrow.glb"
+const SPEAR_MODEL := "res://assets/glb/weapons/hero_spear.glb"
+const CANNONBALL_MODEL := "res://assets/glb/props/proj_cannonball.glb"
 ## 快照式弹道：发射时锁定方向、伤害与射程；沿实际线段逐段检测，命中后按穿透次数递减。
 ## 不再追踪目标：目标移动后可能射空，这是武器手感的一部分。
 
@@ -76,7 +78,29 @@ func _build_mesh() -> void:
 	var width := 0.12 * visual_scale * (1.5 if is_heavy else 1.0)
 	var length := 0.8 * visual_scale * (1.25 if is_heavy else 1.0)
 	var arrow_loaded := false
-	if ResourceLoader.exists(ARROW_MODEL):
+	var source_type := ""
+	if source_node != null and is_instance_valid(source_node):
+		source_type = String(source_node.get("type_id") if source_node.get("type_id") != null else "")
+	if aoe_radius > 0.0 and ResourceLoader.exists(CANNONBALL_MODEL):
+		var ball_packed := load(CANNONBALL_MODEL)
+		if ball_packed is PackedScene:
+			var ball := (ball_packed as PackedScene).instantiate() as Node3D
+			if ball != null:
+				add_child(ball)
+				ball.scale = Vector3.ONE * maxf(0.65, visual_scale)
+				VoxelModel.apply_vertex_colors(ball)
+				arrow_loaded = true
+	elif source_type == "spear_tower" and ResourceLoader.exists(SPEAR_MODEL):
+		var spear_packed := load(SPEAR_MODEL)
+		if spear_packed is PackedScene:
+			var spear := (spear_packed as PackedScene).instantiate() as Node3D
+			if spear != null:
+				add_child(spear)
+				spear.rotation.y = PI
+				spear.scale = Vector3.ONE * (0.9 * visual_scale)
+				VoxelModel.apply_vertex_colors(spear)
+				arrow_loaded = true
+	elif ResourceLoader.exists(ARROW_MODEL):
 		var packed := load(ARROW_MODEL)
 		if packed is PackedScene:
 			var arrow := (packed as PackedScene).instantiate() as Node3D
@@ -216,6 +240,8 @@ func _finish(at_destination: bool) -> void:
 	if battlefield != null and is_instance_valid(battlefield):
 		if aoe_radius > 0.0:
 			battlefield.aoe_damage(team, global_position, damage, aoe_radius, source_node)
+			if battlefield.has_method("spawn_aoe_effect"):
+				battlefield.spawn_aoe_effect(global_position, aoe_radius, tint)
 		elif not at_destination and hit_count == 0:
 			# 超距/过期：只在真实位置清理，不结算伤害
 			battlefield.spawn_impact(global_position, tint, 0.08)

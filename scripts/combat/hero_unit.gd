@@ -479,6 +479,8 @@ func revive_full() -> void:
 	hp = max_hp
 	revive_timer = 0.0
 	invuln_until = GameClock.game_seconds + 2.0
+	if battlefield != null and battlefield.has_method("spawn_revive_effect"):
+		battlefield.spawn_revive_effect(global_position)
 	revived.emit()
 	hp_changed.emit(hp, max_hp)
 

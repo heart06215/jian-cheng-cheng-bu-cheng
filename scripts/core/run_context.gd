@@ -68,7 +68,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	tower_slots.clear()
 	tower_defenses.clear()
 	for i in slot_count:
-		tower_slots.append("stone_tower")
+		tower_slots.append("spear_tower")
 		tower_defenses.append("earth")
 
 
@@ -201,9 +201,9 @@ func upgrade_quality(unit_id: String) -> bool:
 	return true
 
 
-const TOWER_ATTACK_ORDER := ["stone_tower", "bow_tower", "cannon_tower"]
+const TOWER_ATTACK_ORDER := ["spear_tower", "bow_tower", "cannon_tower"]
 const TOWER_DEFENSE_ORDER := ["earth", "wood", "stone"]
-const TOWER_ATTACK_LABEL := {"stone_tower": "投石", "bow_tower": "弩箭", "cannon_tower": "大炮"}
+const TOWER_ATTACK_LABEL := {"spear_tower": "投矛", "bow_tower": "弩箭", "cannon_tower": "大炮"}
 const TOWER_DEFENSE_LABEL := {"earth": "土", "wood": "木", "stone": "石"}
 const TOWER_ATTACK_UPGRADE_COST := {
 	"bow_tower": {"materials": 150},
@@ -315,7 +315,10 @@ func tower_cost(cost: Dictionary) -> Dictionary:
 
 
 func tower_attack(index: int) -> String:
-	return tower_slots[index] if index >= 0 and index < tower_slots.size() else "stone_tower"
+	if index < 0 or index >= tower_slots.size():
+		return "spear_tower"
+	var value := String(tower_slots[index])
+	return "spear_tower" if value == "stone_tower" else value
 
 
 func tower_defense(index: int) -> String:

@@ -1,7 +1,7 @@
 [
   {
-    "id": "stone_tower",
-    "name": "投石塔",
+    "id": "spear_tower",
+    "name": "投矛塔",
     "desc": "短程抛石，便宜、慢速，适合开局。",
     "cost": {
       "materials": 0

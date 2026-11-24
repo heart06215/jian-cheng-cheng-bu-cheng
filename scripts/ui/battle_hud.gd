@@ -480,8 +480,8 @@ func _wall_color(ratio: float) -> Color:
 
 func _tower_short_name(type_id: String) -> String:
 	match type_id:
-		"stone_tower":
-			return "投石"
+		"spear_tower":
+			return "投矛"
 		"bow_tower":
 			return "弩箭"
 		"cannon_tower":
@@ -492,7 +492,7 @@ func _tower_short_name(type_id: String) -> String:
 
 func _tower_glyph(type_id: String) -> String:
 	match type_id:
-		"stone_tower":
+		"spear_tower":
 			return "石"
 		"bow_tower":
 			return "弩"

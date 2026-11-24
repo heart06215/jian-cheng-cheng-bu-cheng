@@ -51,6 +51,8 @@ var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
 var faction_ring: MeshInstance3D
 var faction_marker: MeshInstance3D
+var burn_vfx: Node3D = null
+const BURN_VFX_PATH := "res://assets/glb/vfx/vfx_burn.glb"
 var _flash_materials: Array[StandardMaterial3D] = []
 var _flash_tween: Tween
 
@@ -337,6 +339,7 @@ func _face_toward(point: Vector3) -> void:
 
 func _update_status_ring() -> void:
 	var burning := GameClock.game_seconds < burn_until and burn_dps > 0.0
+	_update_burn_vfx(burning)
 	var slowed := GameClock.game_seconds < slow_until and slow_factor < 0.99
 	if not burning and not slowed:
 		if status_ring != null:
@@ -354,6 +357,39 @@ func _update_status_ring() -> void:
 	status_material.albedo_color = color
 	var ring_scale := 1.0 + 0.06 * pulse
 	status_ring.scale = Vector3(ring_scale, 1.0, ring_scale)
+
+
+func _update_burn_vfx(burning: bool) -> void:
+	if Meta.reduced_vfx:
+		return
+	if not burning:
+		if burn_vfx != null and is_instance_valid(burn_vfx):
+			var old := burn_vfx
+			burn_vfx = null
+			var player := old.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if player != null and player.has_animation("end"):
+				player.play("end")
+				get_tree().create_timer(0.35).timeout.connect(func() -> void:
+					if is_instance_valid(old):
+						old.queue_free()
+				)
+			else:
+				old.queue_free()
+		return
+	if burn_vfx != null or not ResourceLoader.exists(BURN_VFX_PATH):
+		return
+	var packed := load(BURN_VFX_PATH)
+	if not (packed is PackedScene):
+		return
+	burn_vfx = (packed as PackedScene).instantiate() as Node3D
+	if burn_vfx == null:
+		return
+	add_child(burn_vfx)
+	burn_vfx.position = Vector3.ZERO
+	VoxelModel.apply_vertex_colors(burn_vfx)
+	var player := burn_vfx.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if player != null and player.has_animation("idle"):
+		player.play("idle")
 
 
 func _animate_walk(d: float) -> void:
@@ -438,6 +474,9 @@ func die() -> void:
 		faction_ring.visible = false
 	if faction_marker != null:
 		faction_marker.visible = false
+	if burn_vfx != null and is_instance_valid(burn_vfx):
+		burn_vfx.queue_free()
+		burn_vfx = null
 	pending_melee.clear()
 	alive = false
 	is_dead = true

@@ -19,7 +19,7 @@ const BUILDINGS := {
 	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
 	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
 }
-const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 防御土/木/石 · 攻击投石/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
+const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 防御土/木/石 · 攻击投矛/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
 
 var fort: FortBuilder
 var camera: Camera3D
@@ -978,7 +978,7 @@ func _rebuild_city() -> void:
 func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
-	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击投石→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
+	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击投矛→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
 	var stats := UIKit.hbox(30)

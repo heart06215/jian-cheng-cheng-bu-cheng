@@ -5,7 +5,7 @@ extends Node3D
 
 var battlefield: Node = null
 var slot_index: int = 0
-var type_id: String = "stone_tower"
+var type_id: String = "spear_tower"
 var defense_material: String = "earth"
 var cfg: Dictionary = {}
 var cooldown: float = 0.0
@@ -92,22 +92,24 @@ func _build_boxes(tower_color: Color, height: float) -> void:
 	pole.material_override = _mat(Color(0.75, 0.68, 0.5))
 	body.add_child(pole)
 
-	# Sol 本批没有投石塔专用 GLB；代码体素给一个可读的抛臂占位。
-	if type_id == "stone_tower":
-		var arm := MeshInstance3D.new()
-		var arm_mesh := BoxMesh.new()
-		arm_mesh.size = Vector3(2.5, 0.16, 0.18)
-		arm.mesh = arm_mesh
-		arm.position = Vector3(0.25, height + 0.65, 0.25)
-		arm.material_override = _mat(Color(0.34, 0.23, 0.15))
-		body.add_child(arm)
-		var basket := MeshInstance3D.new()
-		var basket_mesh := BoxMesh.new()
-		basket_mesh.size = Vector3(0.5, 0.38, 0.5)
-		basket.mesh = basket_mesh
-		basket.position = Vector3(-0.95, height + 0.95, 0.25)
-		basket.material_override = _mat(Color(0.42, 0.35, 0.27))
-		body.add_child(basket)
+	# 投矛塔暂时没有专用 GLB；塔顶先放枪矛架，投出的矛复用 hero_spear 形态。
+	if type_id == "spear_tower":
+		for offset: float in [-0.55, 0.0, 0.55]:
+			var spear := MeshInstance3D.new()
+			var spear_mesh := BoxMesh.new()
+			spear_mesh.size = Vector3(0.12, 2.2, 0.12)
+			spear.mesh = spear_mesh
+			spear.position = Vector3(offset, height + 0.85, 0.35)
+			spear.rotation.z = 0.16
+			spear.material_override = _mat(Color(0.42, 0.29, 0.18))
+			body.add_child(spear)
+			var tip := MeshInstance3D.new()
+			var tip_mesh := BoxMesh.new()
+			tip_mesh.size = Vector3(0.28, 0.28, 0.12)
+			tip.mesh = tip_mesh
+			tip.position = Vector3(offset - 0.17, height + 1.95, 0.35)
+			tip.material_override = _mat(Color(0.64, 0.64, 0.58))
+			body.add_child(tip)
 
 
 func _mat(color: Color) -> StandardMaterial3D:

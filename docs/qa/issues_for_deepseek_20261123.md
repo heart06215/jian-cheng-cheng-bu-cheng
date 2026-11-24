@@ -242,7 +242,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P1-12 防御塔双路线、经济与城池继承（2026-11-24 追加需求）
 - **状态：FIXED（69f0ac0）**
-- 防御塔：防御土/木/石 × 攻击投石/弩箭/大炮；低级升级不需要黄金，石防和大炮再追加黄金。
+- 防御塔：防御土/木/石 × 攻击投矛/弩箭/大炮；低级升级不需要黄金，石防和大炮再追加黄金。
 - 建筑交互：去掉建筑上方可点击小图标；名称标签常态显示，鼠标悬停时以建筑包围盒发光边提示；产能标签直接显示“可收/+N”。
 - 城池继承：第二关开局重置基础版；第二关内的产业/城墙/塔升级写入 `Meta.city_progress`；第三关继承；未升级则第三关仍基础版。
 - 经济：单位只消耗食物+黄金且食物>黄金；单位不含建材；建筑升级只消耗建材（石墙/石防/大炮额外黄金）。证据：`scripts/core/run_context.gd`、`scripts/core/meta_progress.gd`、`scripts/prep/city_prep.gd`、`scripts/combat/hero_unit.gd`、`tests/test_runner.gd`、`.screenshots/03a_hover.png`、`.screenshots/03g_tower.png`。

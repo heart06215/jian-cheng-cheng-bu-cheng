@@ -388,7 +388,7 @@ func _test_tower_routes() -> void:
 	Run.start(Content.chapter("ch01"), 5151)
 	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
-	check(Run.tower_attack(0) == "stone_tower", "防御塔默认攻击为投石")
+	check(Run.tower_attack(0) == "spear_tower", "防御塔默认攻击为投矛")
 	check(Run.tower_defense(0) == "earth", "防御塔默认防御为土")
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "bow_tower", "攻击升级到弩箭")
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "cannon_tower", "攻击升级到大炮")

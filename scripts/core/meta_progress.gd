@@ -46,7 +46,7 @@ func _default_city_progress() -> Dictionary:
 	return {
 		"levels": {"farm": 1, "logging": 1, "trade": 1},
 		"wall_material": "earth",
-		"tower_attacks": ["stone_tower", "stone_tower", "stone_tower", "stone_tower"],
+		"tower_attacks": ["spear_tower", "spear_tower", "spear_tower", "spear_tower"],
 		"tower_defenses": ["earth", "earth", "earth", "earth"],
 	}
 
@@ -100,7 +100,10 @@ func load_meta() -> void:
 		var attacks: Variant = stored_city.get("tower_attacks", [])
 		if attacks is Array:
 			for i in mini(4, attacks.size()):
-				city_progress["tower_attacks"][i] = String(attacks[i])
+				var attack := String(attacks[i])
+				if attack == "stone_tower":
+					attack = "spear_tower"
+				city_progress["tower_attacks"][i] = attack
 		var defenses: Variant = stored_city.get("tower_defenses", [])
 		if defenses is Array:
 			for i in mini(4, defenses.size()):
@@ -219,7 +222,7 @@ func apply_city_progress() -> void:
 	var attacks: Array = city_progress.get("tower_attacks", [])
 	var defenses: Array = city_progress.get("tower_defenses", [])
 	for i in mini(4, Run.tower_slots.size()):
-		Run.tower_slots[i] = String(attacks[i]) if i < attacks.size() else "stone_tower"
+		Run.tower_slots[i] = String(attacks[i]) if i < attacks.size() else "spear_tower"
 		Run.tower_defenses[i] = String(defenses[i]) if i < defenses.size() else "earth"
 
 
