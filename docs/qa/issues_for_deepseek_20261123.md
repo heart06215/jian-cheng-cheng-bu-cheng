@@ -253,7 +253,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **用户原话**：“火枪需要弹丸小和快，射程还要远，打中要有打击感。”
 - **默认数值**（都放 `balance.json` / 兵种配置，便于调）：火铳兵与火铳主将弹速 ≥ 3 倍现值（目标 ≥ 70 m/s）、射程 +40%；弹丸视觉缩到现在的 1/3。三眼火铳塔同步提速，射程 +20%。
 - **打击感**：命中时目标白闪 0.06 s、后仰 / 击退 0.3 m、出现伤害数字；主将开火时镜头轻震（振幅 0.05，0.08 s，战略模式不震）；主将命中加 30 ms 命中停顿（只停目标动画，不停全局时钟）。
-- **美术**：Sol 交 `proj_bullet / vfx_muzzle_smoke / vfx_gun_hit`（Sol 文档 §11.3）后自动替换；文件不存在时用现有效果，但枪口不得出现白光球（P1-07）。
+- **美术**：Sol 交 `proj_bullet / vfx_muzzle_smoke / vfx_gun_hit`（Sol 文档 TASK-ART-005（已完成））后自动替换；文件不存在时用现有效果，但枪口不得出现白光球（P1-07）。
 - **验收**：录 10 秒火铳兵与火铳主将射击；射程变化写进交付说明；测试通过。
 
 ### P1-13 友军血量 +200%、价格调贵、只能一个一个买；删除基础复活（用户 2026-11-24 夜，覆盖原方案）
@@ -308,7 +308,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **史实边界**（`docs/history/sources.md` 为准）：嘉靖三十七年（1558）王沛、王德叔侄率乡勇抗倭，在战斗中牺牲。**只有“牺牲”是史实**；对话、战场、过程都是游戏化虚构，过场结束时要显示一行“台词为游戏创作”。
 - **时机**：ch01 战斗到 `scripted_defeat_at`（150 s）时，先暂停战斗（`GameClock.set_modal_pause`），播过场，播完进入结算（沿用现有 `scripted_defeat_reason`）。过场任何时候可按 Esc / 点击“跳过”。
 - **形式**（不做 3D 镜头动画）：4 张全屏插画轮播，每张 4–6 秒，代码做缓慢推拉（缩放 1.00→1.06）和淡入淡出；底部对话框显示角色头像 + 名字 + 台词（逐字出现，点击或空格跳到整句 / 下一句）。没有插画文件时用黑底 + 文字回退。
-- **素材**（Sol 交，见 Sol 文档 §12）：`assets/ui/cutscene/ch01_01.png`…`ch01_04.png`（1920×1080），头像 `assets/ui/portraits/wang_pei.png`、`wang_de.png`、`xiangyong.png`、`elder.png`（512×512）。
+- **素材**（Sol 交，见 Sol 文档 TASK-ART-006（已完成））：`assets/ui/cutscene/ch01_01.png`…`ch01_04.png`（1920×1080），头像 `assets/ui/portraits/wang_pei.png`、`wang_de.png`、`xiangyong.png`、`elder.png`（512×512）。
 - **台词初稿**（写进 `content/narrative/narrative.json` 的 `ch01.cutscene`，可再润色；每张图 1–3 句）：
 
 | 插画 | 说话人 | 台词 |

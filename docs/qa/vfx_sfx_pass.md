@@ -51,7 +51,7 @@
 
 ## 4. Astra 交接
 
-- `docs/handoff/astra_voxel_assets.md` 已重写为 `TASK-ART-002`：
+- `docs/handoff/astra_voxel_assets.md` 已重写为当前 `TASK-ART-007`（近战刀光）；
   - 主开发停止手工建模，模型/骨骼/动画/LOD 全部交给 Astra；
   - 明确现有 A/B 包只是基线，必须精修/替换；
   - 新增穿模检查、关键帧渲染、英雄/战略双镜头验收；
