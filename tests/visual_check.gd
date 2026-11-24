@@ -13,6 +13,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 	Meta.qa_mode = true
 	Meta.cheat_mode = false
+	Meta.reduced_vfx = false
 	if "--prep-only" in OS.get_cmdline_args():
 		await _shot_prep()
 		AudioManager.shutdown()
@@ -121,6 +122,13 @@ func _shot_battle() -> void:
 	GameClock.set_modal_pause(true)
 	battle.hud.refresh()
 	await _capture("04a_battle_start.png")
+	var cut_lines: Array = Content.chapter_narrative("ch01").get("cutscene", [])
+	if not cut_lines.is_empty():
+		battle.hud.show_cutscene(cut_lines, func() -> void: pass)
+		await _frames(3)
+		await _capture("13_cutscene.png")
+		battle.hud._cutscene_skip.call()
+		await _frames(2)
 	GameClock.set_modal_pause(false)
 	await _fx_showcase(battle)
 	await _frames(600)
@@ -204,9 +212,21 @@ func _fx_showcase(battle: Node3D) -> void:
 	battle.spawn_aoe_effect(p + Vector3(0, 0, 4.0), 3.4, Color(1.0, 0.36, 0.12))
 	battle.spawn_death_burst(p + Vector3(-2.2, 0, 1.8), Color(0.9, 0.5, 0.4))
 	battle.spawn_muzzle_flash(p + Vector3(0.4, 1.2, 0.2), Color(1.0, 0.9, 0.55), 1.2)
+	battle.spawn_gun_muzzle(p + Vector3(1.4, 1.8, 0.2), Vector3(0, 0, 1), 1.0)
+	battle.spawn_gun_hit(p + Vector3(2.2, 1.1, 1.2), Vector3(0, 0, 1))
+	battle.spawn_upgrade_effect(p + Vector3(-2.4, 0, 0.2), 4.0, 3.4)
 	battle.spawn_wall_dust(p + Vector3(-1.4, 1.2, 2.0))
 	await _frames(3)
 	await _capture("09b_fx_showcase.png")
+	# ART-005 单独留档：升级特效与火铳枪口/命中，避免被爆炸环遮住。
+	await get_tree().create_timer(1.1).timeout
+	battle.spawn_upgrade_effect(p + Vector3(0, 0, 2.2), 4.0, 3.4)
+	await get_tree().create_timer(0.55).timeout
+	await _capture("15_art005_upgrade.png")
+	battle.spawn_gun_muzzle(p + Vector3(0.8, 1.4, 2.2), Vector3(0, 0, 1), 1.0)
+	battle.spawn_gun_hit(p + Vector3(2.4, 1.0, 2.2), Vector3(0, 0, 1))
+	await _frames(3)
+	await _capture("16_art005_gun.png")
 	GameClock.set_modal_pause(false)
 
 

@@ -28,31 +28,43 @@
       "cutscene": [
         {
           "speaker": "乡勇",
-          "text": "倭船又靠岸了，比上回多出一倍！"
+          "text": "倭船又靠岸了，比上回多出一倍！",
+          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "王沛",
-          "text": "寨门守不了多久。先让族中老幼往后山走。"
+          "text": "寨门守不了多久。先让族中老幼往后山走。",
+          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "portrait": "res://assets/ui/portraits/wang_pei.png"
         },
         {
           "speaker": "王德",
-          "text": "叔父，我带人顶在前头，您护着他们走！"
+          "text": "叔父，我带人顶在前头，您护着他们走！",
+          "image": "res://assets/ui/cutscene/ch01_02.png",
+          "portrait": "res://assets/ui/portraits/wang_de.png"
         },
         {
           "speaker": "王沛",
-          "text": "我们一起守。多拖一刻，就多走一个人。"
+          "text": "我们一起守。多拖一刻，就多走一个人。",
+          "image": "res://assets/ui/cutscene/ch01_02.png",
+          "portrait": "res://assets/ui/portraits/wang_pei.png"
         },
         {
           "speaker": "族中老人",
-          "text": "王家叔侄还在寨口……我们不能白走这一程。"
+          "text": "王家叔侄还在寨口……我们不能白走这一程。",
+          "image": "res://assets/ui/cutscene/ch01_03.png",
+          "portrait": "res://assets/ui/portraits/elder.png"
         },
         {
           "speaker": "旁白",
-          "text": "嘉靖三十七年，王沛、王德叔侄率乡勇抗倭，战死。"
+          "text": "嘉靖三十七年，王沛、王德叔侄率乡勇抗倭，战死。",
+          "image": "res://assets/ui/cutscene/ch01_04.png"
         },
         {
           "speaker": "旁白",
-          "text": "次年，王氏族人筑起永昌堡。"
+          "text": "次年，王氏族人筑起永昌堡。",
+          "image": "res://assets/ui/cutscene/ch01_04.png"
         }
       ]
     },

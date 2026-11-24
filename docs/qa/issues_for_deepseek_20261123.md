@@ -249,7 +249,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - 经济：单位只消耗食物+黄金且食物>黄金；单位不含建材；建筑升级只消耗建材（石墙/石防/大炮额外黄金）。证据：`scripts/core/run_context.gd`、`scripts/core/meta_progress.gd`、`scripts/prep/city_prep.gd`、`scripts/combat/hero_unit.gd`、`tests/test_runner.gd`、`.screenshots/03a_hover.png`、`.screenshots/03g_tower.png`。
 
 ### P1-12 火铳：弹丸小而快、射程远、打中有打击感（用户 2026-11-24 晚）
-- 状态：FIXED（2c04efb） — 火器手弹速 75、射程 15.4；火铳主将弹速 78、射程 12.6；三眼火铳塔速度/射程 +20%；弹丸改为小方块，命中增加伤害数字、0.3m 击退与主将轻震屏。Sol 的 `proj_bullet`/枪口烟文件尚未交付，暂用现有低亮弹体，枪口无白光球。
+- 状态：FIXED（2c04efb + ART-005） — 火器手弹速 75、射程 15.4；火铳主将弹速 78、射程 12.6；三眼火铳塔速度/射程 +20%；命中增加伤害数字、0.3m 击退与主将轻震屏。ART-005 的 `proj_bullet`/`vfx_muzzle_smoke`/`vfx_gun_hit` 已交付并接入火器手、火铳主将、三眼火铳塔；枪口无白光球。
 - **用户原话**：“火枪需要弹丸小和快，射程还要远，打中要有打击感。”
 - **默认数值**（都放 `balance.json` / 兵种配置，便于调）：火铳兵与火铳主将弹速 ≥ 3 倍现值（目标 ≥ 70 m/s）、射程 +40%；弹丸视觉缩到现在的 1/3。三眼火铳塔同步提速，射程 +20%。
 - **打击感**：命中时目标白闪 0.06 s、后仰 / 击退 0.3 m、出现伤害数字；主将开火时镜头轻震（振幅 0.05，0.08 s，战略模式不震）；主将命中加 30 ms 命中停顿（只停目标动画，不停全局时钟）。
@@ -303,7 +303,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：ch01 把市集升到 Lv.3，进 ch02 仍为 Lv.3；重新开局回到初始等级；测试覆盖。
 
 ### P1-19 第一关剧情杀：短过场动画 + 角色对话（用户 2026-11-24 夜）
-- 状态：FIXED（文字回退版，2c04efb） — ch01 到 `scripted_defeat_at` 暂停战斗，播放 5 秒/页的对话过场，点击继续、Esc/跳过；无插画资产时使用黑底文字回退；`content/narrative/narrative.json` 已加入 7 句对话。插画/头像素材未交付，未伪造图片。
+- 状态：FIXED（2c04efb + ART-006） — ch01 到 `scripted_defeat_at` 暂停战斗，播放 4 张 1920×1080 插画、4 个 512×512 头像的对话过场；点击继续、Esc/跳过，自动停顿按文本长度 4.2–6.6 秒；无素材时仍保留黑底文字回退。
 - **用户原话**：“第一关加个短过场动画和角色对话表示历史真实的剧情杀事件。”
 - **史实边界**（`docs/history/sources.md` 为准）：嘉靖三十七年（1558）王沛、王德叔侄率乡勇抗倭，在战斗中牺牲。**只有“牺牲”是史实**；对话、战场、过程都是游戏化虚构，过场结束时要显示一行“台词为游戏创作”。
 - **时机**：ch01 战斗到 `scripted_defeat_at`（150 s）时，先暂停战斗（`GameClock.set_modal_pause`），播过场，播完进入结算（沿用现有 `scripted_defeat_reason`）。过场任何时候可按 Esc / 点击“跳过”。
@@ -352,7 +352,15 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 > 规范在 `docs/ui_style_guide.md`：深海军蓝面板、冷钢蓝细描边、金色只做点缀、主按钮王旗蓝、圆角 ≤ 2 px、纸面只给史料。新代码只能用 `UIKit` 的 token 和组件。
 
-### P2-01 三个页面背景仍是暖棕色
+#
+### P1-23 英雄模式隐藏鼠标、鼠标瞄准、Tab 切战略（用户 2026-11-24 夜）
+- 状态：FIXED（本轮） — 英雄模式隐藏系统指针，鼠标移动直接改写主将朝向；战略模式、暂停、菜单、卡牌、过场或鼠标悬停 HUD 时恢复指针；Tab 仍由 `InputAdapter` 映射到 `toggle_strategy`。
+- 退出战斗时强制恢复 `Input.MOUSE_MODE_VISIBLE`，避免把系统指针留在隐藏状态。
+
+### P1-24 近战刀光重做（用户 2026-11-24 夜）
+- 状态：OPEN → Sol `TASK-ART-007` — 当前临时刀光是扁平橙色 ImmediateMesh 扇形，贴地且带近白核心，用户评价“有点烂”。已在 `docs/handoff/astra_voxel_assets.md` 新写 `TASK-ART-007`，要求交付 `vfx_slash.glb`（120°）与 `vfx_slash_spin.glb`（360°）；代码 `spawn_slash` 已优先加载资产，文件不存在时才回退临时效果。
+
+## P2-01 三个页面背景仍是暖棕色
 - 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。
 - **现象**：`07_results.png` 背景是大片暖棕色光晕加金色水印；章节页底部也是暖棕色渐变；科技树背景是暖色圆环。
 - **位置**：`results.gd` 里的 `ResultBackdrop`、`chapter_select.gd` 里的 `ChapterBackdrop`、`tech_tree.gd` 里的 `TechBackdrop`。

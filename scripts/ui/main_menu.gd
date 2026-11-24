@@ -12,7 +12,9 @@ func _ready() -> void:
 func _build() -> void:
 	UIKit.background(self, UIKit.COL_BG)
 	# 首页背景：有 Sol 渲染的 menu_backdrop.png 就用图，否则用代码绘制的城门夜景
-	var bg_path := "res://assets/ui/menu_backdrop.png"
+	var bg_path := "res://assets/ui/menu_backdrop_1080.png"
+	if not ResourceLoader.exists(bg_path):
+		bg_path = "res://assets/ui/menu_backdrop.png"
 	if ResourceLoader.exists(bg_path):
 		var pic := TextureRect.new()
 		pic.texture = load(bg_path) as Texture2D

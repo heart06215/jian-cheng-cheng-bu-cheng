@@ -114,3 +114,49 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 - 虚构内容必须带“（虚构）”标识或 `is_fictional` 字段。
 - 禁止将无来源的史实宣称写进模型名、动画名、manifest 备注。
 - 禁止 AI 直接生成并使用的第三方风格模仿（如“我的世界同款贴图包”）。
+
+## 特效与飞行物（v1.2，2026-11-24）
+
+| asset_id | 路径 | 动画 | 建模尺寸 | 面数上限 |
+|---|---|---|---|---|
+| vfx_explosion | `assets/glb/vfx/vfx_explosion.glb` | `play` 0.55 s | 半径 1 m（代码缩放） | 400 |
+| vfx_burn | `assets/glb/vfx/vfx_burn.glb` | `idle` 循环 0.6 s、`end` 0.25 s | 人高 1.8 m，原点脚底 | 120 |
+| vfx_blast_scorch | `assets/glb/vfx/vfx_blast_scorch.glb` | `play` 3 s | 半径 1 m | 60 |
+| vfx_revive | `assets/glb/vfx/vfx_revive.glb` | `play` 0.6 s | 人高 1.8 m | 120 |
+| proj_cannonball | `assets/glb/props/proj_cannonball.glb` | 无 | 0.35 m | 60 |
+| proj_firepot | `assets/glb/props/proj_firepot.glb` | 无 | 0.4 m | 80 |
+| gate_damaged | `assets/glb/fort/gate_damaged.glb` | 无 | 同 gate.glb | 2000 |
+
+主将身体（`hero.glb`、`hero_with_*.glb`）动画名 `dodge` 改为 `run`（循环 0.45–0.55 s）。文件不存在时代码回退到现有效果。
+
+## v1.3 追加（2026-11-24 晚）
+
+| asset_id | 路径 | 动画 | 面数上限 |
+|---|---|---|---|
+| menu_backdrop | `assets/ui/menu_backdrop.png`（2560×1440）、`menu_backdrop_1080.png`、`menu_backdrop_bg_only.png` | — | — |
+| vfx_upgrade | `assets/glb/vfx/vfx_upgrade.glb`（占地 4×4 m 建模） | `play` 1.2 s | 250 |
+| proj_bullet | `assets/glb/props/proj_bullet.glb` | 无 | 30 |
+| vfx_muzzle_smoke | `assets/glb/vfx/vfx_muzzle_smoke.glb` | `play` 0.5 s | 80 |
+| vfx_gun_hit | `assets/glb/vfx/vfx_gun_hit.glb` | `play` 0.2 s | 60 |
+
+## v1.4 追加（2026-11-24 夜）：2D 图片（生图）
+
+| 用途 | 路径 | 尺寸 |
+|---|---|---|
+| 首页背景 | `assets/ui/menu_backdrop.png` / `_1080.png` / `_bg_only.png` | 2560×1440 / 1920×1080 |
+| 第一关过场插画 | `assets/ui/cutscene/ch01_01.png` … `ch01_04.png` | 1920×1080 |
+| 对话头像 | `assets/ui/portraits/{wang_pei,wang_de,xiangyong,elder}.png` | 512×512 |
+| 资源图标 | `assets/ui/icons/{food,materials,gold,troops}.png` | 256×256，透明底 |
+
+以上全部由 Sol 用生图功能出图（严格参照模型），不做 Blender 场景渲染。文件不存在时代码回退到现有效果。
+
+
+## v1.5 追加（2026-11-24 夜）：近战刀光 `TASK-ART-007`
+
+| asset_id | 路径 | 动画 | 建模基准 | 面数上限 |
+|---|---|---|---|---|
+| vfx_slash | `assets/glb/vfx/vfx_slash.glb` | `play` 0.28 s，一次 | 角色脚底原点，+Z 朝前；120° 前向月牙，外半径 2.2 m，主体 Y 0.75–1.45 m | 400 |
+| vfx_slash_spin | `assets/glb/vfx/vfx_slash_spin.glb` | `play` 0.34 s，一次 | 同上原点；360° 分段月牙，外半径 2.2 m，不要均匀圆盘 | 500 |
+
+- 刀光必须由轴对齐体素方块组成，禁止透明平面/粒子/纯白大光晕。
+- 代码优先加载资产；文件不存在时才回退现有 ImmediateMesh 临时效果。

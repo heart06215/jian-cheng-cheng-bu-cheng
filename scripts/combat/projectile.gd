@@ -3,6 +3,7 @@ extends Node3D
 const ARROW_MODEL := "res://assets/glb/props/arrow.glb"
 const SPEAR_MODEL := "res://assets/glb/weapons/hero_spear.glb"
 const CANNONBALL_MODEL := "res://assets/glb/props/proj_cannonball.glb"
+const GUN_BULLET_MODEL := "res://assets/glb/props/proj_bullet.glb"
 ## 快照式弹道：发射时锁定方向、伤害与射程；沿实际线段逐段检测，命中后按穿透次数递减。
 ## 不再追踪目标：目标移动后可能射空，这是武器手感的一部分。
 
@@ -84,8 +85,28 @@ func _build_mesh() -> void:
 	var source_type := ""
 	if source_node != null and is_instance_valid(source_node):
 		source_type = String(source_node.get("type_id") if source_node.get("type_id") != null else "")
-	var gunner_shot := source_node != null and is_instance_valid(source_node) and String(source_node.get("unit_id") if source_node.get("unit_id") != null else "") == "gunner"
-	if (gunner_shot or source_type == "firelance_tower") and visual_override == "":
+	if not arrow_loaded and visual_override != "" and ResourceLoader.exists(visual_override):
+		var override_packed := load(visual_override)
+		if override_packed is PackedScene:
+			var override_node := (override_packed as PackedScene).instantiate() as Node3D
+			if override_node != null:
+				add_child(override_node)
+				override_node.rotation.y = PI
+				override_node.scale = Vector3.ONE * maxf(0.8, visual_scale)
+				VoxelModel.apply_vertex_colors(override_node)
+				arrow_loaded = true
+	if not arrow_loaded and _is_firearm_shot() and ResourceLoader.exists(GUN_BULLET_MODEL):
+		var gun_packed := load(GUN_BULLET_MODEL)
+		if gun_packed is PackedScene:
+			var gun_bullet := (gun_packed as PackedScene).instantiate() as Node3D
+			if gun_bullet != null:
+				add_child(gun_bullet)
+				# GLB 局部 +Z 朝前；Projectile 的 look_at 前方是 -Z。
+				gun_bullet.rotation.y = PI
+				gun_bullet.scale = Vector3.ONE * maxf(0.9, 1.25 * visual_scale)
+				VoxelModel.apply_vertex_colors(gun_bullet)
+				arrow_loaded = true
+	if not arrow_loaded and _is_firearm_shot():
 		mesh = MeshInstance3D.new()
 		var bullet := BoxMesh.new()
 		bullet.size = Vector3(0.07 * visual_scale, 0.07 * visual_scale, 0.28 * visual_scale)
@@ -98,16 +119,6 @@ func _build_mesh() -> void:
 		mesh.material_override = bullet_mat
 		add_child(mesh)
 		arrow_loaded = true
-	if not arrow_loaded and visual_override != "" and ResourceLoader.exists(visual_override):
-		var override_packed := load(visual_override)
-		if override_packed is PackedScene:
-			var override_node := (override_packed as PackedScene).instantiate() as Node3D
-			if override_node != null:
-				add_child(override_node)
-				override_node.rotation.y = PI
-				override_node.scale = Vector3.ONE * maxf(0.8, visual_scale)
-				VoxelModel.apply_vertex_colors(override_node)
-				arrow_loaded = true
 	if not arrow_loaded and aoe_radius > 0.0 and ResourceLoader.exists(CANNONBALL_MODEL):
 		var ball_packed := load(CANNONBALL_MODEL)
 		if ball_packed is PackedScene:
@@ -183,6 +194,18 @@ func _build_mesh() -> void:
 		trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(trail)
 
+func _is_firearm_shot() -> bool:
+	if source_node == null or not is_instance_valid(source_node):
+		return false
+	if source_node is HeroUnit:
+		return String((source_node as HeroUnit).weapon_id) == "firelance"
+	if source_node is AllyUnit:
+		return String((source_node as AllyUnit).unit_id) == "gunner"
+	if source_node.get("type_id") != null:
+		return String(source_node.get("type_id")) == "firelance_tower"
+	return false
+
+
 func _physics_process(delta: float) -> void:
 	var d := GameClock.game_delta(delta)
 	if d <= 0.0:
@@ -204,6 +227,8 @@ func _physics_process(delta: float) -> void:
 		global_position = wall_point
 		if battlefield != null and battlefield.has_method("spawn_wall_dust"):
 			battlefield.spawn_wall_dust(wall_point)
+		if battlefield != null and _is_firearm_shot() and battlefield.has_method("spawn_gun_hit"):
+			battlefield.spawn_gun_hit(wall_point, -direction)
 		_finish(true)
 		return
 

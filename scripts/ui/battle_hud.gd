@@ -37,6 +37,7 @@ var info_overlay: Control = null
 var abandon_armed: bool = false
 var abandon_button: Button = null
 var narrative_panel: PanelContainer = null
+var hint_panel: Control = null
 var toast_left: float = 0.0
 var _upgrade_callback: Callable = Callable()
 var _reroll_callback: Callable = Callable()
@@ -653,6 +654,7 @@ func set_gate_marker(text: String, show: bool) -> void:
 
 func show_hint_panel(text: String, button_text: String, on_close: Callable) -> void:
 	var panel := UIKit.panel(UIKit.COL_PANEL_LIGHT)
+	hint_panel = panel
 	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	panel.offset_left = -370
 	panel.offset_right = 370
@@ -670,6 +672,8 @@ func show_hint_panel(text: String, button_text: String, on_close: Callable) -> v
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
 	var close := UIKit.button(button_text, func() -> void:
+		if hint_panel == panel:
+			hint_panel = null
 		panel.queue_free()
 		on_close.call()
 	, 120)
@@ -677,38 +681,115 @@ func show_hint_panel(text: String, button_text: String, on_close: Callable) -> v
 	close.grab_focus.call_deferred()
 
 
+func has_hint_open() -> bool:
+	return hint_panel != null and is_instance_valid(hint_panel)
+
+
 func show_cutscene(lines: Array, on_done: Callable) -> void:
 	var overlay := Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
 	UIKit.full_rect(overlay)
-	UIKit.background(overlay, Color(0.01, 0.015, 0.025, 0.96))
+	UIKit.background(overlay, Color(0.008, 0.012, 0.020, 0.98))
+
+	# ART-005：1920×1080 剧情插画；没有图时退回深色文字层。
+	var image_view := TextureRect.new()
+	image_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(image_view)
+	UIKit.full_rect(image_view)
+	image_view.visible = false
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.004, 0.008, 0.014, 0.20)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(shade)
+	UIKit.full_rect(shade)
+
+	# 底部渐暗，保证对话框压住插画下缘仍可读。
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.004, 0.008, 0.014, 0.0))
+	gradient.set_color(1, Color(0.004, 0.008, 0.014, 0.92))
+	var gradient_texture := GradientTexture2D.new()
+	gradient_texture.gradient = gradient
+	gradient_texture.fill_from = Vector2(0.0, 0.36)
+	gradient_texture.fill_to = Vector2(0.0, 1.0)
+	gradient_texture.width = 8
+	gradient_texture.height = 256
+	var bottom_fade := TextureRect.new()
+	bottom_fade.texture = gradient_texture
+	bottom_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bottom_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	bottom_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(bottom_fade)
+	UIKit.full_rect(bottom_fade)
+
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.035
+	panel.anchor_right = 0.965
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_top = -292.0
+	panel.offset_bottom = -28.0
+	var panel_style := UIKit.frame_style(Color(0.030, 0.043, 0.064, 0.96), Color(0.018, 0.027, 0.044, 0.97), Color(0.62, 0.53, 0.34, 0.95), 24, 18, true)
+	panel_style.top_accent = UIKit.COL_GOLD
+	panel_style.top_accent_h = 2.0
+	panel.add_theme_stylebox_override("panel", panel_style)
+	overlay.add_child(panel)
+	var row := UIKit.hbox(22)
+	panel.add_child(row)
+
+	var portrait_frame := PanelContainer.new()
+	portrait_frame.custom_minimum_size = Vector2(176, 176)
+	portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var portrait_style := UIKit.frame_style(Color(0.10, 0.075, 0.050, 0.98), Color(0.035, 0.028, 0.020, 0.98), Color(0.76, 0.60, 0.34, 0.95), 4, 4, false)
+	portrait_frame.add_theme_stylebox_override("panel", portrait_style)
+	row.add_child(portrait_frame)
+	var portrait := TextureRect.new()
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_child(portrait)
+	UIKit.full_rect(portrait)
+	var portrait_fallback := UIKit.title("史", 52, UIKit.COL_GOLD)
+	portrait_fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	portrait_fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	portrait_fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_child(portrait_fallback)
+	UIKit.full_rect(portrait_fallback)
+
+	var copy := UIKit.vbox(7)
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_child(copy)
+	var title_row := UIKit.hbox(10)
+	copy.add_child(title_row)
+	var speaker := UIKit.title("", 24, UIKit.COL_GOLD)
+	title_row.add_child(speaker)
+	var progress := UIKit.label("", 13, UIKit.COL_FAINT)
+	progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(progress)
+	title_row.add_child(UIKit.hspacer())
+	var text := UIKit.label("", 25, UIKit.COL_PAPER)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(720, 82)
+	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	copy.add_child(text)
+
+	var action_row := UIKit.hbox(10)
+	copy.add_child(action_row)
+	var hint := UIKit.label("点击继续 · Esc 跳过", 13, UIKit.COL_FAINT)
+	action_row.add_child(hint)
+	action_row.add_child(UIKit.hspacer())
 	var index := 0
 	var finished := false
 	var finish: Callable
 	var advance: Callable
-	var box := UIKit.vbox(12)
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	box.offset_left = -500
-	box.offset_right = 500
-	box.offset_top = -250
-	box.offset_bottom = -40
-	overlay.add_child(box)
-	var speaker := UIKit.label("", 18, UIKit.COL_GOLD)
-	box.add_child(speaker)
-	var text := UIKit.label("", 28, UIKit.COL_PAPER)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(900, 100)
-	box.add_child(text)
-	var row := UIKit.hbox(10)
-	box.add_child(row)
-	var hint := UIKit.label("点击继续 · Esc 跳过", 13, UIKit.COL_FAINT)
-	row.add_child(hint)
-	row.add_child(UIKit.hspacer())
-	var skip := UIKit.ghost_button("跳过", func() -> void: finish.call(), 120, 15)
-	row.add_child(skip)
+	var skip := UIKit.button("跳 过", func() -> void: finish.call(), 100)
+	action_row.add_child(skip)
 	var next := UIKit.primary_button("继 续", func() -> void: advance.call(), 140, 16)
-	row.add_child(next)
+	action_row.add_child(next)
 
 	finish = func() -> void:
 		if finished:
@@ -725,27 +806,79 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 		if index >= lines.size():
 			finish.call()
 			return
-		_show_cutscene_line(lines, index, speaker, text)
-		_schedule_cutscene_timer(overlay, advance)
-	_schedule_cutscene_timer(overlay, advance)
-	_show_cutscene_line(lines, 0, speaker, text)
+		_apply_cutscene_frame(lines, index, image_view, portrait, portrait_fallback, speaker, text, progress)
+		_schedule_cutscene_timer(overlay, advance, _cutscene_hold_seconds(lines, index))
+	if lines.is_empty():
+		finish.call()
+		return
+	_apply_cutscene_frame(lines, 0, image_view, portrait, portrait_fallback, speaker, text, progress)
+	_schedule_cutscene_timer(overlay, advance, _cutscene_hold_seconds(lines, 0))
 	next.grab_focus.call_deferred()
 
 
-func _show_cutscene_line(lines: Array, index: int, speaker: Label, text: Label) -> void:
+func _cutscene_hold_seconds(lines: Array, index: int) -> float:
+	if index < 0 or index >= lines.size():
+		return 4.8
+	var line: Dictionary = lines[index]
+	return clampf(3.4 + float(String(line.get("text", "")).length()) * 0.075, 4.2, 6.6)
+
+
+func _apply_cutscene_frame(
+	lines: Array,
+	index: int,
+	image_view: TextureRect,
+	portrait_view: TextureRect,
+	portrait_fallback: Label,
+	speaker: Label,
+	text: Label,
+	progress: Label
+) -> void:
 	if index < 0 or index >= lines.size():
 		return
 	var line: Dictionary = lines[index]
-	speaker.text = String(line.get("speaker", "旁白"))
+	var speaker_name := String(line.get("speaker", "旁白"))
+	var image_path := String(line.get("image", ""))
+	if image_path != "" and ResourceLoader.exists(image_path):
+		var image_texture := load(image_path) as Texture2D
+		if image_texture != null:
+			if image_view.texture != image_texture:
+				image_view.texture = image_texture
+				image_view.modulate = Color(1.0, 1.0, 1.0, 0.0)
+				var fade := create_tween()
+				fade.tween_property(image_view, "modulate:a", 1.0, 0.18)
+			elif image_view.modulate.a < 0.99:
+				image_view.modulate.a = 1.0
+			image_view.visible = true
+		else:
+			image_view.visible = false
+	else:
+		image_view.visible = false
+	var portrait_path := String(line.get("portrait", ""))
+	var portrait_texture: Texture2D = null
+	if portrait_path != "" and ResourceLoader.exists(portrait_path):
+		portrait_texture = load(portrait_path) as Texture2D
+	if portrait_texture != null:
+		portrait_view.texture = portrait_texture
+		portrait_view.visible = true
+		portrait_fallback.visible = false
+	else:
+		portrait_view.texture = null
+		portrait_view.visible = false
+		portrait_fallback.visible = true
+		portrait_fallback.text = "旁" if speaker_name == "旁白" else (speaker_name.substr(0, 1) if speaker_name != "" else "史")
+	speaker.text = speaker_name
 	text.text = String(line.get("text", ""))
+	progress.text = "%d / %d" % [index + 1, lines.size()]
 
 
-func _schedule_cutscene_timer(overlay: Control, advance: Callable) -> void:
-	var timer := get_tree().create_timer(5.0)
-	timer.timeout.connect(func() -> void:
-		if is_instance_valid(overlay) and overlay.visible:
-			advance.call()
-	)
+func _schedule_cutscene_timer(overlay: Control, advance: Callable, seconds: float = 5.0) -> void:
+	# Timer 挂在 overlay 下：跳过/关闭时随 overlay 一起释放，避免真实时间回调落到已释放的插画节点。
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = maxf(0.2, seconds)
+	timer.timeout.connect(advance)
+	overlay.add_child(timer)
+	timer.start()
 
 
 func _input(event: InputEvent) -> void:

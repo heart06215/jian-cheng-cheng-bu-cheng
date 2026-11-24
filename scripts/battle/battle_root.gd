@@ -9,6 +9,11 @@ const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
 const VFX_EXPLOSION := "res://assets/glb/vfx/vfx_explosion.glb"
 const VFX_REVIVE := "res://assets/glb/vfx/vfx_revive.glb"
 const VFX_BLAST_SCORCH := "res://assets/glb/vfx/vfx_blast_scorch.glb"
+const VFX_MUZZLE_SMOKE := "res://assets/glb/vfx/vfx_muzzle_smoke.glb"
+const VFX_GUN_HIT := "res://assets/glb/vfx/vfx_gun_hit.glb"
+const VFX_UPGRADE := "res://assets/glb/vfx/vfx_upgrade.glb"
+const VFX_SLASH := "res://assets/glb/vfx/vfx_slash.glb"
+const VFX_SLASH_SPIN := "res://assets/glb/vfx/vfx_slash_spin.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -143,6 +148,10 @@ func _ready() -> void:
 		hero_unit.revive_wait = 100000.0
 		hero_unit.receive_damage(999999.0)
 	print("[战斗] 开始 seed=%d 章节=%s 友军=%d 塔=%d" % [Run.seed_value, Run.chapter_id, allies.size(), towers.size()])
+
+
+func _exit_tree() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 func _ensure_run_ready() -> void:
@@ -429,6 +438,7 @@ func _setup_hud() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_cursor()
 	if ended:
 		return
 	vfx_budget = 10
@@ -478,6 +488,20 @@ func _process(delta: float) -> void:
 	elif battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
+
+
+## 英雄模式把鼠标藏起来，只保留准星式朝向；战略模式/暂停/菜单/卡牌/HUD 悬停时恢复系统指针。
+func _update_cursor() -> void:
+	var show_cursor := ended or GameClock.is_strategy() or GameClock.is_modal_paused() or upgrade_open
+	if hud != null and (hud.is_info_open() or hud.has_hint_open() or hud._cutscene_skip.is_valid()):
+		show_cursor = true
+	if not show_cursor and is_inside_tree():
+		var hovered := get_viewport().gui_get_hovered_control()
+		if hovered != null and hovered != hud:
+			show_cursor = true
+	var want := Input.MOUSE_MODE_VISIBLE if show_cursor else Input.MOUSE_MODE_HIDDEN
+	if Input.get_mouse_mode() != want:
+		Input.set_mouse_mode(want)
 
 
 func _update_camera(delta: float) -> void:
@@ -780,11 +804,14 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			spawn_damage_number(target.global_position, lost, Color(0.75, 0.86, 0.95))
 		var gunner_shot := source is AllyUnit and String((source as AllyUnit).unit_id) == "gunner"
 		var hero_firelance := source == hero_unit and hero_unit != null and hero_unit.weapon_id == "firelance"
-		if gunner_shot or hero_firelance:
+		var tower_firelance := source is TowerSlot and String((source as TowerSlot).type_id) == "firelance_tower"
+		if gunner_shot or hero_firelance or tower_firelance:
 			spawn_damage_number(target.global_position, lost, Color(0.98, 0.86, 0.55))
 			var push_dir := target.global_position - (source as Node3D).global_position
 			push_dir.y = 0.0
 			target.apply_knockback(push_dir, 0.3)
+			if source is Node3D:
+				spawn_gun_hit(target.global_position + Vector3(0, 0.85, 0), push_dir)
 		if hero_firelance and not GameClock.is_strategy():
 			add_shake(0.05)
 			GameClock.hitstop(0.03)
@@ -961,6 +988,19 @@ func _arc_mesh(reach: float, arc: float, inner_ratio: float, outer_ratio: float)
 
 
 func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Color, count: int = 5, spread_deg: float = 90.0) -> void:
+	# ART-007：Sol 交正式体素刀光后优先用资产；文件不存在时才用下面的临时扁片。
+	var slash_path := VFX_SLASH_SPIN if spread_deg >= 300.0 else VFX_SLASH
+	if ResourceLoader.exists(slash_path):
+		var slash_node := _spawn_glb_vfx(slash_path, origin, 1.0, "play", 0.4)
+		if slash_node != null:
+			slash_node.position = origin
+			if spread_deg < 300.0:
+				slash_node.rotation = Vector3(-0.22, facing, 0.0)
+			else:
+				slash_node.rotation.y = facing
+			var slash_scale := clampf(reach / 2.2, 0.7, 1.6)
+			slash_node.scale = Vector3(slash_scale, slash_scale, slash_scale)
+			return
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.position = origin + Vector3(0, 0.18, 0)
@@ -1079,6 +1119,45 @@ func spawn_muzzle_flash(point: Vector3, effect_color: Color, flare: float = 1.0)
 	tween.tween_callback(flash.queue_free)
 
 
+func _is_firearm_source(source: Node) -> bool:
+	if source is HeroUnit:
+		return String((source as HeroUnit).weapon_id) == "firelance"
+	if source is AllyUnit:
+		return String((source as AllyUnit).unit_id) == "gunner"
+	if source is TowerSlot:
+		return String((source as TowerSlot).type_id) == "firelance_tower"
+	return false
+
+
+## ART-005：火铳枪口烟与命中碎屑；方向对齐由接入方负责。
+func spawn_gun_muzzle(point: Vector3, direction: Vector3, effect_scale: float = 1.0) -> void:
+	var node := _spawn_glb_vfx(VFX_MUZZLE_SMOKE, point, effect_scale, "play", 0.42)
+	if node != null:
+		var forward := direction.normalized()
+		if forward.length() > 0.01 and absf(forward.dot(Vector3.UP)) < 0.98:
+			# GLB 局部 +Z 是枪口前方；look_at 让 -Z 朝向目标，因此传反方向。
+			node.look_at(node.position - forward, Vector3.UP)
+		return
+	spawn_muzzle_flash(point, Color(0.72, 0.58, 0.34), 0.35 * effect_scale)
+
+
+func spawn_gun_hit(point: Vector3, from_direction: Vector3) -> void:
+	var node := _spawn_glb_vfx(VFX_GUN_HIT, point, 1.0, "play", 0.30)
+	if node == null:
+		return
+	var incoming := from_direction.normalized()
+	if incoming.length() > 0.01 and absf(incoming.dot(Vector3.UP)) < 0.98:
+		node.look_at(node.position - incoming, Vector3.UP)
+
+
+## ART-005：建筑升级。基准占地 4×4 m、木架高 3.4 m；可分别缩放 X/Z 与 Y。
+func spawn_upgrade_effect(point: Vector3, footprint: float = 4.0, building_height: float = 3.4) -> void:
+	var node := _spawn_glb_vfx(VFX_UPGRADE, point, 1.0, "play", 1.35)
+	if node == null:
+		return
+	node.scale = Vector3(maxf(0.1, footprint / 4.0), maxf(0.1, building_height / 3.4), maxf(0.1, footprint / 4.0))
+
+
 func spawn_wall_dust(point: Vector3) -> void:
 	if vfx_budget <= 0:
 		return
@@ -1157,10 +1236,9 @@ func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name
 	if player != null and player.has_animation(anim_name):
 		player.play(anim_name)
 		life = maxf(0.2, player.get_animation(anim_name).length + 0.08)
-	get_tree().create_timer(life).timeout.connect(func() -> void:
-		if is_instance_valid(node):
-			node.queue_free()
-	)
+	var cleanup := node.create_tween()
+	cleanup.tween_interval(life)
+	cleanup.tween_callback(node.queue_free)
 	return node
 
 
@@ -1396,16 +1474,13 @@ func spawn_projectile_ray(
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null
-	var show_muzzle := false
-	if source is TowerSlot:
-		var tower_type := String((source as TowerSlot).type_id)
-		show_muzzle = tower_type == "cannon_tower" or tower_type == "firelance_tower"
-	elif source is HeroUnit:
-		show_muzzle = String((source as HeroUnit).weapon_id) == "firelance"
-	if show_muzzle:
-		spawn_muzzle_flash(origin, color, 0.55 if source is TowerSlot else 0.35)
+	var firearm := _is_firearm_source(source)
+	if firearm:
+		spawn_gun_muzzle(origin, direction, 1.0 if source is TowerSlot else 0.72)
+	elif source is TowerSlot and String((source as TowerSlot).type_id) == "cannon_tower":
+		spawn_muzzle_flash(origin, color, 0.55)
 	var node := Projectile.new()
-	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio)
+	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio, model_override)
 	projectiles_root.add_child(node)
 	projectiles.append(node)
 	return node

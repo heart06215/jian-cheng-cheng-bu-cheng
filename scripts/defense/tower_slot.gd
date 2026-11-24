@@ -209,6 +209,8 @@ func _process(delta: float) -> void:
 			pending_type = ""
 			cfg = Content.tower(type_id)
 			_build()
+			if battlefield != null and battlefield.has_method("spawn_upgrade_effect"):
+				battlefield.spawn_upgrade_effect(global_position, 4.0, 4.8)
 			if battlefield != null and battlefield.has_method("on_construction_finished"):
 				battlefield.on_construction_finished()
 		return

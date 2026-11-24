@@ -9,7 +9,7 @@
 
 | 效果 | 做法 | 文件 |
 |---|---|---|
-| 近战刀光 | ImmediateMesh 月牙弧，起手厚、收尾薄；倾斜 0.34 rad，避免像地面光环 | `scripts/battle/battle_root.gd::spawn_slash` |
+| 近战刀光 | **待 Sol ART-007 替换**；现为 ImmediateMesh 临时月牙，扁平橙色扇形、近白核心，用户评价“有点烂”；代码已优先加载 `vfx_slash.glb`，文件不存在才回退 | `scripts/battle/battle_root.gd::spawn_slash`、`docs/handoff/astra_voxel_assets.md` TASK-ART-007 |
 | 命中 | 地面细环 + 中心闪光 + 6 根定向火花；大伤害触发轻微震屏 | `spawn_impact` |
 | 伤害数字 | 56px 大字（≥20 伤害）、弹出缩放、上浮延迟淡出 | `spawn_damage_number` |
 | 受击闪光 | 英雄/Boss/攻城槌的模型材质短暂自发光；普通杂兵只做缩放+冲击，避免复制 300 份材质 | `scripts/combat/combat_unit.gd::_hit_flash` |

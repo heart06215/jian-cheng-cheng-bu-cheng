@@ -1214,6 +1214,7 @@ func _celebrate(prep_id: String, text: String = "", big: bool = false) -> void:
 	var fx_root := Node3D.new()
 	fx_root.position = area.position
 	add_child(fx_root)
+	_spawn_upgrade_asset(fx_root, prep_id)
 
 	var pillar := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -1309,6 +1310,37 @@ func _celebrate(prep_id: String, text: String = "", big: bool = false) -> void:
 			var bounce := n.create_tween()
 			bounce.tween_property(n, "scale", Vector3(1.28, 1.28, 1.28), 0.09).set_ease(Tween.EASE_OUT)
 			bounce.tween_property(n, "scale", Vector3.ONE, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+
+
+## ART-005：升级木架/金块/彩纸，挂在建筑脚底；按建筑占地缩放 X/Z，按高度缩放 Y。
+func _spawn_upgrade_asset(parent: Node3D, prep_id: String) -> void:
+	if Meta.reduced_vfx:
+		return
+	var path := "res://assets/glb/vfx/vfx_upgrade.glb"
+	if not ResourceLoader.exists(path):
+		return
+	var packed := load(path)
+	if not (packed is PackedScene):
+		return
+	var node := (packed as PackedScene).instantiate() as Node3D
+	if node == null:
+		return
+	parent.add_child(node)
+	var dims := _outline_size(prep_id)
+	node.scale = Vector3(
+		maxf(0.1, dims.x / 4.0),
+		maxf(0.1, dims.y / 3.4),
+		maxf(0.1, dims.z / 4.0)
+	)
+	VoxelModel.apply_vertex_colors(node)
+	var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var life := 1.35
+	if player != null and player.has_animation("play"):
+		player.play("play")
+		life = maxf(0.3, player.get_animation("play").length + 0.12)
+	var cleanup := node.create_tween()
+	cleanup.tween_interval(life)
+	cleanup.tween_callback(node.queue_free)
 
 
 func _open_prep_cards() -> void:
