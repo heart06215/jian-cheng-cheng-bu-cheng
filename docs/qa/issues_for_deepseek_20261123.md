@@ -4,7 +4,7 @@
 > 1. `docs/handoff/OWNER_DIRECTIVES.md`（用户指令原文 §3 第 1–22 条 + §2 已确认方向）
 > 2. 用户在 Opus 线程里的后续指令（UI 改为帝国时代 4 风格、城内取消民居、农田与渔港合并为一个大院、HUD 帝国时代式布局）
 > 3. `docs/handoff/opus55_aesthetic_ui_review.md`、`docs/qa/player_feedback_20261123.md`、`docs/qa/gap_register.md`
-> 4. **实机截图** `.screenshots/*.png`（2026-11-23 18:09–18:10 生成，即当前版本）
+> 4. **实机截图** `docs/evidence/fixes_20261124/*.png`（2026-11-23 18:09–18:10 生成，即当前版本）
 >
 > 规则：**用户最新指令 > OWNER_DIRECTIVES > 开发大纲**。本清单只列“现在还不对”的地方，不重复已经做好的部分。
 > 每条都写了：现象 → 用户要求出处 → 怎么改 → 怎么算改好。标 **【待核实】** 的条目是从截图或文档推断的，**核实工作由你（DeepSeek）自己完成**，不要回头问用户，见 §0.4。
@@ -60,7 +60,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 ## 1. P0 — 直接违背用户要求 / 明显错误
 
 ### P0-01 战场仍然像“空地”
-- 核实：成立 — 04a/04b 原图地面为整块灰平台、蓝色方块是旧 battlefield_ground 模型叠层；当前已移除该叠层并改为交错夯土/石板、车辙、路沿、拒马与两侧田畦。证据：`scripts/world/fort_builder.gd:176`、`.screenshots/04a_battle_start.png`、`.screenshots/04_battle_hero.png`。
+- 核实：成立 — 04a/04b 原图地面为整块灰平台、蓝色方块是旧 battlefield_ground 模型叠层；当前已移除该叠层并改为交错夯土/石板、车辙、路沿、拒马与两侧田畦。证据：`scripts/world/fort_builder.gd:176`、`docs/evidence/fixes_20261124/04a_battle_start.png`、`docs/evidence/fixes_20261124/04_battle_hero.png`。
 - 状态：FIXED（5b32793） — 地面改为可读的城外官道与田野；截图无含义不明蓝色方块。
 - **现象**：`04a_battle_start.png`、`04_battle_hero.png` 里，英雄模式镜头下大半个屏幕是灰蓝色平地，上面散落着蓝色长方块和细线，看起来像调试地面；没有路面纹理、没有路边物、没有纵深。
 - **用户原话**：“道路没有向远处无限延伸，现在像是空地”（OWNER_DIRECTIVES §3 第 15 条；§2.7“道路要延伸向远景，不能像一块空地”）。
@@ -71,7 +71,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：英雄模式与战略模式截图里，地面看起来是“城外的官道与田野”，而不是一块灰色平台；画面中没有含义不明的方块。
 
 ### P0-02 敌我分不清
-- 核实：成立 — 原图战略模式友军/敌军都近深灰；现在单位脚下有阵营色环（我蓝/敌红），头顶有阵营色标，战略模式加粗。证据：`scripts/combat/combat_unit.gd:181`、`scripts/combat/combat_unit.gd:210`、`.screenshots/05_battle_strategy.png`（400px 缩图仍可分红蓝）。
+- 核实：成立 — 原图战略模式友军/敌军都近深灰；现在单位脚下有阵营色环（我蓝/敌红），头顶有阵营色标，战略模式加粗。证据：`scripts/combat/combat_unit.gd:181`、`scripts/combat/combat_unit.gd:210`、`docs/evidence/fixes_20261124/05_battle_strategy.png`（400px 缩图仍可分红蓝）。
 - 状态：FIXED（5b32793）。
 - **现象**：`04_battle_hero.png`、`05_battle_strategy.png` 里友军和敌军都是深灰方块人，友军只有头顶一点绿色；战略镜头下完全无法区分阵营。
 - **用户要求**：阵营要能一眼区分（OWNER_DIRECTIVES §2.7“建筑/单位必须体素方块；不同建筑要能区分”；Astra 文档第 4.1 节阵营色：我方暖金/米白/青灰，敌方暗红/铁灰/褐黑）。
@@ -83,7 +83,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P0-03 战况面板的模式显示与 HUD 矛盾
 - 核实：成立 — `open_info()` 先 `GameClock.set_modal_pause(true)`，暂停把 `mode` 改为 `MODAL_PAUSE`，再调用 `is_strategy()` 必然返回假。证据：`scripts/ui/battle_hud.gd:685`、`scripts/core/game_clock.gd:52`。
-- 状态：FIXED（5b32793） — 暂停前读取模式；`.screenshots/08_info_panel.png` 已显示“战略 ×0.25”，与右上 HUD 一致。
+- 状态：FIXED（5b32793） — 暂停前读取模式；`docs/evidence/fixes_20261124/08_info_panel.png` 已显示“战略 ×0.25”，与右上 HUD 一致。
 - **现象**：`08_info_panel.png`：右上 HUD 显示“战略模式 ×0.25”，同时打开的战况面板里写“英雄 ×1.0”。
 - **原因推测【待核实】**：`open_info()` 先调用 `GameClock.set_modal_pause(true)`，再用 `GameClock.is_strategy()` 取模式；暂停后 `is_strategy()` 可能返回 false。
 - **怎么改**：在设置暂停之前读取模式，或让 `GameClock` 暂停时保留原模式状态。
@@ -108,7 +108,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：全局搜索 `生效）`、`游戏时间`、`未建设`、`Lv.0`、`出兵上限`、`本关无持续产出`，玩家可见处为 0。
 
 ### P0-05 城池默认镜头没有框住城池
-- 核实：成立 — 原镜头偏移 `(34,32,-39)` 使城池偏右下；已改为河岸正面 `(0,28,-43)`、pivot `(0,3,-35)`。证据：`scripts/prep/city_prep.gd:9`、`scripts/prep/city_prep.gd:139`、`.screenshots/03_preparation.png`。
+- 核实：成立 — 原镜头偏移 `(34,32,-39)` 使城池偏右下；已改为河岸正面 `(0,28,-43)`、pivot `(0,3,-35)`。证据：`scripts/prep/city_prep.gd:9`、`scripts/prep/city_prep.gd:139`、`docs/evidence/fixes_20261124/03_preparation.png`。
 - 状态：FIXED（5b32793） — 城门在上方、河岸贯穿下方，城外只露一条边，城池占画面主体。
 - **现象**：`03_preparation.png` 里，左上约三分之一画面是城墙外的大片空战场，城池偏在右下，河只露出右下一角；城墙外还有一排暗色小屋（左上角）。
 - **用户要求**：备战的主角是 3D 城池（§2.1）；“城池的下面要靠河”（player_feedback 追加段）。
@@ -116,7 +116,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：`03_preparation.png` 中河岸横贯画面下方，城门在上方，看不到大片城外空地。
 
 ### P0-06 城池里建筑头顶的牌子看不清
-- 核实：成立 — 原 Label3D `pixel_size=0.0105` 在默认距离约 6px；现在按相机距离缩放匾额与牌底，塔位默认隐藏、悬停/选中显示。证据：`scripts/prep/city_prep.gd:490`、`.screenshots/03_preparation.png`。
+- 核实：成立 — 原 Label3D `pixel_size=0.0105` 在默认距离约 6px；现在按相机距离缩放匾额与牌底，塔位默认隐藏、悬停/选中显示。证据：`scripts/prep/city_prep.gd:490`、`docs/evidence/fixes_20261124/03_preparation.png`。
 - 状态：FIXED（5b32793） — 默认镜头下功能建筑牌可读，塔位牌不再挤在画面里。
 - **现象**：`03_preparation.png` 里，除“伐木场”“市集”两块牌子外，其余牌子（兵营、铁匠铺、城门、四个塔位、农渔大院）在默认镜头下只有几像素高，读不出字。
 - **怎么改**：牌子大小随相机距离缩放（或改用 `Label3D.fixed_size = true` 加屏幕像素大小）；塔位牌子默认隐藏，只在悬停/选中时显示；重叠时降低远处牌子的透明度。
@@ -140,7 +140,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P1-02 资源“开局各收一次”的交互要更像游戏
 - 核实：成立（残留调用）— `production_tick()` 仍被旧界面/战斗调用，但实现已是空函数；`rates_by_resource()` 返回 0；UI 无 `/s` 文本。证据：`scripts/economy/economy_service.gd:119`、`scripts/economy/economy_service.gd:210`、`rg "/s"` 只命中路径。
-- 状态：FIXED（5b32793） — 三座产能建筑有闪烁“＋粮/材/金 可收”提示；收取后提示消失，顶栏显示 `+248/+67/+29` 等具体数字；截图 `.screenshots/03d_collected.png`。
+- 状态：FIXED（5b32793） — 三座产能建筑有闪烁“＋粮/材/金 可收”提示；收取后提示消失，顶栏显示 `+248/+67/+29` 等具体数字；截图 `docs/evidence/fixes_20261124/03d_collected.png`。
 - **用户原话**：“是我们开局前在每个产能建筑收一次资源，没有随时间增长的资源，是每次打完一关有资源”（第 21 条）。
 - **现状**：顶栏写“待收取”，你已经实现了一次性收取、开战前自动收齐、结算页显示下一局补给（`07_results.png` 已有），这部分逻辑是对的。
 - **还差**：
@@ -150,7 +150,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：进入备战，三座产能建筑都有可收取提示；收完三座，顶栏显示三项具体数字，没有“待收取”，任何界面都看不到“/s”。
 
 ### P1-03 市集“未建设 / Lv.0”与“只升级、不建造”冲突
-- 核实：成立 — `Economy.reset_data()` 原市集 `trade=0`，顶栏因此显示“未建设”。证据：`scripts/economy/economy_service.gd:32`、`.screenshots/03_preparation.png`（旧图）。
+- 核实：成立 — `Economy.reset_data()` 原市集 `trade=0`，顶栏因此显示“未建设”。证据：`scripts/economy/economy_service.gd:32`、`docs/evidence/fixes_20261124/03_preparation.png`（旧图）。
 - 状态：FIXED（5b32793） — 用户选择 A：所有产能建筑开局 Lv.1；市集初始 `trade=1`，顶栏不再出现“未建设/Lv.0”。
 - **现象**：`03_preparation.png` 顶栏“金 400 未建设”，市集牌子写“Lv.0”。
 - **用户原话**：“不做建造建筑/摆放建筑；只做建筑升级”（§2.1）。
@@ -161,14 +161,14 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 ### P1-04 城墙三级是“外观切换”还是“升级”？
 - 核实：成立 — 原城墙三档免费切换且提示“本局外观”，与“等级”和“只升级”冲突。证据：`scripts/prep/city_prep.gd:853`（旧实现）、`docs/handoff/OWNER_DIRECTIVES.md` §2.4。
-- 状态：FIXED（5b32793） — 用户选择 B：土→木→石逐级付费（木 180 材/30 金，石 320 材/80 金）；升级立即重建城墙模型；截图 `.screenshots/03e_wall.png`、`.screenshots/03f_wall_upgraded.png`。
+- 状态：FIXED（5b32793） — 用户选择 B：土→木→石逐级付费（木 180 材/30 金，石 320 材/80 金）；升级立即重建城墙模型；截图 `docs/evidence/fixes_20261124/03e_wall.png`、`docs/evidence/fixes_20261124/03f_wall_upgraded.png`。
 - **现状**：城门/城墙卷宗里土/木/石三档可以随时免费切换，提示“本局外观”。
 - **用户原话**：“木墙替换土墙成为二级城墙，土墙改为一级，石墙改为最高的三级”（第 18 条）——用户说的是**等级**。
 - **问题**：免费随时切换与“等级”含义冲突，也与“只做建筑升级”冲突。
 - **需要用户拍板**：城墙是否改为“土 → 木 → 石”逐级付费升级（是否加城防上限）。没确认前只改文案：把“本局外观”改为“城墙等级”，并把“重新进入本场景生效”改为立即刷新模型。
 
 ### P1-05 起始敌人数量需要核对
-- 核实：成立 — 配置为 ch01 8 / ch02 6 / ch03 4；`WaveDirector` 首帧只放起始敌军并 return；测试新增三章首帧断言。证据：`content/chapters/chapters.json`、`scripts/content/wave_director.gd:17`、`tests/test_runner.gd`；`.screenshots/04a_battle_start.png` 显示敌军 8。
+- 核实：成立 — 配置为 ch01 8 / ch02 6 / ch03 4；`WaveDirector` 首帧只放起始敌军并 return；测试新增三章首帧断言。证据：`content/chapters/chapters.json`、`scripts/content/wave_director.gd:17`、`tests/test_runner.gd`；`docs/evidence/fixes_20261124/04a_battle_start.png` 显示敌军 8。
 - 状态：FIXED（5b32793）。
 - **用户原话**：“削减第二关和第三关的起始敌人数量”；OWNER_DIRECTIVES §2.5 写 ch01 8 / ch02 6 / ch03 4。
 - **现象【待核实】**：`04a_battle_start.png`（ch01，seed 20261121）开战约 40 帧时 HUD 显示“敌军 6”。可能只是刷怪时序，也可能 ch01 的 `opening_enemies` 没读到。
@@ -183,7 +183,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：录一段 10 秒英雄近战 + 友军接战视频，放进 `docs/evidence/`；不滑步、不瞬切、命中时刀已挥到位。
 
 ### P1-07 箭矢“像激光”需要复查
-- 核实：成立 — 原 `11_arrow.png` 实际是旧结算画面（脚本时序错误），04b 有巨大白色光斑；已修：弓箭塔不再触发枪口闪光，普通命中不再叠加大白光，箭矢模型可读。证据：`scripts/battle/battle_root.gd:1335`、`scripts/battle/battle_root.gd:973`、`.screenshots/11_arrow.png`、`.screenshots/04_battle_hero.png`。
+- 核实：成立 — 原 `11_arrow.png` 实际是旧结算画面（脚本时序错误），04b 有巨大白色光斑；已修：弓箭塔不再触发枪口闪光，普通命中不再叠加大白光，箭矢模型可读。证据：`scripts/battle/battle_root.gd:1335`、`scripts/battle/battle_root.gd:973`、`docs/evidence/fixes_20261124/11_arrow.png`、`docs/evidence/fixes_20261124/04_battle_hero.png`。
 - 状态：FIXED（5b32793） — 11 图为木杆红羽箭；04b 无遮住单位的大白光斑。
 - **用户原话**：“你的箭矢做的跟激光似的，修一下”（第 10 条）；§2.7“不要长亮光晕/拖尾/弓的枪口白光球”。
 - **现象**：`04_battle_hero.png` 敌群中出现两团巨大的白色光斑（疑似炮口闪光或爆炸叠加辉光），遮住了单位。`11_arrow.png` 本次未能读取，由你自己打开核实。
@@ -191,13 +191,13 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：`04_battle_hero.png`、`11_arrow.png` 中没有遮住单位的大白光斑，箭是可读的木杆加箭头。
 
 ### P1-08 主将头像字不对
-- 核实：成立 — 原头像取武器名首字，腰刀显示“腰”；已映射 腰刀→刀、长枪→枪、弓箭→弓、火铳→铳。证据：`scripts/ui/battle_hud.gd:88`、`scripts/ui/battle_hud.gd:268`、`.screenshots/04a_battle_start.png` 头像为“刀”。
+- 核实：成立 — 原头像取武器名首字，腰刀显示“腰”；已映射 腰刀→刀、长枪→枪、弓箭→弓、火铳→铳。证据：`scripts/ui/battle_hud.gd:88`、`scripts/ui/battle_hud.gd:268`、`docs/evidence/fixes_20261124/04a_battle_start.png` 头像为“刀”。
 - 状态：FIXED（5b32793）。
 - **现象**：HUD 底部主将纹章显示“腰”（取的是武器名“腰刀”的首字）。
 - **怎么改**：按武器映射单字：腰刀→刀、长枪→枪、弓箭→弓、火铳→铳；或者用“将”。
 
 ### P1-09 底部指挥栏高度（用户尚未回复）
-- 核实：成立 — 底部指挥栏约 140px；用户选择保留当前高度。证据：`.screenshots/04a_battle_start.png` 底栏。
+- 核实：成立 — 底部指挥栏约 140px；用户选择保留当前高度。证据：`docs/evidence/fixes_20261124/04a_battle_start.png` 底栏。
 - 状态：WONTFIX（用户选择保留约 140px，不压缩）。
 - **现状**：底部指挥栏约 140 px，占 1600×900 屏幕底部约 16%（`04a`/`05`）。Opus 问过用户是否压到 110 px，用户还没回答。
 - **怎么做**：先问用户；如果用户不回，默认压到约 110 px（技能格 56×56，塔位卡改为单行：名称 + 三个按钮）。
@@ -209,18 +209,18 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 > 规范在 `docs/ui_style_guide.md`：深海军蓝面板、冷钢蓝细描边、金色只做点缀、主按钮王旗蓝、圆角 ≤ 2 px、纸面只给史料。新代码只能用 `UIKit` 的 token 和组件。
 
 ### P2-01 三个页面背景仍是暖棕色
-- 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`.screenshots/02_chapters.png`、`.screenshots/02b_tech_tree.png`、`.screenshots/07_results.png`。
+- 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。
 - **现象**：`07_results.png` 背景是大片暖棕色光晕加金色水印；章节页底部也是暖棕色渐变；科技树背景是暖色圆环。
 - **位置**：`results.gd` 里的 `ResultBackdrop`、`chapter_select.gd` 里的 `ChapterBackdrop`、`tech_tree.gd` 里的 `TechBackdrop`。
 - **怎么改**：改为深蓝底；胜利时用金色细光晕，失败时用暗红细光晕，透明度降到现在的一半以下。
 
 ### P2-02 主菜单描述文字断行难看
-- 状态：FIXED（5b32793） — 主菜单描述去掉手写换行，宽度 560，自然换行；证据：`scripts/ui/main_menu.gd:51`、`.screenshots/01_main_menu.png`。
+- 状态：FIXED（5b32793） — 主菜单描述去掉手写换行，宽度 560，自然换行；证据：`scripts/ui/main_menu.gd:51`、`docs/evidence/fixes_20261124/01_main_menu.png`。
 - **现象**：`01_main_menu.png` 描述里的“英雄”被断成“英”和“雄”两行。
 - **怎么改**：`main_menu.gd` 去掉描述里手写的 `\n`，宽度改为 560 左右，让它自然换行；或者拆成两句短文案。
 
 ### P2-03 章节卡“战局编号”输入框被截断
-- 状态：FIXED（5b32793） — 占位改为“战局编号”，完整说明放 tooltip；证据：`scripts/ui/chapter_select.gd:184`、`.screenshots/02_chapters.png`。
+- 状态：FIXED（5b32793） — 占位改为“战局编号”，完整说明放 tooltip；证据：`scripts/ui/chapter_select.gd:184`、`docs/evidence/fixes_20261124/02_chapters.png`。
 - **现象**：`02_chapters.png` 中输入框占位文字显示成“战局编号（可留”。
 - **怎么改**：占位文字改短（“战局编号”），完整说明放进悬停提示；或者把输入框收进“▸ 高级”折叠区，大多数玩家用不到。
 
@@ -231,12 +231,12 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **验收**：`rg "styled_panel\(Color\(|style\(Color\(0\.0[0-9]"` 只出现在 `ui_kit.gd` 里。
 
 ### P2-05 战略模式整体发灰
-- 状态：FIXED（5b32793） — 战略模式 fog 降到基础 6%、提高环境光/饱和度并改冷蓝雾色；证据：`scripts/battle/battle_root.gd:545`、`.screenshots/05_battle_strategy.png`。
+- 状态：FIXED（5b32793） — 战略模式 fog 降到基础 6%、提高环境光/饱和度并改冷蓝雾色；证据：`scripts/battle/battle_root.gd:545`、`docs/evidence/fixes_20261124/05_battle_strategy.png`。
 - **现象**：`05_battle_strategy.png` 雾太重，整张图被罩成青灰色，单位、城墙、树的对比度都很低。
 - **怎么改**：战略镜头单独降低雾密度、提高饱和度，或者切换到战略模式时淡出雾。
 
 ### P2-06 其余小项
-- 状态：FIXED（5b32793，换一批样式/结算累计点） — reroll 改 ghost 次级按钮；visual_check 调 `Meta.grant_battle_result`，结算不再同时显示 +55 和累计 0；证据：`scripts/ui/battle_hud.gd:436`、`tests/visual_check.gd:219`、`.screenshots/07_results.png`。科技树单行分支空白：WONTFIX（保留空画布，不影响功能）。
+- 状态：FIXED（5b32793，换一批样式/结算累计点） — reroll 改 ghost 次级按钮；visual_check 调 `Meta.grant_battle_result`，结算不再同时显示 +55 和累计 0；证据：`scripts/ui/battle_hud.gd:436`、`tests/visual_check.gd:219`、`docs/evidence/fixes_20261124/07_results.png`。科技树单行分支空白：WONTFIX（保留空画布，不影响功能）。
 - 强化三选一里的“换一批”按钮仍是普通按钮样式，与卡片风格不搭（`06_upgrade_picker.png`）；改为 `ghost_button` 或次级按钮加金色描边。
 - 结算页 QA 截图里“累计发展点 0 ｜ 最佳评分 0%”与“+55”同时出现【待核实】：真实流程里 `Meta.grant_battle_result` 在进入结算前调用，应该没问题；如果 visual_check 绕过了这一步，在 visual_check 里补调用，避免误导验收。
 - 科技树中央画布在经济、城防等只有一行节点的分支里大面积空白；可以把节点卡放大，或在画布下方加该分支的说明插图。

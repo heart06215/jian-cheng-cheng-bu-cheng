@@ -1,0 +1,36 @@
+# 2026-11-24 问题清单修复证据
+
+对应清单：`docs/qa/issues_for_deepseek_20261123.md`
+
+- 代码提交：`5b32793`
+- 清单状态提交：`bd0bde3`
+- 逻辑测试：**210 通过 / 0 失败**
+- 场景冒烟：**58 通过 / 0 失败**
+- 战斗规则：**56 通过 / 0 失败**
+- Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
+- SHA256：`c8cfffd445eebad8d5c682092d6207a987b4a3d4400604e9b4712d05a617d154`
+
+## 截图
+
+| 文件 | 用于 |
+|---|---|
+| `01_main_menu.png` | P2-02 主菜单描述自然换行 |
+| `02_chapters.png` | P2-03 战局编号输入框完整可见 |
+| `02b_tech_tree.png` | P2-01 科技树深蓝背景 |
+| `03_preparation.png` | P0-05 城池镜头、P0-06 匾额、P1-01 点位 |
+| `03d_collected.png` | P1-02 三座产能建筑收取后顶栏显示 `+N` |
+| `03e_wall.png` | P1-04 城墙等级/费用/逐级按钮 |
+| `03f_wall_upgraded.png` | P1-04 木墙升级后立即刷新 |
+| `04a_battle_start.png` | P0-01 官道/田畦；P1-05 首帧敌军 8 |
+| `04_battle_hero.png` | P0-01/P0-02/P1-07 英雄模式、阵营环、无大白光 |
+| `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾 |
+| `06_upgrade_picker.png` | P2-06 “换一批”次级样式 |
+| `07_results.png` | P0-04 坚守时长、隐藏 seed 0、P2-06 累计点 |
+| `08_info_panel.png` | P0-03 暂停面板显示“战略 ×0.25” |
+| `11_arrow.png` | P1-07 木杆红羽箭，无激光拖尾 |
+
+## 未完成/保留
+
+- P1-06 单位动画 10 秒视频未生成：代码侧补了 `AnimationPlayer.playback_default_blend_time = 0.1`，攻击/受击/死亡逻辑已有；录屏验收仍需人工操作。
+- P2-04 全量手写 `Color(...)` 换 token：本轮 WONTFIX，避免大范围样式回归。
+- P3 交付项（AtomGit、视频、报名、互评等）仍由用户/后续专项执行。
