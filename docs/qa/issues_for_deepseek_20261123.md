@@ -228,7 +228,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 ### P1-11 接入 Sol 的 ART-003 交付，并为 ART-004 特效留好接口（2026-11-24）
 - 状态：FIXED（69f0ac0，资产导入） — 已把 ART-003 50 个 GLB + ART-004 75 个 GLB 及其 `.glb.import` 拷入 `assets/glb/`；城池/单位/主将/塔/城墙/城门/道具已加载；主将按武器选 `hero_with_*`，有 `run` 时疾跑用 `run`；城池截图中兵营、市集、农渔大院、桥、驳岸已是 Sol 模型。
 - FIXED（bd299db）：`vfx_explosion`、`vfx_burn`、`vfx_revive`、`proj_cannonball`、`vfx_blast_scorch`、`proj_firepot` 已接入；`WorldLOD` 已给城池/城墙/城门接 LOD1 距离切换，`VoxelModel` 已给单位/主将/敌人/Boss/塔接 LOD1。
-- **现状**：`deliver_ART003_20261124/` 里有 50 个 GLB（城池 11、守军三档 12、主将 4 身体 + 4 武器、敌人 4、主将 3、塔 12），已通过体素校验，但**还没拷进 `assets/glb/`**；`fort_builder.gd` 已引用 `barracks / market_stall / farm_fishery / bridge / riverbank / logging_camp`，文件不存在，所以游戏里仍是代码方块。
+- **现状（已更新）**：ART-003/004 资产已拷入 `assets/glb/`；`FortBuilder` 已加载兵营、市集、农渔大院、石桥、驳岸等模型；LOD1 与特效已接线，旧“仍是代码方块”的描述作废。
 - **怎么做**：
   1. 把交付包 `assets/glb/**` 拷进项目同名目录（覆盖旧版，连同 `.glb.import`）；`art_source/` 合并到项目 `art_source/`。
   2. 按交付 README §2 核对落位、§3 自发光登记（加 OmniLight3D）、§4 匾额挂点（Label3D 对齐）。
@@ -331,6 +331,10 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
   4. 空塔基在城池和战斗 HUD 的塔位卡上显示“空 · 点击建造”，样式用现有塔位卡。
 - **与锁定规则核对**：“共享城防”“城防归零失败”不变；修城的固定成本、固定效果不变（修城同时也等于修塔）。
 - **验收**：新开一局 4 个塔位为空；建造后扣资源；敌人打塔时城防下降；测试覆盖“打塔扣城防”。
+
+### P1-22 英雄默认朝左（2026-11-24 补充）
+- 核实：成立 — 开局鼠标未移动时，`_update_aim()` 会依据初始鼠标位置立刻改写朝向；模型正面本身是 +Z。
+- 状态：FIXED（bd299db） — 初始保持 +Z 面向敌潮，鼠标移动超过阈值后才接管瞄准；证据：`docs/evidence/fixes_20261124/04a_battle_start.png`。
 
 ---
 
