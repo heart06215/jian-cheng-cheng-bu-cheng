@@ -18,6 +18,7 @@ const BUILDINGS := {
 	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不能补兵", "color": Color(0.92, 0.46, 0.36)},
 	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
 	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
+	"city_hall": {"glyph": "祠", "name": "宗祠 / 主城", "role": "开局三选一 · 本局强化入口", "color": Color(0.72, 0.66, 0.92)},
 }
 const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 防御土/木/石 · 攻击投矛/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
 
@@ -301,6 +302,7 @@ func _build_markers() -> void:
 	_add_marker("barracks", Vector3(-20, 0, -26.5))
 	_add_marker("armory", Vector3(17, 0, -26.5))
 	_add_marker("wall", Vector3(0, 0, -19.2))
+	_add_marker("city_hall", Vector3(0, 0, -42))
 	for i in fort.tower_positions.size():
 		_add_marker("tower_%d" % i, fort.tower_positions[i])
 
@@ -326,11 +328,14 @@ func _plaque_text(prep_id: String) -> String:
 	elif prep_id.begins_with("tower_"):
 		var index := int(prep_id.trim_prefix("tower_"))
 		if index >= 0 and index < Run.tower_slots.size():
-			text = "塔%d · %s·%s" % [
-				index + 1,
-				Run.tower_attack_label(Run.tower_attack(index)),
-				Run.tower_defense_label(Run.tower_defense(index)),
-			]
+			if Run.tower_built(index):
+				text = "塔%d · %s·%s" % [
+					index + 1,
+					Run.tower_attack_label(Run.tower_attack(index)),
+					Run.tower_defense_label(Run.tower_defense(index)),
+				]
+			else:
+				text = "塔%d · 空塔基" % (index + 1)
 	return text
 
 
@@ -714,6 +719,8 @@ func _open_context(prep_id: String) -> void:
 		_make_armory_context()
 	elif prep_id == "wall":
 		_make_wall_context()
+	elif prep_id == "city_hall":
+		_make_city_hall_context()
 	elif prep_id.begins_with("tower_"):
 		_make_tower_context(int(prep_id.trim_prefix("tower_")))
 
@@ -823,10 +830,8 @@ func _make_barracks_context() -> void:
 		top.add_child(UIKit.chip("%s · %s" % [qual_name, route_label], Color(0.661, 0.666, 0.675), 12))
 		var actions := UIKit.hbox(4)
 		box.add_child(actions)
-		var add1 := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 46)
+		var add1 := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 70)
 		actions.add_child(add1)
-		var add5 := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 46)
-		actions.add_child(add5)
 		var qty := UIKit.button("扩编 +2", func() -> void:
 			if Run.upgrade_quantity(unit_id):
 				_open_context("barracks")
@@ -902,6 +907,15 @@ func _make_armory_context() -> void:
 		box.add_child(desc)
 
 
+func _make_city_hall_context() -> void:
+	var left := maxi(0, Run.prep_card_limit - prep_cards_taken)
+	context_box.add_child(_note("每局开局在宗祠三选一。战斗中只有关底主将会再掉落卡牌；精英怪不掉。"))
+	var b := UIKit.primary_button("开 局 三 选 一  ·  余 %d" % left, _open_prep_cards, 0, 18)
+	b.disabled = left <= 0 or modal_open
+	context_box.add_child(b)
+	context_box.add_child(UIKit.label("已选 %d / %d 张" % [prep_cards_taken, Run.prep_card_limit], 13, UIKit.COL_MUTED))
+
+
 func _make_wall_context() -> void:
 	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池。"))
 	var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
@@ -971,6 +985,19 @@ func _rebuild_city() -> void:
 func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
+	if not Run.tower_built(index):
+		context_box.add_child(_note("空塔基：选择一种攻击塔建造。建造需要建材；建造后可在本关继续升级防御与攻击。"))
+		for type_id: String in Run.TOWER_ATTACK_ORDER:
+			var cfg := Content.tower(type_id)
+			var cost: Dictionary = cfg.get("cost", {})
+			var b := UIKit.primary_button(
+				"建造 " + String(cfg.get("name", type_id)) + "  ·  " + UIKit.cost_text(cost),
+				func() -> void: _build_tower(index, type_id),
+				0, 18
+			)
+			b.disabled = not Economy.can_afford(cost)
+			context_box.add_child(b)
+		return
 	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击投矛→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
@@ -1010,6 +1037,16 @@ func _make_tower_context(index: int) -> void:
 		max_defense.disabled = true
 		context_box.add_child(max_defense)
 	context_box.add_child(UIKit.label("攻击决定伤害与射程；防御材质决定塔身材质与视野。", 12, UIKit.COL_MUTED))
+
+
+func _build_tower(index: int, type_id: String) -> void:
+	if not Run.build_tower(index, type_id):
+		_toast_fail("建材不足或塔位已占用")
+		return
+	_open_context("tower_%d" % index)
+	_refresh()
+	_celebrate("tower_%d" % index, "建造")
+	_toast("已建造 " + Run.tower_attack_label(type_id) + "塔")
 
 
 func _upgrade_tower_attack(index: int) -> void:
@@ -1083,7 +1120,7 @@ func _refresh() -> void:
 	for key: String in ["food", "materials", "gold"]:
 		var v: Label = res_badges.get(key)
 		if v != null:
-			v.text = "%.0f" % Economy.amount(key)
+			v.text = "∞" if Meta.cheat_mode else "%.0f" % Economy.amount(key)
 		var rl: Label = rate_labels.get(key)
 		if rl != null:
 			if Economy.has_uncollected_resource(key):

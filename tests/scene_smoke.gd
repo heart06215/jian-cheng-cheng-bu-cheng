@@ -9,6 +9,7 @@ var failed: int = 0
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	Meta.qa_mode = true
+	Meta.cheat_mode = false
 	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
@@ -43,21 +44,14 @@ func _test_prep() -> void:
 	check(Run.can_change_route("spear"), "未招兵时路线可改")
 	check(Run.set_route("spear", "horde"), "空编队可设置路线")
 	var food_before := Economy.amount("food")
-	prep._recruit("spear", 5)
-	check(Run.count_of("spear") == 5, "招募 5 名长枪兵")
+	prep._recruit("spear", 1)
+	check(Run.count_of("spear") == 1, "招募 1 名长枪兵")
 	check(Economy.amount("food") < food_before, "招募扣除食物")
 	check(not Run.set_route("spear", "elite"), "已有兵力后路线锁定")
+	check(not prep.recruit_rows["spear"].has("add5"), "招募只保留 +1，不提供批量入口")
 	var space := Run.capacity() - Run.total_units()
 	prep._recruit("spear", space + 1)
 	check(Run.total_units() <= Run.capacity(), "招募不会超过兵力上限")
-	# +5 可用性必须按 5 人总价与 5 个空位判断
-	var one_cost := Run.total_cost_for("spear", Run.route_of("spear"), 1)
-	var food_one := int(one_cost.get("food", 0))
-	Economy.stock["food"] = float(food_one)
-	prep._recruit("spear", 0)
-	prep._refresh()
-	check(not prep.recruit_rows["spear"]["add1"].disabled, "恰好够 1 人时 +1 可用")
-	check(prep.recruit_rows["spear"]["add5"].disabled, "只够 1 人时 +5 不可用")
 	Economy.stock["food"] = 9000.0
 	prep._set_weapon("bow")
 	check(Run.hero_weapon == "bow", "主武器可选")
@@ -152,7 +146,7 @@ func _test_battle() -> void:
 	check(not battle.try_repair_wall(), "暂停时拒绝修复")
 	check(absf(Economy.amount("food") - food_paused) < 0.001, "暂停时修复不扣资源")
 	battle._on_upgrade_picked({})
-	check(battle.kills_since_offer == 2, "强化触发后消费阈值并保留余数")
+	check(battle.kills_since_offer == 20, "击杀阈值不再触发/消费卡牌")
 	check(not GameClock.is_modal_paused(), "选择后恢复时间")
 
 	# 同帧裁决：城防归零优先于斩将

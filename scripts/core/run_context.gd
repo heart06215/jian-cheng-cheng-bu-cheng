@@ -68,7 +68,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	tower_slots.clear()
 	tower_defenses.clear()
 	for i in slot_count:
-		tower_slots.append("spear_tower")
+		tower_slots.append("")
 		tower_defenses.append("earth")
 
 
@@ -316,9 +316,29 @@ func tower_cost(cost: Dictionary) -> Dictionary:
 
 func tower_attack(index: int) -> String:
 	if index < 0 or index >= tower_slots.size():
-		return "spear_tower"
+		return ""
 	var value := String(tower_slots[index])
 	return "spear_tower" if value == "stone_tower" else value
+
+
+func tower_built(index: int) -> bool:
+	return tower_attack(index) != ""
+
+
+func build_tower(index: int, attack_id: String) -> bool:
+	if index < 0 or index >= tower_slots.size() or tower_built(index):
+		return false
+	var cfg := Content.tower(attack_id)
+	if cfg.is_empty():
+		return false
+	var cost: Dictionary = cfg.get("cost", {})
+	if not Economy.try_spend(cost):
+		return false
+	tower_slots[index] = attack_id
+	tower_defenses[index] = "earth"
+	if Meta != null and Meta.has_method("record_city_progress"):
+		Meta.record_city_progress()
+	return true
 
 
 func tower_defense(index: int) -> String:

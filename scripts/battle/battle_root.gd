@@ -158,7 +158,7 @@ func _ensure_run_ready() -> void:
 	boss_deadline = float(chapter.get("boss_deadline", 160.0))
 	kill_reference = int(chapter.get("kill_reference", 300))
 	opening_enemies = maxi(0, int(chapter.get("opening_enemies", 8)))
-	enemy_alive_cap = int(Content.balance.get("enemy_alive_cap", 150))
+	enemy_alive_cap = int(chapter.get("enemy_alive_cap", Content.balance.get("enemy_alive_cap", 150)))
 	kills_per_upgrade = int(Content.balance_value("battle.kills_per_upgrade", 18))
 	projectile_limit = int(Content.balance_value("battle.projectile_limit", 220))
 
@@ -369,6 +369,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	var tier_cfg := Run.tier_cfg(unit_id)
 	var tier_hp := float(tier_cfg.get("hp_mult", 1.0))
 	var tier_dmg := float(tier_cfg.get("damage_mult", 1.0))
+	var tier_visual := float(tier_cfg.get("visual_scale", 1.0))
 	# base_* 只含兵种基础值 × 路线/档次倍率；局内强化只乘一次，避免刷新时重复叠乘
 	var base_hp := float(unit_cfg.get("hp", 50.0)) * route_hp * tier_hp
 	var base_damage := float(unit_cfg.get("damage", 8.0)) * route_dmg * tier_dmg
@@ -379,9 +380,11 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 		"range": float(unit_cfg.get("range", 2.0)),
 		"interval": float(unit_cfg.get("interval", 1.0)),
 		"speed": float(unit_cfg.get("speed", 3.0)),
+		"projectile_speed": float(unit_cfg.get("projectile_speed", 26.0)),
 		"ranged": bool(unit_cfg.get("ranged", false)),
 		"color": String(unit_cfg.get("color", "#c8c8a0")),
 		"scale": 1.0,
+		"radius": 0.45 * tier_visual,
 		"model_path": String(unit_cfg.get("model_paths", {}).get(tier, unit_cfg.get("model_path", ""))),
 	}
 	var ally := AllyUnit.new()
@@ -396,7 +399,8 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0))
 	if ally.visual != null:
-		ally.visual.scale *= rng.randf_range(0.95, 1.05)
+		ally.visual.scale = Vector3.ONE * tier_visual * rng.randf_range(0.97, 1.03)
+		ally.base_visual_scale = ally.visual.scale
 	ally.position = GATE_SPAWN + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-1.0, 1.5))
 	allies_root.add_child(ally)
 	allies.append(ally)
@@ -470,7 +474,7 @@ func _process(delta: float) -> void:
 	var scripted_at := float(chapter.get("scripted_defeat_at", 0.0))
 	if scripted_at > 0.0 and battle_time >= scripted_at and not _scripted_defeat_end:
 		_scripted_defeat_end = true
-		_queue_resolution()
+		_play_scripted_cutscene()
 	elif battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
@@ -774,6 +778,16 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			spawn_damage_number(target.global_position, lost, Color(0.95, 0.82, 0.45))
 		elif source is TowerSlot:
 			spawn_damage_number(target.global_position, lost, Color(0.75, 0.86, 0.95))
+		var gunner_shot := source is AllyUnit and String((source as AllyUnit).unit_id) == "gunner"
+		var hero_firelance := source == hero_unit and hero_unit != null and hero_unit.weapon_id == "firelance"
+		if gunner_shot or hero_firelance:
+			spawn_damage_number(target.global_position, lost, Color(0.98, 0.86, 0.55))
+			var push_dir := target.global_position - (source as Node3D).global_position
+			push_dir.y = 0.0
+			target.apply_knockback(push_dir, 0.3)
+		if hero_firelance and not GameClock.is_strategy():
+			add_shake(0.05)
+			GameClock.hitstop(0.03)
 		if source == hero_unit and source is CombatUnit and not (source as CombatUnit).is_ranged and not GameClock.is_strategy():
 			var now := Time.get_ticks_msec()
 			if now - _last_hitstop_ms > 120:
@@ -1321,9 +1335,6 @@ func _handle_kill(unit: CombatUnit) -> void:
 				Economy.add_loot(enemy_cfg.get("loot", {}))
 		if unit is BossUnit and unit == boss:
 			on_boss_killed(unit)
-		elif kills_since_offer >= kills_per_upgrade and not upgrade_open and not ended:
-			_upgrade_due = true
-			_queue_resolution()
 		spawn_death_burst(unit.global_position, Color(0.9, 0.5, 0.4), unit is BossUnit)
 	else:
 		spawn_death_burst(unit.global_position, Color(0.62, 0.78, 0.92))
@@ -1412,11 +1423,13 @@ func spawn_projectile(source: Node, target: CombatUnit, damage: float, aoe: floa
 		return null
 	var origin := projectile_muzzle(source)
 	var max_distance := 44.0
+	var radius := 0.36
 	if source is CombatUnit:
 		max_distance = (source as CombatUnit).attack_range + 3.0
+		radius = (source as CombatUnit).projectile_radius
 	var aim := lead_point(target, origin, speed) - origin
 	return spawn_projectile_ray(
-		source, origin, aim, damage, speed, max_distance, 0.36, 1, aoe, color
+		source, origin, aim, damage, speed, max_distance, radius, 1, aoe, color
 	)
 
 
@@ -1581,8 +1594,6 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 		var index := rng.randi_range(0, remaining.size() - 1)
 		picks.append(remaining[index])
 		remaining.remove_at(index)
-	if consume_threshold:
-		kills_since_offer = maxi(0, kills_since_offer - kills_per_upgrade)
 	upgrade_open = true
 	if _smoke:
 		apply_upgrade(picks[0])
@@ -1616,8 +1627,8 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 	upgrade_open = false
 	input_lock_until_ms = Time.get_ticks_msec() + 300
 	GameClock.set_modal_pause(false)
-	if kills_since_offer >= kills_per_upgrade and not ended:
-		_offer_upgrade.call_deferred()
+	if _boss_killed_end and not ended:
+		_queue_resolution.call_deferred()
 
 
 func apply_upgrade(card: Dictionary) -> void:
@@ -1703,6 +1714,9 @@ func _refresh_from_modifiers() -> void:
 func _on_wall_hp_changed(_hp: float, _max_hp: float) -> void:
 	if fort != null:
 		fort.set_damage_ratio(defense.hp_ratio())
+	for slot: TowerSlot in towers:
+		if is_instance_valid(slot):
+			slot.on_wall_hit()
 
 
 func _on_wall_broken() -> void:
@@ -1710,6 +1724,23 @@ func _on_wall_broken() -> void:
 		return
 	_wall_broken_end = true
 	_queue_resolution()
+
+
+func _play_scripted_cutscene() -> void:
+	if _smoke or Meta.qa_mode or hud == null:
+		_queue_resolution()
+		return
+	var cutscene: Array = Content.chapter_narrative(Run.chapter_id).get("cutscene", [])
+	if cutscene.is_empty():
+		_queue_resolution()
+		return
+	GameClock.set_modal_pause(true)
+	hud.show_cutscene(cutscene, func() -> void:
+		if ended:
+			return
+		GameClock.set_modal_pause(false)
+		_queue_resolution()
+	)
 
 
 func _end_decision() -> String:
@@ -1742,8 +1773,6 @@ func _resolve_frame() -> void:
 		return
 	if _upgrade_due and not upgrade_open:
 		_upgrade_due = false
-		if kills_since_offer >= kills_per_upgrade:
-			_offer_upgrade()
 
 
 func _resolve_end() -> void:
@@ -1842,7 +1871,14 @@ func on_boss_killed(unit: Node) -> void:
 	_boss_killed_end = true
 	boss = null
 	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
-	_queue_resolution()
+	if _smoke or Meta.qa_mode:
+		_offer_upgrade()
+		if not upgrade_open:
+			_queue_resolution()
+		return
+	_offer_upgrade()
+	if not upgrade_open:
+		_queue_resolution()
 
 
 ## 每关结束给下一关的补给；不是随时间增长。失败也给，但少于胜利。

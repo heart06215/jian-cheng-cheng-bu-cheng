@@ -220,6 +220,8 @@ func production_tick(_delta: float) -> void:
 
 
 func can_afford(cost: Dictionary) -> bool:
+	if Meta != null and Meta.cheat_mode:
+		return true
 	for key: String in cost.keys():
 		if float(stock.get(key, 0.0)) < float(cost[key]):
 			return false
@@ -227,6 +229,8 @@ func can_afford(cost: Dictionary) -> bool:
 
 
 func try_spend(cost: Dictionary) -> bool:
+	if Meta != null and Meta.cheat_mode:
+		return true
 	if not can_afford(cost):
 		return false
 	for key: String in cost.keys():

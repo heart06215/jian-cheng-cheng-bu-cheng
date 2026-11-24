@@ -12,6 +12,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 	Meta.qa_mode = true
+	Meta.cheat_mode = false
 	if "--prep-only" in OS.get_cmdline_args():
 		await _shot_prep()
 		AudioManager.shutdown()
@@ -122,7 +123,7 @@ func _shot_battle() -> void:
 	await _capture("04a_battle_start.png")
 	GameClock.set_modal_pause(false)
 	await _fx_showcase(battle)
-	await _frames(1460)
+	await _frames(600)
 	battle.hud.hide_upgrade()
 	battle.upgrade_open = false
 	GameClock.set_modal_pause(false)

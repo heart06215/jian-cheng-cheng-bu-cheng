@@ -13,7 +13,7 @@ static func open(parent: Control, title: String, cards: Array, on_pick: Callable
 
 
 func _build(title: String, cards: Array, on_pick: Callable) -> void:
-	var content := UIKit.modal_frame(self, title, "三张之中择其一，效果持续整局。", 1000.0)
+	var content := UIKit.modal_frame(self, title, "", 1000.0)
 	var row := UIKit.hbox(18)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(row)

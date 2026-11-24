@@ -74,16 +74,16 @@
     "desc": "崇祯五年，海盗刘香围攻永昌堡。王至彪率义师与巡检司官兵共同御敌，城防经受住了围攻。你将指挥守军顶住海盗的连续冲击，等待敌首露出破绽。",
     "is_fictional": true,
     "locked": false,
-    "enemy_scale": 1.15,
+    "enemy_scale": 1.0,
     "battle_seconds": 260.0,
-    "boss_kill_threshold": 330,
+    "boss_kill_threshold": 260,
     "boss_deadline": 170.0,
-    "kill_reference": 720,
+    "kill_reference": 560,
     "wall_hp": 4600.0,
     "start": {
-      "food": 400,
+      "food": 520,
       "materials": 440,
-      "gold": 130
+      "gold": 180
     },
     "reserves": {
       "food": 1500,
@@ -101,7 +101,8 @@
     "history_status": "史实事件（刘香围攻）；战斗为游戏化",
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
     "boss_id": "liu_xiang",
-    "opening_enemies": 6
+    "opening_enemies": 4,
+    "enemy_alive_cap": 112
   },
   {
     "id": "ch03",
@@ -118,9 +119,9 @@
     "kill_reference": 820,
     "wall_hp": 5200.0,
     "start": {
-      "food": 360,
+      "food": 500,
       "materials": 400,
-      "gold": 110
+      "gold": 170
     },
     "reserves": {
       "food": 1380,

@@ -4,7 +4,7 @@
     "name": "投矛塔",
     "desc": "短程抛石，便宜、慢速，适合开局。",
     "cost": {
-      "materials": 0
+      "materials": 60
     },
     "damage": 12.0,
     "range": 17.0,
@@ -20,7 +20,7 @@
     "name": "弩箭塔",
     "desc": "中距离持续弩箭，稳定压制普通敌潮。",
     "cost": {
-      "materials": 0
+      "materials": 100
     },
     "damage": 7,
     "range": 20.0,
@@ -57,10 +57,11 @@
       "gold": 30
     },
     "damage": 24,
-    "range": 14.0,
+    "range": 16.8,
     "interval": 0.9,
     "color": "#b06a3a",
     "height": 5.0,
-    "model_path": "res://assets/glb/towers/tower_firelance.glb"
+    "model_path": "res://assets/glb/towers/tower_firelance.glb",
+    "projectile_speed": 31.2
   }
 ]

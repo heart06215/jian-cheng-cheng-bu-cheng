@@ -84,7 +84,21 @@ func _build_mesh() -> void:
 	var source_type := ""
 	if source_node != null and is_instance_valid(source_node):
 		source_type = String(source_node.get("type_id") if source_node.get("type_id") != null else "")
-	if visual_override != "" and ResourceLoader.exists(visual_override):
+	var gunner_shot := source_node != null and is_instance_valid(source_node) and String(source_node.get("unit_id") if source_node.get("unit_id") != null else "") == "gunner"
+	if (gunner_shot or source_type == "firelance_tower") and visual_override == "":
+		mesh = MeshInstance3D.new()
+		var bullet := BoxMesh.new()
+		bullet.size = Vector3(0.07 * visual_scale, 0.07 * visual_scale, 0.28 * visual_scale)
+		mesh.mesh = bullet
+		var bullet_mat := StandardMaterial3D.new()
+		bullet_mat.albedo_color = tint
+		bullet_mat.emission_enabled = true
+		bullet_mat.emission = tint
+		bullet_mat.emission_energy_multiplier = 0.18
+		mesh.material_override = bullet_mat
+		add_child(mesh)
+		arrow_loaded = true
+	if not arrow_loaded and visual_override != "" and ResourceLoader.exists(visual_override):
 		var override_packed := load(visual_override)
 		if override_packed is PackedScene:
 			var override_node := (override_packed as PackedScene).instantiate() as Node3D

@@ -8,6 +8,7 @@ var failed: int = 0
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	Meta.qa_mode = true
+	Meta.cheat_mode = false
 	Content.reload()
 	_test_content()
 	_test_industry()
@@ -36,6 +37,8 @@ func _ready() -> void:
 	_test_economy_rules()
 	_test_city_progress()
 	_test_sprint_rule()
+	_test_user_economy_and_cutscene()
+	_test_cheat_mode()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -360,9 +363,9 @@ func _test_opening_enemies() -> void:
 	var ch02 := Content.chapter("ch02")
 	var ch03 := Content.chapter("ch03")
 	check(int(ch01.get("opening_enemies", 8)) == 8, "ch01 起始敌人为 8")
-	check(int(ch02.get("opening_enemies", 8)) < 8, "ch02 起始敌人已下调")
-	check(int(ch03.get("opening_enemies", 8)) < int(ch02.get("opening_enemies", 8)), "ch03 起始敌人进一步下调")
-	for entry: Array in [[ch01, 8], [ch02, 6], [ch03, 4]]:
+	check(int(ch02.get("opening_enemies", 8)) == 4, "ch02 起始敌人下调为 4")
+	check(int(ch03.get("opening_enemies", 8)) <= 6, "ch03 起始敌人不高于旧版")
+	for entry: Array in [[ch01, 8], [ch02, 4], [ch03, 4]]:
 		var probe := WaveProbe.new()
 		probe.opening_enemies = int((entry[0] as Dictionary).get("opening_enemies", 8))
 		probe.enemy_alive_cap = 0
@@ -388,8 +391,10 @@ func _test_tower_routes() -> void:
 	Run.start(Content.chapter("ch01"), 5151)
 	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
-	check(Run.tower_attack(0) == "spear_tower", "防御塔默认攻击为投矛")
-	check(Run.tower_defense(0) == "earth", "防御塔默认防御为土")
+	check(not Run.tower_built(0), "新局塔位默认空塔基")
+	check(Run.build_tower(0, "spear_tower"), "空塔基可以建造投矛塔")
+	check(Run.tower_attack(0) == "spear_tower", "建造后攻击为投矛")
+	check(Run.tower_defense(0) == "earth", "建造后防御为土")
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "bow_tower", "攻击升级到弩箭")
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "cannon_tower", "攻击升级到大炮")
 	check(Run.upgrade_tower_attack(0) == false, "攻击路线满级后不能继续升级")
@@ -417,19 +422,22 @@ func _test_economy_rules() -> void:
 
 
 func _test_city_progress() -> void:
-	Run.start(Content.chapter("ch02"), 5152)
-	Flow.apply_run_bonuses(Content.chapter("ch02"))
-	check(int(Economy.levels.get("farm", 0)) == 1, "第二关开局是基础城池")
+	Run.start(Content.chapter("ch01"), 5152)
+	Flow.apply_run_bonuses(Content.chapter("ch01"))
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
-	check(Economy.upgrade_industry("farm"), "第二关升级农田")
-	check(int(Meta.city_progress.get("levels", {}).get("farm", 0)) == 2, "第二关升级写入城池进度")
-	Run.start(Content.chapter("ch03"), 5153)
-	Flow.apply_run_bonuses(Content.chapter("ch03"))
-	check(int(Economy.levels.get("farm", 0)) == 2, "第三关继承第二关的城池升级")
+	check(int(Economy.levels.get("farm", 0)) == 1, "新一局从基础城池开始")
+	check(Economy.upgrade_industry("farm"), "第一关升级农田")
+	check(Run.upgrade_wall(), "第一关升级城墙")
+	Run.start(Content.chapter("ch02"), 5153)
+	Flow.apply_run_bonuses(Content.chapter("ch02"))
+	check(int(Economy.levels.get("farm", 0)) == 2, "第二关继承产能建筑等级")
+	check(Run.wall_tier() == 2, "第二关继承城墙等级")
+	check(not Run.tower_built(0), "第二关塔位仍从空塔基开始")
 	Meta.reset_city_progress()
-	Run.start(Content.chapter("ch03"), 5154)
-	Flow.apply_run_bonuses(Content.chapter("ch03"))
-	check(int(Economy.levels.get("farm", 0)) == 1, "没有第二关升级时第三关仍是基础城池")
+	Run.start(Content.chapter("ch02"), 5154)
+	Flow.apply_run_bonuses(Content.chapter("ch02"))
+	check(int(Economy.levels.get("farm", 0)) == 1, "重新开局重置产能建筑等级")
+	check(Run.wall_tier() == 1, "重新开局重置城墙等级")
 
 
 func _test_sprint_rule() -> void:
@@ -438,6 +446,39 @@ func _test_sprint_rule() -> void:
 	check(InputMap.has_action("sprint"), "Shift 疾跑动作已注册")
 	var retired_action := "d" + "odge"
 	check(not InputMap.has_action(retired_action), "旧动作已移除")
+
+
+func _test_user_economy_and_cutscene() -> void:
+	var units := {}
+	for entry: Variant in Content.list_of("units"):
+		if entry is Dictionary:
+			units[String(entry.get("id", ""))] = entry
+	check(int(units["spear"].get("hp", 0)) == 285, "长枪兵生命 +200%")
+	check(int(units["sword"].get("hp", 0)) == 390, "刀盾兵生命 +200%")
+	check(int(units["archer"].get("hp", 0)) == 186, "弓箭手生命 +200%")
+	check(int(units["gunner"].get("hp", 0)) == 210, "火器手生命 +200%")
+	check(int(units["spear"].get("cost", {}).get("food", 0)) == 45, "长枪兵价格调整")
+	check(int(units["gunner"].get("cost", {}).get("food", 0)) == 70, "火器手价格调整")
+	check(float(units["gunner"].get("projectile_speed", 0.0)) >= 70.0, "火器弹速 ≥ 70")
+	check(float(units["gunner"].get("range", 0.0)) >= 15.0, "火器射程 +40%")
+	check(float(Content.balance.get("tiers", {}).get("elite", {}).get("visual_scale", 0.0)) > 1.0, "精英体型更大")
+	check(int(Content.chapter("ch02").get("opening_enemies", 8)) == 4, "第二关起始敌人 4")
+	check(int(Content.chapter("ch02").get("enemy_alive_cap", 0)) < 150, "第二关同屏上限下调")
+	check(Content.chapter_narrative("ch01").has("cutscene"), "ch01 剧情杀过场数据存在")
+
+
+func _test_cheat_mode() -> void:
+	Meta.cheat_mode = true
+	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	check(Economy.can_afford({"food": 1000}), "作弊模式资源无限")
+	check(Economy.try_spend({"gold": 1000}), "作弊模式不扣资源")
+	check(is_zero_approx(Economy.amount("gold")), "作弊模式库存不被扣减")
+	Meta.growth_points = 0
+	var old_tech: Array[String] = Meta.unlocked_tech.duplicate()
+	Meta.unlocked_tech.clear()
+	check(Meta.unlock_tech("eco_farm"), "作弊模式科技点无限")
+	Meta.unlocked_tech = old_tech
+	Meta.cheat_mode = false
 
 
 func _test_tutorial_chapter() -> void:

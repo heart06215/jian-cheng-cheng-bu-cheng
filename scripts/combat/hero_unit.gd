@@ -229,6 +229,12 @@ func _update_aim() -> void:
 	if mouse.distance_to(_last_mouse) < 0.5:
 		return
 	_last_mouse = mouse
+	_aim_at_screen(mouse)
+
+
+func _aim_at_screen(mouse: Vector2) -> void:
+	if camera == null:
+		return
 	var origin := camera.project_ray_origin(mouse)
 	var normal := camera.project_ray_normal(mouse)
 	if absf(normal.y) < 0.0001:
@@ -375,6 +381,9 @@ func _animate_walk(d: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dead or auto_mode:
+		return
+	if event is InputEventMouseMotion:
+		_aim_at_screen((event as InputEventMouseMotion).position)
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton

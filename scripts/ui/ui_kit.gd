@@ -77,9 +77,11 @@ static func theme() -> Theme:
 
 		var btn_normal := frame_style(Color(0.13, 0.17, 0.23), Color(0.085, 0.115, 0.160), COL_LINE, 14, 7, false)
 		btn_normal.top_line = Color(1, 1, 1, 0.06)
+		btn_normal.gloss = 0.05
 		t.set_stylebox("normal", "Button", btn_normal)
 		var btn_hover := frame_style(Color(0.17, 0.23, 0.31), Color(0.11, 0.15, 0.21), COL_GOLD, 14, 7, false)
 		btn_hover.top_line = Color(1, 1, 1, 0.10)
+		btn_hover.gloss = 0.08
 		t.set_stylebox("hover", "Button", btn_hover)
 		var btn_pressed := frame_style(Color(0.06, 0.085, 0.12), Color(0.10, 0.135, 0.19), COL_GOLD, 14, 7, false)
 		t.set_stylebox("pressed", "Button", btn_pressed)
@@ -144,6 +146,7 @@ static func theme() -> Theme:
 ## 面板样式（自绘 StyleBox）：竖向渐变底 + 1px 描边 + 顶部高光线 + 可选内描边 / 角标 / 顶色条 / 外发光。
 static func frame_style(top: Color, bottom: Color, border: Color = COL_LINE, pad_x: int = 14, pad_y: int = 10, corners: bool = true) -> AoeFrame:
 	var f := AoeFrame.new()
+	f.brushed = pad_y >= 10
 	f.bg_a = top
 	f.bg_b = bottom
 	f.border = border
@@ -236,10 +239,14 @@ static func primary_button(text: String, on_pressed: Callable = Callable(), min_
 	var normal := frame_style(COL_ROYAL, COL_ROYAL_DEEP, Color(0.90, 0.75, 0.45, 0.95), 22, 10, true)
 	normal.top_line = Color(1, 1, 1, 0.22)
 	normal.inner = Color(0.60, 0.78, 1.0, 0.22)
+	normal.gloss = 0.10
+	normal.brushed = false
 	var hover := frame_style(Color(0.22, 0.48, 0.84), Color(0.11, 0.27, 0.54), COL_GOLD_BRIGHT, 22, 10, true)
 	hover.top_line = Color(1, 1, 1, 0.30)
 	hover.inner = Color(0.70, 0.85, 1.0, 0.30)
 	hover.glow = Color(0.36, 0.62, 0.95, 0.35)
+	hover.gloss = 0.14
+	hover.brushed = false
 	var pressed := frame_style(COL_ROYAL_DEEP, COL_ROYAL, COL_GOLD, 22, 10, true)
 	var disabled := frame_style(Color(0.09, 0.11, 0.14), Color(0.07, 0.085, 0.11), Color(0.25, 0.30, 0.38, 0.8), 22, 10, false)
 	b.add_theme_stylebox_override("normal", normal)
@@ -327,7 +334,12 @@ static func styled_panel(bg: Color, border: Color = Color(0, 0, 0, 0), border_wi
 
 ## 小标签/徽记：用于“教程关”“史实事件”等短信息，代替整句红字。
 static func chip(text: String, color: Color = COL_GOLD, size: int = 14) -> PanelContainer:
-	var p := styled_panel(Color(color.r, color.g, color.b, 0.13), Color(color.r, color.g, color.b, 0.55), 1, 10, 10, 2)
+	var f := frame_style(Color(0.10, 0.13, 0.18, 0.92), Color(0.06, 0.08, 0.12, 0.92), Color(color.r, color.g, color.b, 0.40), 10, 2, false)
+	f.bevel = false
+	f.left_bar = color
+	f.content_margin_left = 11
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", f)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -335,13 +347,20 @@ static func chip(text: String, color: Color = COL_GOLD, size: int = 14) -> Panel
 	return p
 
 
-## 键帽：E / Shift / Tab 等按键提示。
+## 键帽：E / Shift / Tab 等按键提示（立体键帽：上亮下暗 + 底部厚边）。
 static func key_cap(key: String, size: int = 13) -> PanelContainer:
-	var p := styled_panel(Color(0.20, 0.16, 0.11, 0.95), Color(0.72, 0.57, 0.32, 0.9), 1, 3, 6, 1)
+	var f := frame_style(Color(0.30, 0.33, 0.38), Color(0.14, 0.16, 0.20), Color(0.62, 0.66, 0.72, 0.95), 6, 1, false)
+	f.gloss = 0.10
+	f.depth = 0.0
+	f.content_margin_bottom = 3
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", f)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := label(key, size, COL_GOLD)
+	var l := label(key, size, Color(0.96, 0.95, 0.90))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("shadow_offset_y", 1)
 	p.add_child(l)
 	return p
 
@@ -528,17 +547,62 @@ static func res_color(key: String) -> Color:
 static func res_badge(key: String, value_size: int = 18) -> HBoxContainer:
 	var row := hbox(6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var c := res_color(key)
-	var glyph := styled_panel(Color(c.r, c.g, c.b, 0.16), Color(c.r, c.g, c.b, 0.7), 1, 3, 5, 0)
-	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var g := title(res_glyph(key), 15, c)
-	glyph.add_child(g)
-	row.add_child(glyph)
+	row.add_child(res_icon(key, value_size + 8))
 	var v := label("0", value_size, COL_TEXT)
+	v.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	v.add_theme_constant_override("shadow_offset_y", 1)
 	row.add_child(v)
 	row.set_meta("value_label", v)
 	return row
+
+
+## 资源 / 兵力图标（food / materials / gold / troops）。
+static func res_icon(key: String, px: int = 26) -> Control:
+	var icon := ResIcon.new()
+	icon.key = key
+	icon.custom_minimum_size = Vector2(px, px)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+
+## 单字 → 图标键；认不出的返回空串。
+static func glyph_icon_key(glyph: String) -> String:
+	match glyph:
+		"粮":
+			return "food"
+		"材":
+			return "materials"
+		"金":
+			return "gold"
+		"兵":
+			return "troops"
+		_:
+			return ""
+
+
+## 图标方砖：金属包边方块 + 图标（或单字）。用于卷宗、卡牌、技能格。
+static func icon_tile(glyph: String, color: Color, px: int = 52) -> PanelContainer:
+	var f := frame_style(Color(color.r * 0.45, color.g * 0.45, color.b * 0.45, 0.95), Color(0.04, 0.05, 0.08, 0.95), Color(0.62, 0.55, 0.40, 0.95), 4, 4, false)
+	f.brushed = false
+	f.gloss = 0.06
+	var tile := PanelContainer.new()
+	tile.add_theme_stylebox_override("panel", f)
+	tile.custom_minimum_size = Vector2(px, px)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var k := glyph_icon_key(glyph)
+	if k != "":
+		tile.add_child(res_icon(k, int(px * 0.72)))
+	else:
+		var l := title(glyph, int(px * 0.52), color.lightened(0.35))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		l.add_theme_constant_override("shadow_offset_y", 2)
+		tile.add_child(l)
+	return tile
 
 # ---------------------------------------------------------------- 弹层与卡片（统一样式）
 
@@ -547,7 +611,7 @@ static func res_badge(key: String, value_size: int = 18) -> HBoxContainer:
 static func modal_frame(host: Control, title_text: String, subtitle: String = "", width: float = 720.0, close_cb: Callable = Callable(), accent: Color = COL_GOLD) -> VBoxContainer:
 	host.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.04, 0.80)
+	dim.color = Color(0.01, 0.02, 0.04, 0.78)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	host.add_child(dim)
 	full_rect(dim)
@@ -555,22 +619,33 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(center)
 	full_rect(center)
-	var panel_style := frame_style(Color(0.075, 0.105, 0.155, 0.98), Color(0.040, 0.058, 0.090, 0.98), COL_LINE, 30, 24, true)
-	panel_style.top_accent = accent
-	panel_style.top_accent_h = 2.0
-	panel_style.inner = Color(1, 1, 1, 0.04)
-	panel_style.glow = Color(0, 0, 0, 0.45)
+	var panel_style := frame_style(Color(0.070, 0.098, 0.145, 0.99), Color(0.036, 0.052, 0.082, 0.99), Color(0.42, 0.50, 0.62, 0.95), 0, 0, true)
+	panel_style.brushed = true
+	panel_style.shadow = 10.0
+	panel_style.inner = Color(accent.r, accent.g, accent.b, 0.16)
 	var panel_node := PanelContainer.new()
 	panel_node.add_theme_stylebox_override("panel", panel_style)
 	panel_node.custom_minimum_size = Vector2(width, 0)
 	center.add_child(panel_node)
-	var outer := vbox(10)
+	var outer := vbox(0)
 	panel_node.add_child(outer)
+	# 标题横幅：更深的渐变条 + 底部金线（中间亮、两端渐隐）
+	var head_style := frame_style(Color(0.12, 0.16, 0.23, 1.0), Color(0.065, 0.09, 0.135, 1.0), Color(0, 0, 0, 0), 30, 14, false)
+	head_style.bevel = false
+	head_style.brushed = false
+	head_style.top_line = Color(1, 1, 1, 0.07)
+	head_style.bottom_line = Color(accent.r, accent.g, accent.b, 0.85)
+	var head_panel := PanelContainer.new()
+	head_panel.add_theme_stylebox_override("panel", head_style)
+	outer.add_child(head_panel)
 	var head := hbox(12)
-	outer.add_child(head)
+	head_panel.add_child(head)
 	var head_text := vbox(2)
 	head.add_child(head_text)
-	head_text.add_child(title(title_text, 32, accent))
+	var t := title(title_text, 30, accent)
+	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	t.add_theme_constant_override("shadow_offset_y", 2)
+	head_text.add_child(t)
 	if subtitle != "":
 		var sub := label(subtitle, 14, COL_MUTED)
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -580,15 +655,21 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 	if close_cb.is_valid():
 		var close := ghost_button("✕", close_cb, 0, 20)
 		close.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		close.tooltip_text = "关闭（Esc）"
 		head.add_child(close)
 		var esc := EscCatcher.new()
 		esc.callback = close_cb
 		host.add_child(esc)
-	outer.add_child(ornament(width - 60.0, Color(accent.r, accent.g, accent.b, 0.55), true))
+	var body := MarginContainer.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["margin_left", "margin_right"]:
+		body.add_theme_constant_override(side, 30)
+	body.add_theme_constant_override("margin_top", 20)
+	body.add_theme_constant_override("margin_bottom", 24)
+	outer.add_child(body)
 	var content := vbox(12)
-	outer.add_child(content)
+	body.add_child(content)
 	pop_in(panel_node, 0.0, 0.25)
 	return content
 
@@ -597,13 +678,14 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 static func section(text: String, color: Color = COL_GOLD) -> HBoxContainer:
 	var row := hbox(10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bar_rect := ColorRect.new()
-	bar_rect.color = color
-	bar_rect.custom_minimum_size = Vector2(3, 18)
-	bar_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(bar_rect)
-	row.add_child(label(text, 16, color))
+	var l := title(text, 17, color)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	row.add_child(l)
+	var line := ornament(260.0, Color(color.r, color.g, color.b, 0.0), true)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(line)
 	return row
 
 
@@ -623,42 +705,44 @@ static func rarity_glow(rarity: String) -> Color:
 static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) -> PanelContainer:
 	var rarity := String(card.get("rarity", "common"))
 	var rc := rarity_glow(rarity)
-	var normal := frame_style(Color(0.085, 0.115, 0.165, 0.98), Color(0.045, 0.065, 0.10, 0.98), COL_LINE, 20, 18, false)
+	var normal := frame_style(Color(0.085, 0.115, 0.165, 0.99), Color(0.040, 0.058, 0.090, 0.99), Color(rc.r, rc.g, rc.b, 0.55), 18, 16, true)
+	normal.corner_color = Color(0.62, 0.55, 0.40)
+	normal.shadow = 6.0
 	normal.top_accent = rc
-	normal.top_accent_h = 4.0
-	var hover := frame_style(Color(0.11, 0.15, 0.21, 0.99), Color(0.06, 0.085, 0.13, 0.99), rc, 20, 18, true)
-	hover.top_accent = rc
-	hover.top_accent_h = 4.0
+	normal.top_accent_h = 3.0
+	var hover: AoeFrame = normal.duplicate()
+	hover.bg_a = Color(0.11, 0.15, 0.21, 0.99)
+	hover.border = rc
 	hover.corner_color = rc
-	hover.glow = Color(rc.r, rc.g, rc.b, 0.28)
+	hover.glow = Color(rc.r, rc.g, rc.b, 0.30)
 	var panel_node := PanelContainer.new()
 	panel_node.add_theme_stylebox_override("panel", normal)
-	panel_node.custom_minimum_size = Vector2(290, 330)
+	panel_node.custom_minimum_size = Vector2(290, 340)
 	panel_node.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel_node.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover))
 	panel_node.mouse_exited.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", normal))
 	var box := vbox(10)
 	panel_node.add_child(box)
+	var hotkey := "%d" % (index + 1)
 	var top := hbox(6)
 	box.add_child(top)
-	top.add_child(chip(String(card.get("category", "战法")), Color(0.70, 0.76, 0.84), 12))
+	top.add_child(key_cap(hotkey, 13))
 	top.add_child(hspacer())
-	top.add_child(chip(rarity_name(rarity), rc, 12))
-	box.add_child(spacer(4))
-	var emblem := CardEmblem.new()
-	emblem.color = rc
-	emblem.glyph = String(card.get("name", "?")).substr(0, 1)
-	emblem.custom_minimum_size = Vector2(0, 80)
-	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rl := label(rarity_name(rarity), 13, rc.lightened(0.15))
+	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(rl)
+	var emblem := icon_tile(String(card.get("name", "?")).substr(0, 1), rc, 84)
 	box.add_child(emblem)
-	var name_label := title(String(card.get("name", "")), 26, COL_TEXT)
+	var name_label := title(String(card.get("name", "")), 26, rc.lightened(0.45) if rarity == "epic" else COL_TEXT)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	name_label.add_theme_constant_override("shadow_offset_y", 2)
 	box.add_child(name_label)
-	var orn := ornament(200.0, Color(rc.r, rc.g, rc.b, 0.55))
-	orn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(orn)
-	var desc := label(String(card.get("desc", "")), 15, Color(0.80, 0.85, 0.91))
+	var cat := label(String(card.get("category", "战法")), 13, COL_FAINT)
+	cat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(cat)
+	var desc := label(String(card.get("desc", "")), 15, Color(0.82, 0.86, 0.92))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.custom_minimum_size = Vector2(250, 64)
@@ -667,16 +751,12 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(fill)
-	var hotkey := "%d" % (index + 1)
-	var pick := primary_button("择 之", on_pick, 0, 19)
-	pick.custom_minimum_size = Vector2(0, 46)
+	var pick := primary_button("选择", on_pick, 0, 19)
+	pick.custom_minimum_size = Vector2(0, 44)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.tooltip_text = "快捷键 " + hotkey
 	pick.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover))
 	box.add_child(pick)
-	var key_hint := label("按 %s 选择" % hotkey, 12, COL_FAINT)
-	key_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(key_hint)
 	panel_node.set_meta("pick_button", pick)
 	pop_in(panel_node, 0.06 + index * 0.08, 0.3)
 	return panel_node
@@ -796,7 +876,8 @@ class Crest extends Control:
 				draw_string(f, Vector2((w - tw2) * 0.5, h * 0.30 + row * fs * 1.05 + fs * 0.36), part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.95, 0.85))
 
 
-## 自绘面板 StyleBox：所有字段 @export，保证 duplicate() 能完整复制。
+## 自绘面板 StyleBox（帝国时代式金属包边）：外阴影 → 渐变底 → 拉丝纹理 → 内阴影 → 斜角包边（上亮下暗 + 外黑线）→ 内金线 → 角片。
+## 所有字段 @export，保证 duplicate() 完整复制。
 class AoeFrame extends StyleBox:
 	@export var bg_a: Color = Color(0.085, 0.115, 0.165)
 	@export var bg_b: Color = Color(0.055, 0.080, 0.120)
@@ -804,50 +885,177 @@ class AoeFrame extends StyleBox:
 	@export var border: Color = Color(0.30, 0.40, 0.54, 0.9)
 	@export var inner: Color = Color(0, 0, 0, 0)
 	@export var top_line: Color = Color(1, 1, 1, 0.05)
+	@export var bottom_line: Color = Color(0, 0, 0, 0)
 	@export var top_accent: Color = Color(0, 0, 0, 0)
 	@export var top_accent_h: float = 0.0
 	@export var left_bar: Color = Color(0, 0, 0, 0)
 	@export var corners: bool = true
 	@export var corner_color: Color = Color(0.90, 0.75, 0.45)
 	@export var glow: Color = Color(0, 0, 0, 0)
+	@export var bevel: bool = true
+	@export var brushed: bool = false
+	@export var gloss: float = 0.0
+	@export var shadow: float = 0.0
+	@export var depth: float = 0.22
 
 	func _draw(ci: RID, rect: Rect2) -> void:
-		if glow.a > 0.0:
-			for i in 3:
-				var g := rect.grow(3.0 + i * 4.0)
-				RenderingServer.canvas_item_add_rect(ci, g, Color(glow.r, glow.g, glow.b, glow.a * (0.30 - i * 0.08)))
 		var p := rect.position
 		var s := rect.size
+		if shadow > 0.0:
+			for i in 3:
+				var g := rect.grow(1.0 + i * 3.0)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(g.position + Vector2(0, shadow), g.size), Color(0, 0, 0, 0.20 - i * 0.055))
+		if glow.a > 0.0:
+			for i in 3:
+				var gg := rect.grow(3.0 + i * 4.0)
+				RenderingServer.canvas_item_add_rect(ci, gg, Color(glow.r, glow.g, glow.b, glow.a * (0.30 - i * 0.08)))
 		if bg_a.a > 0.0 or bg_b.a > 0.0:
 			var quad := PackedVector2Array([p, p + Vector2(s.x, 0), p + s, p + Vector2(0, s.y)])
 			var cols := PackedColorArray([bg_a, bg_b, bg_b, bg_a]) if horizontal else PackedColorArray([bg_a, bg_a, bg_b, bg_b])
 			RenderingServer.canvas_item_add_polygon(ci, quad, cols)
+		if brushed and s.y > 30.0 and s.x > 30.0:
+			var y := p.y + 3.0
+			while y < p.y + s.y - 3.0:
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p.x + 3.0, y, s.x - 6.0, 1.0), Color(1, 1, 1, 0.016))
+				y += 3.0
+			var sheen_h := minf(s.y * 0.35, 90.0)
+			RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([p, p + Vector2(s.x, 0), p + Vector2(s.x, sheen_h), p + Vector2(0, sheen_h)]),
+				PackedColorArray([Color(1, 1, 1, 0.045), Color(1, 1, 1, 0.045), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0)]))
+		if gloss > 0.0 and s.y > 8.0:
+			var gh := s.y * 0.48
+			RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([p + Vector2(1, 1), p + Vector2(s.x - 1, 1), p + Vector2(s.x - 1, gh), p + Vector2(1, gh)]),
+				PackedColorArray([Color(1, 1, 1, gloss), Color(1, 1, 1, gloss), Color(1, 1, 1, gloss * 0.25), Color(1, 1, 1, gloss * 0.25)]))
+		if bevel and depth > 0.0 and s.x > 16.0 and s.y > 16.0:
+			var d := minf(6.0, s.y * 0.2)
+			var dk := Color(0, 0, 0, depth)
+			var z := Color(0, 0, 0, 0)
+			_grad(ci, Rect2(p, Vector2(s.x, d)), dk, z, false)
+			_grad(ci, Rect2(p + Vector2(0, s.y - d), Vector2(s.x, d)), z, Color(0, 0, 0, depth * 0.8), false)
+			_grad(ci, Rect2(p, Vector2(d, s.y)), Color(0, 0, 0, depth * 0.7), z, true)
+			_grad(ci, Rect2(p + Vector2(s.x - d, 0), Vector2(d, s.y)), z, Color(0, 0, 0, depth * 0.7), true)
 		if top_line.a > 0.0:
-			RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(1, 1), Vector2(maxf(0.0, s.x - 2.0), 1)), top_line)
+			RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(2, 2), Vector2(maxf(0.0, s.x - 4.0), 1)), top_line)
 		if inner.a > 0.0:
-			_outline(ci, rect.grow(-3.0), inner)
+			_outline(ci, rect.grow(-4.0), inner)
 		if border.a > 0.0:
-			_outline(ci, rect, border)
+			if bevel:
+				_outline(ci, rect.grow(1.0), Color(0, 0, 0, 0.55 * border.a))
+				var hi := border.lightened(0.28)
+				var lo := border.darkened(0.38)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(s.x, 1)), hi)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(1, s.y)), hi)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(0, s.y - 1), Vector2(s.x, 1)), lo)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(s.x - 1, 0), Vector2(1, s.y)), lo)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(1, 1), Vector2(s.x - 2, 1)), Color(border.r, border.g, border.b, border.a * 0.55))
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(1, s.y - 2), Vector2(s.x - 2, 1)), Color(0, 0, 0, 0.35))
+			else:
+				_outline(ci, rect, border)
+		if bottom_line.a > 0.0:
+			RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([p + Vector2(0, s.y - 2), p + Vector2(s.x, s.y - 2), p + Vector2(s.x, s.y), p + Vector2(0, s.y)]),
+				PackedColorArray([Color(bottom_line.r, bottom_line.g, bottom_line.b, 0.0), Color(bottom_line.r, bottom_line.g, bottom_line.b, 0.0), bottom_line, bottom_line]))
+			var mid := p.x + s.x * 0.5
+			RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([Vector2(p.x + s.x * 0.08, p.y + s.y - 1), Vector2(mid, p.y + s.y - 1), Vector2(p.x + s.x * 0.92, p.y + s.y - 1), Vector2(p.x + s.x * 0.92, p.y + s.y), Vector2(mid, p.y + s.y), Vector2(p.x + s.x * 0.08, p.y + s.y)]),
+				PackedColorArray([Color(bottom_line.r, bottom_line.g, bottom_line.b, 0.0), bottom_line.lightened(0.3), Color(bottom_line.r, bottom_line.g, bottom_line.b, 0.0), Color(bottom_line.r, bottom_line.g, bottom_line.b, 0.0), bottom_line.lightened(0.3), Color(bottom_line.r, bottom_line.g, bottom_line.b, 0.0)]))
 		if top_accent.a > 0.0 and top_accent_h > 0.0:
 			RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(s.x, top_accent_h)), top_accent)
+			RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(0, top_accent_h), Vector2(s.x, 1)), Color(0, 0, 0, 0.45))
 		if left_bar.a > 0.0:
 			RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(3, s.y)), left_bar)
-		if corners and s.x > 24.0 and s.y > 24.0:
-			var ln := 9.0
-			var x0 := p.x
-			var y0 := p.y
-			var x1 := p.x + s.x
-			var y1 := p.y + s.y
-			for r: Rect2 in [
-				Rect2(x0, y0, ln, 2), Rect2(x0, y0, 2, ln),
-				Rect2(x1 - ln, y0, ln, 2), Rect2(x1 - 2, y0, 2, ln),
-				Rect2(x0, y1 - 2, ln, 2), Rect2(x0, y1 - ln, 2, ln),
-				Rect2(x1 - ln, y1 - 2, ln, 2), Rect2(x1 - 2, y1 - ln, 2, ln),
-			]:
-				RenderingServer.canvas_item_add_rect(ci, r, corner_color)
+		if corners and s.x > 40.0 and s.y > 40.0:
+			for c: Vector2 in [p, p + Vector2(s.x, 0), p + Vector2(0, s.y), p + s]:
+				var sx := 1.0 if c.x <= p.x + 0.5 else -1.0
+				var sy := 1.0 if c.y <= p.y + 0.5 else -1.0
+				_corner(ci, c, sx, sy)
+
+	func _corner(ci: RID, c: Vector2, sx: float, sy: float) -> void:
+		var arm := 16.0
+		var cc := corner_color
+		# L 形金属角条
+		RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2(c.x if sx > 0 else c.x - arm, c.y if sy > 0 else c.y - 2.0), Vector2(arm, 2)), cc)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2(c.x if sx > 0 else c.x - 2.0, c.y if sy > 0 else c.y - arm), Vector2(2, arm)), cc)
+		# 方形角片 + 铆钉
+		var pl := Rect2(Vector2(c.x - 3.0 if sx > 0 else c.x - 7.0, c.y - 3.0 if sy > 0 else c.y - 7.0), Vector2(10, 10))
+		RenderingServer.canvas_item_add_rect(ci, pl.grow(1.0), Color(0, 0, 0, 0.6))
+		RenderingServer.canvas_item_add_rect(ci, pl, cc.darkened(0.35))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position, Vector2(10, 1)), cc.lightened(0.25))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position, Vector2(1, 10)), cc.lightened(0.25))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(4, 4), Vector2(2, 2)), cc.lightened(0.45))
+
+	func _grad(ci: RID, r: Rect2, a: Color, b: Color, horiz: bool) -> void:
+		var q := PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.position + r.size, r.position + Vector2(0, r.size.y)])
+		var cols := PackedColorArray([a, b, b, a]) if horiz else PackedColorArray([a, a, b, b])
+		RenderingServer.canvas_item_add_polygon(ci, q, cols)
 
 	func _outline(ci: RID, r: Rect2, c: Color) -> void:
 		RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(r.size.x, 1)), c)
 		RenderingServer.canvas_item_add_rect(ci, Rect2(r.position + Vector2(0, r.size.y - 1), Vector2(r.size.x, 1)), c)
 		RenderingServer.canvas_item_add_rect(ci, Rect2(r.position, Vector2(1, r.size.y)), c)
 		RenderingServer.canvas_item_add_rect(ci, Rect2(r.position + Vector2(r.size.x - 1, 0), Vector2(1, r.size.y)), c)
+
+
+## 资源 / 兵力图标：优先读 res://assets/ui/icons/<key>.png（Sol 渲染），没有就用代码画的矢量图标。
+class ResIcon extends Control:
+	var key: String = ""
+	var _tex: Texture2D = null
+
+	func _ready() -> void:
+		var path := "res://assets/ui/icons/%s.png" % key
+		if ResourceLoader.exists(path):
+			_tex = load(path) as Texture2D
+		queue_redraw()
+
+	func _pt(o: Vector2, s: float, x: float, y: float) -> Vector2:
+		return o + Vector2(s * x, s * y)
+
+	func _poly(o: Vector2, s: float, pts: Array, col: Color, ink: Color) -> void:
+		var arr := PackedVector2Array()
+		for v: Vector2 in pts:
+			arr.append(_pt(o, s, v.x, v.y))
+		draw_colored_polygon(arr, col)
+		var loop := arr.duplicate()
+		loop.append(arr[0])
+		draw_polyline(loop, ink, maxf(1.0, s * 0.05), true)
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		var o := (size - Vector2(s, s)) * 0.5
+		if _tex != null:
+			draw_texture_rect(_tex, Rect2(o, Vector2(s, s)), false)
+			return
+		var ink := Color(0.05, 0.04, 0.03, 0.95)
+		match key:
+			"food":
+				_poly(o, s, [Vector2(0.30, 0.32), Vector2(0.70, 0.32), Vector2(0.88, 0.64), Vector2(0.80, 0.92), Vector2(0.20, 0.92), Vector2(0.12, 0.64)], Color(0.82, 0.67, 0.40), ink)
+				draw_colored_polygon(PackedVector2Array([_pt(o, s, 0.52, 0.34), _pt(o, s, 0.69, 0.34), _pt(o, s, 0.85, 0.64), _pt(o, s, 0.78, 0.90), _pt(o, s, 0.52, 0.90)]), Color(0.62, 0.48, 0.27, 0.9))
+				draw_rect(Rect2(_pt(o, s, 0.30, 0.26), Vector2(s * 0.40, s * 0.08)), Color(0.42, 0.29, 0.16))
+				for k in 3:
+					draw_circle(_pt(o, s, 0.36 + k * 0.14, 0.18), s * 0.075, Color(0.97, 0.85, 0.42))
+					draw_arc(_pt(o, s, 0.36 + k * 0.14, 0.18), s * 0.075, 0.0, TAU, 12, ink, 1.0, true)
+			"materials":
+				for c: Vector2 in [Vector2(0.30, 0.68), Vector2(0.70, 0.68), Vector2(0.50, 0.36)]:
+					var cp := _pt(o, s, c.x, c.y)
+					draw_circle(cp, s * 0.20, Color(0.46, 0.30, 0.17))
+					draw_circle(cp, s * 0.16, Color(0.86, 0.66, 0.40))
+					draw_arc(cp, s * 0.09, 0.0, TAU, 16, Color(0.58, 0.39, 0.21), maxf(1.0, s * 0.03), true)
+					draw_circle(cp, s * 0.025, Color(0.50, 0.33, 0.18))
+					draw_arc(cp, s * 0.20, 0.0, TAU, 20, ink, maxf(1.0, s * 0.05), true)
+			"gold":
+				_poly(o, s, [Vector2(0.04, 0.40), Vector2(0.26, 0.52), Vector2(0.74, 0.52), Vector2(0.96, 0.40), Vector2(0.82, 0.82), Vector2(0.18, 0.82)], Color(0.96, 0.74, 0.26), ink)
+				var dome := _pt(o, s, 0.50, 0.50)
+				draw_circle(dome, s * 0.19, Color(1.0, 0.86, 0.44))
+				draw_arc(dome, s * 0.19, PI, TAU, 16, ink, maxf(1.0, s * 0.05), true)
+				draw_circle(_pt(o, s, 0.44, 0.44), s * 0.05, Color(1.0, 0.97, 0.80))
+				draw_rect(Rect2(_pt(o, s, 0.22, 0.62), Vector2(s * 0.56, s * 0.05)), Color(0.72, 0.52, 0.16))
+			"troops":
+				var pts: Array = []
+				for k in 9:
+					var ang := PI + PI * k / 8.0
+					pts.append(Vector2(0.5 + cos(ang) * 0.32, 0.66 + sin(ang) * 0.36))
+				_poly(o, s, pts, Color(0.66, 0.72, 0.80), ink)
+				draw_colored_polygon(PackedVector2Array([_pt(o, s, 0.5, 0.30), _pt(o, s, 0.82, 0.66), _pt(o, s, 0.5, 0.66)]), Color(0.46, 0.52, 0.60, 0.85))
+				_poly(o, s, [Vector2(0.08, 0.64), Vector2(0.92, 0.64), Vector2(0.86, 0.76), Vector2(0.14, 0.76)], Color(0.40, 0.45, 0.53), ink)
+				draw_rect(Rect2(_pt(o, s, 0.46, 0.18), Vector2(s * 0.08, s * 0.14)), Color(0.90, 0.75, 0.45))
+				_poly(o, s, [Vector2(0.50, 0.04), Vector2(0.62, 0.20), Vector2(0.38, 0.20)], Color(0.80, 0.22, 0.18), ink)
+			_:
+				draw_circle(o + Vector2(s, s) * 0.5, s * 0.3, Color(0.7, 0.7, 0.7))
+

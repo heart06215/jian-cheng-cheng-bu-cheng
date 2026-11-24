@@ -106,6 +106,8 @@ func _build() -> void:
 		"累计发展点 %d ｜ 最佳评分 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
 		15, UIKit.COL_MUTED
 	))
+	if Meta.cheat_mode:
+		left.add_child(UIKit.label("作弊模式 · 本局不计入最佳成绩", 13, Color(0.92, 0.68, 0.38)))
 
 	var supply: Dictionary = result.get("supply", {})
 	if not supply.is_empty():

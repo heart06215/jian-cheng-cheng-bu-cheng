@@ -18,6 +18,7 @@ var attack_damage: float = 5.0
 var attack_interval: float = 1.0
 var is_ranged: bool = false
 var projectile_speed: float = 26.0
+var projectile_radius: float = 0.36
 var body_radius: float = 0.45
 var attack_cd: float = 0.0
 var retarget_cd: float = 0.0
@@ -52,6 +53,8 @@ var status_material: StandardMaterial3D
 var faction_ring: MeshInstance3D
 var faction_marker: MeshInstance3D
 var burn_vfx: Node3D = null
+var base_visual_scale: Vector3 = Vector3.ONE
+var _scale_tween: Tween
 const BURN_VFX_PATH := "res://assets/glb/vfx/vfx_burn.glb"
 var _flash_materials: Array[StandardMaterial3D] = []
 var _flash_tween: Tween
@@ -68,6 +71,7 @@ func configure(stats: Dictionary, team_value: int) -> void:
 	attack_interval = maxf(float(stats.get("interval", 1.0)), 0.1)
 	is_ranged = bool(stats.get("ranged", false))
 	projectile_speed = float(stats.get("projectile_speed", 26.0))
+	projectile_radius = float(stats.get("projectile_radius", 0.36))
 	body_radius = float(stats.get("radius", 0.45))
 	_beat_phase = randf() * TAU
 	_build_body(stats)
@@ -153,12 +157,14 @@ func _build_body(stats: Dictionary) -> void:
 			model_instance = model
 			# _collect_flash_materials(model)
 			visual.scale = Vector3.ONE
+			base_visual_scale = visual.scale
 			_build_faction_marker()
 			return
 		model.queue_free()
 	var color := Color(String(stats.get("color", "#c8c8c8")))
 	var scale_value := float(stats.get("scale", 1.0))
 	visual.scale = Vector3.ONE * scale_value
+	base_visual_scale = visual.scale
 	body_mesh = MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.72, 1.0, 0.5)
@@ -428,9 +434,12 @@ func attack_if_ready() -> void:
 func _attack_animation() -> void:
 	if visual == null or model_instance != null:
 		return
-	var t := create_tween()
-	t.tween_property(visual, "scale", visual.scale * Vector3(1.16, 0.86, 1.16), 0.07)
-	t.tween_property(visual, "scale", visual.scale, 0.11)
+	if _scale_tween != null and _scale_tween.is_valid():
+		_scale_tween.kill()
+	visual.scale = base_visual_scale
+	_scale_tween = create_tween()
+	_scale_tween.tween_property(visual, "scale", base_visual_scale * Vector3(1.16, 0.86, 1.16), 0.07)
+	_scale_tween.tween_property(visual, "scale", base_visual_scale, 0.11)
 
 
 func _projectile_color() -> Color:
@@ -453,9 +462,12 @@ func receive_damage(amount: float, _source: Node = null) -> void:
 
 func _hit_flash() -> void:
 	if visual != null:
-		var t := create_tween()
-		t.tween_property(visual, "scale", visual.scale * Vector3(1.12, 0.9, 1.12), 0.05)
-		t.tween_property(visual, "scale", visual.scale, 0.09)
+		if _scale_tween != null and _scale_tween.is_valid():
+			_scale_tween.kill()
+		visual.scale = base_visual_scale
+		_scale_tween = create_tween()
+		_scale_tween.tween_property(visual, "scale", base_visual_scale * Vector3(1.12, 0.9, 1.12), 0.05)
+		_scale_tween.tween_property(visual, "scale", base_visual_scale, 0.09)
 	if not _flash_materials.is_empty():
 		if _flash_tween != null and _flash_tween.is_valid():
 			_flash_tween.kill()

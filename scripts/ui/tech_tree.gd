@@ -99,7 +99,7 @@ func _state(node: Dictionary) -> String:
 
 
 func _affordable(node: Dictionary) -> bool:
-	return Meta.growth_points >= int(node.get("cost", 0))
+	return Meta.cheat_mode or Meta.growth_points >= int(node.get("cost", 0))
 
 
 func _depth(node: Dictionary) -> int:
@@ -229,7 +229,7 @@ func _build() -> void:
 
 
 func _refresh() -> void:
-	points_label.text = "%d" % Meta.growth_points
+	points_label.text = "∞" if Meta.cheat_mode else "%d" % Meta.growth_points
 	_build_tabs()
 	_build_canvas()
 	_build_detail()

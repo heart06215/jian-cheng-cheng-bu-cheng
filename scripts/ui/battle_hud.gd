@@ -20,6 +20,7 @@ var boss_label: Label
 var hero_bar: ProgressBar
 var hero_label: Label
 var skill_label: Label
+var _cutscene_skip: Callable = Callable()
 var sprint_label: Label
 var secondary_label: Label
 var revive_button: Button
@@ -134,10 +135,7 @@ func _build() -> void:
 	res_row.add_child(_vline(24.0))
 	var troop := UIKit.hbox(6)
 	res_row.add_child(troop)
-	var tg := UIKit.styled_panel(Color(0.36, 0.62, 0.95, 0.16), Color(0.36, 0.62, 0.95, 0.7), 1, 1, 5, 0)
-	tg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tg.add_child(UIKit.title("兵", 15, UIKit.COL_BLUE))
-	troop.add_child(tg)
+	troop.add_child(UIKit.res_icon("troops", 27))
 	var troop_value := UIKit.label("0", 19)
 	troop.add_child(troop_value)
 	res_values["troops"] = troop_value
@@ -293,7 +291,7 @@ func _build() -> void:
 	var skill_col := UIKit.vbox(4)
 	skill_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cmd_row.add_child(skill_col)
-	skill_col.add_child(_section_title("技 能"))
+	skill_col.add_child(_section_title("技能"))
 	var tiles := UIKit.hbox(8)
 	skill_col.add_child(tiles)
 	skill_tile = _ability_tile("技", "E", "武器技能")
@@ -316,7 +314,7 @@ func _build() -> void:
 	cmd_row.add_child(tower_col)
 	var tower_head := UIKit.hbox(10)
 	tower_col.add_child(tower_head)
-	tower_head.add_child(_section_title("塔 位 · 点击改造（需付费施工，施工期间停火）"))
+	tower_head.add_child(_section_title("塔位"))
 	tower_head.add_child(UIKit.hspacer())
 	tower_summary = UIKit.label("", 12, UIKit.COL_MUTED)
 	tower_head.add_child(tower_summary)
@@ -424,8 +422,9 @@ func _build() -> void:
 	upgrade_title = UIKit.title("战场强化 · 游戏已暂停", 30, UIKit.COL_GOLD)
 	upgrade_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	up_box.add_child(upgrade_title)
-	var up_sub := UIKit.label("三张之中择其一 · 数字键 1 / 2 / 3 快速选择", 14, UIKit.COL_MUTED)
+	var up_sub := UIKit.label("", 14, UIKit.COL_MUTED)
 	up_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	up_sub.visible = false
 	up_box.add_child(up_sub)
 	var orn := UIKit.ornament(900.0, Color(0.90, 0.75, 0.45, 0.55))
 	orn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -509,7 +508,7 @@ func refresh() -> void:
 	for key: String in ["food", "materials", "gold"]:
 		var v: Label = res_values.get(key)
 		if v != null:
-			v.text = "%d" % int(floor(float(Economy.stock.get(key, 0.0))))
+			v.text = "∞" if Meta.cheat_mode else "%d" % int(floor(float(Economy.stock.get(key, 0.0))))
 	var troop_value: Label = res_values.get("troops")
 	if troop_value != null:
 		troop_value.text = "%d" % battle.allies.size()
@@ -606,11 +605,15 @@ func refresh() -> void:
 			tower_labels[i].add_theme_color_override("font_color", UIKit.COL_BLUE)
 			prog.value = slot.construction_progress() * 100.0
 		else:
-			tower_labels[i].text = "塔位%d · %s·%s" % [
-				i + 1, tower_name, Run.tower_defense_label(slot.defense_material)
-			]
-			tower_labels[i].add_theme_color_override("font_color", UIKit.COL_TEXT)
-			counts[tower_name] = int(counts.get(tower_name, 0)) + 1
+			if current_id == "":
+				tower_labels[i].text = "塔位%d · 空 · 点击建造" % (i + 1)
+				tower_labels[i].add_theme_color_override("font_color", UIKit.COL_GOLD)
+			else:
+				tower_labels[i].text = "塔位%d · %s·%s" % [
+					i + 1, tower_name, Run.tower_defense_label(slot.defense_material)
+				]
+				tower_labels[i].add_theme_color_override("font_color", UIKit.COL_TEXT)
+				counts[tower_name] = int(counts.get(tower_name, 0)) + 1
 		for b: Button in tower_buttons[i]:
 			var type_id := String(b.get_meta("type_id", ""))
 			var is_current := type_id == current_id
@@ -627,6 +630,12 @@ func refresh() -> void:
 		parts.append("%s×%d" % [tn, int(counts[tn])])
 	if building > 0:
 		parts.append("施工 %d" % building)
+	var empty_count := 0
+	for slot: TowerSlot in battle.towers:
+		if slot.type_id == "":
+			empty_count += 1
+	if empty_count > 0:
+		parts.append("空塔基 %d" % empty_count)
 	tower_summary.text = " · ".join(parts)
 
 	if toast_left > 0.0:
@@ -666,6 +675,86 @@ func show_hint_panel(text: String, button_text: String, on_close: Callable) -> v
 	, 120)
 	row.add_child(close)
 	close.grab_focus.call_deferred()
+
+
+func show_cutscene(lines: Array, on_done: Callable) -> void:
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	UIKit.full_rect(overlay)
+	UIKit.background(overlay, Color(0.01, 0.015, 0.025, 0.96))
+	var index := 0
+	var finished := false
+	var finish: Callable
+	var advance: Callable
+	var box := UIKit.vbox(12)
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	box.offset_left = -500
+	box.offset_right = 500
+	box.offset_top = -250
+	box.offset_bottom = -40
+	overlay.add_child(box)
+	var speaker := UIKit.label("", 18, UIKit.COL_GOLD)
+	box.add_child(speaker)
+	var text := UIKit.label("", 28, UIKit.COL_PAPER)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(900, 100)
+	box.add_child(text)
+	var row := UIKit.hbox(10)
+	box.add_child(row)
+	var hint := UIKit.label("点击继续 · Esc 跳过", 13, UIKit.COL_FAINT)
+	row.add_child(hint)
+	row.add_child(UIKit.hspacer())
+	var skip := UIKit.ghost_button("跳过", func() -> void: finish.call(), 120, 15)
+	row.add_child(skip)
+	var next := UIKit.primary_button("继 续", func() -> void: advance.call(), 140, 16)
+	row.add_child(next)
+
+	finish = func() -> void:
+		if finished:
+			return
+		finished = true
+		_cutscene_skip = Callable()
+		overlay.queue_free()
+		on_done.call()
+	_cutscene_skip = finish
+	advance = func() -> void:
+		if finished:
+			return
+		index += 1
+		if index >= lines.size():
+			finish.call()
+			return
+		_show_cutscene_line(lines, index, speaker, text)
+		_schedule_cutscene_timer(overlay, advance)
+	_schedule_cutscene_timer(overlay, advance)
+	_show_cutscene_line(lines, 0, speaker, text)
+	next.grab_focus.call_deferred()
+
+
+func _show_cutscene_line(lines: Array, index: int, speaker: Label, text: Label) -> void:
+	if index < 0 or index >= lines.size():
+		return
+	var line: Dictionary = lines[index]
+	speaker.text = String(line.get("speaker", "旁白"))
+	text.text = String(line.get("text", ""))
+
+
+func _schedule_cutscene_timer(overlay: Control, advance: Callable) -> void:
+	var timer := get_tree().create_timer(5.0)
+	timer.timeout.connect(func() -> void:
+		if is_instance_valid(overlay) and overlay.visible:
+			advance.call()
+	)
+
+
+func _input(event: InputEvent) -> void:
+	if not _cutscene_skip.is_valid():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_cutscene_skip.call()
+		_cutscene_skip = Callable()
+		get_viewport().set_input_as_handled()
 
 
 func is_info_open() -> bool:

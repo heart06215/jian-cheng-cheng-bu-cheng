@@ -69,6 +69,14 @@ func _build() -> void:
 	)
 	content.add_child(_field_row("低特效", "减少碎片、伤害数字与刀光", reduced))
 
+	var cheat := CheckButton.new()
+	cheat.button_pressed = Meta.cheat_mode
+	cheat.toggled.connect(func(pressed: bool) -> void:
+		Meta.cheat_mode = pressed
+		Meta.save_meta()
+	)
+	content.add_child(_field_row("作弊模式", "无限资源与科技点；本局不计入最佳评分", cheat))
+
 	content.add_child(UIKit.spacer(6))
 	var foot := UIKit.hbox(10)
 	content.add_child(foot)

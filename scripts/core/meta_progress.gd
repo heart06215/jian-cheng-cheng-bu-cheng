@@ -18,6 +18,7 @@ var log_entries: Array = []
 var carry_stock: Dictionary = {"food": 0, "materials": 0, "gold": 0}
 ## 第二关升级后带进第三关的城池状态；第二关开局始终重置为基础版。
 var city_progress: Dictionary = {}
+var cheat_mode: bool = false
 var qa_mode: bool = false
 var flags: Dictionary = {}
 var music_volume: float = 0.6
@@ -46,7 +47,7 @@ func _default_city_progress() -> Dictionary:
 	return {
 		"levels": {"farm": 1, "logging": 1, "trade": 1},
 		"wall_material": "earth",
-		"tower_attacks": ["spear_tower", "spear_tower", "spear_tower", "spear_tower"],
+		"tower_attacks": ["", "", "", ""],
 		"tower_defenses": ["earth", "earth", "earth", "earth"],
 	}
 
@@ -76,6 +77,7 @@ func load_meta() -> void:
 	sfx_volume = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(save.get("fullscreen", false))
 	quality = String(save.get("quality", "high"))
+	cheat_mode = bool(save.get("cheat_mode", false))
 	screen_shake = bool(save.get("screen_shake", true))
 	reduced_vfx = bool(save.get("reduced_vfx", false))
 	resolution = String(save.get("resolution", "1600x900"))
@@ -142,6 +144,7 @@ func save_meta() -> void:
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
 		"quality": quality,
+		"cheat_mode": cheat_mode,
 		"screen_shake": screen_shake,
 		"reduced_vfx": reduced_vfx,
 		"resolution": resolution,
@@ -166,7 +169,8 @@ func grant_battle_result(score: float, growth: int, victory: bool, supply: Dicti
 	battles_played += 1
 	if victory:
 		victories += 1
-	best_score = maxf(best_score, score)
+	if not cheat_mode:
+		best_score = maxf(best_score, score)
 	for key: String in ["food", "materials", "gold"]:
 		carry_stock[key] = maxi(0, int(carry_stock.get(key, 0))) + maxi(0, int(supply.get(key, 0)))
 	log_entries.append({
@@ -219,11 +223,7 @@ func apply_city_progress() -> void:
 		Economy.levels[key] = maxi(1, int(levels.get(key, 1)))
 	Economy._refresh_town_level()
 	Run.wall_material = String(city_progress.get("wall_material", "earth"))
-	var attacks: Array = city_progress.get("tower_attacks", [])
-	var defenses: Array = city_progress.get("tower_defenses", [])
-	for i in mini(4, Run.tower_slots.size()):
-		Run.tower_slots[i] = String(attacks[i]) if i < attacks.size() else "spear_tower"
-		Run.tower_defenses[i] = String(defenses[i]) if i < defenses.size() else "earth"
+	# P1-21：每关塔位重新从空塔基开始；不把上一关的塔型带进下一关。
 
 
 func growth_bonus() -> float:
@@ -241,6 +241,7 @@ func start_bonus() -> float:
 
 
 func clear_save() -> void:
+	cheat_mode = false
 	growth_points = 0
 	total_growth = 0
 	best_score = 0.0
@@ -268,9 +269,10 @@ func unlock_tech(id: String) -> bool:
 		if not unlocked_tech.has(String(requirement)):
 			return false
 	var cost := int(node.get("cost", 0))
-	if growth_points < cost:
-		return false
-	growth_points -= cost
+	if not cheat_mode:
+		if growth_points < cost:
+			return false
+		growth_points -= cost
 	unlocked_tech.append(id)
 	save_meta()
 	changed.emit()

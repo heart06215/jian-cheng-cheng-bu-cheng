@@ -11,11 +11,39 @@ func _ready() -> void:
 
 func _build() -> void:
 	UIKit.background(self, UIKit.COL_BG)
-	var art := MenuBackdrop.new()
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(art)
-	UIKit.full_rect(art)
-	UIKit.frame(self, 26)
+	# 首页背景：有 Sol 渲染的 menu_backdrop.png 就用图，否则用代码绘制的城门夜景
+	var bg_path := "res://assets/ui/menu_backdrop.png"
+	if ResourceLoader.exists(bg_path):
+		var pic := TextureRect.new()
+		pic.texture = load(bg_path) as Texture2D
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pic)
+		UIKit.full_rect(pic)
+	else:
+		var art := MenuBackdrop.new()
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(art)
+		UIKit.full_rect(art)
+	# 左侧压暗渐变：保证菜单可读，不再用实心立柱
+	var g := Gradient.new()
+	g.set_color(0, Color(0.015, 0.025, 0.045, 0.92))
+	g.set_color(1, Color(0.015, 0.025, 0.045, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0.35, 0)
+	gt.fill_to = Vector2(1, 0)
+	gt.width = 256
+	gt.height = 4
+	var scrim := TextureRect.new()
+	scrim.texture = gt
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
+	scrim.anchor_right = 0.55
+	scrim.anchor_bottom = 1.0
 
 	var margin := UIKit.margin(76)
 	add_child(margin)
@@ -23,48 +51,34 @@ func _build() -> void:
 	var root := UIKit.vbox(10)
 	margin.add_child(root)
 
-	root.add_child(UIKit.spacer(34))
-	var kicker := UIKit.label("嘉靖三十八年筑 · 温州 · 抗倭城堡", 16, Color(0.447, 0.559, 0.738))
+	root.add_child(UIKit.spacer(40))
+	var kicker := UIKit.label("嘉靖三十八年 · 温州永嘉", 16, Color(0.70, 0.74, 0.80))
 	root.add_child(kicker)
 
 	var title_row := UIKit.hbox(22)
 	root.add_child(title_row)
-	var title_label := UIKit.title("永 昌 堡", 108, Color(0.92, 0.74, 0.38))
-	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	var title_label := UIKit.title("永昌堡", 112, Color(0.95, 0.78, 0.42))
+	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	title_label.add_theme_constant_override("shadow_offset_x", 0)
-	title_label.add_theme_constant_override("shadow_offset_y", 4)
-	title_label.add_theme_constant_override("shadow_outline_size", 10)
+	title_label.add_theme_constant_override("shadow_offset_y", 5)
+	title_label.add_theme_constant_override("shadow_outline_size", 12)
+	title_label.add_theme_color_override("font_outline_color", Color(0.20, 0.12, 0.04, 0.9))
+	title_label.add_theme_constant_override("outline_size", 4)
 	title_row.add_child(title_label)
-	var seal_holder := VBoxContainer.new()
-	seal_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	seal_holder.add_child(UIKit.spacer(22))
-	seal_holder.add_child(UIKit.seal("守城", 58))
-	title_row.add_child(seal_holder)
 
-	var subtitle := UIKit.label("守城 Roguelite · 历史背景下的模拟守城", 22, UIKit.COL_MUTED)
+	var subtitle := UIKit.title("抗倭守城", 26, Color(0.86, 0.88, 0.92))
+	subtitle.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	subtitle.add_theme_constant_override("shadow_offset_y", 2)
 	root.add_child(subtitle)
-	root.add_child(UIKit.spacer(4))
-	root.add_child(UIKit.ornament(440.0, Color(0.70, 0.53, 0.28, 0.85), true))
-	root.add_child(UIKit.spacer(4))
 
-	var desc := UIKit.label(
-		"筑堡、屯田、募兵，然后在同一片战场上自由切换“战略”与“英雄”两种模式，守住共享城防耐久，迎战不断增强的海寇与随机主将。",
-		17,
-		Color(0.786, 0.802, 0.818)
-	)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(560, 0)
-	desc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	root.add_child(desc)
-
-	root.add_child(UIKit.spacer(30))
-	var start := UIKit.primary_button("开 始 游 戏", _on_start, 340, 24)
+	root.add_child(UIKit.spacer(46))
+	var start := UIKit.primary_button("开始游戏", _on_start, 340, 24)
 	start.custom_minimum_size = Vector2(340, 62)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(start)
 	root.add_child(UIKit.spacer(10))
 
-	var menu := UIKit.vbox(0)
+	var menu := UIKit.vbox(2)
 	menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	menu.custom_minimum_size = Vector2(340, 0)
 	root.add_child(menu)
@@ -77,7 +91,11 @@ func _build() -> void:
 	]
 	var index := 0
 	for entry: Array in entries:
-		var b := UIKit.ghost_button(String(entry[0]), entry[1], 340, 19)
+		var b := UIKit.button(String(entry[0]), entry[1], 340)
+		b.custom_minimum_size = Vector2(340, 44)
+		b.add_theme_font_override("font", UIKit.title_font())
+		b.add_theme_font_size_override("font_size", 19)
+		UIKit.press_feedback(b)
 		menu.add_child(b)
 		UIKit.pop_in(b, 0.35 + index * 0.06)
 		index += 1
@@ -89,16 +107,16 @@ func _build() -> void:
 
 	var footer := UIKit.hbox(10)
 	root.add_child(footer)
-	footer.add_child(UIKit.chip("发展点 %d" % Meta.growth_points, UIKit.COL_GOLD, 14))
-	footer.add_child(UIKit.chip("最佳评分 %d%%" % int(round(Meta.best_score * 100.0)), UIKit.COL_JADE, 14))
-	footer.add_child(UIKit.chip("出战 %d · 胜 %d" % [Meta.battles_played, Meta.victories], Color(0.661, 0.666, 0.675), 14))
+	var stats := UIKit.label("发展点 %d   ·   最佳评分 %d%%   ·   出战 %d  胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 14, Color(0.66, 0.70, 0.76))
+	stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	stats.add_theme_constant_override("shadow_offset_y", 1)
+	footer.add_child(stats)
 	footer.add_child(UIKit.hspacer())
-	footer.add_child(UIKit.label("v0.1.0 · 永昌堡", 14, Color(0.417, 0.423, 0.432)))
+	footer.add_child(UIKit.label("v0.1.0", 14, Color(0.55, 0.58, 0.62)))
 
 	UIKit.pop_in(kicker, 0.0)
 	UIKit.pop_in(title_row, 0.05, 0.6)
 	UIKit.pop_in(subtitle, 0.18)
-	UIKit.pop_in(desc, 0.24)
 	UIKit.pop_in(start, 0.30)
 	start.grab_focus.call_deferred()
 

@@ -64,15 +64,16 @@
     "desc": "中近距离高爆发，弹道直快。",
     "type": "ranged",
     "damage": 35,
-    "range": 9.0,
+    "range": 12.6,
     "interval": 0.85,
-    "projectile_speed": 26.0,
+    "projectile_speed": 78.0,
     "skill": {
       "name": "震天雷",
       "type": "aoe",
       "damage": 55,
       "radius": 4.5,
       "cooldown": 10.0
-    }
+    },
+    "projectile_radius": 0.1
   }
 ]

@@ -11,6 +11,7 @@ var targets: Array[CombatUnit] = []
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	Meta.qa_mode = true
+	Meta.cheat_mode = false
 	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	Run.roster.clear()

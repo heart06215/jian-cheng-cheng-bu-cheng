@@ -5,10 +5,10 @@
     "role": "melee",
     "desc": "长兵近战，正面顶住敌军冲击。",
     "cost": {
-      "food": 18,
-      "gold": 6
+      "food": 45,
+      "gold": 15
     },
-    "hp": 95,
+    "hp": 285,
     "damage": 9,
     "range": 2.4,
     "interval": 0.75,
@@ -27,10 +27,10 @@
     "role": "melee",
     "desc": "刀盾护身，耐久更高。",
     "cost": {
-      "food": 24,
-      "gold": 10
+      "food": 60,
+      "gold": 25
     },
-    "hp": 130,
+    "hp": 390,
     "damage": 7,
     "range": 1.9,
     "interval": 0.7,
@@ -49,10 +49,10 @@
     "role": "ranged",
     "desc": "远程持续输出，身板脆弱。",
     "cost": {
-      "food": 20,
-      "gold": 8
+      "food": 50,
+      "gold": 20
     },
-    "hp": 62,
+    "hp": 186,
     "damage": 8,
     "range": 13.0,
     "interval": 1.0,
@@ -72,12 +72,12 @@
     "role": "ranged",
     "desc": "射速慢但单发威力高。",
     "cost": {
-      "food": 28,
-      "gold": 16
+      "food": 70,
+      "gold": 40
     },
-    "hp": 70,
+    "hp": 210,
     "damage": 17,
-    "range": 11.0,
+    "range": 15.4,
     "interval": 1.5,
     "speed": 2.6,
     "ranged": true,
@@ -87,6 +87,8 @@
       "militia": "res://assets/glb/units/militia_gunner.glb",
       "soldier": "res://assets/glb/units/soldier_gunner.glb",
       "elite": "res://assets/glb/units/unit_gunner.glb"
-    }
+    },
+    "projectile_speed": 75.0,
+    "projectile_radius": 0.1
   }
 ]

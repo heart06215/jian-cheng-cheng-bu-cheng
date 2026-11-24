@@ -5,7 +5,7 @@ extends Node3D
 
 var battlefield: Node = null
 var slot_index: int = 0
-var type_id: String = "spear_tower"
+var type_id: String = ""
 var defense_material: String = "earth"
 var cfg: Dictionary = {}
 var cooldown: float = 0.0
@@ -32,6 +32,10 @@ func _build() -> void:
 		body.queue_free()
 	body = Node3D.new()
 	add_child(body)
+	if type_id == "" or cfg.is_empty():
+		_build_empty_base()
+		_add_label(2.0)
+		return
 	var model_path := String(cfg.get("model_path", ""))
 	# 塔的防御材质独立于城墙：土/木/石。
 	var variant := model_path.get_basename() + "_" + defense_material + ".glb"
@@ -60,6 +64,25 @@ func _build() -> void:
 	if not loaded_model:
 		_build_boxes(tower_color, height)
 	_add_label(height)
+
+
+func _build_empty_base() -> void:
+	var base := MeshInstance3D.new()
+	var base_mesh := BoxMesh.new()
+	base_mesh.size = Vector3(3.0, 0.45, 3.0)
+	base.mesh = base_mesh
+	base.position.y = 0.225
+	base.material_override = _mat(Color(0.32, 0.30, 0.26))
+	body.add_child(base)
+	for x: float in [-1.25, 1.25]:
+		for z: float in [-1.25, 1.25]:
+			var post := MeshInstance3D.new()
+			var post_mesh := BoxMesh.new()
+			post_mesh.size = Vector3(0.18, 0.75, 0.18)
+			post.mesh = post_mesh
+			post.position = Vector3(x, 0.82, z)
+			post.material_override = _mat(Color(0.45, 0.31, 0.19))
+			body.add_child(post)
 
 
 func _build_boxes(tower_color: Color, height: float) -> void:
@@ -127,10 +150,14 @@ func defense_rank() -> int:
 
 
 func damage_value() -> float:
+	if type_id == "":
+		return 0.0
 	return float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage"))
 
 
 func range_value() -> float:
+	if type_id == "":
+		return 0.0
 	# 防御材质越高，塔身越高、视野稍远；攻击类型仍决定火力。
 	return float(cfg.get("range", 18.0)) * (1.0 + 0.06 * float(defense_rank()))
 
@@ -191,7 +218,7 @@ func _process(delta: float) -> void:
 
 
 func _fire() -> void:
-	if battlefield == null:
+	if battlefield == null or type_id == "":
 		return
 	var enemy: CombatUnit = battlefield.find_nearest_enemy_to(global_position, range_value())
 	if enemy == null:
@@ -238,6 +265,16 @@ func _fire() -> void:
 	_recoil()
 
 
+func on_wall_hit() -> void:
+	if type_id == "" or body == null:
+		return
+	var t := create_tween()
+	t.tween_property(body, "scale", Vector3(1.05, 1.0, 1.05), 0.05)
+	t.tween_property(body, "scale", Vector3.ONE, 0.12)
+	if battlefield != null and battlefield.has_method("spawn_wall_dust"):
+		battlefield.spawn_wall_dust(global_position + Vector3(0, 1.2, 0))
+
+
 func _recoil() -> void:
 	if body == null:
 		return
@@ -248,11 +285,14 @@ func _recoil() -> void:
 
 func _add_label(height: float) -> void:
 	var label := Label3D.new()
-	label.text = "塔%d %s·%s" % [
-		slot_index + 1,
-		String(Run.TOWER_ATTACK_LABEL.get(type_id, "塔")),
-		String(Run.TOWER_DEFENSE_LABEL.get(defense_material, "土")),
-	]
+	if type_id == "":
+		label.text = "塔%d 空塔基" % (slot_index + 1)
+	else:
+		label.text = "塔%d %s·%s" % [
+			slot_index + 1,
+			String(Run.TOWER_ATTACK_LABEL.get(type_id, "塔")),
+			String(Run.TOWER_DEFENSE_LABEL.get(defense_material, "土")),
+		]
 	label.font_size = 40
 	label.pixel_size = 0.009
 	label.position = Vector3(0, height + 2.2, 0)

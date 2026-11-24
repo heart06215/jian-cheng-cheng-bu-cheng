@@ -302,18 +302,25 @@ func _build_wall() -> void:
 	add_child(wall_body)
 
 	var loaded := 0
+	var wall_path: String = WALL_MODELS.get(String(Run.wall_material), WALL_KIT)
 	for i in 8:
 		if i == 3 or i == 4:
 			# 中央留给城门模型，避免墙段与门楼互相穿插
 			continue
 		var x := -28.0 + i * 8.0
-		var wall_path: String = WALL_MODELS.get(String(Run.wall_material), WALL_KIT)
 		var segment := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
 		if segment != null:
 			wall_segments.append(segment)
 			wall_segment_positions.append(Vector3(x, 0, WALL_Z))
 			segment_hidden.append(false)
 			loaded += 1
+	# 城门宽 10.4m，正常墙段宽 8m；补两段 2.8m 的翼墙，堵住门楼两侧空隙。
+	for x: float in [-6.6, 6.6]:
+		var flank := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
+		if flank != null:
+			flank.scale.x *= 0.35
+		else:
+			_box(Vector3(2.8, WALL_HEIGHT, 2.2), Vector3(x, WALL_HEIGHT * 0.5, WALL_Z), _wall_base)
 	if loaded >= 4:
 		return
 	_build_wall_boxes()

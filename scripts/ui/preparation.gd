@@ -285,11 +285,9 @@ func _make_recruit_row(entry: Dictionary) -> Control:
 		_refresh()
 	, 104)
 	top_row.add_child(route_button)
-	var add_one := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 52)
+	var add_one := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 70)
 	top_row.add_child(add_one)
-	var add_five := UIKit.button("+5", func() -> void: _recruit(unit_id, 5), 52)
-	top_row.add_child(add_five)
-	recruit_rows[unit_id] = {"label": label, "route": route_button, "tier": tier_button, "add1": add_one, "add5": add_five}
+	recruit_rows[unit_id] = {"label": label, "route": route_button, "tier": tier_button, "add1": add_one}
 	return panel
 
 
@@ -340,7 +338,7 @@ func _process(delta: float) -> void:
 
 func _refresh() -> void:
 	_refresh_wall_material()
-	resource_label.text = UIKit.format_resources(Economy.stock, Economy.reserves)
+	resource_label.text = "粮 ∞ ｜ 材 ∞ ｜ 金 ∞" if Meta.cheat_mode else UIKit.format_resources(Economy.stock, Economy.reserves)
 	rate_label.text = "本关资源在产能建筑中收取一次，不随时间增长 ｜ 储量剩余 %d%% ｜ 聚落 Lv.%d（+%d%%）" % [
 		int(round(Economy.reserve_ratio() * 100.0)),
 		Economy.town_level,
@@ -385,15 +383,13 @@ func _refresh() -> void:
 		var route := Run.route_of(unit_id)
 		var route_cfg: Dictionary = Content.balance.get("routes", {}).get(route, {})
 		var cost := Run.unit_cost(unit_id)
-		var cost5 := Run.total_cost_for(unit_id, route, 5)
 		var count := Run.count_of(unit_id)
 		var space := Run.capacity() - Run.total_units()
-		(data["label"] as Label).text = "%s ×%d ｜ %s ｜ 单价 %s ｜ +5 共 %s" % [
+		(data["label"] as Label).text = "%s ×%d ｜ %s ｜ 单价 %s" % [
 			String(entry.get("name", unit_id)),
 			count,
 			String(route_cfg.get("name", route)),
 			UIKit.cost_text(cost),
-			UIKit.cost_text(cost5),
 		]
 		var tier_name := String(Content.balance.get("tiers", {}).get(Run.tier_of(unit_id), {}).get("name", Run.tier_of(unit_id)))
 		(data["tier"] as Button).text = "档：%s" % tier_name
@@ -405,7 +401,6 @@ func _refresh() -> void:
 		]
 		(data["route"] as Button).disabled = locked
 		(data["add1"] as Button).disabled = space < 1 or not Economy.can_afford(cost)
-		(data["add5"] as Button).disabled = space < 5 or not Economy.can_afford(cost5)
 
 	for i in tower_labels.size():
 		if i >= Run.tower_slots.size():
