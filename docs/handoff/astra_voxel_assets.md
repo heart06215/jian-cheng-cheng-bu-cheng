@@ -276,9 +276,3 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 不要重做已完成的 ART-002/003/004/005/006；不改游戏代码；只交资产文件。
 ```
-
----
-
-## 附录：已完成批次
-
-ART-002 角色/敌人/防御、ART-003 城池、ART-004 特效/城墙/疾跑、ART-005 首页/升级/火铳/图标、ART-006 第一关过场与头像均已交付并接入。完成项已从本任务书删除，避免重复劳动；需要查历史时看 Git 记录或对应 `deliver_ART00*_20261124/` 目录与 `asset_manifest.csv`。
