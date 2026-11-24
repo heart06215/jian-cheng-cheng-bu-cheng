@@ -7,7 +7,6 @@ signal hp_changed(hp: float, max_hp: float)
 signal died
 signal revived
 signal skill_state(cooldown_left: float, cooldown_total: float)
-signal dodge_state(cooldown_left: float, cooldown_total: float)
 
 var weapon_id: String = "sword"
 var weapon: Dictionary = {}
@@ -15,10 +14,10 @@ var camera: Camera3D = null
 var aim_point: Vector3 = Vector3.ZERO
 var aim_dir: Vector3 = Vector3(0, 0, 1)
 
-var dodge_cd: float = 0.0
-var dodge_cd_total: float = 2.2
-var dodge_time: float = 0.0
-var dodge_dir: Vector3 = Vector3.ZERO
+var sprinting: bool = false
+var sprint_speed_mult: float = 1.6
+var sprint_retreat_time: float = 0.0
+var sprint_retreat_dir: Vector3 = Vector3.ZERO
 var skill_cd: float = 0.0
 var skill_cd_total: float = 9.0
 var secondary_cd: float = 0.0
@@ -42,6 +41,11 @@ func setup_hero(weapon_key: String) -> void:
 		weapon = Content.list_of("weapons")[0]
 		weapon_id = String(weapon.get("id", "sword"))
 	var hero_cfg: Dictionary = Content.balance.get("hero", {})
+	var hero_model := String(hero_cfg.get("model_path", "res://assets/glb/units/hero.glb"))
+	if weapon_id != "sword":
+		var weapon_model := "res://assets/glb/units/hero_with_%s.glb" % weapon_id
+		if ResourceLoader.exists(weapon_model):
+			hero_model = weapon_model
 	var stats := {
 		"name": "主将",
 		"hp": float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp")),
@@ -53,13 +57,13 @@ func setup_hero(weapon_key: String) -> void:
 		"projectile_speed": float(weapon.get("projectile_speed", 30.0)),
 		"color": "#e8d27a",
 		"scale": 1.12,
-		"model_path": String(hero_cfg.get("model_path", "")),
+		"model_path": hero_model,
 	}
 	configure(stats, Team.ALLY)
 	_attach_weapon()
 	collision_layer = 2
 	collision_mask = 1
-	dodge_cd_total = float(hero_cfg.get("dodge_cooldown", 2.2))
+	sprint_speed_mult = float(hero_cfg.get("sprint_speed_mult", 1.6))
 	revive_wait = float(hero_cfg.get("revive_wait", 25.0))
 	skill_cd_total = float(weapon.get("skill", {}).get("cooldown", 9.0))
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
@@ -107,25 +111,19 @@ func think(d: float) -> void:
 	if dead:
 		return
 	skill_cd = maxf(0.0, skill_cd - d)
-	dodge_cd = maxf(0.0, dodge_cd - d)
 	secondary_cd = maxf(0.0, secondary_cd - d)
 	if camera != null:
 		_update_aim()
 
-	if dodge_time > 0.0:
-		dodge_time -= d
-		_desired_dir = dodge_dir
-		speed_mult = 3.4
+	sprinting = false
+	if auto_mode:
+		_auto_think(d)
 	else:
-		speed_mult = 1.0
-		if auto_mode:
-			_auto_think()
-		else:
-			_manual_think()
-
-	if dodge_time <= 0.0:
-		skill_state.emit(skill_cd, skill_cd_total)
-		dodge_state.emit(dodge_cd, dodge_cd_total)
+		_manual_think()
+	# 疾跑是按住加速：攻击动作期间回到基础移动速度。
+	var attacking := GameClock.game_seconds - last_attack_time < 0.22
+	speed_mult = sprint_speed_mult if sprinting and not attacking else 1.0
+	skill_state.emit(skill_cd, skill_cd_total)
 
 
 static func camera_relative_dir(mv: Vector2, cam_basis: Basis) -> Vector3:
@@ -160,16 +158,22 @@ func _manual_think() -> void:
 		return
 	if InputAdapter.attack_held():
 		attack_if_ready()
-	if InputAdapter.action_just_pressed("dodge"):
-		try_dodge()
+	sprinting = InputAdapter.action_pressed("sprint")
 	if InputAdapter.action_just_pressed("skill"):
 		try_skill()
 	if InputAdapter.action_just_pressed("secondary"):
 		try_secondary()
 
 
-func _auto_think() -> void:
+func _auto_think(d: float) -> void:
 	var enemy: CombatUnit = battlefield.find_nearest_enemy(self, 14.0)
+	if sprint_retreat_time > 0.0:
+		sprint_retreat_time = maxf(0.0, sprint_retreat_time - d)
+		_desired_dir = sprint_retreat_dir
+		sprinting = true
+		if _has_live_target() and _flat_distance_to(target.position) <= attack_range:
+			attack_if_ready()
+		return
 	if hp_ratio() < 0.3:
 		var retreat := Vector3(position.x * 0.6, 0.0, -13.0)
 		if _flat_distance_to(retreat) > 2.0:
@@ -194,8 +198,17 @@ func _auto_think() -> void:
 				attack_if_ready()
 	if skill_cd <= 0.0 and battlefield.count_enemies_near(position, 6.0) >= 3:
 		try_skill()
-	if dodge_cd <= 0.0 and battlefield.count_enemies_near(position, 2.6) >= 3:
-		try_dodge()
+	if battlefield.count_enemies_near(position, 2.6) >= 3:
+		# 被包围时向远离最近敌人的方向疾跑后撤 1 秒。
+		var away := Vector3(0, 0, -1)
+		if enemy != null and is_instance_valid(enemy):
+			away = position - enemy.position
+			away.y = 0.0
+		if away.length() < 0.1:
+			away = Vector3(0, 0, -1)
+		sprint_retreat_dir = away.normalized()
+		sprint_retreat_time = 1.0
+		sprinting = true
 	if secondary_cd <= 0.0 and battlefield.count_enemies_near(aim_point, 4.0) >= 3:
 		try_secondary()
 
@@ -332,6 +345,23 @@ func attack_if_ready() -> void:
 	_attack_animation()
 
 
+func _animate_walk(d: float) -> void:
+	if visual == null:
+		return
+	if model_instance != null:
+		var moving := _desired_dir.length() > 0.05
+		var attacking := GameClock.game_seconds - last_attack_time < 0.22
+		if sprinting and moving and not attacking and model_instance.has_animation("run"):
+			var speed_ratio := clampf(velocity.length() / 5.0, 0.75, 1.8)
+			model_instance.play("run", true, speed_ratio)
+		elif sprinting and moving and not attacking:
+			model_instance.play("walk", true, 1.4)
+		else:
+			model_instance.play("walk" if moving else "idle")
+		return
+	super._animate_walk(d)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if dead or auto_mode:
 		return
@@ -343,20 +373,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			attack_if_ready()
 
 
-func try_dodge() -> void:
-	if dodge_cd > 0.0 or dead:
-		return
-	var dir := _desired_dir
-	if dir.length() < 0.1:
-		dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-	dodge_dir = dir.normalized()
-	dodge_time = 0.2
-	if model_instance != null:
-		model_instance.play("dodge", true)
-	AudioManager.play_sfx("dodge", -4.0)
-	dodge_cd = dodge_cd_total * maxf(0.3, 1.0 + Run.modifier("dodge_cooldown"))
-	invuln_until = GameClock.game_seconds + maxf(0.25, 0.45 + Run.modifier("dodge_invuln"))
-	dodge_state.emit(dodge_cd, dodge_cd_total)
+func is_sprinting() -> bool:
+	return sprinting
 
 
 func has_secondary() -> bool:

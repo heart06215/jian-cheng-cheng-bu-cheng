@@ -300,7 +300,7 @@ func _make_tower_row(index: int) -> Control:
 	row.add_child(label)
 	tower_labels.append(label)
 	var buttons: Array[Button] = []
-	for type_id: String in ["bow_tower", "cannon_tower", "firelance_tower"]:
+	for type_id: String in Run.TOWER_ATTACK_ORDER:
 		var b := UIKit.button(_tower_short_name(type_id), func() -> void: _set_tower(index, type_id), 0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 13)
@@ -312,12 +312,12 @@ func _make_tower_row(index: int) -> Control:
 
 func _tower_short_name(type_id: String) -> String:
 	match type_id:
+		"stone_tower":
+			return "投石"
 		"bow_tower":
-			return "弓弩"
+			return "弩箭"
 		"cannon_tower":
-			return "火炮"
-		"firelance_tower":
-			return "火铳"
+			return "大炮"
 		_:
 			return type_id
 
@@ -414,7 +414,7 @@ func _refresh() -> void:
 		var current_name := String(Content.tower(current).get("name", current))
 		tower_labels[i].text = "塔位%d %s" % [i + 1, current_name]
 		for j in tower_buttons[i].size():
-			var type_id: String = ["bow_tower", "cannon_tower", "firelance_tower"][j]
+			var type_id: String = Run.TOWER_ATTACK_ORDER[j]
 			var b: Button = tower_buttons[i][j]
 			b.disabled = type_id == current
 			if type_id != current:

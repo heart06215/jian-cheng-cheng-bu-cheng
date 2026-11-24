@@ -16,6 +16,7 @@ func _ready() -> void:
 	Run.roster.clear()
 	Run.hero_weapon = "bow"
 	Run.tower_slots[0] = "cannon_tower"
+	Run.tower_slots[1] = "bow_tower"
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
 	battle = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)

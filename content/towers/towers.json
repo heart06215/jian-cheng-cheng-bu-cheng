@@ -1,11 +1,26 @@
 [
   {
-    "id": "bow_tower",
-    "name": "弓弩塔",
-    "desc": "廉价持续火力，对普通敌潮稳定有效。",
+    "id": "stone_tower",
+    "name": "投石塔",
+    "desc": "短程抛石，便宜、慢速，适合开局。",
     "cost": {
-      "materials": 0,
-      "gold": 0
+      "materials": 0
+    },
+    "damage": 12.0,
+    "range": 17.0,
+    "interval": 1.45,
+    "color": "#9a8b73",
+    "height": 4.8,
+    "model_path": "",
+    "projectile_speed": 18.0,
+    "projectile_radius": 0.42
+  },
+  {
+    "id": "bow_tower",
+    "name": "弩箭塔",
+    "desc": "中距离持续弩箭，稳定压制普通敌潮。",
+    "cost": {
+      "materials": 0
     },
     "damage": 7,
     "range": 20.0,
@@ -19,11 +34,11 @@
   },
   {
     "id": "cannon_tower",
-    "name": "火炮塔",
+    "name": "大炮塔",
     "desc": "远程范围爆发，适合清理密集敌群。",
     "cost": {
-      "materials": 180,
-      "gold": 50
+      "materials": 260,
+      "gold": 60
     },
     "damage": 50,
     "range": 25.0,
@@ -35,8 +50,8 @@
   },
   {
     "id": "firelance_tower",
-    "name": "火铳塔",
-    "desc": "中距离高伤，专门压制攻城单位。",
+    "name": "旧式火铳塔",
+    "desc": "旧式火器塔，当前不进入建造路线。",
     "cost": {
       "materials": 120,
       "gold": 30

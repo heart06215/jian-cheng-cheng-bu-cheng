@@ -8,6 +8,7 @@ var seed_value: int = 0
 var rng := RandomNumberGenerator.new()
 var roster: Dictionary = {}
 var tower_slots: Array[String] = []
+var tower_defenses: Array[String] = []
 var hero_weapon: String = "sword"
 var wall_material: String = "earth"
 var weapon_modifiers: Dictionary = {}
@@ -65,8 +66,10 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 			roster[String(entry["id"])] = {"count": 0, "quantity_level": 0, "quality_level": 0}
 	var slot_count := int(Content.balance.get("tower_slots", 4))
 	tower_slots.clear()
+	tower_defenses.clear()
 	for i in slot_count:
-		tower_slots.append("bow_tower")
+		tower_slots.append("stone_tower")
+		tower_defenses.append("earth")
 
 
 func rng_tag(tag: String) -> RandomNumberGenerator:
@@ -198,11 +201,24 @@ func upgrade_quality(unit_id: String) -> bool:
 	return true
 
 
+const TOWER_ATTACK_ORDER := ["stone_tower", "bow_tower", "cannon_tower"]
+const TOWER_DEFENSE_ORDER := ["earth", "wood", "stone"]
+const TOWER_ATTACK_LABEL := {"stone_tower": "投石", "bow_tower": "弩箭", "cannon_tower": "大炮"}
+const TOWER_DEFENSE_LABEL := {"earth": "土", "wood": "木", "stone": "石"}
+const TOWER_ATTACK_UPGRADE_COST := {
+	"bow_tower": {"materials": 150},
+	"cannon_tower": {"materials": 300, "gold": 70},
+}
+const TOWER_DEFENSE_UPGRADE_COST := {
+	"wood": {"materials": 120},
+	"stone": {"materials": 260, "gold": 60},
+}
+
 const WALL_TIER := {"earth": 1, "wood": 2, "stone": 3}
 const WALL_LABEL := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
 const WALL_ORDER := ["earth", "wood", "stone"]
 const WALL_UPGRADE_COST := {
-	"wood": {"materials": 180, "gold": 30},
+	"wood": {"materials": 180},
 	"stone": {"materials": 320, "gold": 80},
 }
 
@@ -241,6 +257,8 @@ func upgrade_wall() -> bool:
 	if not Economy.try_spend(cost):
 		return false
 	wall_material = next
+	if Meta != null and Meta.has_method("record_city_progress"):
+		Meta.record_city_progress()
 	return true
 
 
@@ -296,6 +314,72 @@ func tower_cost(cost: Dictionary) -> Dictionary:
 	return result
 
 
+func tower_attack(index: int) -> String:
+	return tower_slots[index] if index >= 0 and index < tower_slots.size() else "stone_tower"
+
+
+func tower_defense(index: int) -> String:
+	return tower_defenses[index] if index >= 0 and index < tower_defenses.size() else "earth"
+
+
+func tower_attack_next(index: int) -> String:
+	var current := tower_attack(index)
+	var at := TOWER_ATTACK_ORDER.find(current)
+	if at < 0 or at >= TOWER_ATTACK_ORDER.size() - 1:
+		return ""
+	return TOWER_ATTACK_ORDER[at + 1]
+
+
+func tower_defense_next(index: int) -> String:
+	var current := tower_defense(index)
+	var at := TOWER_DEFENSE_ORDER.find(current)
+	if at < 0 or at >= TOWER_DEFENSE_ORDER.size() - 1:
+		return ""
+	return TOWER_DEFENSE_ORDER[at + 1]
+
+
+func tower_attack_upgrade_cost(index: int) -> Dictionary:
+	return TOWER_ATTACK_UPGRADE_COST.get(tower_attack_next(index), {}).duplicate()
+
+
+func tower_defense_upgrade_cost(index: int) -> Dictionary:
+	return TOWER_DEFENSE_UPGRADE_COST.get(tower_defense_next(index), {}).duplicate()
+
+
+func upgrade_tower_attack(index: int) -> bool:
+	var next := tower_attack_next(index)
+	if next == "":
+		return false
+	var cost: Dictionary = TOWER_ATTACK_UPGRADE_COST.get(next, {})
+	if not Economy.try_spend(cost):
+		return false
+	tower_slots[index] = next
+	if Meta != null and Meta.has_method("record_city_progress"):
+		Meta.record_city_progress()
+	return true
+
+
+func upgrade_tower_defense(index: int) -> bool:
+	var next := tower_defense_next(index)
+	if next == "":
+		return false
+	var cost: Dictionary = TOWER_DEFENSE_UPGRADE_COST.get(next, {})
+	if not Economy.try_spend(cost):
+		return false
+	tower_defenses[index] = next
+	if Meta != null and Meta.has_method("record_city_progress"):
+		Meta.record_city_progress()
+	return true
+
+
+func tower_attack_label(value: String) -> String:
+	return String(TOWER_ATTACK_LABEL.get(value, value))
+
+
+func tower_defense_label(value: String) -> String:
+	return String(TOWER_DEFENSE_LABEL.get(value, value))
+
+
 func grant(key: String, value: Variant) -> void:
 	if value is float or value is int:
 		if typeof(value) == TYPE_BOOL:
@@ -319,6 +403,7 @@ func reset() -> void:
 	modifiers.clear()
 	roster.clear()
 	tower_slots.clear()
+	tower_defenses.clear()
 
 
 func snapshot() -> Dictionary:
@@ -327,6 +412,8 @@ func snapshot() -> Dictionary:
 		"seed": seed_value,
 		"roster": roster.duplicate(true),
 		"tower_slots": tower_slots.duplicate(),
+		"tower_defenses": tower_defenses.duplicate(),
+		"wall_material": wall_material,
 		"hero_weapon": hero_weapon,
 		"modifiers": modifiers.duplicate(true),
 	}

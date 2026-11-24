@@ -335,7 +335,7 @@ static func chip(text: String, color: Color = COL_GOLD, size: int = 14) -> Panel
 	return p
 
 
-## 键帽：E / Space / Tab 等按键提示。
+## 键帽：E / Shift / Tab 等按键提示。
 static func key_cap(key: String, size: int = 13) -> PanelContainer:
 	var p := styled_panel(Color(0.20, 0.16, 0.11, 0.95), Color(0.72, 0.57, 0.32, 0.9), 1, 3, 6, 1)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE

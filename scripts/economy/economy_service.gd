@@ -288,6 +288,8 @@ func upgrade_industry(industry_id: String) -> bool:
 		return false
 	levels[industry_id] = level + 1
 	_refresh_town_level()
+	if Meta != null and Meta.has_method("record_city_progress"):
+		Meta.record_city_progress()
 	changed.emit()
 	return true
 

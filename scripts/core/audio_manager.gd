@@ -6,7 +6,6 @@ const SFX_PATHS := {
 	"ui_click": "res://assets/audio/sfx/sfx_ui_click.ogg",
 	"hit_melee": "res://assets/audio/sfx/sfx_hit_melee.ogg",
 	"hit_ranged": "res://assets/audio/sfx/sfx_hit_ranged.ogg",
-	"dodge": "res://assets/audio/sfx/sfx_dodge.ogg",
 	"skill": "res://assets/audio/sfx/sfx_skill.ogg",
 	"wall_hit": "res://assets/audio/sfx/sfx_wall_hit.ogg",
 	"tower_fire": "res://assets/audio/sfx/sfx_tower_fire.ogg",

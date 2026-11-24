@@ -4,10 +4,9 @@
     "name": "农田/渔港",
     "resource": "food",
     "rate": 2.4,
-    "desc": "城内农田与城外渔港合并经营，稳定产出食物；升级同时改善耕作与捕捞。",
+    "desc": "城内农田与城外渔港合并经营；升级提高本关一次性收取的食物量。",
     "base_cost": {
-      "materials": 52,
-      "gold": 8
+      "materials": 52
     }
   },
   {
@@ -15,10 +14,9 @@
     "name": "伐木",
     "resource": "materials",
     "rate": 1.4,
-    "desc": "砍伐木料，供应城防与工事。",
+    "desc": "砍伐木料，供应城防与工事；升级提高本关一次性收取的建材量。",
     "base_cost": {
-      "food": 20,
-      "gold": 6
+      "materials": 40
     }
   },
   {
@@ -26,10 +24,9 @@
     "name": "商贸",
     "resource": "gold",
     "rate": 0.62,
-    "desc": "市集通商，缓慢积累黄金。",
+    "desc": "市集通商；升级提高本关一次性收取的黄金量。",
     "base_cost": {
-      "food": 30,
-      "materials": 20
+      "materials": 50
     }
   }
 ]

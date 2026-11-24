@@ -127,7 +127,7 @@ func _ready() -> void:
 	GameClock.set_strategy(false)
 	if not _smoke and not Meta.qa_mode and not Meta.has_flag("tutorial_controls"):
 		hud.show_hint_panel(
-			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Space 闪避 ｜ E 技能 ｜ Tab 切换战略模式
+			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 疾跑 ｜ E 技能 ｜ Tab 切换战略模式
 "
 			+ "守住下方城门：击败敌将，或坚持到决战计时结束。",
 			"知道了",
@@ -401,8 +401,9 @@ func _setup_towers() -> void:
 	for i in fort.tower_positions.size():
 		var slot := TowerSlot.new()
 		slot.name = "Tower%d" % i
-		var type_id: String = Run.tower_slots[i] if i < Run.tower_slots.size() else "bow_tower"
-		slot.setup(self, i, type_id)
+		var type_id: String = Run.tower_slots[i] if i < Run.tower_slots.size() else "stone_tower"
+		var defense_id: String = Run.tower_defenses[i] if i < Run.tower_defenses.size() else "earth"
+		slot.setup(self, i, type_id, defense_id)
 		slot.position = fort.tower_positions[i]
 		add_child(slot)
 		towers.append(slot)

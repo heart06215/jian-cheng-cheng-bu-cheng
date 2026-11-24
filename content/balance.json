@@ -55,11 +55,9 @@
   "hero": {
     "hp": 240,
     "speed": 6.0,
-    "dodge_distance": 6.5,
-    "dodge_cooldown": 2.2,
-    "dodge_invuln": 0.45,
     "auto_attack_range": 8.0,
-    "model_path": "res://assets/glb/units/hero.glb"
+    "model_path": "res://assets/glb/units/hero.glb",
+    "sprint_speed_mult": 1.6
   },
   "growth": {
     "reserve_bonus_per_point": 0.012,

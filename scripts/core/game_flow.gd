@@ -67,6 +67,11 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 		if Run.roster.has(unit_id):
 			Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + int(starting_units[unit_id])
 	Economy.setup(chapter, Meta.growth_bonus() + float(tech.get("reserve_bonus", 0.0)), Meta.start_bonus() + float(tech.get("start_bonus", 0.0)))
+	# 第二关/第三关从基础城池开始；只有第二关的升级会带进第三关。
+	if String(chapter.get("id", "")) == "ch03":
+		Meta.apply_city_progress()
+	elif String(chapter.get("id", "")) == "ch01" or String(chapter.get("id", "")) == "ch02":
+		Meta.reset_city_progress()
 
 
 func begin_battle() -> void:

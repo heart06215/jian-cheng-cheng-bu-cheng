@@ -6,7 +6,7 @@ const ACTIONS := {
 	"move_back": [KEY_S, KEY_DOWN],
 	"move_left": [KEY_A, KEY_LEFT],
 	"move_right": [KEY_D, KEY_RIGHT],
-	"dodge": [KEY_SPACE],
+	"sprint": [KEY_SHIFT],
 	"skill": [KEY_E],
 	"secondary": [KEY_R],
 	"toggle_strategy": [KEY_TAB],
@@ -33,7 +33,7 @@ func _register_actions() -> void:
 		mouse.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("attack", mouse)
 	_add_joy_button("attack", JOY_BUTTON_A)
-	_add_joy_button("dodge", JOY_BUTTON_B)
+	_add_joy_button("sprint", JOY_BUTTON_LEFT_STICK)
 	_add_joy_button("skill", JOY_BUTTON_X)
 	_add_joy_button("secondary", JOY_BUTTON_Y)
 	_add_joy_button("toggle_strategy", JOY_BUTTON_BACK)
@@ -78,3 +78,7 @@ func attack_held() -> bool:
 
 func action_just_pressed(action: String) -> bool:
 	return InputMap.has_action(action) and Input.is_action_just_pressed(action)
+
+
+func action_pressed(action: String) -> bool:
+	return InputMap.has_action(action) and Input.is_action_pressed(action)

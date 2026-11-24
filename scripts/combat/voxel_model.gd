@@ -33,6 +33,10 @@ func _process(_delta: float) -> void:
 	animation_player.speed_scale = GameClock.time_scale() * playback_mult
 
 
+func has_animation(state: String) -> bool:
+	return animation_player != null and animation_player.has_animation(state)
+
+
 func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void:
 	if animation_player == null:
 		return
@@ -54,7 +58,7 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 	if state == "death":
 		lock_until = 1e20
 		locked_state = state
-	elif state in ["attack", "hit", "skill_a", "skill_b", "fire", "dodge"]:
+	elif state in ["attack", "hit", "skill_a", "skill_b", "fire"]:
 		lock_until = now + maxf(0.12, length)
 		locked_state = state
 

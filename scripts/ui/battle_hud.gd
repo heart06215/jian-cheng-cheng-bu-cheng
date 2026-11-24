@@ -20,7 +20,7 @@ var boss_label: Label
 var hero_bar: ProgressBar
 var hero_label: Label
 var skill_label: Label
-var dodge_label: Label
+var sprint_label: Label
 var secondary_label: Label
 var revive_button: Button
 var tower_labels: Array[Label] = []
@@ -57,7 +57,7 @@ var toast_panel: PanelContainer
 var end_panel: PanelContainer
 var danger_edge: DangerEdge
 var skill_tile: AbilityTile
-var dodge_tile: AbilityTile
+var sprint_tile: AbilityTile
 var secondary_tile: AbilityTile
 var tower_cards: Array = []
 var tower_progress: Array = []
@@ -109,7 +109,7 @@ func _section_title(text: String) -> Label:
 ## 布局（参考帝国时代式 RTS HUD）：
 ##   左上 资源条（粮/材/金/兵 + 储量）   正中 城防 + 倒计时“悬旗”   右上 模式切换 / 修城 / 菜单
 ##   主将血条在正中悬旗下方独占一行
-##   底部一整条指挥栏：[主将头像 + 生命] | [技能格 E / Space / R] | [4 个塔位卡片，含改造按钮]
+##   底部一整条指挥栏：[主将头像 + 生命] | [技能格 E / Shift 疾跑 / R] | [4 个塔位卡片，含改造按钮]
 func _build() -> void:
 	danger_edge = DangerEdge.new()
 	danger_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -299,9 +299,9 @@ func _build() -> void:
 	skill_tile = _ability_tile("技", "E", "武器技能")
 	tiles.add_child(skill_tile)
 	skill_label = skill_tile.get_meta("value_label")
-	dodge_tile = _ability_tile("闪", "Space", "闪避")
-	tiles.add_child(dodge_tile)
-	dodge_label = dodge_tile.get_meta("value_label")
+	sprint_tile = _ability_tile("疾", "Shift", "疾跑（按住）")
+	tiles.add_child(sprint_tile)
+	sprint_label = sprint_tile.get_meta("value_label")
 	secondary_tile = _ability_tile("副", "R", "副技能")
 	tiles.add_child(secondary_tile)
 	secondary_label = secondary_tile.get_meta("value_label")
@@ -347,7 +347,7 @@ func _build() -> void:
 		var row := UIKit.hbox(4)
 		cb.add_child(row)
 		var buttons: Array[Button] = []
-		for type_id: String in ["bow_tower", "cannon_tower", "firelance_tower"]:
+		for type_id: String in Run.TOWER_ATTACK_ORDER:
 			var b := UIKit.button(_tower_glyph(type_id), Callable(), 0)
 			b.custom_minimum_size = Vector2(38, 32)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -480,24 +480,24 @@ func _wall_color(ratio: float) -> Color:
 
 func _tower_short_name(type_id: String) -> String:
 	match type_id:
+		"stone_tower":
+			return "投石"
 		"bow_tower":
-			return "弓弩"
+			return "弩箭"
 		"cannon_tower":
-			return "火炮"
-		"firelance_tower":
-			return "火铳"
+			return "大炮"
 		_:
 			return type_id
 
 
 func _tower_glyph(type_id: String) -> String:
 	match type_id:
+		"stone_tower":
+			return "石"
 		"bow_tower":
-			return "弓"
+			return "弩"
 		"cannon_tower":
 			return "炮"
-		"firelance_tower":
-			return "铳"
 		_:
 			return "?"
 
@@ -579,8 +579,9 @@ func refresh() -> void:
 		revive_button.visible = false
 	_set_cd(skill_label, hero.skill_cd)
 	skill_tile.set_cd(hero.skill_cd)
-	_set_cd(dodge_label, hero.dodge_cd)
-	dodge_tile.set_cd(hero.dodge_cd)
+	sprint_label.text = "疾跑中" if hero.is_sprinting() else "按住"
+	sprint_tile.set_cd(0.0)
+	sprint_tile.modulate = Color(1.0, 0.92, 0.62) if hero.is_sprinting() else Color.WHITE
 	if hero.has_secondary():
 		secondary_tile.visible = true
 		_set_cd(secondary_label, hero.secondary_cd)
@@ -605,7 +606,9 @@ func refresh() -> void:
 			tower_labels[i].add_theme_color_override("font_color", UIKit.COL_BLUE)
 			prog.value = slot.construction_progress() * 100.0
 		else:
-			tower_labels[i].text = "塔位%d · %s" % [i + 1, tower_name]
+			tower_labels[i].text = "塔位%d · %s·%s" % [
+				i + 1, tower_name, Run.tower_defense_label(slot.defense_material)
+			]
 			tower_labels[i].add_theme_color_override("font_color", UIKit.COL_TEXT)
 			counts[tower_name] = int(counts.get(tower_name, 0)) + 1
 		for b: Button in tower_buttons[i]:
@@ -790,7 +793,7 @@ func open_info() -> void:
 	# 按键
 	var keys := UIKit.hbox(14)
 	content.add_child(keys)
-	for pair: Array in [["WASD", "移动"], ["左键", "攻击"], ["Space", "闪避"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]:
+	for pair: Array in [["WASD", "移动"], ["左键", "攻击"], ["Shift", "疾跑（按住）"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]:
 		var k := UIKit.hbox(5)
 		k.add_child(UIKit.key_cap(String(pair[0]), 12))
 		k.add_child(UIKit.label(String(pair[1]), 13, UIKit.COL_MUTED))

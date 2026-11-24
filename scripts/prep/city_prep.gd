@@ -19,7 +19,7 @@ const BUILDINGS := {
 	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
 	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
 }
-const TOWER_INFO := {"glyph": "塔", "role": "防御塔型 · 战前改型立即生效", "color": Color(0.72, 0.64, 0.98)}
+const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 防御土/木/石 · 攻击投石/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
 
 var fort: FortBuilder
 var camera: Camera3D
@@ -136,7 +136,7 @@ func _setup_camera() -> void:
 	camera.current = true
 	add_child(camera)
 	# 从河岸一侧正面看城：城门在上方、河在下方，城外只留一条边。
-	var offset := Vector3(0, 28, -43)
+	var offset := Vector3(0, 29, -45)
 	cam_dist = offset.length()
 	cam_dist_target = cam_dist
 	cam_pitch = asin(offset.y / cam_dist)
@@ -321,10 +321,20 @@ func _plaque_text(prep_id: String) -> String:
 	var text := "%s  %s" % [String(info.get("glyph", "")), String(info.get("name", prep_id))]
 	if prep_id in ["farm", "logging", "trade"]:
 		text += "  Lv.%d" % int(Economy.levels.get(prep_id, 0))
+		var resource_key := String(Content.industry(prep_id).get("resource", ""))
+		if Economy.has_uncollected_resource(resource_key):
+			text += "  · 可收"
+		else:
+			text += "  +%d" % int(round(Economy.collected_amount_for_resource(resource_key)))
 	elif prep_id.begins_with("tower_"):
 		var index := int(prep_id.trim_prefix("tower_"))
 		if index >= 0 and index < Run.tower_slots.size():
-			text = "%s  %s" % [String(info.get("glyph", "")), String(Content.tower(String(Run.tower_slots[index])).get("name", info.get("name", "")))]
+			text = "%s  塔%d  %s·%s" % [
+				String(info.get("glyph", "")),
+				index + 1,
+				Run.tower_attack_label(Run.tower_attack(index)),
+				Run.tower_defense_label(Run.tower_defense(index)),
+			]
 	return text
 
 
@@ -427,28 +437,78 @@ func _add_marker(prep_id: String, pos: Vector3) -> void:
 	label.position.y = plaque_y
 	area.add_child(label)
 
-	var claim: Label3D = null
-	if prep_id in ["farm", "logging", "trade"]:
-		claim = Label3D.new()
-		claim.text = "＋" + String(info.get("glyph", "收")) + " 可收"
-		claim.font = UIKit.font()
-		claim.font_size = 28
-		claim.pixel_size = 0.014
-		claim.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		claim.no_depth_test = true
-		claim.render_priority = 4
-		claim.outline_size = 8
-		claim.outline_modulate = Color(0.04, 0.06, 0.09, 0.9)
-		claim.modulate = color.lightened(0.18)
-		claim.position.y = plaque_y + 0.9
-		area.add_child(claim)
+	var outline := _make_hover_outline(prep_id, color)
+	area.add_child(outline)
 
 	markers.append(area)
 	marker_fx[prep_id] = {
 		"ring": ring, "ring_mat": ring_mat, "light": light, "plaque": plaque, "quad": quad,
 		"plaque_mat": plaque_mat, "stripe_quad": stripe_quad, "stripe_mat": stripe_mat,
-		"stripe_node": stripe, "claim": claim, "label": label, "color": color, "base_width": quad.size.x, "plaque_y": plaque_y,
+		"stripe_node": stripe, "label": label, "color": color, "base_width": quad.size.x, "plaque_y": plaque_y,
+		"outline": outline, "outline_mat": outline.get_meta("outline_mat"),
 	}
+
+
+func _outline_size(prep_id: String) -> Vector3:
+	if prep_id == "farm":
+		return Vector3(13.0, 3.6, 8.0)
+	if prep_id == "logging":
+		return Vector3(9.0, 3.4, 6.5)
+	if prep_id == "trade":
+		return Vector3(10.5, 3.0, 6.5)
+	if prep_id == "barracks":
+		return Vector3(11.0, 4.6, 8.0)
+	if prep_id == "armory":
+		return Vector3(8.0, 4.2, 7.0)
+	if prep_id == "wall":
+		return Vector3(10.5, 7.2, 4.5)
+	if prep_id.begins_with("tower_"):
+		return Vector3(4.0, 7.0, 4.0)
+	return Vector3(6.0, 3.0, 6.0)
+
+
+func _make_hover_outline(prep_id: String, color: Color) -> Node3D:
+	var root := Node3D.new()
+	root.visible = false
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = Color(color.r, color.g, color.b, 0.0)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 0.9
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	root.set_meta("outline_mat", material)
+	var dims := _outline_size(prep_id)
+	var w := dims.x
+	var h := dims.y
+	var d := dims.z
+	var t := 0.052
+	# 12 条发光边：不遮挡建筑本体，只在悬停时勾出轮廓。
+	var edges := [
+		[Vector3(-w * 0.5, 0, -d * 0.5), Vector3(w, t, t)],
+		[Vector3(w * 0.5, 0, -d * 0.5), Vector3(t, t, d)],
+		[Vector3(-w * 0.5, 0, d * 0.5), Vector3(t, t, d)],
+		[Vector3(w * 0.5, 0, d * 0.5), Vector3(w, t, t)],
+		[Vector3(-w * 0.5, h, -d * 0.5), Vector3(w, t, t)],
+		[Vector3(w * 0.5, h, -d * 0.5), Vector3(t, t, d)],
+		[Vector3(-w * 0.5, h, d * 0.5), Vector3(t, t, d)],
+		[Vector3(w * 0.5, h, d * 0.5), Vector3(w, t, t)],
+	]
+	for x: float in [-w * 0.5, w * 0.5]:
+		for z: float in [-d * 0.5, d * 0.5]:
+			edges.append([Vector3(x, h * 0.5, z), Vector3(t, h, t)])
+	for edge: Array in edges:
+		var mesh := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = edge[1]
+		mesh.mesh = box
+		mesh.position = edge[0]
+		mesh.material_override = material
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mesh)
+	return root
 
 
 func _update_marker_fx(delta: float) -> void:
@@ -475,19 +535,27 @@ func _update_marker_fx(delta: float) -> void:
 			plaque_mat.albedo_color = Color(color.r * 0.28, color.g * 0.22, color.b * 0.16, 0.92)
 		else:
 			plaque_mat.albedo_color = Color(0.034, 0.048, 0.075, 0.80)
-		# 默认镜头下建筑匾额保持可读；塔位默认只留地面光环，悬停/选中才显示匾额。
+		# 建筑名称常态显示；悬停时才勾出建筑轮廓微光。
 		var label: Label3D = fx["label"]
 		var plaque: MeshInstance3D = fx["plaque"]
-		var show_label := not prep_id.begins_with("tower_") or is_sel or is_hover
+		var show_label := true
 		label.visible = show_label
 		plaque.visible = show_label
 		var stripe_node: MeshInstance3D = fx.get("stripe_node")
 		if stripe_node != null:
 			stripe_node.visible = show_label
+		var outline: Node3D = fx.get("outline")
+		var outline_mat: StandardMaterial3D = fx.get("outline_mat")
+		if outline != null and outline_mat != null:
+			var outline_target := 0.76 if is_sel else (0.42 if is_hover else 0.0)
+			var outline_alpha := lerpf(outline_mat.albedo_color.a, outline_target, 1.0 - exp(-delta * 14.0))
+			outline_mat.albedo_color = Color(color.r, color.g, color.b, outline_alpha)
+			outline_mat.emission_energy_multiplier = 0.9 if outline_alpha > 0.02 else 0.0
+			outline.visible = outline_alpha > 0.01
 		if not show_label:
 			continue
 		var dist := camera.global_position.distance_to(label.global_position)
-		var label_scale := clampf(2.05 * dist / 60.0, 1.5, 3.5)
+		var label_scale := clampf(1.95 * dist / 60.0, 1.45, 3.4)
 		label.pixel_size = 0.0105 * label_scale
 		var base_width := float(fx.get("base_width", 1.0))
 		var quad: QuadMesh = fx["quad"]
@@ -495,15 +563,6 @@ func _update_marker_fx(delta: float) -> void:
 		var stripe_quad: QuadMesh = fx["stripe_quad"]
 		stripe_quad.size = Vector2(quad.size.x, 0.07 * label_scale)
 		label.modulate = Color(1.0, 0.95, 0.80) if (is_sel or is_hover) else Color(0.863, 0.882, 0.902)
-		var claim: Label3D = fx.get("claim")
-		if claim != null:
-			var resource_key := String(Content.industry(prep_id).get("resource", ""))
-			var claimable := Economy.has_uncollected_resource(resource_key)
-			claim.visible = claimable
-			if claimable:
-				claim.pixel_size = 0.0115 * label_scale
-				claim.position.y = float(fx.get("plaque_y", 6.3)) + 0.9 + sin(_time * 4.0) * 0.08
-				claim.modulate.a = 0.62 + 0.38 * (0.5 + 0.5 * sin(_time * 4.0))
 
 
 func _refresh_plaques() -> void:
@@ -697,7 +756,7 @@ func _make_industry_context(industry_id: String) -> void:
 	context_box.add_child(UIKit.spacer(4))
 	var upgrade := UIKit.primary_button("升级  ·  %s" % UIKit.cost_text(cost), func() -> void:
 		if Economy.upgrade_industry(industry_id):
-			_refresh()
+			_rebuild_city()
 			_open_context(industry_id)
 			_toast("%s 升至 Lv.%d" % [String(industry.get("name", industry_id)), int(Economy.levels.get(industry_id, 0))])
 			_celebrate(industry_id, "Lv.%d" % int(Economy.levels.get(industry_id, 0)))
@@ -919,42 +978,65 @@ func _rebuild_city() -> void:
 func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
-	context_box.add_child(_note("战前改型立即生效；战中改造需付费施工。"))
-	for type_id: String in ["bow_tower", "cannon_tower", "firelance_tower"]:
-		var cfg := Content.tower(type_id)
-		var selected := Run.tower_slots[index] == type_id
-		var cost := Run.tower_cost(cfg.get("cost", {}))
-		var card_style := UIKit.style(
-			Color(0.72, 0.64, 0.98, 0.12) if selected else Color(0.059, 0.084, 0.13, 0.95),
-			Color(0.72, 0.64, 0.98, 0.85) if selected else Color(0.269, 0.336, 0.443, 0.7),
-			1, 3, 12, 8
+	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击投石→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
+	var attack := Run.tower_attack(index)
+	var defense := Run.tower_defense(index)
+	var stats := UIKit.hbox(30)
+	context_box.add_child(stats)
+	stats.add_child(UIKit.stat_block(Run.tower_attack_label(attack), "攻击路线", UIKit.COL_GOLD, 28))
+	stats.add_child(UIKit.stat_block(Run.tower_defense_label(defense), "防御路线", UIKit.COL_BLUE, 28))
+	stats.add_child(UIKit.stat_block("塔位 %d" % (index + 1), "当前塔位", UIKit.COL_MUTED, 28))
+
+	var next_attack := Run.tower_attack_next(index)
+	if next_attack != "":
+		var attack_cost := Run.tower_attack_upgrade_cost(index)
+		var attack_button := UIKit.primary_button(
+			"攻击升级 → " + Run.tower_attack_label(next_attack) + "  ·  " + UIKit.cost_text(attack_cost),
+			func() -> void: _upgrade_tower_attack(index),
+			0, 18
 		)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", card_style)
-		context_box.add_child(card)
-		var box := UIKit.vbox(2)
-		card.add_child(box)
-		var top := UIKit.hbox(6)
-		box.add_child(top)
-		top.add_child(UIKit.label(String(cfg.get("name", type_id)), 17, UIKit.COL_PAPER))
-		top.add_child(UIKit.hspacer())
-		var b := UIKit.button("当前" if selected else UIKit.cost_text(cost), func() -> void:
-			if Run.tower_slots[index] == type_id:
-				return
-			if not Economy.try_spend(cost):
-				_toast_fail("资源不足")
-				return
-			Run.tower_slots[index] = type_id
-			_open_context("tower_%d" % index)
-			_refresh()
-			_celebrate("tower_%d" % index, String(cfg.get("name", type_id)))
-		, 120)
-		b.disabled = selected
-		top.add_child(b)
-		var desc := UIKit.label(String(cfg.get("desc", "")), 12, UIKit.COL_MUTED)
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.custom_minimum_size = Vector2(380, 0)
-		box.add_child(desc)
+		attack_button.disabled = not Economy.can_afford(attack_cost)
+		context_box.add_child(attack_button)
+	else:
+		var max_attack := UIKit.button("攻击路线已到最高：大炮", Callable(), 0)
+		max_attack.disabled = true
+		context_box.add_child(max_attack)
+
+	var next_defense := Run.tower_defense_next(index)
+	if next_defense != "":
+		var defense_cost := Run.tower_defense_upgrade_cost(index)
+		var defense_button := UIKit.button(
+			"防御升级 → " + Run.tower_defense_label(next_defense) + "  ·  " + UIKit.cost_text(defense_cost),
+			func() -> void: _upgrade_tower_defense(index),
+			0
+		)
+		defense_button.disabled = not Economy.can_afford(defense_cost)
+		context_box.add_child(defense_button)
+	else:
+		var max_defense := UIKit.button("防御路线已到最高：石", Callable(), 0)
+		max_defense.disabled = true
+		context_box.add_child(max_defense)
+	context_box.add_child(UIKit.label("攻击决定伤害与射程；防御材质决定塔身材质与视野。", 12, UIKit.COL_MUTED))
+
+
+func _upgrade_tower_attack(index: int) -> void:
+	if not Run.upgrade_tower_attack(index):
+		_toast_fail("资源不足或攻击路线已满")
+		return
+	_open_context("tower_%d" % index)
+	_refresh()
+	_celebrate("tower_%d" % index, Run.tower_attack_label(Run.tower_attack(index)))
+	_toast("防御塔攻击升级为 " + Run.tower_attack_label(Run.tower_attack(index)))
+
+
+func _upgrade_tower_defense(index: int) -> void:
+	if not Run.upgrade_tower_defense(index):
+		_toast_fail("资源不足或防御路线已满")
+		return
+	_open_context("tower_%d" % index)
+	_refresh()
+	_celebrate("tower_%d" % index, Run.tower_defense_label(Run.tower_defense(index)))
+	_toast("防御塔防御升级为 " + Run.tower_defense_label(Run.tower_defense(index)))
 
 
 # ---------------------------------------------------------------- 流程

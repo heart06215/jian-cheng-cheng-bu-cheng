@@ -82,6 +82,11 @@ func _shot_prep() -> void:
 	add_child(prep)
 	await _frames(20)
 	await _capture("03_preparation.png")
+	if prep.has_method("_set_hovered"):
+		prep.call("_set_hovered", "farm")
+		await _frames(8)
+		await _capture("03a_hover.png")
+		prep.call("_set_hovered", "")
 	if prep.has_method("_open_context"):
 		prep.call("_open_context", "barracks")
 		await _frames(5)
@@ -100,6 +105,9 @@ func _shot_prep() -> void:
 		prep.call("_upgrade_wall")
 		await _frames(8)
 		await _capture("03f_wall_upgraded.png")
+		prep.call("_open_context", "tower_0")
+		await _frames(5)
+		await _capture("03g_tower.png")
 	prep.queue_free()
 	await _frames(2)
 

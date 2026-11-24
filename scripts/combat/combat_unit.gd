@@ -248,7 +248,7 @@ func _physics_process(delta: float) -> void:
 			entry["time"] = float(entry["time"]) - d
 			if float(entry["time"]) <= 0.0:
 				for victim: Variant in entry["targets"]:
-					if victim is CombatUnit and is_instance_valid(victim) and victim.alive:
+					if is_instance_valid(victim) and victim is CombatUnit and victim.alive:
 						if global_position.distance_to(victim.global_position) <= attack_range + 1.2:
 							battlefield.apply_damage(self, victim, float(entry["damage"]))
 			else:

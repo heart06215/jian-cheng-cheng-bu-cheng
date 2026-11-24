@@ -16,6 +16,8 @@ var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_towe
 var log_entries: Array = []
 ## 上一关结算后留给下一关开局的资源补给；进入下一关时消费一次。
 var carry_stock: Dictionary = {"food": 0, "materials": 0, "gold": 0}
+## 第二关升级后带进第三关的城池状态；第二关开局始终重置为基础版。
+var city_progress: Dictionary = {}
 var qa_mode: bool = false
 var flags: Dictionary = {}
 var music_volume: float = 0.6
@@ -40,7 +42,17 @@ func _ready() -> void:
 				DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
 
 
+func _default_city_progress() -> Dictionary:
+	return {
+		"levels": {"farm": 1, "logging": 1, "trade": 1},
+		"wall_material": "earth",
+		"tower_attacks": ["stone_tower", "stone_tower", "stone_tower", "stone_tower"],
+		"tower_defenses": ["earth", "earth", "earth", "earth"],
+	}
+
+
 func load_meta() -> void:
+	city_progress = _default_city_progress()
 	var path := save_path_override if save_path_override != "" else SAVE_PATH
 	var text := ""
 	if FileAccess.file_exists(path):
@@ -75,6 +87,24 @@ func load_meta() -> void:
 	if stored_carry is Dictionary:
 		for key: String in ["food", "materials", "gold"]:
 			carry_stock[key] = maxi(0, int(stored_carry.get(key, 0)))
+	var stored_city: Variant = save.get("city_progress", {})
+	if stored_city is Dictionary:
+		city_progress = _default_city_progress()
+		var stored_levels: Variant = stored_city.get("levels", {})
+		if stored_levels is Dictionary:
+			for key: String in ["farm", "logging", "trade"]:
+				city_progress["levels"][key] = maxi(1, int(stored_levels.get(key, 1)))
+		city_progress["wall_material"] = String(stored_city.get("wall_material", "earth"))
+		if not ["earth", "wood", "stone"].has(String(city_progress["wall_material"])):
+			city_progress["wall_material"] = "earth"
+		var attacks: Variant = stored_city.get("tower_attacks", [])
+		if attacks is Array:
+			for i in mini(4, attacks.size()):
+				city_progress["tower_attacks"][i] = String(attacks[i])
+		var defenses: Variant = stored_city.get("tower_defenses", [])
+		if defenses is Array:
+			for i in mini(4, defenses.size()):
+				city_progress["tower_defenses"][i] = String(defenses[i])
 	var tech: Variant = save.get("unlocked_tech", [])
 	if tech is Array:
 		unlocked_tech.clear()
@@ -104,6 +134,7 @@ func save_meta() -> void:
 		"unlocked_tech": unlocked_tech,
 		"flags": flags,
 		"carry_stock": carry_stock,
+		"city_progress": city_progress,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
@@ -156,6 +187,42 @@ func consume_carry_stock() -> Dictionary:
 	return result
 
 
+func reset_city_progress() -> void:
+	city_progress = _default_city_progress()
+	save_meta()
+
+
+func record_city_progress() -> void:
+	if Economy == null or Run == null:
+		return
+	city_progress = {
+		"levels": {
+			"farm": int(Economy.levels.get("farm", 1)),
+			"logging": int(Economy.levels.get("logging", 1)),
+			"trade": int(Economy.levels.get("trade", 1)),
+		},
+		"wall_material": String(Run.wall_material),
+		"tower_attacks": Run.tower_slots.duplicate(),
+		"tower_defenses": Run.tower_defenses.duplicate(),
+	}
+	save_meta()
+
+
+func apply_city_progress() -> void:
+	if Economy == null or Run == null:
+		return
+	var levels: Dictionary = city_progress.get("levels", {})
+	for key: String in ["farm", "logging", "trade"]:
+		Economy.levels[key] = maxi(1, int(levels.get(key, 1)))
+	Economy._refresh_town_level()
+	Run.wall_material = String(city_progress.get("wall_material", "earth"))
+	var attacks: Array = city_progress.get("tower_attacks", [])
+	var defenses: Array = city_progress.get("tower_defenses", [])
+	for i in mini(4, Run.tower_slots.size()):
+		Run.tower_slots[i] = String(attacks[i]) if i < attacks.size() else "stone_tower"
+		Run.tower_defenses[i] = String(defenses[i]) if i < defenses.size() else "earth"
+
+
 func growth_bonus() -> float:
 	var cfg: Dictionary = Content.balance.get("growth", {})
 	var cap := int(cfg.get("max_points_for_bonus", 60))
@@ -177,6 +244,7 @@ func clear_save() -> void:
 	battles_played = 0
 	victories = 0
 	carry_stock = {"food": 0, "materials": 0, "gold": 0}
+	city_progress = _default_city_progress()
 	log_entries.clear()
 	save_meta()
 

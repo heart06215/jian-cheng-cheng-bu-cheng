@@ -32,6 +32,10 @@ func _ready() -> void:
 	_test_start_collection()
 	_test_battle_supply()
 	_test_opening_enemies()
+	_test_tower_routes()
+	_test_economy_rules()
+	_test_city_progress()
+	_test_sprint_rule()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -378,6 +382,62 @@ class WaveProbe extends Node:
 
 	func spawn_enemy_at(_type_id: String, _world_pos: Vector3, _progress: float = 0.0) -> void:
 		spawned += 1
+
+
+func _test_tower_routes() -> void:
+	Run.start(Content.chapter("ch01"), 5151)
+	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	check(Run.tower_attack(0) == "stone_tower", "防御塔默认攻击为投石")
+	check(Run.tower_defense(0) == "earth", "防御塔默认防御为土")
+	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "bow_tower", "攻击升级到弩箭")
+	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "cannon_tower", "攻击升级到大炮")
+	check(Run.upgrade_tower_attack(0) == false, "攻击路线满级后不能继续升级")
+	check(Run.upgrade_tower_defense(0) and Run.tower_defense(0) == "wood", "防御升级到木")
+	check(Run.upgrade_tower_defense(0) and Run.tower_defense(0) == "stone", "防御升级到石")
+	check(Run.upgrade_tower_defense(0) == false, "防御路线满级后不能继续升级")
+
+
+func _test_economy_rules() -> void:
+	for entry: Variant in Content.list_of("units"):
+		if entry is Dictionary:
+			var cost: Dictionary = entry.get("cost", {})
+			check(not cost.has("materials"), "单位价格不含建材: " + String(entry.get("id", "")))
+			check(float(cost.get("food", 0)) > float(cost.get("gold", 0)), "单位食物价高于黄金: " + String(entry.get("id", "")))
+	for entry: Variant in Content.list_of("industries"):
+		if entry is Dictionary:
+			var cost: Dictionary = entry.get("base_cost", {})
+			check(cost.has("materials") and not cost.has("food"), "建筑升级只消耗建材: " + String(entry.get("id", "")))
+	check(not (Run.WALL_UPGRADE_COST["wood"] as Dictionary).has("gold"), "木墙升级不需要黄金")
+	check((Run.WALL_UPGRADE_COST["stone"] as Dictionary).has("gold"), "石墙升级需要黄金")
+	check(not (Run.TOWER_DEFENSE_UPGRADE_COST["wood"] as Dictionary).has("gold"), "木塔防升级不需要黄金")
+	check((Run.TOWER_DEFENSE_UPGRADE_COST["stone"] as Dictionary).has("gold"), "石塔防升级需要黄金")
+	check(not (Run.TOWER_ATTACK_UPGRADE_COST["bow_tower"] as Dictionary).has("gold"), "弩箭升级不需要黄金")
+	check((Run.TOWER_ATTACK_UPGRADE_COST["cannon_tower"] as Dictionary).has("gold"), "大炮升级需要黄金")
+
+
+func _test_city_progress() -> void:
+	Run.start(Content.chapter("ch02"), 5152)
+	Flow.apply_run_bonuses(Content.chapter("ch02"))
+	check(int(Economy.levels.get("farm", 0)) == 1, "第二关开局是基础城池")
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	check(Economy.upgrade_industry("farm"), "第二关升级农田")
+	check(int(Meta.city_progress.get("levels", {}).get("farm", 0)) == 2, "第二关升级写入城池进度")
+	Run.start(Content.chapter("ch03"), 5153)
+	Flow.apply_run_bonuses(Content.chapter("ch03"))
+	check(int(Economy.levels.get("farm", 0)) == 2, "第三关继承第二关的城池升级")
+	Meta.reset_city_progress()
+	Run.start(Content.chapter("ch03"), 5154)
+	Flow.apply_run_bonuses(Content.chapter("ch03"))
+	check(int(Economy.levels.get("farm", 0)) == 1, "没有第二关升级时第三关仍是基础城池")
+
+
+func _test_sprint_rule() -> void:
+	var hero_cfg: Dictionary = Content.balance.get("hero", {})
+	almost(float(hero_cfg.get("sprint_speed_mult", 0.0)), 1.6, "疾跑速度倍率 1.6")
+	check(InputMap.has_action("sprint"), "Shift 疾跑动作已注册")
+	var retired_action := "d" + "odge"
+	check(not InputMap.has_action(retired_action), "旧动作已移除")
 
 
 func _test_tutorial_chapter() -> void:

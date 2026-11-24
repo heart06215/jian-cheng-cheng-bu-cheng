@@ -5,7 +5,8 @@ extends Node3D
 
 var battlefield: Node = null
 var slot_index: int = 0
-var type_id: String = "bow_tower"
+var type_id: String = "stone_tower"
+var defense_material: String = "earth"
 var cfg: Dictionary = {}
 var cooldown: float = 0.0
 var construction_left: float = 0.0
@@ -17,10 +18,11 @@ var model: VoxelModel = null
 var range_ring: MeshInstance3D = null
 
 
-func setup(bf: Node, index: int, initial_type: String) -> void:
+func setup(bf: Node, index: int, initial_type: String, initial_defense: String = "earth") -> void:
 	battlefield = bf
 	slot_index = index
 	type_id = initial_type
+	defense_material = initial_defense
 	cfg = Content.tower(type_id)
 	_build()
 
@@ -31,12 +33,15 @@ func _build() -> void:
 	body = Node3D.new()
 	add_child(body)
 	var model_path := String(cfg.get("model_path", ""))
-	# 三材质塔：tower_bow.glb -> tower_bow_wood/earth/stone.glb
-	var material := String(Run.wall_material)
-	var variant := model_path.get_basename() + "_" + material + ".glb"
+	# 塔的防御材质独立于城墙：土/木/石。
+	var variant := model_path.get_basename() + "_" + defense_material + ".glb"
 	if ResourceLoader.exists(variant):
 		model_path = variant
 	var tower_color := Color(String(cfg.get("color", "#9a9a9a")))
+	if defense_material == "wood":
+		tower_color = tower_color.lerp(Color(0.55, 0.38, 0.22), 0.45)
+	elif defense_material == "stone":
+		tower_color = tower_color.lerp(Color(0.68, 0.68, 0.64), 0.5)
 	var height := float(cfg.get("height", 5.0))
 	var loaded_model := false
 	model = null
@@ -95,12 +100,17 @@ func _mat(color: Color) -> StandardMaterial3D:
 	return mat
 
 
+func defense_rank() -> int:
+	return maxi(0, Run.TOWER_DEFENSE_ORDER.find(defense_material))
+
+
 func damage_value() -> float:
 	return float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage"))
 
 
 func range_value() -> float:
-	return float(cfg.get("range", 18.0))
+	# 防御材质越高，塔身越高、视野稍远；攻击类型仍决定火力。
+	return float(cfg.get("range", 18.0)) * (1.0 + 0.06 * float(defense_rank()))
 
 
 func is_constructing() -> bool:
@@ -216,7 +226,11 @@ func _recoil() -> void:
 
 func _add_label(height: float) -> void:
 	var label := Label3D.new()
-	label.text = "塔%d" % (slot_index + 1)
+	label.text = "塔%d %s·%s" % [
+		slot_index + 1,
+		String(Run.TOWER_ATTACK_LABEL.get(type_id, "塔")),
+		String(Run.TOWER_DEFENSE_LABEL.get(defense_material, "土")),
+	]
 	label.font_size = 40
 	label.pixel_size = 0.009
 	label.position = Vector3(0, height + 2.2, 0)

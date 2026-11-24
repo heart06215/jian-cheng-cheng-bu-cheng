@@ -21,6 +21,7 @@ const WALL_DAMAGED_MODELS := {
 	"stone": "res://assets/glb/fort/wall_stone_damaged.glb",
 }
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
+const GATE_DAMAGED_MODEL := "res://assets/glb/fort/gate_damaged.glb"
 const BASTION_MODEL := "res://assets/glb/fort/bastion.glb"
 const CITY_HALL := "res://assets/glb/fort/city_hall.glb"
 const SMITHY := "res://assets/glb/fort/smithy.glb"
@@ -55,6 +56,8 @@ var wall_segments: Array[Node3D] = []
 var wall_segment_positions: Array[Vector3] = []
 var segment_hidden: Array[bool] = []
 var gate_door: MeshInstance3D = null
+var gate_node: Node3D = null
+var gate_damaged_spawned: bool = false
 var _window_material: StandardMaterial3D
 
 
@@ -347,7 +350,8 @@ func _build_wall_boxes() -> void:
 
 
 func _build_gate() -> void:
-	if _spawn_model(GATE_MODEL, Vector3(0, 0, WALL_Z)) != null:
+	gate_node = _spawn_model(GATE_MODEL, Vector3(0, 0, WALL_Z))
+	if gate_node != null:
 		_add_gate_board(9.25)
 		_build_gate_door()
 		return
@@ -455,6 +459,10 @@ func _build_city() -> void:
 	_spawn_model("res://assets/glb/props/barricade.glb", Vector3(-3.5, 0, -22.4))
 	_spawn_model("res://assets/glb/props/banner.glb", Vector3(-3.2, 0, -21.4))
 	_spawn_model("res://assets/glb/props/banner.glb", Vector3(3.2, 0, -21.4))
+	_spawn_model("res://assets/glb/props/crate_stack.glb", Vector3(10.8, 0, -35.5), PI * 0.5)
+	_spawn_model("res://assets/glb/props/crate_stack.glb", Vector3(-10.8, 0, -35.5), -PI * 0.5)
+	for p: Vector3 in [Vector3(-7.0, 0, -31.0), Vector3(7.0, 0, -31.0), Vector3(-15.0, 0, -47.0), Vector3(15.0, 0, -47.0)]:
+		_spawn_model("res://assets/glb/props/lantern_post.glb", p)
 	for p: Vector3 in [Vector3(-28.5, 0, -32.5), Vector3(28.5, 0, -32.5), Vector3(-12.5, 0, -45.5), Vector3(12.5, 0, -45.5)]:
 		_spawn_model(TREE_MODELS[0], p, 0.0, 1.05)
 
@@ -492,7 +500,8 @@ func _build_river() -> void:
 		_placeholder_bridge(Vector3(0, 0, -53.0))
 	# 南岸芦苇
 	for x: float in [-28.0, -12.0, 12.0, 28.0]:
-		_box(Vector3(1.5, 0.5, 0.5), Vector3(x, 0.25, -57.3), Color(0.22, 0.30, 0.17))
+		if _spawn_model("res://assets/glb/props/reed_patch.glb", Vector3(x, 0, -57.3)) == null:
+			_box(Vector3(1.5, 0.5, 0.5), Vector3(x, 0.25, -57.3), Color(0.22, 0.30, 0.17))
 
 
 func _build_streets() -> void:
@@ -517,6 +526,7 @@ func _build_streets() -> void:
 func _place_building(path: String, pos: Vector3, rot_y: float, kind: String) -> Node3D:
 	var node := _spawn_model(path, pos, rot_y)
 	if node != null:
+		_apply_building_level(node, kind)
 		return node
 	var holder := Node3D.new()
 	holder.name = "Placeholder_" + kind
@@ -540,7 +550,19 @@ func _place_building(path: String, pos: Vector3, rot_y: float, kind: String) -> 
 			_ph_watchtower(holder)
 		"city_hall":
 			_ph_city_hall(holder)
+	_apply_building_level(holder, kind)
 	return holder
+
+
+func _apply_building_level(node: Node3D, kind: String) -> void:
+	var economy_key: String = String({"farm_fishery": "farm", "market": "trade"}.get(kind, kind))
+	var level := int(Economy.levels.get(String(economy_key), 1))
+	if level <= 1:
+		return
+	# 升级后的产业建筑更高，第三关能看出第二关留下的城池差异。
+	var height := 1.0 + 0.10 * float(level - 1)
+	node.scale.y *= height
+	node.set_meta("city_level", level)
 
 
 # ---- 占位体（局部坐标：底面中心为原点，正面朝 +Z；0.25 m 网格） ----
@@ -945,6 +967,10 @@ func set_damage_ratio(ratio: float) -> void:
 		wall_material.albedo_color = _wall_base.lerp(Color(0.30, 0.18, 0.16), clampf(1.0 - ratio, 0.0, 1.0))
 	if gate_material != null:
 		gate_material.albedo_color = _gate_base.lerp(Color(0.18, 0.10, 0.08), clampf(1.0 - ratio, 0.0, 1.0))
+	if ratio < 0.3 and gate_node != null and is_instance_valid(gate_node) and not gate_damaged_spawned:
+		gate_damaged_spawned = true
+		gate_node.visible = false
+		_spawn_model(GATE_DAMAGED_MODEL, Vector3(0, 0, WALL_Z))
 	if wall_segments.is_empty():
 		return
 	var hide_count := 0
