@@ -181,10 +181,10 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var action := UIKit.hbox(10)
 	box.add_child(action)
 	var seed_edit := LineEdit.new()
-	seed_edit.placeholder_text = "战局编号（可留空）"
-	seed_edit.custom_minimum_size = Vector2(150, 44)
+	seed_edit.placeholder_text = "战局编号"
+	seed_edit.custom_minimum_size = Vector2(128, 44)
 	seed_edit.editable = not locked
-	seed_edit.tooltip_text = "填写同一编号可复现同一局的资源与敌情"
+	seed_edit.tooltip_text = "可留空；填写同一编号可复现同一局的资源与敌情"
 	action.add_child(seed_edit)
 	var chapter_id := String(chapter.get("id", ""))
 	var start_btn := UIKit.primary_button("未开放" if locked else "进入备战", Callable(), 0, 19)
@@ -209,8 +209,8 @@ class ChapterBackdrop extends Control:
 		var w := size.x
 		var h := size.y
 		var top := Color(0.019, 0.027, 0.041, 0.0)
-		var warm := Color(0.20, 0.11, 0.05, 0.45)
+		var deep_blue := Color(0.055, 0.105, 0.18, 0.38)
 		draw_polygon(
 			PackedVector2Array([Vector2(0, h * 0.45), Vector2(w, h * 0.45), Vector2(w, h), Vector2(0, h)]),
-			PackedColorArray([top, top, warm, warm])
+			PackedColorArray([top, top, deep_blue, deep_blue])
 		)

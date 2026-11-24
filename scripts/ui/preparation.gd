@@ -167,8 +167,14 @@ func _build() -> void:
 	for entry: Array in [["earth", "一级土墙"], ["wood", "二级木墙"], ["stone", "三级石墙"]]:
 		var material_id := String(entry[0])
 		var b := UIKit.button(String(entry[1]), func() -> void:
-			Run.set_wall_material(material_id)
-			_refresh()
+			if Run.wall_next_material() != material_id:
+				_show_toast("城墙需按土 → 木 → 石逐级升级")
+				return
+			if Run.upgrade_wall():
+				_refresh()
+				_show_toast("城墙升级为 " + Run.wall_material_label())
+			else:
+				_show_toast("资源不足，无法升级城墙")
 		, 0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		wall_material_buttons[material_id] = b
@@ -242,10 +248,11 @@ func _make_industry_row(entry: Dictionary) -> Control:
 
 func _refresh_wall_material() -> void:
 	if wall_material_label != null:
-		wall_material_label.text = "城墙材质：%s（本局外观）" % Run.wall_material_label()
+		wall_material_label.text = "城墙等级：%s" % Run.wall_material_label()
+	var next := Run.wall_next_material()
 	for key: String in wall_material_buttons.keys():
 		var button: Button = wall_material_buttons[key]
-		button.disabled = false
+		button.disabled = key != next
 		button.modulate = Color(1.0, 0.88, 0.55) if key == Run.wall_material else Color.WHITE
 
 

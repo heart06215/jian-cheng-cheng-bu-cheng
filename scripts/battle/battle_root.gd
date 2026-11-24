@@ -78,6 +78,10 @@ var waves_enabled: bool = true
 const SEPARATION_CELL := 2.4
 var _sep_cells: Dictionary = {}
 var _sep_grid_timer: float = 0.0
+var _env: Environment = null
+var _base_fog_density: float = 0.0022
+var _base_fog_color: Color = Color(0.10, 0.14, 0.18)
+var _base_ambient: float = 1.05
 
 
 func _ready() -> void:
@@ -185,10 +189,10 @@ func _setup_environment() -> void:
 	env.adjustment_saturation = 1.14
 	env.adjustment_contrast = 1.05
 	env.glow_enabled = Meta.quality != "low"
-	env.glow_intensity = 0.55
-	env.glow_strength = 1.05
-	env.glow_bloom = 0.03
-	env.glow_hdr_threshold = 1.05
+	env.glow_intensity = 0.38
+	env.glow_strength = 0.85
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.35
 	if Meta.quality == "low":
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
@@ -196,15 +200,15 @@ func _setup_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(0.70, 0.80, 1.0)
-	sun.light_energy = 1.25
+	sun.light_color = Color(0.92, 0.87, 0.77)
+	sun.light_energy = 1.18
 	sun.shadow_enabled = Meta.quality != "low"
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
 	var cool_fill := DirectionalLight3D.new()
 	cool_fill.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
-	cool_fill.light_color = Color(0.48, 0.62, 0.9)
-	cool_fill.light_energy = 0.45
+	cool_fill.light_color = Color(0.46, 0.60, 0.88)
+	cool_fill.light_energy = 0.30
 	cool_fill.shadow_enabled = false
 	add_child(cool_fill)
 	# 暖色环境填充，避免夜景只剩蓝色；真正的暖光来自城内灯笼/窗灯。
@@ -216,6 +220,10 @@ func _setup_environment() -> void:
 	warm_fill.shadow_enabled = false
 	add_child(warm_fill)
 	_setup_weather(env)
+	_env = env
+	_base_fog_density = env.fog_density
+	_base_fog_color = env.fog_light_color
+	_base_ambient = env.ambient_light_energy
 
 
 func _setup_world() -> void:
@@ -537,6 +545,19 @@ func _update_construction_state() -> void:
 func _on_clock_mode_changed(mode: int, _scale_value: float) -> void:
 	if hero_unit != null:
 		hero_unit.auto_mode = mode == GameClock.Mode.STRATEGY
+	if _env != null:
+		if mode == GameClock.Mode.STRATEGY:
+			_env.fog_density = _base_fog_density * 0.06
+			_env.fog_light_color = Color(0.14, 0.20, 0.28)
+			_env.ambient_light_energy = _base_ambient * 1.38
+			_env.adjustment_saturation = 1.36
+			_env.adjustment_contrast = 1.14
+		else:
+			_env.fog_density = _base_fog_density
+			_env.fog_light_color = _base_fog_color
+			_env.ambient_light_energy = _base_ambient
+			_env.adjustment_saturation = 1.14
+			_env.adjustment_contrast = 1.05
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -953,6 +974,20 @@ func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> vo
 	if vfx_budget <= 0:
 		return
 	vfx_budget -= 1
+	# 普通箭矢命中只留很小的尘土，不再叠出遮住单位的大白光斑。
+	if size < 0.22:
+		var dust := MeshInstance3D.new()
+		dust.mesh = _fx_box()
+		var dust_material := _fx_material(effect_color.darkened(0.25), 0.35, false)
+		dust.material_override = dust_material
+		dust.position = point + Vector3(0, 0.25, 0)
+		dust.scale = Vector3.ONE * (0.035 + size * 0.12)
+		add_child(dust)
+		var t := create_tween()
+		t.tween_property(dust, "position:y", dust.position.y + 0.25, 0.18)
+		t.parallel().tween_property(dust, "scale", Vector3.ONE * 0.01, 0.18)
+		t.tween_callback(dust.queue_free)
+		return
 	var strength := clampf(size / 0.15, 0.7, 2.2)
 	var root := Node3D.new()
 	root.position = point + Vector3(0, 0.05, 0)
@@ -975,17 +1010,17 @@ func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> vo
 
 	var core := MeshInstance3D.new()
 	core.mesh = _fx_sphere()
-	core.material_override = _fx_material(effect_color, 0.55)
+	core.material_override = _fx_material(effect_color.darkened(0.12), 0.32, false)
 	core.position = Vector3(0, 0.82, 0)
-	core.scale = Vector3.ONE * (0.055 + 0.06 * strength)
+	core.scale = Vector3.ONE * (0.035 + 0.04 * strength)
 	root.add_child(core)
 	var core_material: StandardMaterial3D = core.material_override
 	var core_tween := create_tween()
-	core_tween.tween_property(core, "scale", Vector3.ONE * 0.02, 0.16)
-	core_tween.parallel().tween_property(core_material, "albedo_color:a", 0.0, 0.16)
+	core_tween.tween_property(core, "scale", Vector3.ONE * 0.015, 0.14)
+	core_tween.parallel().tween_property(core_material, "albedo_color:a", 0.0, 0.14)
 
-	var spark_count := 3 if Meta.reduced_vfx else 6
-	var spark_material := _fx_material(effect_color, 0.9)
+	var spark_count := 3 if Meta.reduced_vfx else 5
+	var spark_material := _fx_material(effect_color.darkened(0.08), 0.62, false)
 	for i in spark_count:
 		var spark := MeshInstance3D.new()
 		spark.mesh = _fx_box()
@@ -1013,14 +1048,14 @@ func spawn_muzzle_flash(point: Vector3, effect_color: Color, flare: float = 1.0)
 	vfx_budget -= 1
 	var flash := MeshInstance3D.new()
 	flash.mesh = _fx_sphere()
-	var material := _fx_material(effect_color.lightened(0.3), 0.85)
+	var material := _fx_material(effect_color.darkened(0.12), 0.28, false)
 	flash.material_override = material
 	flash.position = point
-	flash.scale = Vector3.ONE * 0.08 * flare
+	flash.scale = Vector3.ONE * 0.035 * flare
 	add_child(flash)
 	var tween := create_tween()
-	tween.tween_property(flash, "scale", Vector3.ONE * 0.45 * flare, 0.1)
-	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.12)
+	tween.tween_property(flash, "scale", Vector3.ONE * 0.12 * flare, 0.07)
+	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.1)
 	tween.tween_callback(flash.queue_free)
 
 
@@ -1297,11 +1332,14 @@ func spawn_projectile_ray(
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null
-	var show_muzzle := source is TowerSlot or heavy
-	if source is HeroUnit:
+	var show_muzzle := false
+	if source is TowerSlot:
+		var tower_type := String((source as TowerSlot).type_id)
+		show_muzzle = tower_type == "cannon_tower" or tower_type == "firelance_tower"
+	elif source is HeroUnit:
 		show_muzzle = String((source as HeroUnit).weapon_id) == "firelance"
 	if show_muzzle:
-		spawn_muzzle_flash(origin, color, 1.35 if source is TowerSlot else 0.7)
+		spawn_muzzle_flash(origin, color, 0.55 if source is TowerSlot else 0.35)
 	var node := Projectile.new()
 	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio)
 	projectiles_root.add_child(node)

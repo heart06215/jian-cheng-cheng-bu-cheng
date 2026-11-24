@@ -17,6 +17,7 @@ var lifetime_produced: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 var town_level: int = 1
 ## 本关是否已从该产业建筑收取过一次资源。资源不随时间增长。
 var collected: Dictionary = {}
+var collected_amounts: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 const PRODUCTION_IDS := ["farm", "logging", "trade"]
 ## 一次性收取量按“当前产率 × 60 秒”折算，再受有限储量约束。
 const COLLECT_SECONDS := 60.0
@@ -29,13 +30,14 @@ func _ready() -> void:
 func reset_data() -> void:
 	stock = {"food": 0, "materials": 0, "gold": 0}
 	reserves = {"food": 0, "materials": 0, "gold": 0}
-	levels = {"farm": 1, "logging": 1, "trade": 0}
+	levels = {"farm": 1, "logging": 1, "trade": 1}
 	policy = "farm"
 	season_mult = {"farm": 1.0, "logging": 1.0, "trade": 1.0}
 	active = false
 	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	town_level = 1
 	collected.clear()
+	collected_amounts = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	changed.emit()
 
 
@@ -57,6 +59,7 @@ func setup(chapter: Dictionary, reserve_bonus: float = 0.0, start_bonus: float =
 			jitter_mult = maxf(floor_ratio, 1.0 + reserve_rng.randf_range(-jitter, jitter))
 		reserves[key] = int(round(base_value * jitter_mult * (1.0 + reserve_bonus)))
 	collected.clear()
+	collected_amounts = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	for industry_id: String in PRODUCTION_IDS:
 		collected[industry_id] = false
 	# 上一关结算得到的补给在下一关开局进入库存；每关只消费一次。
@@ -168,6 +171,7 @@ func collect_industry(industry_id: String) -> Dictionary:
 	reserves[key] = maxf(0.0, float(reserves.get(key, 0.0)) - gained)
 	lifetime_produced[key] = float(lifetime_produced.get(key, 0.0)) + gained
 	collected[industry_id] = true
+	collected_amounts[key] = float(collected_amounts.get(key, 0.0)) + gained
 	changed.emit()
 	return {"resource": key, "gained": gained, "industry": industry_id}
 
@@ -184,6 +188,10 @@ func collect_all() -> Dictionary:
 
 func is_collected(industry_id: String) -> bool:
 	return bool(collected.get(industry_id, false))
+
+
+func collected_amount_for_resource(key: String) -> float:
+	return float(collected_amounts.get(key, 0.0))
 
 
 func collected_count() -> int:

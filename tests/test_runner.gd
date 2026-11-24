@@ -358,6 +358,26 @@ func _test_opening_enemies() -> void:
 	check(int(ch01.get("opening_enemies", 8)) == 8, "ch01 起始敌人为 8")
 	check(int(ch02.get("opening_enemies", 8)) < 8, "ch02 起始敌人已下调")
 	check(int(ch03.get("opening_enemies", 8)) < int(ch02.get("opening_enemies", 8)), "ch03 起始敌人进一步下调")
+	for entry: Array in [[ch01, 8], [ch02, 6], [ch03, 4]]:
+		var probe := WaveProbe.new()
+		probe.opening_enemies = int((entry[0] as Dictionary).get("opening_enemies", 8))
+		probe.enemy_alive_cap = 0
+		var director := WaveDirector.new()
+		director.setup(20261124)
+		director.tick(0.0, probe)
+		check(probe.spawned == int(entry[1]), "首帧敌潮数量 = %d" % int(entry[1]))
+		probe.free()
+
+
+class WaveProbe extends Node:
+	var opening_enemies: int = 8
+	var enemy_alive_cap: int = 0
+	var battle_duration: float = 100.0
+	var enemies: Array = []
+	var spawned: int = 0
+
+	func spawn_enemy_at(_type_id: String, _world_pos: Vector3, _progress: float = 0.0) -> void:
+		spawned += 1
 
 
 func _test_tutorial_chapter() -> void:
@@ -418,8 +438,15 @@ func _test_tier_and_wall_assets() -> void:
 	check(Run.set_tier("spear", "militia"), "无兵时可切换民兵")
 	Run.roster["spear"]["count"] = 1
 	check(not Run.set_tier("spear", "soldier"), "有兵后档次锁定")
+	Run.start(Content.chapter("ch01"), 4242)
+	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
 	check(Run.wall_material == "earth", "默认一级土墙")
-	check(Run.set_wall_material("wood") and Run.wall_tier() == 2, "可切换二级木墙")
+	check(Run.wall_next_material() == "wood", "城墙下一档是木墙")
+	check(Run.upgrade_wall() and Run.wall_tier() == 2, "付费升级二级木墙")
+	check(Run.wall_next_material() == "stone", "木墙下一档是石墙")
+	check(Run.upgrade_wall() and Run.wall_tier() == 3, "付费升级三级石墙")
+	check(Run.wall_next_material() == "", "石墙已是最高等级")
 
 
 func _test_save_robustness() -> void:

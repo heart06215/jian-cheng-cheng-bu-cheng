@@ -200,12 +200,47 @@ func upgrade_quality(unit_id: String) -> bool:
 
 const WALL_TIER := {"earth": 1, "wood": 2, "stone": 3}
 const WALL_LABEL := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
+const WALL_ORDER := ["earth", "wood", "stone"]
+const WALL_UPGRADE_COST := {
+	"wood": {"materials": 180, "gold": 30},
+	"stone": {"materials": 320, "gold": 80},
+}
 
 
 func set_wall_material(material: String) -> bool:
 	if not WALL_TIER.has(material):
 		return false
 	wall_material = material
+	return true
+
+
+func wall_next_material() -> String:
+	var index := WALL_ORDER.find(wall_material)
+	if index < 0 or index >= WALL_ORDER.size() - 1:
+		return ""
+	return WALL_ORDER[index + 1]
+
+
+func wall_upgrade_cost() -> Dictionary:
+	var next := wall_next_material()
+	return WALL_UPGRADE_COST.get(next, {}).duplicate()
+
+
+func can_upgrade_wall() -> bool:
+	var next := wall_next_material()
+	if next == "":
+		return false
+	return Economy.can_afford(wall_upgrade_cost())
+
+
+func upgrade_wall() -> bool:
+	var next := wall_next_material()
+	if next == "":
+		return false
+	var cost := wall_upgrade_cost()
+	if not Economy.try_spend(cost):
+		return false
+	wall_material = next
 	return true
 
 

@@ -12,6 +12,12 @@ func _ready() -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 	Meta.qa_mode = true
+	if "--prep-only" in OS.get_cmdline_args():
+		await _shot_prep()
+		AudioManager.shutdown()
+		print("[截图] 完成")
+		get_tree().quit(0)
+		return
 	await _shot_menu()
 	await _shot_chapters()
 	await _shot_tech()
@@ -83,6 +89,17 @@ func _shot_prep() -> void:
 		prep.call("_open_context", "logging")
 		await _frames(5)
 		await _capture("03c_logging.png")
+		prep.call("_collect_industry", "logging")
+		prep.call("_collect_industry", "farm")
+		prep.call("_collect_industry", "trade")
+		await _frames(4)
+		await _capture("03d_collected.png")
+		prep.call("_open_context", "wall")
+		await _frames(5)
+		await _capture("03e_wall.png")
+		prep.call("_upgrade_wall")
+		await _frames(8)
+		await _capture("03f_wall_upgraded.png")
 	prep.queue_free()
 	await _frames(2)
 
@@ -91,14 +108,18 @@ func _shot_battle() -> void:
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
 	battle.hero_unit.auto_mode = true
-	await _frames(40)
+	await _frames(1)
+	GameClock.set_modal_pause(true)
+	battle.hud.refresh()
 	await _capture("04a_battle_start.png")
+	GameClock.set_modal_pause(false)
 	await _fx_showcase(battle)
 	await _frames(1460)
-	await _capture("04_battle_hero.png")
 	battle.hud.hide_upgrade()
 	battle.upgrade_open = false
 	GameClock.set_modal_pause(false)
+	await _frames(2)
+	await _capture("04_battle_hero.png")
 	GameClock.set_strategy(true)
 	await _frames(150)
 	await _capture("05_battle_strategy.png")
@@ -136,16 +157,20 @@ func _shot_arrow() -> void:
 	Run.roster["archer"] = {"count": 6, "route": "elite"}
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
-	battle.hero_unit.auto_mode = true
-	await _frames(30)
+	battle.hero_unit.auto_mode = false
+	battle.waves_enabled = false
+	battle.enemy_alive_cap = 0
+	battle.boss_director.spawned = true
+	battle.hud.visible = false
+	await _frames(8)
 	# 放一支近乎静止的箭在镜头前，检查箭矢模型/朝向/拖尾。
 	var p: Vector3 = battle.hero_unit.global_position
 	battle.spawn_projectile_ray(
-		battle.hero_unit, p + Vector3(2.2, 1.35, 0.5), Vector3(0, 0, 1),
-		1.0, 0.05, 4.0, 0.2, 1, 0.0, Color(1.0, 0.9, 0.55), 1.4
+		battle.hero_unit, p + Vector3(1.8, 1.35, 2.2), Vector3(0, 0, -1),
+		1.0, 0.01, 4.0, 0.2, 1, 0.0, Color(0.88, 0.72, 0.42), 3.0
 	)
 	GameClock.set_modal_pause(true)
-	await _frames(4)
+	await _frames(2)
 	await _capture("11_arrow.png")
 	GameClock.set_modal_pause(false)
 	battle.queue_free()
@@ -191,6 +216,7 @@ func _shot_results() -> void:
 		"chapter_id": "ch02",
 		"supply": {"food": 180, "materials": 120, "gold": 48},
 	}
+	Meta.grant_battle_result(0.74, 55, true, Flow.results["supply"])
 	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
 	add_child(results)
 	await _frames(12)

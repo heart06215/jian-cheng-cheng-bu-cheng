@@ -7,8 +7,6 @@ extends Control
 
 var battle: Node = null
 
-var res_label: Label
-var rate_label: Label
 var wall_bar: ProgressBar
 var wall_label: Label
 var timer_label: Label
@@ -87,6 +85,12 @@ func _small(button: Button, size: int = 14) -> Button:
 	return button
 
 
+func _weapon_glyph(weapon_id: String) -> String:
+	return {
+		"sword": "刀", "spear": "枪", "bow": "弓", "firelance": "铳",
+	}.get(weapon_id, "将")
+
+
 func _vline(height: float = 96.0) -> Control:
 	var l := ColorRect.new()
 	l.color = Color(0.30, 0.40, 0.54, 0.55)
@@ -137,10 +141,6 @@ func _build() -> void:
 	var troop_value := UIKit.label("0", 19)
 	troop.add_child(troop_value)
 	res_values["troops"] = troop_value
-	res_label = UIKit.label("", 12, UIKit.COL_MUTED)
-	res_box.add_child(res_label)
-	rate_label = UIKit.label("", 12, UIKit.COL_FAINT)
-	res_box.add_child(rate_label)
 
 	# ---------- 正中：城防悬旗 ----------
 	var banner_style := UIKit.frame_style(Color(0.085, 0.115, 0.165, 0.94), Color(0.040, 0.058, 0.090, 0.94), UIKit.COL_LINE, 22, 8, true)
@@ -265,7 +265,7 @@ func _build() -> void:
 	hero_col.custom_minimum_size = Vector2(380, 0)
 	cmd_row.add_child(hero_col)
 	var weapon_name := String(Content.weapon(String(Run.hero_weapon)).get("name", "主将"))
-	var portrait := UIKit.seal(weapon_name.substr(0, 1), 74)
+	var portrait := UIKit.seal(_weapon_glyph(String(Run.hero_weapon)), 74)
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hero_col.add_child(portrait)
 	var hero_box := UIKit.vbox(5)
@@ -433,10 +433,10 @@ func _build() -> void:
 	card_box = UIKit.hbox(18)
 	card_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	up_box.add_child(card_box)
-	reroll_button = UIKit.button("换一批", func() -> void:
+	reroll_button = UIKit.ghost_button("换一批", func() -> void:
 		if _reroll_callback.is_valid():
 			_reroll_callback.call()
-	, 200)
+	, 220, 16)
 	reroll_button.visible = false
 	reroll_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	up_box.add_child(reroll_button)
@@ -513,17 +513,6 @@ func refresh() -> void:
 	var troop_value: Label = res_values.get("troops")
 	if troop_value != null:
 		troop_value.text = "%d" % battle.allies.size()
-	res_label.text = "储量余  粮 %d · 材 %d · 金 %d" % [
-		int(floor(float(Economy.reserves.get("food", 0.0)))),
-		int(floor(float(Economy.reserves.get("materials", 0.0)))),
-		int(floor(float(Economy.reserves.get("gold", 0.0)))),
-	]
-	var policy_name := String(Content.industry(Economy.policy).get("name", Economy.policy))
-	rate_label.text = "本关无持续产出 · 战后结算补给 · 方案 %s · 储量 %d%%" % [
-		policy_name,
-		int(round(Economy.reserve_ratio() * 100.0)),
-	]
-
 	var ratio: float = defense.hp_ratio()
 	wall_bar.max_value = defense.max_hp
 	wall_bar.value = defense.hp
@@ -540,8 +529,8 @@ func refresh() -> void:
 	timer_label.add_theme_color_override("font_color", Color(1.0, 0.50, 0.38) if remain <= 30.0 else UIKit.COL_GOLD)
 	var ally_count: int = battle.allies.size()
 	var enemy_count: int = battle.enemies.size()
-	stats_label.text = "友军 %d ｜ 敌军 %d ｜ 击杀 %d ｜ 出兵上限 %d" % [
-		ally_count, enemy_count, int(battle.kills), int(battle.enemy_alive_cap)
+	stats_label.text = "友军 %d ｜ 敌军 %d ｜ 击杀 %d" % [
+		ally_count, enemy_count, int(battle.kills)
 	]
 
 	if GameClock.is_strategy():
@@ -692,15 +681,18 @@ func open_info() -> void:
 		return
 	info_open = true
 	abandon_armed = false
+	# 暂停会把 GameClock 切到 MODAL_PAUSE；模式必须在暂停前读取。
+	var strategy_before_pause := GameClock.is_strategy()
 	GameClock.set_modal_pause(true)
 	var info := Control.new()
 	add_child(info)
 	UIKit.full_rect(info)
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
+	var subtitle := String(battle.chapter.get("name", ""))
+	if int(Run.seed_value) != 0:
+		subtitle += "  ·  战局编号 %d" % int(Run.seed_value)
 	var content := UIKit.modal_frame(
-		info, "战 况 · 已暂停",
-		"%s  ·  战局编号 %d" % [String(battle.chapter.get("name", "")), int(Run.seed_value)],
-		980.0
+		info, "战 况 · 已暂停", subtitle, 980.0
 	)
 
 	var objective := String(battle.chapter.get("objective", ""))
@@ -724,8 +716,8 @@ func open_info() -> void:
 	stats.add_child(_info_tile("%d%%" % int(round(ratio * 100.0)), "城防  %d / %d" % [int(round(battle.defense.hp)), int(round(battle.defense.max_hp))], _wall_color(ratio).lightened(0.2)))
 	stats.add_child(_info_tile("%d 秒" % int(ceil(remain)), "决战剩余", UIKit.COL_GOLD))
 	stats.add_child(_info_tile("%d" % int(battle.kills), "击杀", UIKit.COL_TEXT))
-	stats.add_child(_info_tile("%d : %d" % [battle.allies.size(), battle.enemies.size()], "友军 : 敌军（上限 %d）" % int(battle.enemy_alive_cap), UIKit.COL_TEXT))
-	stats.add_child(_info_tile("战略" if GameClock.is_strategy() else "英雄", "×0.25" if GameClock.is_strategy() else "×1.0", UIKit.COL_BLUE if GameClock.is_strategy() else UIKit.COL_GOLD))
+	stats.add_child(_info_tile("%d : %d" % [battle.allies.size(), battle.enemies.size()], "友军 : 敌军", UIKit.COL_TEXT))
+	stats.add_child(_info_tile("战略" if strategy_before_pause else "英雄", "×0.25" if strategy_before_pause else "×1.0", UIKit.COL_BLUE if strategy_before_pause else UIKit.COL_GOLD))
 
 	var cols := UIKit.hbox(20)
 	content.add_child(cols)

@@ -189,7 +189,7 @@
 
 ```powershell
 & $Godot --version
-& $Godot --headless --path . --quit-after 400 res://tests/test_runner.tscn     # 203 通过
+& $Godot --headless --path . --quit-after 400 res://tests/test_runner.tscn     # 210 通过
 & $Godot --headless --path . --quit-after 1800 res://tests/scene_smoke.tscn    # 48 通过
 & $Godot --headless --path . --quit-after 6000 res://scenes/battle/battle.tscn --smoke
 & $Godot --headless --path . --quit-after 40000 res://scenes/battle/battle.tscn --smoke --long --fullarmy

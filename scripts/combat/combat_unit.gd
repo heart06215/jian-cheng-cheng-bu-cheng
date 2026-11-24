@@ -49,6 +49,8 @@ var pending_melee: Array = []
 var _beat_phase: float = 0.0
 var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
+var faction_ring: MeshInstance3D
+var faction_marker: MeshInstance3D
 var _flash_materials: Array[StandardMaterial3D] = []
 var _flash_tween: Tween
 
@@ -146,6 +148,7 @@ func _build_body(stats: Dictionary) -> void:
 			model_instance = model
 			# _collect_flash_materials(model)
 			visual.scale = Vector3.ONE
+			_build_faction_marker()
 			return
 		model.queue_free()
 	var color := Color(String(stats.get("color", "#c8c8c8")))
@@ -166,6 +169,53 @@ func _build_body(stats: Dictionary) -> void:
 	head.position.y = 1.32
 	head.material_override = _material(color.lightened(0.18))
 	visual.add_child(head)
+	_build_faction_marker()
+
+
+func faction_color() -> Color:
+	return Color(0.34, 0.63, 0.96) if team == Team.ALLY else Color(0.92, 0.28, 0.20)
+
+
+func _build_faction_marker() -> void:
+	var color := faction_color()
+	faction_ring = MeshInstance3D.new()
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = body_radius * 1.5
+	ring_mesh.bottom_radius = body_radius * 1.5
+	ring_mesh.height = 0.018
+	ring_mesh.radial_segments = 20
+	faction_ring.mesh = ring_mesh
+	var ring_material := StandardMaterial3D.new()
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_material.albedo_color = Color(color.r, color.g, color.b, 0.56)
+	faction_ring.material_override = ring_material
+	faction_ring.position.y = 0.055
+	faction_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(faction_ring)
+
+	faction_marker = MeshInstance3D.new()
+	var marker_mesh := BoxMesh.new()
+	marker_mesh.size = Vector3(0.46, 0.09, 0.12)
+	faction_marker.mesh = marker_mesh
+	var marker_material := StandardMaterial3D.new()
+	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker_material.albedo_color = color
+	faction_marker.material_override = marker_material
+	faction_marker.position.y = 2.05
+	faction_marker.visible = false
+	add_child(faction_marker)
+
+
+func _update_faction_marker() -> void:
+	if faction_ring == null:
+		return
+	var strategy := GameClock.is_strategy()
+	var s := 1.35 if strategy else 1.0
+	faction_ring.scale = Vector3(s, 1.0, s)
+	if faction_marker != null:
+		faction_marker.visible = true
+		faction_marker.scale = Vector3.ONE * (1.35 if strategy else 1.0)
 
 
 static func clear_material_cache() -> void:
@@ -235,6 +285,7 @@ func _physics_process(delta: float) -> void:
 				if battlefield.has_method("spawn_impact"):
 					battlefield.spawn_impact(global_position, Color(1.0, 0.45, 0.15), 0.07)
 	_update_status_ring()
+	_update_faction_marker()
 	move_and_slide()
 	if _desired_dir.length() > 0.05:
 		_face_toward(position + _desired_dir)
@@ -383,6 +434,10 @@ func die() -> void:
 		return
 	if status_ring != null:
 		status_ring.visible = false
+	if faction_ring != null:
+		faction_ring.visible = false
+	if faction_marker != null:
+		faction_marker.visible = false
 	pending_melee.clear()
 	alive = false
 	is_dead = true

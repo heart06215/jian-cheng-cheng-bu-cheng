@@ -48,13 +48,12 @@ func _build() -> void:
 	root.add_child(UIKit.spacer(4))
 
 	var desc := UIKit.label(
-		"筑堡、屯田、募兵，然后在同一片战场上自由切换“战略”与“英雄”两种模式，\n"
-		+ "守住共享城防耐久，迎战不断增强的海寇与随机主将。",
+		"筑堡、屯田、募兵，然后在同一片战场上自由切换“战略”与“英雄”两种模式，守住共享城防耐久，迎战不断增强的海寇与随机主将。",
 		17,
 		Color(0.786, 0.802, 0.818)
 	)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(520, 0)
+	desc.custom_minimum_size = Vector2(560, 0)
 	desc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(desc)
 

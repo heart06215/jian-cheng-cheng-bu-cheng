@@ -14,11 +14,13 @@ func setup(seed_value: int) -> void:
 
 func tick(d: float, bf: Node) -> void:
 	elapsed += d
-	if not initial_burst_done and elapsed >= 0.4:
+	if not initial_burst_done and elapsed >= 0.0:
 		initial_burst_done = true
 		var opening := maxi(0, int(bf.opening_enemies))
 		for i in opening:
 			_spawn(bf, 0.0)
+		# 首帧只放起始敌军；普通波次从下一帧开始，HUD 数字与配置一致。
+		return
 
 	var duration: float = maxf(1.0, float(bf.battle_duration))
 	var progress := clampf(elapsed / duration, 0.0, 1.0)

@@ -661,4 +661,4 @@ class TechBackdrop extends Control:
 		var h := size.y
 		var c := Vector2(w * 0.5, h * 1.05)
 		for i in 8:
-			draw_circle(c, 160.0 + i * 90.0, Color(0.85, 0.55, 0.25, 0.022))
+			draw_circle(c, 160.0 + i * 90.0, Color(0.32, 0.52, 0.82, 0.018))

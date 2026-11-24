@@ -22,7 +22,6 @@ const WALL_DAMAGED_MODELS := {
 }
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
 const BASTION_MODEL := "res://assets/glb/fort/bastion.glb"
-const BATTLEFIELD_GROUND := "res://assets/glb/fort/battlefield_ground.glb"
 const CITY_HALL := "res://assets/glb/fort/city_hall.glb"
 const SMITHY := "res://assets/glb/fort/smithy.glb"
 const GRANARY := "res://assets/glb/fort/granary.glb"
@@ -173,6 +172,40 @@ func _build_ground() -> void:
 	for x: float in [-22.9, -21.1]:
 		_box(Vector3(0.35, 0.16, 56.0), Vector3(x, 0.10, 8.0), Color(0.32, 0.34, 0.31))
 	_spawn_model(WATERFALL, Vector3(-28.5, 0, -15.5))
+	# 战场主路：夯土 / 石板交错，路口有车辙与路沿，不能是一整块灰色平台。
+	var paving := [
+		Color(0.43, 0.39, 0.31), Color(0.48, 0.43, 0.34),
+		Color(0.38, 0.35, 0.29), Color(0.45, 0.40, 0.31),
+	]
+	for iz: int in range(0, 23):
+		var z := -18.0 + iz * 2.4
+		for ix: int in range(-6, 7):
+			var x := ix * 3.0
+			if absf(x) > 18.0:
+				continue
+			var shade: Color = paving[(ix + iz * 3 + 8) % paving.size()]
+			var tile := _box(Vector3(2.86, 0.05, 2.28), Vector3(x, 0.055, z), shade)
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 车辙与两侧路沿
+	for x: float in [-3.1, 3.1]:
+		_box(Vector3(0.20, 0.025, 54.0), Vector3(x, 0.085, 7.0), Color(0.27, 0.24, 0.19))
+	for x: float in [-18.6, 18.6]:
+		_box(Vector3(0.42, 0.18, 56.0), Vector3(x, 0.13, 7.0), Color(0.52, 0.49, 0.42))
+	# 路侧拒马/木桩/草丛，让主路有边界和纵深。
+	for z: int in range(-14, 31, 6):
+		_box(Vector3(0.18, 1.3, 0.18), Vector3(-19.6, 0.65, z), Color(0.30, 0.22, 0.15))
+		_box(Vector3(0.18, 1.3, 0.18), Vector3(19.6, 0.65, z + 3), Color(0.30, 0.22, 0.15))
+		_box(Vector3(1.6, 0.22, 0.22), Vector3(-19.2, 0.9, z), Color(0.35, 0.27, 0.18))
+		_box(Vector3(1.6, 0.22, 0.22), Vector3(19.2, 0.9, z + 3), Color(0.35, 0.27, 0.18))
+	# 官道两侧的田畦：让战场边缘读成“城外田野”，而不是空平台。
+	for side: float in [-1.0, 1.0]:
+		for iz: int in range(0, 6):
+			var z := -14.0 + iz * 8.0
+			var x := side * 26.2
+			_box(Vector3(6.2, 0.05, 6.4), Vector3(x, 0.045, z), Color(0.32, 0.27, 0.19))
+			for row: int in range(4):
+				_box(Vector3(5.6, 0.09, 0.22), Vector3(x, 0.12, z - 2.1 + row * 1.4), Color(0.24, 0.37, 0.16))
+			_box(Vector3(0.16, 0.35, 6.8), Vector3(x - side * 3.1, 0.2, z), Color(0.24, 0.22, 0.17))
 	# 道路向远处延伸，避免镜头看到“空地边缘”。
 	_box(Vector3(12.0, 0.04, 210.0), Vector3(0, 0.025, 148.0), Color(0.30, 0.32, 0.27), self,
 		_ground_material(Color(0.25, 0.28, 0.24), Color(0.38, 0.38, 0.31), 0.55))
@@ -181,8 +214,6 @@ func _build_ground() -> void:
 	for z: int in range(48, 230, 14):
 		_box(Vector3(0.8, 0.1, 0.35), Vector3(5.5, 0.06, z), Color(0.35, 0.33, 0.28))
 		_box(Vector3(0.8, 0.1, 0.35), Vector3(-5.5, 0.06, z), Color(0.35, 0.33, 0.28))
-	# 叠在旧地面着色器上的像素3D细节，不覆盖整块地面。
-	_spawn_model(BATTLEFIELD_GROUND, Vector3(0, 0.055, 8))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9911
 	for i in 40:

@@ -21,6 +21,8 @@ func setup(model_path: String) -> bool:
 	add_child(instance)
 	apply_vertex_colors(instance)
 	animation_player = instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if animation_player != null:
+		animation_player.playback_default_blend_time = 0.1
 	play("idle", true)
 	return true
 

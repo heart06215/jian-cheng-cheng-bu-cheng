@@ -6,8 +6,8 @@ extends Node3D
 
 const SPEEDS := [1.0, 4.0, 8.0]
 const MARKER_COLOR := Color(0.95, 0.72, 0.28)
-const PIVOT := Vector3(0, 2, -36)
-const CAM_DIST_MIN := 42.0
+const PIVOT := Vector3(0, 3, -35)
+const CAM_DIST_MIN := 44.0
 const CAM_DIST_MAX := 78.0
 const CAM_YAW_RANGE := 0.9
 
@@ -17,7 +17,7 @@ const BUILDINGS := {
 	"trade": {"glyph": "金", "name": "市集", "role": "本关一次性收取黄金 · 改造与复活", "color": Color(0.98, 0.80, 0.38)},
 	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不能补兵", "color": Color(0.92, 0.46, 0.36)},
 	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
-	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙材质 · 本局外观", "color": Color(0.74, 0.80, 0.88)},
+	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
 }
 const TOWER_INFO := {"glyph": "塔", "role": "防御塔型 · 战前改型立即生效", "color": Color(0.72, 0.64, 0.98)}
 
@@ -135,7 +135,8 @@ func _setup_camera() -> void:
 	camera.fov = 42.0
 	camera.current = true
 	add_child(camera)
-	var offset := Vector3(34, 32, -39)
+	# 从河岸一侧正面看城：城门在上方、河在下方，城外只留一条边。
+	var offset := Vector3(0, 28, -43)
 	cam_dist = offset.length()
 	cam_dist_target = cam_dist
 	cam_pitch = asin(offset.y / cam_dist)
@@ -426,11 +427,27 @@ func _add_marker(prep_id: String, pos: Vector3) -> void:
 	label.position.y = plaque_y
 	area.add_child(label)
 
+	var claim: Label3D = null
+	if prep_id in ["farm", "logging", "trade"]:
+		claim = Label3D.new()
+		claim.text = "＋" + String(info.get("glyph", "收")) + " 可收"
+		claim.font = UIKit.font()
+		claim.font_size = 28
+		claim.pixel_size = 0.014
+		claim.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		claim.no_depth_test = true
+		claim.render_priority = 4
+		claim.outline_size = 8
+		claim.outline_modulate = Color(0.04, 0.06, 0.09, 0.9)
+		claim.modulate = color.lightened(0.18)
+		claim.position.y = plaque_y + 0.9
+		area.add_child(claim)
+
 	markers.append(area)
 	marker_fx[prep_id] = {
 		"ring": ring, "ring_mat": ring_mat, "light": light, "plaque": plaque, "quad": quad,
 		"plaque_mat": plaque_mat, "stripe_quad": stripe_quad, "stripe_mat": stripe_mat,
-		"label": label, "color": color,
+		"stripe_node": stripe, "claim": claim, "label": label, "color": color, "base_width": quad.size.x, "plaque_y": plaque_y,
 	}
 
 
@@ -458,8 +475,35 @@ func _update_marker_fx(delta: float) -> void:
 			plaque_mat.albedo_color = Color(color.r * 0.28, color.g * 0.22, color.b * 0.16, 0.92)
 		else:
 			plaque_mat.albedo_color = Color(0.034, 0.048, 0.075, 0.80)
+		# 默认镜头下建筑匾额保持可读；塔位默认只留地面光环，悬停/选中才显示匾额。
 		var label: Label3D = fx["label"]
+		var plaque: MeshInstance3D = fx["plaque"]
+		var show_label := not prep_id.begins_with("tower_") or is_sel or is_hover
+		label.visible = show_label
+		plaque.visible = show_label
+		var stripe_node: MeshInstance3D = fx.get("stripe_node")
+		if stripe_node != null:
+			stripe_node.visible = show_label
+		if not show_label:
+			continue
+		var dist := camera.global_position.distance_to(label.global_position)
+		var label_scale := clampf(2.05 * dist / 60.0, 1.5, 3.5)
+		label.pixel_size = 0.0105 * label_scale
+		var base_width := float(fx.get("base_width", 1.0))
+		var quad: QuadMesh = fx["quad"]
+		quad.size = Vector2(base_width * label_scale, 0.78 * label_scale)
+		var stripe_quad: QuadMesh = fx["stripe_quad"]
+		stripe_quad.size = Vector2(quad.size.x, 0.07 * label_scale)
 		label.modulate = Color(1.0, 0.95, 0.80) if (is_sel or is_hover) else Color(0.863, 0.882, 0.902)
+		var claim: Label3D = fx.get("claim")
+		if claim != null:
+			var resource_key := String(Content.industry(prep_id).get("resource", ""))
+			var claimable := Economy.has_uncollected_resource(resource_key)
+			claim.visible = claimable
+			if claimable:
+				claim.pixel_size = 0.0115 * label_scale
+				claim.position.y = float(fx.get("plaque_y", 6.3)) + 0.9 + sin(_time * 4.0) * 0.08
+				claim.modulate.a = 0.62 + 0.38 * (0.5 + 0.5 * sin(_time * 4.0))
 
 
 func _refresh_plaques() -> void:
@@ -469,8 +513,9 @@ func _refresh_plaques() -> void:
 		var text := _plaque_text(prep_id)
 		if label.text != text:
 			label.text = text
+			fx["base_width"] = 0.75 + _text_units(text) * 0.36
 			var quad: QuadMesh = fx["quad"]
-			quad.size = Vector2(0.75 + _text_units(text) * 0.36, 0.78)
+			quad.size = Vector2(float(fx["base_width"]), 0.78)
 			var stripe_quad: QuadMesh = fx["stripe_quad"]
 			stripe_quad.size = Vector2(quad.size.x, 0.07)
 
@@ -675,7 +720,7 @@ func _make_industry_context(industry_id: String) -> void:
 	var amount := int(round(Economy.collection_amount(industry_id)))
 	var collect_text := "已收取本关资源"
 	if not is_collected and amount <= 0:
-		collect_text = "储量不足或尚未建设"
+		collect_text = "储量不足"
 	elif not is_collected:
 		collect_text = "收取本关资源  +%d %s" % [amount, String(Economy.RES_NAMES.get(res_key, res_key))]
 	var collect := UIKit.primary_button(collect_text, func() -> void: _collect_industry(industry_id), 0, 18)
@@ -806,17 +851,69 @@ func _make_armory_context() -> void:
 
 
 func _make_wall_context() -> void:
-	context_box.add_child(_note("城墙材质（本局外观）：土 / 木 / 石。"))
-	for material: String in ["earth", "wood", "stone"]:
-		var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
-		var b := UIKit.button(("✓ " if Run.wall_material == material else "") + names[material], func() -> void:
-			Run.set_wall_material(material)
-			_celebrate("wall", String(names[material]).get_slice("·", 1))
-			_toast("城墙材质：" + names[material] + "（重新进入本场景生效）")
-			_open_context("wall")
-		, 0)
-		b.disabled = Run.wall_material == material
+	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池。"))
+	var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
+	var stats := UIKit.hbox(30)
+	context_box.add_child(stats)
+	stats.add_child(UIKit.stat_block("Lv.%d" % Run.wall_tier(), "当前城墙等级", UIKit.COL_PAPER, 28))
+	var next := Run.wall_next_material()
+	var next_cost := Run.wall_upgrade_cost()
+	stats.add_child(UIKit.stat_block(
+		("已满级" if next == "" else UIKit.cost_text(next_cost)),
+		"升级费用",
+		UIKit.COL_GOLD if next != "" else UIKit.COL_FAINT,
+		28
+	))
+	var current_tier := Run.wall_tier()
+	for material: String in Run.WALL_ORDER:
+		var tier := int(Run.WALL_TIER.get(material, 1))
+		var label: String = String(names[material])
+		var b: Button
+		if tier == current_tier:
+			b = UIKit.button("当前：" + label, Callable(), 0)
+			b.disabled = true
+		elif tier == current_tier + 1:
+			b = UIKit.primary_button("升级为 " + label + "  ·  " + UIKit.cost_text(next_cost), _upgrade_wall, 0, 18)
+			b.disabled = not Economy.can_afford(next_cost)
+		elif tier < current_tier:
+			b = UIKit.button("已完成：" + label, Callable(), 0)
+			b.disabled = true
+		else:
+			b = UIKit.button("需先升级前一档：" + label, Callable(), 0)
+			b.disabled = true
 		context_box.add_child(b)
+
+
+func _upgrade_wall() -> void:
+	var next := Run.wall_next_material()
+	if next == "":
+		_toast_fail("城墙已到最高等级")
+		return
+	if not Run.upgrade_wall():
+		_toast_fail("资源不足，无法升级城墙")
+		return
+	_rebuild_city()
+	_open_context("wall")
+	_celebrate("wall", String(Run.WALL_LABEL.get(next, "")))
+	_toast("城墙升级为 " + String(Run.WALL_LABEL.get(next, "")))
+
+
+func _rebuild_city() -> void:
+	for area: Area3D in markers:
+		if is_instance_valid(area):
+			area.queue_free()
+	markers.clear()
+	marker_fx.clear()
+	selected_id = ""
+	hovered_id = ""
+	if fort != null and is_instance_valid(fort):
+		fort.queue_free()
+	fort = FortBuilder.new()
+	fort.name = "City"
+	add_child(fort)
+	fort.build()
+	_build_markers()
+	_refresh()
 
 
 func _make_tower_context(index: int) -> void:
@@ -914,12 +1011,10 @@ func _refresh() -> void:
 			v.text = "%.0f" % Economy.amount(key)
 		var rl: Label = rate_labels.get(key)
 		if rl != null:
-			if not Economy.has_industry_for_resource(key):
-				rl.text = "未建设"
-			elif Economy.has_uncollected_resource(key):
+			if Economy.has_uncollected_resource(key):
 				rl.text = "待收取"
 			else:
-				rl.text = "已收取"
+				rl.text = "+%d" % int(round(Economy.collected_amount_for_resource(key)))
 	troop_label.text = "%d / %d" % [Run.total_units(), Run.capacity()]
 	rate_label.text = "聚落 Lv.%d · 储量 %d%%" % [Economy.town_level, int(round(Economy.reserve_ratio() * 100.0))]
 	if prep_button != null:

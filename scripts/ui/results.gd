@@ -176,7 +176,7 @@ func _build() -> void:
 	wall_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(wall_tile.get_child(0) as VBoxContainer).add_child(wall_bar)
 	tiles.add_child(wall_tile)
-	tiles.add_child(_tile("%.0f 秒" % float(result.get("elapsed", 0.0)), "出战时长（游戏时间）", UIKit.COL_TEXT))
+	tiles.add_child(_tile("%.0f 秒" % float(result.get("elapsed", 0.0)), "坚守时长", UIKit.COL_TEXT))
 	var deaths := int(result.get("hero_deaths", 0))
 	tiles.add_child(_tile("%d" % deaths, "英雄倒地", UIKit.COL_TEXT if deaths == 0 else Color(0.90, 0.56, 0.42)))
 
@@ -280,14 +280,14 @@ class ResultBackdrop extends Control:
 		var glow := Color(0.95, 0.68, 0.30) if victory else Color(0.80, 0.20, 0.14)
 		var c := Vector2(w * 0.24, h * 0.30)
 		for i in 9:
-			draw_circle(c, 120.0 + i * 70.0, Color(glow.r, glow.g, glow.b, 0.022))
-		# 右侧淡淡的巨字水印
+			draw_circle(c, 120.0 + i * 70.0, Color(glow.r, glow.g, glow.b, 0.010))
+		# 右侧淡淡的巨字水印：深蓝底上只留一点冷光，不再铺暖棕。
 		var f := UIKit.title_font()
 		var mark := "胜" if victory else "败"
-		draw_string(f, Vector2(w * 0.70, h * 0.92), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 520, Color(glow.r, glow.g, glow.b, 0.045))
-		# 底部暖/冷雾
-		var clear := Color(glow.r * 0.3, glow.g * 0.2, glow.b * 0.1, 0.0)
-		var low := Color(glow.r * 0.3, glow.g * 0.2, glow.b * 0.1, 0.35)
+		draw_string(f, Vector2(w * 0.70, h * 0.92), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 520, Color(0.42, 0.62, 0.86, 0.035))
+		# 底部深蓝雾
+		var clear := Color(0.03, 0.06, 0.11, 0.0)
+		var low := Color(0.03, 0.06, 0.11, 0.32)
 		draw_polygon(
 			PackedVector2Array([Vector2(0, h * 0.6), Vector2(w, h * 0.6), Vector2(w, h), Vector2(0, h)]),
 			PackedColorArray([clear, clear, low, low])
