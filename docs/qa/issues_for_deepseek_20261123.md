@@ -202,6 +202,51 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - **现状**：底部指挥栏约 140 px，占 1600×900 屏幕底部约 16%（`04a`/`05`）。Opus 问过用户是否压到 110 px，用户还没回答。
 - **怎么做**：先问用户；如果用户不回，默认压到约 110 px（技能格 56×56，塔位卡改为单行：名称 + 三个按钮）。
 
+### P1-10 闪避改为 Shift 疾跑（用户 2026-11-24 新要求）
+- 状态：FIXED（69f0ac0） — 已删除 `dodge` 输入/动画/冷却/无敌帧；Shift 按住疾跑 ×1.6，攻击动作期间回到 ×1.0；AI 被 3 人包围时后撤疾跑 1 秒。`scripts/`、`content/`、`tests/` 中 `dodge/闪避/KEY_SPACE` 搜索为 0；HUD 技能格显示“疾 / Shift”；截图 `docs/evidence/fixes_20261124/04a_battle_start.png`。
+- **用户原话**：“要把闪避换成 shift 疾跑”。
+- **默认方案**（用户没有说细节，按这个做；要改数值只改 `balance.json`）：
+  1. **按住** Shift 疾跑，松开恢复；移动速度 ×1.6（`balance.hero.sprint_speed_mult = 1.6`）。
+  2. 不需要体力条、没有冷却、**没有无敌帧**；疾跑中可以攻击，但攻击动作期间速度回到 ×1.0。
+  3. 战略模式下英雄 AI 原来“被 3 名以上敌人包围就自动闪避”，改为“被包围时疾跑后撤 1 秒”。
+- **要改的地方（已用搜索找出，全部要改到，不留 Space 闪避的痕迹）**：
+
+| 文件 | 位置 | 改法 |
+|---|---|---|
+| `scripts/input/input_adapter.gd` | 第 9 行 `"dodge": [KEY_SPACE]`、第 36 行手柄 B | 改为 `"sprint": [KEY_SHIFT]`，手柄改为 L3（左摇杆按下） |
+| `scripts/combat/hero_unit.gd` | `dodge_*` 变量、`dodge_state` 信号、`try_dodge()`、第 163 行按键检测、第 197 行 AI 自动闪避 | 删除闪避逻辑与无敌帧；新增 `sprinting` 状态，移动速度乘系数；AI 改为被包围时后撤疾跑 |
+| `content/balance.json` | 第 58–60 行 `dodge_distance / dodge_cooldown / dodge_invuln` | 删除，新增 `sprint_speed_mult` |
+| `scripts/ui/battle_hud.gd` | `dodge_tile`（“闪 / Space”技能格）、第 582–583 行冷却刷新、第 793 行战况面板键位提示、第 112 行注释 | 技能格改为“疾 / Shift”，按住时高亮、无冷却数字；键位提示改为“Shift 疾跑” |
+| `scripts/ui/main_menu.gd` | 第 147 行操作说明 `["Space", "闪避"]` | 改为 `["Shift", "疾跑（按住）"]` |
+| `scripts/battle/battle_root.gd` | 第 130 行教程提示文字 | “Space 闪避”改为“Shift 疾跑” |
+| `scripts/combat/voxel_model.gd`、`scripts/core/audio_manager.gd` | `dodge` 动画状态、`sfx_dodge` | 不再调用；疾跑沿用 `walk` 动画并提高播放速度（×1.4），不加新动画、不加新音效 |
+| `scripts/core/run_context.gd` 等 | `Run.modifier("dodge_cooldown")`、`"dodge_invuln"` | 删除这两个修正项；确认没有卡牌或科技还在写它们 |
+| `tests/*` | 任何调用 `try_dodge` / 检查 `dodge_cd` 的测试 | 改为测疾跑：按住时速度 = 基础 × 1.6，攻击时 = 基础，松开恢复 |
+
+- **验收**：全局搜索 `dodge`、`闪避`、`KEY_SPACE` 在 `scripts/`、`content/`、`tests/` 中为 0（音频文件本身可以留着不删）；三项测试通过；截图里技能格显示“疾 Shift”。
+
+### P1-11 接入 Sol 的 ART-003 交付，并为 ART-004 特效留好接口（2026-11-24）
+- 状态：FIXED（69f0ac0，资产导入） — 已把 ART-003 50 个 GLB + ART-004 75 个 GLB 及其 `.glb.import` 拷入 `assets/glb/`；城池/单位/主将/塔/城墙/城门/道具已加载；主将按武器选 `hero_with_*`，有 `run` 时疾跑用 `run`；城池截图中兵营、市集、农渔大院、桥、驳岸已是 Sol 模型。
+- WONTFIX（本轮未接线）：ART-004 的 LOD1 与 VFX（爆炸/灼烧/复活/炮弹/火罐）只导入资产，未全量接入战斗；留待卡牌 v2/特效专项。
+- **现状**：`deliver_ART003_20261124/` 里有 50 个 GLB（城池 11、守军三档 12、主将 4 身体 + 4 武器、敌人 4、主将 3、塔 12），已通过体素校验，但**还没拷进 `assets/glb/`**；`fort_builder.gd` 已引用 `barracks / market_stall / farm_fishery / bridge / riverbank / logging_camp`，文件不存在，所以游戏里仍是代码方块。
+- **怎么做**：
+  1. 把交付包 `assets/glb/**` 拷进项目同名目录（覆盖旧版，连同 `.glb.import`）；`art_source/` 合并到项目 `art_source/`。
+  2. 按交付 README §2 核对落位、§3 自发光登记（加 OmniLight3D）、§4 匾额挂点（Label3D 对齐）。
+  3. 主将按武器选身体模型：sword→`hero.glb`、spear→`hero_with_spear.glb`、bow→`hero_with_bow.glb`、firelance→`hero_with_firelance.glb`（README §7 表）。
+  4. 行走播放倍率 = 实际水平速度 ÷ 素材标称速度（长矛 3.2、刀盾 3.0、弓手 2.9、火枪 2.6 m/s）。
+  5. **为 ART-004 留接口**（文件不存在时回退现有效果）：
+     - `battle_root.explode()`（卡牌 v2 的统一爆炸）里，若 `vfx_explosion.glb` 存在则实例化并按半径缩放、播 `play`，保留现有地面圆环作范围提示；
+     - `CombatUnit`：`burn_until > now` 时挂 `vfx_burn.glb` 播 `idle`，结束播 `end` 后删除；灼烧中的单位在没有该文件时至少叠加旗红色调；
+     - 疾跑：主将模型有 `run` 动画就用 `run`，否则 `walk` ×1.4。
+- **验收**：城池截图里兵营、市集、农渔大院、石桥、驳岸都是 Sol 的模型；四种武器主将各一张截图；`tests` 全过。
+
+### P1-12 防御塔双路线、经济与城池继承（2026-11-24 追加需求）
+- **状态：FIXED（69f0ac0）**
+- 防御塔：防御土/木/石 × 攻击投石/弩箭/大炮；低级升级不需要黄金，石防和大炮再追加黄金。
+- 建筑交互：去掉建筑上方可点击小图标；名称标签常态显示，鼠标悬停时以建筑包围盒发光边提示；产能标签直接显示“可收/+N”。
+- 城池继承：第二关开局重置基础版；第二关内的产业/城墙/塔升级写入 `Meta.city_progress`；第三关继承；未升级则第三关仍基础版。
+- 经济：单位只消耗食物+黄金且食物>黄金；单位不含建材；建筑升级只消耗建材（石墙/石防/大炮额外黄金）。证据：`scripts/core/run_context.gd`、`scripts/core/meta_progress.gd`、`scripts/prep/city_prep.gd`、`scripts/combat/hero_unit.gd`、`tests/test_runner.gd`、`.screenshots/03a_hover.png`、`.screenshots/03g_tower.png`。
+
 ---
 
 ## 3. P2 — 风格统一与可读性（用户要求“参考帝国时代 4 重设计”）
@@ -287,7 +332,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 1. P0-03（模式显示矛盾）、P0-04（开发术语）——改动小、立竿见影。
 2. P0-05、P0-06（城池镜头与牌子）——玩家进入备战第一眼。
 3. P0-01、P0-02（战场空地、敌我区分）——战斗第一眼。
-4. P1-02（收取提示）、P1-07（白光与箭矢）、P1-08、P1-05。
+4. P1-02（收取提示）、P1-07（白光与箭矢）、P1-08、P1-05、P1-10（Shift 疾跑）、P1-11（接入 ART-003 美术）。
 5. 问用户：P1-03、P1-04、P1-09。
 6. P2 风格统一。
 7. 跑全部测试，重拍截图，更新本文件的 FIXED 标记，并更新 `GDD.md` / `outline_audit.md`。
