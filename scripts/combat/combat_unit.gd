@@ -146,7 +146,10 @@ func _build_body(stats: Dictionary) -> void:
 	if model_path != "" and ResourceLoader.exists(model_path):
 		var model := VoxelModel.new()
 		visual.add_child(model)
-		if model.setup(model_path):
+		var lod1_path := model_path.get_basename() + "_lod1.glb"
+		if not ResourceLoader.exists(lod1_path):
+			lod1_path = ""
+		if model.setup(model_path, lod1_path):
 			model_instance = model
 			# _collect_flash_materials(model)
 			visual.scale = Vector3.ONE

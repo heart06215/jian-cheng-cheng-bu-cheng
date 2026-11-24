@@ -28,6 +28,7 @@ var is_heavy: bool = false
 var on_hit: Dictionary = {}
 var explosive_radius: float = 0.0
 var explosive_ratio: float = 0.0
+var visual_override: String = ""
 
 
 func setup_ray(
@@ -48,7 +49,8 @@ func setup_ray(
 	heavy: bool = false,
 	on_hit_effects: Dictionary = {},
 	explosive: float = 0.0,
-	explosive_damage_ratio: float = 0.0
+	explosive_damage_ratio: float = 0.0,
+	model_override: String = ""
 ) -> void:
 	battlefield = bf
 	source_node = source
@@ -68,6 +70,7 @@ func setup_ray(
 	on_hit = on_hit_effects
 	explosive_radius = explosive
 	explosive_ratio = explosive_damage_ratio
+	visual_override = model_override
 	tint = color_value
 	if not falloff_value.is_empty():
 		falloff = falloff_value
@@ -81,7 +84,17 @@ func _build_mesh() -> void:
 	var source_type := ""
 	if source_node != null and is_instance_valid(source_node):
 		source_type = String(source_node.get("type_id") if source_node.get("type_id") != null else "")
-	if aoe_radius > 0.0 and ResourceLoader.exists(CANNONBALL_MODEL):
+	if visual_override != "" and ResourceLoader.exists(visual_override):
+		var override_packed := load(visual_override)
+		if override_packed is PackedScene:
+			var override_node := (override_packed as PackedScene).instantiate() as Node3D
+			if override_node != null:
+				add_child(override_node)
+				override_node.rotation.y = PI
+				override_node.scale = Vector3.ONE * maxf(0.8, visual_scale)
+				VoxelModel.apply_vertex_colors(override_node)
+				arrow_loaded = true
+	if not arrow_loaded and aoe_radius > 0.0 and ResourceLoader.exists(CANNONBALL_MODEL):
 		var ball_packed := load(CANNONBALL_MODEL)
 		if ball_packed is PackedScene:
 			var ball := (ball_packed as PackedScene).instantiate() as Node3D
@@ -90,7 +103,7 @@ func _build_mesh() -> void:
 				ball.scale = Vector3.ONE * maxf(0.65, visual_scale)
 				VoxelModel.apply_vertex_colors(ball)
 				arrow_loaded = true
-	elif source_type == "spear_tower" and ResourceLoader.exists(SPEAR_MODEL):
+	if not arrow_loaded and source_type == "spear_tower" and ResourceLoader.exists(SPEAR_MODEL):
 		var spear_packed := load(SPEAR_MODEL)
 		if spear_packed is PackedScene:
 			var spear := (spear_packed as PackedScene).instantiate() as Node3D
@@ -100,7 +113,7 @@ func _build_mesh() -> void:
 				spear.scale = Vector3.ONE * (0.9 * visual_scale)
 				VoxelModel.apply_vertex_colors(spear)
 				arrow_loaded = true
-	elif ResourceLoader.exists(ARROW_MODEL):
+	if not arrow_loaded and ResourceLoader.exists(ARROW_MODEL):
 		var packed := load(ARROW_MODEL)
 		if packed is PackedScene:
 			var arrow := (packed as PackedScene).instantiate() as Node3D

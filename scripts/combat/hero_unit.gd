@@ -13,6 +13,8 @@ var weapon: Dictionary = {}
 var camera: Camera3D = null
 var aim_point: Vector3 = Vector3.ZERO
 var aim_dir: Vector3 = Vector3(0, 0, 1)
+var _mouse_seen: bool = false
+var _last_mouse: Vector2 = Vector2(-1, -1)
 
 var sprinting: bool = false
 var sprint_speed_mult: float = 1.6
@@ -218,6 +220,15 @@ func _update_aim() -> void:
 	if viewport == null:
 		return
 	var mouse := viewport.get_mouse_position()
+	# 开局鼠标常在屏幕角落/未移动；不要用它把英雄转成朝左。先保持默认 +Z（面向敌潮），
+	# 等玩家真正移动鼠标后再接管瞄准。
+	if not _mouse_seen:
+		_mouse_seen = true
+		_last_mouse = mouse
+		return
+	if mouse.distance_to(_last_mouse) < 0.5:
+		return
+	_last_mouse = mouse
 	var origin := camera.project_ray_origin(mouse)
 	var normal := camera.project_ray_normal(mouse)
 	if absf(normal.y) < 0.0001:
@@ -387,9 +398,15 @@ func try_secondary() -> void:
 	secondary_cd = secondary_cd_total
 	var power := 70.0 * (1.0 + Run.modifier("hero_damage"))
 	var cast_point := _cast_point(15.0)
-	battlefield.aoe_damage(team, cast_point, power, 4.5, self)
-	battlefield.spawn_aoe_effect(cast_point, 4.5, Color(1.0, 0.55, 0.2))
-	battlefield.add_shake(0.2)
+	var origin := position + Vector3(0, 1.2, 0)
+	var to_point := cast_point - origin
+	if to_point.length() > 0.1:
+		battlefield.spawn_projectile_ray(
+			self, origin, to_point.normalized(), power, 18.0, to_point.length() + 2.0,
+			0.5, 1, 4.5, Color(1.0, 0.65, 0.28), 1.25, [], false, {},
+			0.0, 0.0, "res://assets/glb/props/proj_firepot.glb"
+		)
+		battlefield.add_shake(0.2)
 	AudioManager.play_sfx("skill", -3.0)
 	if model_instance != null:
 		model_instance.play("attack", true)

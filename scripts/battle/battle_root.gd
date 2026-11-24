@@ -326,6 +326,7 @@ func _setup_hero() -> void:
 	hero_unit.camera = camera
 	hero_unit.home_anchor = Vector3(0, 0, 4)
 	hero_unit.position = HERO_SPAWN
+	hero_unit.rotation.y = 0.0
 	hero_unit.hp_changed.connect(_on_hero_hp_changed)
 	hero_unit.died.connect(_on_hero_died)
 	add_child(hero_unit)
@@ -1153,9 +1154,20 @@ func spawn_revive_effect(point: Vector3) -> void:
 	_spawn_glb_vfx(VFX_REVIVE, point, 1.0, "play", 0.8)
 
 
+func spawn_scorch_effect(point: Vector3, radius: float) -> void:
+	_spawn_glb_vfx(
+		VFX_BLAST_SCORCH,
+		point + Vector3(0, 0.025, 0),
+		clampf(radius / 3.2, 0.6, 1.45),
+		"",
+		8.0,
+	)
+
+
 func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
 	if radius >= 2.0 and radius <= 6.5:
 		_spawn_glb_vfx(VFX_EXPLOSION, point, clampf(radius / 3.2, 0.55, 1.55), "play", 0.7)
+		spawn_scorch_effect(point, radius)
 	var root := Node3D.new()
 	root.position = point + Vector3(0, 0.08, 0)
 	add_child(root)
@@ -1368,7 +1380,8 @@ func spawn_projectile_ray(
 	heavy: bool = false,
 	on_hit_effects: Dictionary = {},
 	explosive_radius: float = 0.0,
-	explosive_ratio: float = 0.0
+	explosive_ratio: float = 0.0,
+	model_override: String = ""
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null

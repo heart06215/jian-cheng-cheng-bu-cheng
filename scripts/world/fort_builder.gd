@@ -138,6 +138,23 @@ func _spawn_model(relative_path: String, pos: Vector3, rotation_y: float = 0.0, 
 	var node := (packed as PackedScene).instantiate() as Node3D
 	if node == null:
 		return null
+	var lod1_path := relative_path.get_basename() + "_lod1.glb"
+	if ResourceLoader.exists(lod1_path):
+		var low_packed: Resource = load(lod1_path)
+		if low_packed is PackedScene:
+			var low := (low_packed as PackedScene).instantiate() as Node3D
+			if low != null:
+				var wrapper := WorldLOD.new()
+				wrapper.position = pos
+				wrapper.rotation.y = rotation_y
+				if not is_equal_approx(model_scale, 1.0):
+					wrapper.scale = Vector3.ONE * model_scale
+				add_child(wrapper)
+				VoxelModel.apply_vertex_colors(node)
+				VoxelModel.apply_vertex_colors(low)
+				wrapper.setup(node, low, 62.0)
+				_loaded_models += 1
+				return wrapper
 	add_child(node)
 	node.position = pos
 	node.rotation.y = rotation_y

@@ -208,10 +208,7 @@ func _setup_ui() -> void:
 	res_row.add_child(troop_col)
 	var troop_row := UIKit.hbox(6)
 	troop_col.add_child(troop_row)
-	var troop_glyph := UIKit.styled_panel(Color(0.92, 0.46, 0.36, 0.16), Color(0.92, 0.46, 0.36, 0.7), 1, 3, 5, 0)
-	troop_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	troop_glyph.add_child(UIKit.title("兵", 15, Color(0.92, 0.46, 0.36)))
-	troop_row.add_child(troop_glyph)
+	troop_row.add_child(UIKit.res_icon("troops", 28))
 	troop_label = UIKit.label("", 20)
 	troop_row.add_child(troop_label)
 	rate_label = UIKit.label("", 12, UIKit.COL_MUTED)
@@ -318,7 +315,7 @@ func _info(prep_id: String) -> Dictionary:
 
 func _plaque_text(prep_id: String) -> String:
 	var info := _info(prep_id)
-	var text := "%s  %s" % [String(info.get("glyph", "")), String(info.get("name", prep_id))]
+	var text := String(info.get("name", prep_id))
 	if prep_id in ["farm", "logging", "trade"]:
 		text += "  Lv.%d" % int(Economy.levels.get(prep_id, 0))
 		var resource_key := String(Content.industry(prep_id).get("resource", ""))
@@ -329,8 +326,7 @@ func _plaque_text(prep_id: String) -> String:
 	elif prep_id.begins_with("tower_"):
 		var index := int(prep_id.trim_prefix("tower_"))
 		if index >= 0 and index < Run.tower_slots.size():
-			text = "%s  塔%d  %s·%s" % [
-				String(info.get("glyph", "")),
+			text = "塔%d · %s·%s" % [
 				index + 1,
 				Run.tower_attack_label(Run.tower_attack(index)),
 				Run.tower_defense_label(Run.tower_defense(index)),
@@ -694,10 +690,7 @@ func _open_context(prep_id: String) -> void:
 
 	var head := UIKit.hbox(12)
 	context_box.add_child(head)
-	var glyph := UIKit.styled_panel(Color(color.r, color.g, color.b, 0.18), Color(color.r, color.g, color.b, 0.8), 1, 4, 10, 2)
-	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	glyph.add_child(UIKit.title(String(info.get("glyph", "")), 30, color))
-	head.add_child(glyph)
+	head.add_child(UIKit.icon_tile(String(info.get("glyph", "")), color, 56))
 	var head_text := UIKit.vbox(0)
 	head.add_child(head_text)
 	var title := String(info.get("name", prep_id))

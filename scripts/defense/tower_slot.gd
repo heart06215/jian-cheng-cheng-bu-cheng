@@ -48,7 +48,10 @@ func _build() -> void:
 	if model_path != "" and ResourceLoader.exists(model_path):
 		var loaded := VoxelModel.new()
 		body.add_child(loaded)
-		if loaded.setup(model_path):
+		var lod1_path := model_path.get_basename() + "_lod1.glb"
+		if not ResourceLoader.exists(lod1_path):
+			lod1_path = ""
+		if loaded.setup(model_path, lod1_path):
 			loaded_model = true
 			model = loaded
 		else:
