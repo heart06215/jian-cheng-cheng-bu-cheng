@@ -27,7 +27,7 @@
 | 主开发（DeepSeek/本 Agent） | 代码、玩法、UI、资源集成、测试、发布包 | 不把能做的推给别人 |
 | Astra（GPT-6.2） | 3D 模型、骨骼、动画、LOD、Blender 脚本 | UI、玩法、音效、历史关卡 |
 | Opus 5.5 | 美学、设计、UI、灯光、镜头、呈现 | **建模一律不做**；Astra 负责模型 |
-| Gemini/Flash | 历史文案、章节叙事润色 | 不改玩法/模型 |
+| Gemini（当前） | 历史文案、章节叙事润色、Boss/章节短文案 | 不改玩法/模型/数值 |
 | 用户 | 最终合并与验收 | — |
 
 **重要：模型问题不要再甩锅 Astra。** 早期基线/任务书由主开发提供，Astra 是跟随执行；验收和规格责任在主开发。
@@ -155,6 +155,12 @@
 | 事项 | 结论 | 负责 | 写在哪 |
 |---|---|---|---|
 | 英雄模式鼠标 | 战斗操控英雄时**隐藏系统鼠标**；移动鼠标改主将朝向；Tab 切战略模式后恢复指针；暂停/菜单/卡牌/过场/悬停 HUD 时也恢复；离开战斗强制恢复 | DeepSeek | P1-23 |
+
+### 2.16 2026-11-25：Gemini 接手文案
+| 事项 | 结论 | 负责 | 写在哪 |
+|---|---|---|---|
+| 章节叙事 / Boss 文案 / 章节短文案 | Gemini 已开始改写；DeepSeek 不覆盖 `content/narrative`、`chapters`、`bosses` 的文案改动 | Gemini | `narrative_copy_gemini.md` |
+| 文案技术字段 | `cutscene` 的 `image`/`portrait` 必须保留；不改 `id`/数值/`boss_id`/`scripted_defeat_at`；保留 `is_fictional`/`historical_note` | Gemini | 同上 |
 
 ---
 

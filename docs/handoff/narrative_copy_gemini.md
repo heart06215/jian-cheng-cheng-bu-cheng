@@ -1,5 +1,14 @@
 # 章节叙事文案（初稿，交 Gemini 润色）
 
+> **2026-11-25 状态：Gemini 已开始改写。** 当前工作区里的 `content/narrative/narrative.json`、`content/chapters/chapters.json`、`content/bosses/bosses.json` 是 Gemini 的进行中版本；DeepSeek 不覆盖这些文案文件。
+>
+> **技术约束（改文案时必须保留）：**
+> - `narrative.ch01.cutscene` 的 7 条台词必须保留 `image` / `portrait` 字段；4 张插画与 4 个头像已接入，删掉字段会让过场变黑屏。
+> - 不改 `id`、`at`、数值、`boss_id`、`scripted_defeat_at`、`enemy_scale` 等玩法键。
+> - 保留 `is_fictional` / `historical_note`；虚构 Boss 的合规标识不要依赖玩家自己猜。
+> - 以下章节示例是 2026-11-24 初稿，已过期；以工作区 JSON 和 Gemini 当前版本为准。
+
+
 > 源文件：`content/narrative/narrative.json`（改这里即可生效，改完重启游戏）
 > 作家：DeepSeek 初稿 ｜ 润色：Gemini ｜ 约束：史实只能依据 `docs/history/sources.md`
 > 标记：`draft_for_review: true`；润色后把该字段改为 `false`
