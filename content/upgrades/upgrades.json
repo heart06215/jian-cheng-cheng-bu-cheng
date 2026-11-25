@@ -588,5 +588,173 @@
     "grants": {
       "firelance_blast": true
     }
+  },
+  {
+    "id": "burn_wind",
+    "name": "风助火势",
+    "desc": "场上每有 1 名灼烧敌人，主将与防御塔攻速 +3%（上限 +45%）。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "灼烧",
+    "effects": {},
+    "grants": {
+      "burn_wind": true
+    }
+  },
+  {
+    "id": "burn_spread",
+    "name": "星火燎原",
+    "desc": "灼烧敌人阵亡时，把灼烧传染给周围 3 米敌军。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "灼烧",
+    "effects": {},
+    "grants": {
+      "burn_spread": true
+    }
+  },
+  {
+    "id": "martyr_bomb",
+    "name": "死士殉爆",
+    "desc": "友军阵亡时在原地引爆火药，对周围敌军造成范围伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "军阵",
+    "effects": {},
+    "grants": {
+      "martyr_bomb": true
+    }
+  },
+  {
+    "id": "martyr_frenzy",
+    "name": "义不独生",
+    "desc": "友军阵亡殉爆后，存活友军与主将获得 +8% 伤害与攻速。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "军阵",
+    "effects": {},
+    "grants": {
+      "martyr_frenzy": true
+    }
+  },
+  {
+    "id": "opportunist",
+    "name": "趁虚而入",
+    "desc": "攻击减速、击退或破防中的敌人时，伤害 +40%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "破韧",
+    "effects": {},
+    "grants": {
+      "opportunist": true
+    }
+  },
+  {
+    "id": "break_shock",
+    "name": "裂甲震荡",
+    "desc": "敌将进入破防时爆发冲击波，震伤周围杂兵。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "破韧",
+    "effects": {},
+    "grants": {
+      "break_shock": true
+    }
+  },
+  {
+    "id": "strategy_fury",
+    "name": "运筹决胜",
+    "desc": "从战略模式切回英雄模式时，主将获得 4 秒破阵狂热。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "破韧",
+    "effects": {},
+    "grants": {
+      "strategy_fury": true
+    }
+  },
+  {
+    "id": "bounce_shot",
+    "name": "弹射飞矢",
+    "desc": "箭矢/弹丸命中后向附近另一名敌人弹射 1 次。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "弓术",
+    "effects": {},
+    "grants": {
+      "bounce_shot": true
+    }
+  },
+  {
+    "id": "wall_reflect",
+    "name": "城砖反震",
+    "desc": "敌军攻击城墙时受到反震伤害与击退，石墙效果翻倍。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "城防",
+    "effects": {},
+    "grants": {
+      "wall_reflect": true
+    }
+  },
+  {
+    "id": "tower_sacrifice",
+    "name": "兵行险着·弃塔狂攻",
+    "desc": "所有防御塔停止开火，换全军伤害 +45%、攻速 +25%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "军阵",
+    "effects": {},
+    "grants": {
+      "tower_sacrifice": true
+    }
+  },
+  {
+    "id": "skill_pull",
+    "name": "疾风聚怪斩",
+    "desc": "主将释放武器技能时，将周围 4 米敌军向身前牵引。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "战技",
+    "effects": {},
+    "grants": {
+      "skill_pull": true
+    }
+  },
+  {
+    "id": "kill_cd",
+    "name": "破军连杀",
+    "desc": "主将每击杀 1 名敌人，武器技能与副技能冷却 -0.4 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "战技",
+    "effects": {},
+    "grants": {
+      "kill_cd": true
+    }
+  },
+  {
+    "id": "tower_volley",
+    "name": "烽火传令",
+    "desc": "主将释放武器技能时，所有防御塔额外齐射一轮。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "战技",
+    "effects": {},
+    "grants": {
+      "tower_volley": true
+    }
+  },
+  {
+    "id": "army_volley",
+    "name": "全军协射",
+    "desc": "主将释放武器技能时，存活弓手与火器手同步补射一轮。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "军阵",
+    "effects": {},
+    "grants": {
+      "army_volley": true
+    }
   }
 ]

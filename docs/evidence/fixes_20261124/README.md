@@ -2,13 +2,13 @@
 
 对应清单：`docs/qa/issues_for_deepseek_20261123.md`
 
-- 代码提交：`9c3d031`
-- 清单状态提交：`9c3d031`
+- 代码提交：本轮
+- 清单状态提交：本轮
 - 逻辑测试：**266 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`fa963c0dfba6fd06451a96df41baf84f71aa741a3182e1b6726d1c76c0dca3e1`
+- SHA256：`7bd0a650b4bb65adeb0ae6258e32cb19b6d3be4be80e68b9253dfbd82266e41a`
 
 ## 截图
 
@@ -31,7 +31,7 @@
 | `04_battle_hero.png` | P0-01/P0-02/P1-07 英雄模式、阵营环、无大白光；Sol 单位/特效 |
 | `09b_fx_showcase.png` | Sol `vfx_explosion` / 灼烧 / 火铳命中碎屑 |
 | `09_fx_showcase.png` | ART-007 `vfx_slash` 前向刀光 |
-| `06_upgrade_picker.png` | 新增腰刀/长枪/火铳专属卡后的三选一 |
+| `06_upgrade_picker.png` | 新增腰刀/长枪/火铳专属卡与趣味流派后的三选一 |
 |  | Boss 模型统一 300%，HUD 血条 600→900、厚度 12→18 |
 | `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾；P1-29 镜头拉近 |
 | `06_upgrade_picker.png` | P2-06 “换一批”次级样式 |

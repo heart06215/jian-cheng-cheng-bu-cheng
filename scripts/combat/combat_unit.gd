@@ -45,6 +45,7 @@ var slow_factor: float = 1.0
 var burn_dps: float = 0.0
 var burn_until: float = -1.0
 var burn_accum: float = 0.0
+var burn_stacks: int = 0
 var knockback_velocity: Vector3 = Vector3.ZERO
 var pending_melee: Array = []
 
@@ -149,9 +150,14 @@ func apply_slow(factor: float, duration: float) -> void:
 	slow_until = maxf(slow_until, GameClock.game_seconds + duration)
 
 
-func apply_burn(dps: float, duration: float) -> void:
-	burn_dps = maxf(burn_dps, dps)
+func apply_burn(dps: float, duration: float, stacks: int = 1) -> void:
+	if burn_until <= GameClock.game_seconds:
+		burn_stacks = 0
+	burn_stacks += maxi(1, stacks)
+	burn_dps = maxf(burn_dps, dps) + 0.35 * float(maxi(0, burn_stacks - 1))
 	burn_until = maxf(burn_until, GameClock.game_seconds + duration)
+	if burn_stacks >= 5 and Run.grants.has("skyfire") and battlefield != null and battlefield.has_method("burn_detonate"):
+		battlefield.burn_detonate(self)
 
 
 func apply_knockback(direction: Vector3, force: float) -> void:
@@ -311,6 +317,10 @@ func _physics_process(delta: float) -> void:
 				battlefield.apply_damage(null, self, burn_dps * tick, true)
 				if battlefield.has_method("spawn_impact"):
 					battlefield.spawn_impact(global_position, Color(1.0, 0.45, 0.15), 0.07)
+	elif burn_until > 0.0 and burn_until <= GameClock.game_seconds:
+		burn_dps = 0.0
+		burn_stacks = 0
+		burn_until = -1.0
 	_update_status_ring()
 	_update_faction_marker()
 	move_and_slide()

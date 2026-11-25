@@ -232,6 +232,8 @@ func _process(delta: float) -> void:
 func _fire() -> void:
 	if battlefield == null or type_id == "":
 		return
+	if Run.grants.has("tower_sacrifice"):
+		return
 	var enemy: CombatUnit = battlefield.find_nearest_enemy_to(global_position, range_value())
 	if enemy == null:
 		return
@@ -275,6 +277,13 @@ func _fire() -> void:
 		model.play("fire", true)
 	AudioManager.play_sfx("tower_fire", -18.0)
 	_recoil()
+
+
+func force_fire() -> void:
+	if is_constructing() or type_id == "":
+		return
+	cooldown = 0.0
+	_fire()
 
 
 func on_wall_hit() -> void:

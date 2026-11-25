@@ -36,6 +36,7 @@ var home_anchor: Vector3 = Vector3.ZERO
 var last_attack_time: float = -10.0
 var combo_count: int = 0
 var combo_last_time: float = -10.0
+var fury_until: float = -1.0
 var weapon_model: Node3D
 
 
@@ -101,6 +102,15 @@ func _attach_weapon() -> void:
 	VoxelModel.apply_vertex_colors(weapon_model)
 
 
+func apply_strategy_fury() -> void:
+	fury_until = GameClock.game_seconds + 4.0
+
+
+func reduce_cooldowns(seconds: float) -> void:
+	skill_cd = maxf(0.0, skill_cd - seconds)
+	secondary_cd = maxf(0.0, secondary_cd - seconds)
+
+
 func refresh_modifiers() -> void:
 	var hero_cfg: Dictionary = Content.balance.get("hero", {})
 	var new_max := float(hero_cfg.get("hp", 2400.0)) * (1.0 + Run.modifier("hero_max_hp"))
@@ -115,7 +125,8 @@ func refresh_modifiers() -> void:
 		weapon_interval_mult -= float(Run.grants.get("sword_haste", 0.0))
 	elif weapon_id == "firelance":
 		weapon_interval_mult -= float(Run.grants.get("firelance_haste", 0.0))
-	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.2, weapon_interval_mult)
+	var sacrifice_haste := 0.25 if Run.grants.has("tower_sacrifice") else 0.0
+	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.2, weapon_interval_mult - sacrifice_haste)
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	hp_changed.emit(hp, max_hp)
 
@@ -292,6 +303,11 @@ func attack_if_ready() -> void:
 		model_instance.play("attack", true, 1.45)
 	if String(weapon.get("type", "melee")) == "melee":
 		attack_cd = attack_interval
+		if Run.grants.has("burn_wind") and battlefield != null and battlefield.has_method("count_burning_enemies"):
+			var burning := int(battlefield.count_burning_enemies())
+			attack_cd /= 1.0 + minf(0.45, float(burning) * 0.03)
+		if GameClock.game_seconds < fury_until:
+			attack_cd *= 0.5
 		last_attack_time = GameClock.game_seconds
 		battlefield.notify_hero_attack()
 		var now := GameClock.game_seconds
@@ -300,6 +316,12 @@ func attack_if_ready() -> void:
 		var arc := float(weapon.get("arc", 90.0)) + Run.weapon_modifier(weapon_id, "arc")
 		var reach := attack_range
 		var damage_value := attack_damage
+		if Run.grants.has("tower_sacrifice"):
+			damage_value *= 1.45
+		if GameClock.game_seconds < fury_until:
+			damage_value *= 1.5
+		if Run.grants.has("sword_harvest") and Run.grants.has("sword_harvest_next"):
+			damage_value *= 1.3
 		if weapon_id == "sword":
 			arc += float(Run.grants.get("sword_arc", 0.0))
 			reach *= 1.0 + float(Run.grants.get("sword_range", 0.0))
@@ -536,6 +558,12 @@ func try_skill() -> void:
 	var effect_point := position
 	if skill_type == "rain" or weapon_id == "firelance":
 		effect_point = _cast_point(18.0)
+	if Run.grants.has("skill_pull") and battlefield.has_method("pull_enemies"):
+		battlefield.pull_enemies(position, 4.0, 1.4)
+	if Run.grants.has("tower_volley") and battlefield.has_method("trigger_tower_volley"):
+		battlefield.trigger_tower_volley()
+	if Run.grants.has("army_volley") and battlefield.has_method("trigger_army_volley"):
+		battlefield.trigger_army_volley()
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
 	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)

@@ -52,5 +52,23 @@
       "firelance_blast"
     ],
     "desc": "散铳弹丸全部附带爆裂火光，近距离齐射清场。"
+  },
+  {
+    "id": "skyfire",
+    "name": "天火焚城",
+    "requires": [
+      "burn_wind",
+      "burn_spread"
+    ],
+    "desc": "灼烧叠满 5 层或被火油命中时引爆全部层数，造成大范围爆发。"
+  },
+  {
+    "id": "soul_tide",
+    "name": "英魂怒潮",
+    "requires": [
+      "martyr_bomb",
+      "martyr_frenzy"
+    ],
+    "desc": "每累计阵亡 5 名友军，主将下一次攻击化作全屏震荡烈焰斩。"
   }
 ]

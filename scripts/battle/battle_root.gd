@@ -63,6 +63,8 @@ var _scripted_defeat_end: bool = false
 var _opening_cutscene_played: bool = false
 var _last_stand_done: bool = false
 var _last_stand_active: bool = false
+var _last_clock_mode: int = GameClock.Mode.HERO
+var _ally_deaths: int = 0
 var _enemy_hp_mult: float = 1.0
 var rolling_log_uses: int = 2
 var fire_barrel_uses: int = 2
@@ -753,6 +755,48 @@ func _update_gate_marker() -> void:
 	hud.set_gate_marker(text, true)
 
 
+func count_burning_enemies() -> int:
+	var count := 0
+	for unit: CombatUnit in enemies:
+		if is_instance_valid(unit) and unit.alive and unit.burn_stacks > 0:
+			count += 1
+	return count
+
+
+func burn_detonate(target: CombatUnit) -> void:
+	if target == null or not is_instance_valid(target) or not target.alive:
+		return
+	var point := target.global_position
+	target.burn_stacks = 0
+	target.burn_dps = 0.0
+	target.burn_until = -1.0
+	aoe_damage(CombatUnit.Team.ALLY, point, 120.0, 3.5, self)
+	spawn_aoe_effect(point, 3.5, Color(1.0, 0.42, 0.12))
+	if hud != null:
+		hud.show_toast("天火焚城：灼烧层数引爆！")
+
+
+func pull_enemies(center: Vector3, radius: float, strength: float) -> void:
+	for unit: CombatUnit in enemies.duplicate():
+		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(center) <= radius:
+			var push := center - unit.global_position
+			push.y = 0.0
+			unit.apply_knockback(push, strength)
+
+
+func trigger_tower_volley() -> void:
+	for slot: TowerSlot in towers:
+		if is_instance_valid(slot):
+			slot.force_fire()
+
+
+func trigger_army_volley() -> void:
+	for ally: CombatUnit in allies:
+		if is_instance_valid(ally) and ally.alive and ally.is_ranged:
+			ally.attack_cd = 0.0
+			ally.attack_if_ready()
+
+
 func _update_construction_state() -> void:
 	var constructing := false
 	for slot: TowerSlot in towers:
@@ -766,6 +810,9 @@ func _update_construction_state() -> void:
 func _on_clock_mode_changed(mode: int, _scale_value: float) -> void:
 	if hero_unit != null:
 		hero_unit.auto_mode = mode == GameClock.Mode.STRATEGY
+		if mode == GameClock.Mode.HERO and _last_clock_mode == GameClock.Mode.STRATEGY and Run.grants.has("strategy_fury"):
+			hero_unit.apply_strategy_fury()
+	_last_clock_mode = mode
 	if _env != null:
 		if mode == GameClock.Mode.STRATEGY:
 			_env.fog_density = _base_fog_density * 0.06
@@ -986,6 +1033,14 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	var adjusted_amount := amount
 	if _last_stand_active and source != null and (source is HeroUnit or source is AllyUnit):
 		adjusted_amount *= 1.35
+	if Run.grants.has("tower_sacrifice") and source != null and (source is HeroUnit or source is AllyUnit):
+		adjusted_amount *= 1.45
+	if source == hero_unit and Run.grants.has("opportunist"):
+		var vulnerable := target.slow_until > GameClock.game_seconds or target.knockback_velocity.length() > 0.05
+		if target is BossUnit and (target as BossUnit).is_broken():
+			vulnerable = true
+		if vulnerable:
+			adjusted_amount *= 1.4
 	if source == hero_unit and hero_unit != null and hero_unit.weapon_id == "spear" and Run.grants.has("spear_armor_pierce") and target.max_hp >= 900.0:
 		adjusted_amount *= 1.4
 	target.receive_damage(adjusted_amount, source)
@@ -1041,6 +1096,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			var kill_heal := Run.modifier("hero_kill_heal")
 			if kill_heal > 0.0:
 				hero_unit.heal(kill_heal)
+			if Run.grants.has("kill_cd"):
+				hero_unit.reduce_cooldowns(0.4)
 		if not (target is HeroUnit):
 			_handle_kill(target)
 		_queue_resolution()
@@ -1634,13 +1691,19 @@ func clear_pending_aoe(source: Node) -> void:
 			remaining.append(entry)
 	pending_aoe = remaining
 
-func damage_wall(amount: float) -> void:
+func damage_wall(amount: float, source: Node = null) -> void:
 	if ended:
 		return
 	add_shake(minf(0.35, amount * 0.012))
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
 	AudioManager.play_sfx("wall_hit", -18.0)
 	defense.apply_damage(amount)
+	if Run.grants.has("wall_reflect") and source is EnemyUnit and is_instance_valid(source):
+		var mult := 2.0 if defense.hp_ratio() <= 0.6 else 1.0
+		apply_damage(null, source, amount * 0.3 * mult, true)
+		var push := (source as Node3D).global_position - Vector3(0, 0, FortBuilder.WALL_Z)
+		push.y = 0.0
+		(source as CombatUnit).apply_knockback(push, 0.6)
 
 
 func notify_hero_attack() -> void:
@@ -1651,6 +1714,10 @@ func _handle_kill(unit: CombatUnit) -> void:
 	if unit.team == CombatUnit.Team.ENEMY:
 		kills += 1
 		kills_since_offer += 1
+		if Run.grants.has("burn_spread") and unit.burn_stacks > 0:
+			for other: CombatUnit in enemies.duplicate():
+				if is_instance_valid(other) and other.alive and other != unit and other.global_position.distance_to(unit.global_position) <= 3.0:
+					other.apply_burn(3.0, 3.0)
 		enemies.erase(unit)
 		if unit is EnemyUnit and not (unit is BossUnit):
 			var enemy_cfg: Dictionary = Content.enemy(unit.enemy_id)
@@ -1660,6 +1727,20 @@ func _handle_kill(unit: CombatUnit) -> void:
 			on_boss_killed(unit)
 		spawn_death_burst(unit.global_position, Color(0.9, 0.5, 0.4), unit is BossUnit)
 	else:
+		if Run.grants.has("martyr_bomb"):
+			aoe_damage(CombatUnit.Team.ALLY, unit.global_position, 95.0, 3.2, self)
+			spawn_aoe_effect(unit.global_position, 3.2, Color(1.0, 0.48, 0.18))
+		if Run.grants.has("martyr_frenzy"):
+			Run.add_modifier("ally_damage", 0.08)
+			Run.add_modifier("ally_haste", 0.08)
+			Run.add_modifier("hero_damage", 0.08)
+			_refresh_from_modifiers()
+		_ally_deaths += 1
+		if Run.grants.has("soul_tide") and _ally_deaths % 5 == 0 and hero_unit != null:
+			aoe_damage(CombatUnit.Team.ALLY, hero_unit.global_position, 180.0, 6.0, hero_unit)
+			spawn_aoe_effect(hero_unit.global_position, 6.0, Color(1.0, 0.42, 0.22))
+			if hud != null:
+				hud.show_toast("英魂怒潮：五名同袍的怒火化作烈焰！")
 		spawn_death_burst(unit.global_position, Color(0.62, 0.78, 0.92))
 		allies.erase(unit)
 
