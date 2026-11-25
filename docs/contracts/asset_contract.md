@@ -2,7 +2,7 @@
 
 > 适用范围：所有进入游戏的 3D 体素模型、动画与素材清单。
 > 变更流程：先改本文并通知代码侧，再改资产；违者返工。
-> 关联任务：`TASK-ART-008`（当前，见 `docs/handoff/astra_voxel_assets.md`）；ART-002~007 已交付并接入。
+> 关联任务：`TASK-ART-009`（当前，见 `docs/handoff/astra_voxel_assets.md`）；ART-002~008 已交付并接入，ART-008 待补 LOD1/README。
 
 ---
 
@@ -171,3 +171,19 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 - `hero_with_spear.glb`、`militia_spear.glb`、`soldier_spear.glb`、`unit_spear.glb` 的 `attack` 改为向前突刺；保留其他动画与骨骼。
 - 代码优先加载 `vfx_spear_thrust`；文件不存在时回退细长临时枪风。
 - 长枪 `attack` 的命中帧按 **0.10–0.14 s（约 25–35%）** 作为本任务例外，便于对接代码 0.10–0.12 s 的结算。
+
+
+## v1.7 追加（2026-11-25）：高难度战斗演出 `TASK-ART-009`
+
+| asset_id | 路径 | 动画 | 基准尺寸 | 面数上限 |
+|---|---|---|---|---|
+| vfx_boss_break | `assets/glb/vfx/vfx_boss_break.glb` | `play` 0.45 s | 4×4 m，脚底原点 | 300 |
+| vfx_last_stand | `assets/glb/vfx/vfx_last_stand.glb` | `play` 1.0 s | 10×10 m，脚底原点 | 500 |
+| vfx_skyfire | `assets/glb/vfx/vfx_skyfire.glb` | `play` 0.6 s | 5×5 m，命中点原点 | 300 |
+| vfx_soul_tide | `assets/glb/vfx/vfx_soul_tide.glb` | `play` 0.8 s | 12×12 m，脚底原点 | 600 |
+| vfx_rolling_logs | `assets/glb/vfx/vfx_rolling_logs.glb` | `play` 0.7 s | 3×24 m，城门脚底原点、+Z 朝外 | 400 |
+| vfx_fire_barrel | `assets/glb/vfx/vfx_fire_barrel.glb` | `play` 0.5 s | 5×5 m，目标点原点 | 300 |
+| vfx_bounce_hit | `assets/glb/vfx/vfx_bounce_hit.glb` | `play` 0.20 s | 0.8×0.8 m，命中点原点 | 120 |
+
+- 全部使用体素几何、现有 16 色板；禁止透明平面/粒子贴图/纯白大闪。
+- ART-008 四档长枪模型的 `_lod1.glb` 必须保留双手突刺动作。

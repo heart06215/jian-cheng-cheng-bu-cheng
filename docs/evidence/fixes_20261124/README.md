@@ -2,13 +2,13 @@
 
 对应清单：`docs/qa/issues_for_deepseek_20261123.md`
 
-- 代码提交：`f4a3506`
-- 清单状态提交：`f4a3506`
+- 代码提交：本轮
+- 清单状态提交：本轮
 - 逻辑测试：**266 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`905e535deb5480ce93780cd4cbda3d110668599db8750e0267985e4c4ba6834d`
+- SHA256：`fd6b84aa19d81c3e20f60a90d04847dcd12d95bf5696c029f4a7c119bd884cc0`
 
 ## 截图
 
@@ -32,7 +32,7 @@
 | `04_battle_hero.png` | P0-01/P0-02/P1-07 英雄模式、阵营环、无大白光；Sol 单位/特效 |
 | `09b_fx_showcase.png` | Sol `vfx_explosion` / 灼烧 / 火铳命中碎屑 |
 | `09_fx_showcase.png` | ART-007 `vfx_slash` 前向刀光 |
-| `06_upgrade_picker.png` | 新增腰刀/长枪/火铳专属卡与趣味流派后的三选一 |
+| `06_upgrade_picker.png` | 卡牌宽度 300、描述最多 4 行；趣味卡三选一 |
 | `17_soul_echo.png` | 透明白色武魂残影 |
 |  | Boss 模型统一 300%，HUD 血条 600→900、厚度 12→18 |
 | `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾；P1-29 镜头拉近 |

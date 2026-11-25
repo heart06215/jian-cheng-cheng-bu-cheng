@@ -234,9 +234,12 @@ func _build() -> void:
 	boss_panel.add_theme_stylebox_override("panel", boss_style)
 	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_panel.visible = false
-	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	boss_panel.offset_left = -450
-	boss_panel.offset_right = 450
+	boss_panel.anchor_left = 0.04
+	boss_panel.anchor_right = 0.96
+	boss_panel.anchor_top = 0.0
+	boss_panel.anchor_bottom = 0.0
+	boss_panel.offset_left = 0.0
+	boss_panel.offset_right = 0.0
 	boss_panel.offset_top = 112
 	boss_panel.offset_bottom = 112
 	add_child(boss_panel)

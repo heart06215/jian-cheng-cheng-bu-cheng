@@ -717,7 +717,7 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	hover.glow = Color(rc.r, rc.g, rc.b, 0.30)
 	var panel_node := PanelContainer.new()
 	panel_node.add_theme_stylebox_override("panel", normal)
-	panel_node.custom_minimum_size = Vector2(290, 340)
+	panel_node.custom_minimum_size = Vector2(300, 360)
 	panel_node.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel_node.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover))
 	panel_node.mouse_exited.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", normal))
@@ -736,6 +736,7 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	var name_label := title(String(card.get("name", "")), 26, rc.lightened(0.45) if rarity == "epic" else COL_TEXT)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.max_lines_visible = 2
 	name_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	name_label.add_theme_constant_override("shadow_offset_y", 2)
 	box.add_child(name_label)
@@ -745,7 +746,9 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	var desc := label(String(card.get("desc", "")), 15, Color(0.82, 0.86, 0.92))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.custom_minimum_size = Vector2(250, 64)
+	desc.max_lines_visible = 4
+	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	desc.custom_minimum_size = Vector2(260, 76)
 	box.add_child(desc)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -1,6 +1,6 @@
 # 体素美术任务书 —— 交给 Sol（原代号 Astra）
 
-> **当前任务：`TASK-ART-008` 长枪突刺动作与枪风（2026-11-25，见第 3 章）。**
+> **当前任务：`TASK-ART-009` 高难度战斗演出收尾（2026-11-25，见第 3A 章）；`TASK-ART-008` 已交付并接入，待补 LOD1/README。**
 > **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006 / ART-007。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
 > **执行方说明：** 3D 美术现由 **Sol** 执行（原代号 Astra）。文件名 `astra_voxel_assets.md` 保持不变，方便其他文档引用；文中旧称一律视为 Sol。
 > **配套文件：** `docs/contracts/asset_contract.md`（路径、坐标、预算的冻结契约）、`art_source/asset_manifest.csv`。
@@ -14,7 +14,8 @@
 
 1. 硬规则（所有资产通用，违反即退回）
 2. 工作流程：先出概念图，再照图建模
-3. **`TASK-ART-008` 本轮任务：长枪突刺动作与枪风**
+3. **`TASK-ART-008` 长枪突刺动作与枪风（已交付，待收尾）**
+3A. **`TASK-ART-009` 高难度战斗演出收尾**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -164,6 +165,45 @@
 - [ ] 夜战 1600×900 截图中枪风沿枪尖方向，不是扇形或地面光环。
 - [ ] 附 4 个模型的新攻击帧渲染、枪风叠加图、blend/生成脚本、manifest、README。
 
+## 3A. `TASK-ART-009` 高难度战斗演出收尾
+
+> 这批只做**高难度、代码难以临时拼出的**体素 VFX 与 ART-008 缺件；不改玩法、不改数值、不改代码。
+
+### 3A.1 ART-008 收尾（P0）
+- 为 `hero_with_spear`、`militia_spear`、`soldier_spear`、`unit_spear` 补 `_lod1.glb`：保留双手持矛和 attack 动作，远距离不能退回旧单手动作。
+- 补 `README_delivery.md`、manifest 更新、四档 attack 验收渲染。
+
+### 3A.2 高难度战斗 VFX
+
+| asset_id | 路径 | 动画 | 基准尺寸 | 用途 |
+|---|---|---|---|---|
+| `vfx_boss_break` | `assets/glb/vfx/vfx_boss_break.glb` | `play` 0.45s | 4×4 m，脚底原点 | Boss 韧性归零、破防冲击波 |
+| `vfx_last_stand` | `assets/glb/vfx/vfx_last_stand.glb` | `play` 1.0s | 10×10 m，脚底原点 | 第三章背水一战触发 |
+| `vfx_skyfire` | `assets/glb/vfx/vfx_skyfire.glb` | `play` 0.6s | 5×5 m，命中点原点 | 灼烧叠满/天火焚城引爆 |
+| `vfx_soul_tide` | `assets/glb/vfx/vfx_soul_tide.glb` | `play` 0.8s | 12×12 m，主将脚底原点 | 英魂怒潮全屏烈焰斩 |
+| `vfx_rolling_logs` | `assets/glb/vfx/vfx_rolling_logs.glb` | `play` 0.7s | 3×24 m，城门脚底原点、+Z 朝外 | 城头滚木 |
+| `vfx_fire_barrel` | `assets/glb/vfx/vfx_fire_barrel.glb` | `play` 0.5s | 5×5 m，目标点原点 | 火油桶爆炸/灼烧 |
+| `vfx_bounce_hit` | `assets/glb/vfx/vfx_bounce_hit.glb` | `play` 0.20s | 0.8×0.8 m，命中点原点 | 弹射飞矢命中提示 |
+
+共同要求：
+
+- 用现有 16 色体素色板；钢灰/石灰为主，暖色只做火星，禁止纯白大块。
+- 不导出相机、灯光、透明平面、粒子贴图；用刚性方块/骨骼动画。
+- 每个资产 1 材质；三角面按 `asset_contract.md` 对应行；文件 ≤0.5 MB。
+- 原点、朝向、动画名严格按表；代码会按半径/长度缩放。
+- 每个资产附概念图、blend、生成脚本、三视图/渲染、manifest、README。
+
+### 3A.3 优先级
+1. `vfx_boss_break`、`vfx_last_stand`、`vfx_skyfire`（P0，当前系统已在调用点留好）
+2. `vfx_rolling_logs`、`vfx_fire_barrel`、`vfx_soul_tide`（P1）
+3. `vfx_bounce_hit` + ART-008 LOD1/README（P1 收尾）
+
+### 3A.4 验收
+- [ ] Godot 4.7 导入无报错；每资产仅 `play`。
+- [ ] 破防/背水/天火/怒潮/滚木/火油在 1600×900 夜战中能读出方向，不遮英雄。
+- [ ] 长枪四档 LOD1 仍为双手突刺；远距离无旧单手动作。
+- [ ] 所有文件在 `deliver_ART009_<YYYYMMDD>/` 下按 manifest 交付。
+
 ## 4. 交付结构、manifest 与 README
 
 ```text
@@ -249,8 +289,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 | 优先级 | 内容 | 截止 | 主开发动作 |
 |---|---|---|---|
-| P0 | `vfx_spear_thrust.glb` + 4 个长枪 `attack` 动作 | 2026-11-26 | 接入枪风，核对命中帧 |
-| P1 | 长枪兵各档枪尖距离/穿模微调 | 2026-11-27 | 实机截图验收 |
+| P0 | `vfx_boss_break` / `vfx_last_stand` / `vfx_skyfire` + ART-008 LOD1/README | 2026-11-27 | 接入破防/背水/天火演出 |
+| P1 | `vfx_rolling_logs` / `vfx_fire_barrel` / `vfx_soul_tide` / `vfx_bounce_hit` | 2026-11-29 | 接入城防机关与怒潮/弹射 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
 
 - 开始前回一条“接单确认”：列出 asset_id、预计时间。
@@ -261,7 +301,7 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ## 7. 不要做的事
 
 - 不改 `scripts/**`、`content/**`、`scenes/**`、UI、数值、AI 行为。
-- 不做已完成批次（ART-002/003/004/005/006/007）的重做；不要重新交城池、首页、过场、火铳、刀光资产。
+- 不做已完成批次（ART-002/003/004/005/006/007）的重做；ART-008 的模型/枪风已交付，只补 LOD1/README，不要重做整套。
 - 特效不用粒子贴图、光晕、拖尾、屏幕后处理；枪风必须是体素几何。
 - 不做音效、音乐、配音。
 - 不使用第三方 IP、网络图片、商业游戏素材、无授权纹理；概念图不入包。
@@ -272,20 +312,21 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ## 8. 开场指令（直接粘贴给 Sol）
 
 ```text
-你是本项目的体素美术执行方（Sol）。本轮只做 TASK-ART-008：长枪突刺动作与枪风。
+你是本项目的体素美术执行方（Sol）。本轮做 TASK-ART-009：高难度战斗演出收尾，并补 ART-008 缺件。
 
 先读：
-- docs/handoff/astra_voxel_assets.md 第 1、3、4、5 章
-- docs/contracts/asset_contract.md 的 v1.6 行
+- docs/handoff/astra_voxel_assets.md 第 1、3、3A、4、5 章
+- docs/contracts/asset_contract.md 的对应资产行
 
-只交这些文件：
-- assets/glb/vfx/vfx_spear_thrust.glb：向前 2.4 m 的体素枪风，
-  原点角色脚底，Godot +Z 朝前，AnimationPlayer 动画名 play 0.20–0.26 s。
-- 重做 attack 的长枪模型：hero_with_spear.glb、militia_spear.glb、soldier_spear.glb、unit_spear.glb。
-  只改 attack；双手持矛、向前突刺，0.34–0.42 s，命中帧约 0.10–0.14 s，脚底不滑、不飘。
-  允许肩甲/披风/手臂与枪杆有限穿模，不要求零穿模；不得整枪穿头或反关节。
+P0：
+- vfx_boss_break.glb：Boss 破防冲击波，play 0.45s，4×4m，脚底原点。
+- vfx_last_stand.glb：第三章背水一战，play 1.0s，10×10m，脚底原点。
+- vfx_skyfire.glb：灼烧引爆，play 0.6s，5×5m，命中点原点。
+- hero_with_spear / militia_spear / soldier_spear / unit_spear 的 _lod1.glb + README/manifest。
 
-用户原话：“英雄和小兵的矛戳的动作都很烂，这个也交给sol。”
-不要改成挥刀；不要改其他武器动作；不要改游戏代码。
-附概念图/渲染、blend、生成脚本、validate_voxel_style.py、manifest、README。
+P1：
+- vfx_rolling_logs、vfx_fire_barrel、vfx_soul_tide、vfx_bounce_hit。
+
+用户要求：这是游戏，优先战斗可读性；用现有体素色板，允许有限穿模，不做透明平面/粒子贴图/纯白大闪。
+不改代码、不改数值、只交资产文件；每个资产附概念图、blend、生成脚本、manifest、README。
 ```
