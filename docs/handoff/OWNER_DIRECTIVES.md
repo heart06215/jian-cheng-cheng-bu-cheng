@@ -159,8 +159,8 @@
 ### 2.16 2026-11-25：Gemini 接手文案
 | 事项 | 结论 | 负责 | 写在哪 |
 |---|---|---|---|
-| 章节叙事 / Boss 文案 / 章节短文案 | Gemini 已开始改写；DeepSeek 不覆盖 `content/narrative`、`chapters`、`bosses` 的文案改动 | Gemini | `narrative_copy_gemini.md` |
-| 文案技术字段 | `cutscene` 的 `image`/`portrait` 必须保留；不改 `id`/数值/`boss_id`/`scripted_defeat_at`；保留 `is_fictional`/`historical_note` | Gemini | 同上 |
+| 章节叙事 / Boss 文案 / 章节短文案 | Gemini 已开始改写；**游戏优先，不按史料审查**；DeepSeek 不覆盖 `content/narrative`、`chapters`、`bosses` 的文案改动 | Gemini | `narrative_copy_gemini.md` |
+| 文案技术字段 | `cutscene` 的 `image`/`portrait` 必须保留；不改 `id`/数值/`boss_id`/`scripted_defeat_at`；`is_fictional`/`historical_note` 仅作数据，不当审查门槛 | Gemini | 同上 |
 
 ---
 

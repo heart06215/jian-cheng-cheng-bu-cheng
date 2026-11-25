@@ -1,6 +1,6 @@
 # Gemini 文案交接（2026-11-25）
 
-> **状态：** Gemini 已接手章节叙事、章节短文案与 Boss 文案，当前正在改工作区里的：
+> **状态：** Gemini 已接手章节叙事、章节短文案与 Boss 文案。**这是游戏文案，不按史料审查；不要为了“虚构/史实”标签牺牲可读性和游戏感。** 当前正在改工作区里的：
 > - `content/narrative/narrative.json`
 > - `content/chapters/chapters.json`
 > - `content/bosses/bosses.json`
@@ -14,8 +14,8 @@
 | 文件 | 可以改 | 不要改 |
 |---|---|---|
 | `content/narrative/narrative.json` | `title`、`intro`、`disclaimer`、`milestones[].title/text`、`cutscene[].speaker/text`、`victory`、`defeat`、`support.*.name/desc` | 键名、数组顺序、`at`、`image`、`portrait` |
-| `content/chapters/chapters.json` | `name`、`era`、`season_note`、`desc`、`objective`、`history_status` | `id`、`enemy_scale`、`wall_hp`、`battle_seconds`、`boss_id`、`scripted_defeat_at`、`opening_enemies`、经济数值、`is_fictional` |
-| `content/bosses/bosses.json` | `name`、`desc`、`historical_note` | `id`、`hp/damage/range/interval/speed`、`mechanics` 及数值、`model_path`、`is_fictional` |
+| `content/chapters/chapters.json` | `name`、`era`、`season_note`、`desc`、`objective`、`history_status` | `id`、`enemy_scale`、`wall_hp`、`battle_seconds`、`boss_id`、`scripted_defeat_at`、`opening_enemies`、经济数值 |
+| `content/bosses/bosses.json` | `name`、`desc`、`historical_note` | `id`、`hp/damage/range/interval/speed`、`mechanics` 及数值、`model_path` |
 
 改完必须保持合法 JSON / UTF-8；不要写注释，不要改缩进风格以外的结构。
 
@@ -36,16 +36,12 @@
 
 ---
 
-## 3. 史实边界
+## 3. 背景与游戏化处理
 
-- ch01：嘉靖三十七年（1558）王沛、王德抗倭殉国；永昌堡次年（1559）才建成。**不要把 ch01 写成“在永昌堡内守城”**。
-- ch02：崇祯五年（1632）刘香围攻永昌堡，王至彪率义师与巡检司官兵御敌。
-- ch03：顺治五年（1648）何兆龙引海盗船来犯，永昌堡独守八十余日。
-- 只依据 `docs/history/sources.md` 和 `content/historical_codex/codex.json`；年份、人名、战果、伤亡数字不得新增。
-- 虚构 Boss 的 `is_fictional: true` 必须保留；文案里要能让玩家看出这是游戏化人物，不要写成史书原话。
-- 游戏化战斗数值、技能、季节、具体对话均属演绎，不要写成“史载此战如此”。
-
----
+- 这是游戏，不是史料；章节年代、人物和战役只作为世界观背景，允许游戏化演绎。
+- 保持三章内部设定不互相打架即可：ch01 是筑堡前营寨，ch02 是刘香围攻，ch03 是长期围困。
+- 不需要在每段文案里反复写“虚构/演绎”，也不需要为了合规牺牲台词节奏；Boss 是不是历史人物由你自己判断怎么写得更像游戏角色。
+- `is_fictional` / `historical_note` 只是数据字段；保留它们不影响文案，但**不要把它们当审查门槛**，也不要要求主开发或 UI 额外加“（虚构）”。
 
 ## 4. 文风
 
@@ -68,8 +64,3 @@
 4. 在提交说明里写：改了哪些文件、是否动了史实口径、是否保留 `image/portrait` 与 `is_fictional`。
 
 ---
-
-## 6. 当前已知待确认
-
-- Gemini 当前版本把部分 Boss 名的“（虚构）”后缀去掉了；`is_fictional` 字段仍在。如果 UI 没有额外标注，请保留名称或描述里的虚构提示。
-- 旧文档里“ch01 在永昌堡内初守”的示例已经过期，以 1558 年筑堡前营寨为准。
