@@ -363,24 +363,24 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 
 ### P1-25 视野被塔/城墙挡住时虚化（用户 2026-11-25）
-- 状态：FIXED（本轮） — 英雄模式下每 0.08 s 从相机向主将胸口/头部做线段，与城墙段、翼墙、侧墙、城门、敌台和塔身的 AABB 相交时，把对应 `GeometryInstance3D.transparency` 设为 0.55；离开遮挡恢复 0。战略模式直接恢复，不改碰撞/标签。证据：`scripts/battle/battle_root.gd::_update_occlusion`、`scripts/world/fort_builder.gd::occlusion_nodes`、`.screenshots/04a_battle_start.png`。
+- 状态：FIXED（0241558） — 英雄模式下每 0.08 s 从相机向主将胸口/头部做线段，与城墙段、翼墙、侧墙、城门、敌台和塔身的 AABB 相交时，把对应 `GeometryInstance3D.transparency` 设为 0.55；离开遮挡恢复 0。战略模式直接恢复，不改碰撞/标签。证据：`scripts/battle/battle_root.gd::_update_occlusion`、`scripts/world/fort_builder.gd::occlusion_nodes`、`.screenshots/04a_battle_start.png`。
 
 ### P1-26 长枪突刺动作与枪风（用户 2026-11-25）
-- 状态：OPEN（Sol `TASK-ART-008`，2026-11-26） — 英雄长枪和长枪兵当前 `attack` 仍是通用挥砍，已写进 Sol 文档：交付 `vfx_spear_thrust.glb`（play 0.20–0.26s）并重做 `hero_with_spear/militia_spear/soldier_spear/unit_spear` 的 `attack` 为向前突刺。代码已加 `spawn_spear_thrust` 钩子和细长临时枪风；资产不存在时回退。
+- 状态：OPEN（Sol `TASK-ART-008` 已交付资产，接入完成；2026-11-26 验收） — 英雄长枪和长枪兵当前 `attack` 仍是通用挥砍，已写进 Sol 文档：交付 `vfx_spear_thrust.glb`（play 0.20–0.26s）并重做 `hero_with_spear/militia_spear/soldier_spear/unit_spear` 的 `attack` 为向前突刺。代码已加 `spawn_spear_thrust` 钩子和细长临时枪风；资产不存在时回退。
 
 
 ### P1-27 敌人绕过己方小兵、只追英雄（用户 2026-11-25）
-- 状态：OPEN（已记录，未修） — 现象：敌人在有更近友军挡路时仍直扑主将，甚至从长枪/刀盾兵身侧穿过去追英雄。
+- 状态：OPEN（已记录，未修，0241558 记录） — 现象：敌人在有更近友军挡路时仍直扑主将，甚至从长枪/刀盾兵身侧穿过去追英雄。
 - 原因定位：`scripts/combat/enemy_unit.gd::acquire_target()` 先判断主将距离：`hero_dist < 7.0` 或 `hero_aggro and hero_dist < 12.0` 就直接锁主将，完全没有和更近的友军比较；`BattleRoot.notify_hero_attack()` 又把 `hero_aggro_until` 刷新 6 秒，导致英雄一攻击，附近敌人集体无视前排。
 - 复现：ch02/ch03 把长枪兵排在敌人与主将之间，主将攻击一次，观察敌人绕开/穿过友军直追主将。
 - 修复建议：先取最近存活友军距离；只有友军不存在、或主将明显更近（例如 `hero_dist + 1.5 < ally_dist`）时才选主将；`hero_aggro` 只扩大索敌范围，不直接越过前排。修完补一条战斗规则测试。
 
 
 ### P1-28 三章开场过场与文案改名（Gemini 文档，2026-11-25）
-- 状态：FIXED（本轮） — `warlord_feng` 改名「倭寇首领·柳龙光」，刘香/何兆龙描述更新；ch02/ch03 描述更新；ch01/02/03 均有开场 cutscene，保留 `image`/`portrait` 字段。
+- 状态：FIXED（0241558） — `warlord_feng` 改名「倭寇首领·柳龙光」，刘香/何兆龙描述更新；ch02/ch03 描述更新；ch01/02/03 均有开场 cutscene，保留 `image`/`portrait` 字段。
 
 ### P1-29 Boss 韧性条与战略镜头（Gemini 文档，2026-11-25）
-- 状态：FIXED（本轮，基础版） — Boss 新增 `poise_max/poise/break_until`；受击削韧，归零后破防 3 秒、期间受伤 +35%，HUD 增加韧性条与「破防·易伤」标签；战略镜头从 68 拉到 56、机位拉近。具体重击分类与滚木/火油技能仍待后续。
+- 状态：FIXED（0241558，基础版） — Boss 新增 `poise_max/poise/break_until`；受击削韧，归零后破防 3 秒、期间受伤 +35%，HUD 增加韧性条与「破防·易伤」标签；战略镜头从 68 拉到 56、机位拉近。具体重击分类与滚木/火油技能仍待后续。
 
 ## P2-01 三个页面背景仍是暖棕色
 - 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。

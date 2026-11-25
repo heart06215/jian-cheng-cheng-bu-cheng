@@ -9,8 +9,8 @@
 
 | 效果 | 做法 | 文件 |
 |---|---|---|
-| 近战刀光 | **ART-007 已接入**：`vfx_slash.glb` / `vfx_slash_spin.glb`；文件不存在才回退临时月牙 | `scripts/battle/battle_root.gd::spawn_slash`、`assets/glb/vfx/vfx_slash*.glb` |
-| 长枪突刺 | **待 Sol ART-008**：当前用细长临时枪风；资产到位后 `vfx_spear_thrust.glb` 自动替换 | `scripts/battle/battle_root.gd::spawn_spear_thrust` |
+| 近战刀光 | **ART-007 已接入（0241558）**：`vfx_slash.glb` / `vfx_slash_spin.glb`；文件不存在才回退临时月牙 | `scripts/battle/battle_root.gd::spawn_slash`、`assets/glb/vfx/vfx_slash*.glb` |
+| 长枪突刺 | **ART-008 已接入（0241558）**：当前用细长临时枪风；资产到位后 `vfx_spear_thrust.glb` 自动替换 | `scripts/battle/battle_root.gd::spawn_spear_thrust` |
 | 命中 | 地面细环 + 中心闪光 + 6 根定向火花；大伤害触发轻微震屏 | `spawn_impact` |
 | 伤害数字 | 56px 大字（≥20 伤害）、弹出缩放、上浮延迟淡出 | `spawn_damage_number` |
 | 受击闪光 | 英雄/Boss/攻城槌的模型材质短暂自发光；普通杂兵只做缩放+冲击，避免复制 300 份材质 | `scripts/combat/combat_unit.gd::_hit_flash` |
