@@ -1,6 +1,6 @@
 # 体素美术任务书 —— 交给 Sol（原代号 Astra）
 
-> **当前任务：`TASK-ART-009` 高难度战斗演出收尾（2026-11-25，见第 3A 章）；`TASK-ART-008` 已交付并接入，待补 LOD1/README。**
+> **当前任务：`TASK-ART-009`/`TASK-ART-010`（见第 3A、3B 章）；ART-008 已交付并接入，待补 LOD1/README。**
 > **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006 / ART-007。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
 > **执行方说明：** 3D 美术现由 **Sol** 执行（原代号 Astra）。文件名 `astra_voxel_assets.md` 保持不变，方便其他文档引用；文中旧称一律视为 Sol。
 > **配套文件：** `docs/contracts/asset_contract.md`（路径、坐标、预算的冻结契约）、`art_source/asset_manifest.csv`。
@@ -16,6 +16,7 @@
 2. 工作流程：先出概念图，再照图建模
 3. **`TASK-ART-008` 长枪突刺动作与枪风（已交付，待收尾）**
 3A. **`TASK-ART-009` 高难度战斗演出收尾**
+3B. **`TASK-ART-010` 缺失 Boss / 投矛塔 / 3D 资产补完**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -204,6 +205,51 @@
 - [ ] 长枪四档 LOD1 仍为双手突刺；远距离无旧单手动作。
 - [ ] 所有文件在 `deliver_ART009_<YYYYMMDD>/` 下按 manifest 交付。
 
+## 3B. `TASK-ART-010` 缺失 Boss / 投矛塔 / 3D 资产补完
+
+> 这些不是“再加一点细节”，而是当前游戏里仍在用占位/复用模型的正式资产。优先级高于纯装饰。
+
+### 3B.1 投矛塔（P0，当前是代码方块）
+
+当前攻击塔默认从投矛塔开始，但 `tower_spear` 没有 GLB，只有代码灰盒。需要：
+
+| 路径 | 用途 | 要求 |
+|---|---|---|
+| `assets/glb/towers/tower_spear_earth.glb` | 土质投矛塔 | 4.8–5.2 m 高，塔顶有投矛架/短矛，和弩塔、炮塔轮廓明显不同 |
+| `assets/glb/towers/tower_spear_wood.glb` | 木质投矛塔 | 木构塔身、层级更轻 |
+| `assets/glb/towers/tower_spear_stone.glb` | 石质投矛塔 | 石基、厚重，仍要有投矛机构 |
+| 各自 `_lod1.glb` | 远景 | 保留投矛架剪影 |
+
+- 原点脚底中心，+Z 正面；塔顶攻击点约 Y=4.8–5.2 m。
+- 不要让投矛塔看起来像弩塔；必须有向上斜置的矛束/投掷臂。
+- 三角面 ≤1600，1 材质，文件 ≤1 MB。
+
+### 3B.2 第二章 / 第三章独立 Boss（P0）
+
+当前 `liu_xiang` 复用 `boss_warlord_feng.glb`，`he_zhaolong` 复用 `boss_brute_tieniu.glb`；Boss 模型统一放大 300% 后，复用会非常明显。
+
+| Boss | 路径 | 视觉方向 |
+|---|---|---|
+| 大海盗·刘香 | `assets/glb/bosses/boss_liu_xiang.glb` | 明代海上巨寇：宽檐帽/海风披风/长刀或令旗，体量更大；不要日式武士 |
+| 山寇首领·何兆龙 | `assets/glb/bosses/boss_he_zhaolong.glb` | 山寇枭雄：厚甲、长柄重械/山旗，区别于刘香 |
+| 两者 `_lod1.glb` | `assets/glb/bosses/*_lod1.glb` | 保留头肩剪影和武器 |
+
+- 原点脚底，Godot +Z；现有 Boss 动画名 `idle/walk/attack/hit/death/skill_a/skill_b` 必须齐全。
+- 模型本体的基准高度建议 3.4–3.8 m；代码会再统一乘 300%，所以**不要预先按 10 m 建模**。
+- 面数 ≤2500，LOD1 ≤400；材质 1 个。
+- 两人不能只换颜色；头盔、肩甲、武器、披风轮廓至少有三处差异。
+
+### 3B.3 现有资产的必要收尾（P1）
+- ART-008 四档长枪 `_lod1.glb`（见 3A.1）。
+- 投矛塔、两名新 Boss 的 manifest、README、概念图、blend、校验脚本。
+- 如果时间允许，给 `boss_warlord_feng` / `boss_brute_tieniu` 补 300% 放大后的近景细节；不是新建模型。
+
+### 3B.4 优先级
+1. `tower_spear_earth/wood/stone` + LOD1（默认塔，空塔基第一眼就看到）
+2. `boss_liu_xiang` + LOD1
+3. `boss_he_zhaolong` + LOD1
+4. ART-008 LOD1/README
+
 ## 4. 交付结构、manifest 与 README
 
 ```text
@@ -290,6 +336,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | 优先级 | 内容 | 截止 | 主开发动作 |
 |---|---|---|---|
 | P0 | `vfx_boss_break` / `vfx_last_stand` / `vfx_skyfire` + ART-008 LOD1/README | 2026-11-27 | 接入破防/背水/天火演出 |
+| P0 | `tower_spear_earth/wood/stone` + LOD1 | 2026-11-27 | 替换空塔基默认灰盒 |
+| P0 | `boss_liu_xiang` / `boss_he_zhaolong` + LOD1 | 2026-11-28 | 替换复用 Boss 模型 |
 | P1 | `vfx_rolling_logs` / `vfx_fire_barrel` / `vfx_soul_tide` / `vfx_bounce_hit` | 2026-11-29 | 接入城防机关与怒潮/弹射 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
 
@@ -326,6 +374,12 @@ P0：
 
 P1：
 - vfx_rolling_logs、vfx_fire_barrel、vfx_soul_tide、vfx_bounce_hit。
+
+追加 ART-010（P0，优先级高于纯 VFX）：
+- tower_spear_earth/wood/stone + 各自 LOD1：投矛塔现在是代码灰盒，而它是空塔基默认第一座塔。
+- boss_liu_xiang + LOD1：不要复用 boss_warlord_feng。
+- boss_he_zhaolong + LOD1：不要复用 boss_brute_tieniu。
+- 新 Boss 模型本体按 3.4–3.8m 建，不要再预先乘 300%，游戏代码会统一放大。
 
 用户要求：这是游戏，优先战斗可读性；用现有体素色板，允许有限穿模，不做透明平面/粒子贴图/纯白大闪。
 不改代码、不改数值、只交资产文件；每个资产附概念图、blend、生成脚本、manifest、README。
