@@ -27,8 +27,8 @@ func _build() -> void:
 		if entry is Dictionary:
 			entries.append(entry)
 	var content := UIKit.modal_frame(
-		self, "史实与虚构图鉴",
-		"史实条目需可核对来源；游戏机制、夸张数值与虚构情节统一标记为“虚构演绎”。",
+		self, "永 昌 志",
+		"一方堡城，半部抗倭史；史料实录与传奇演义，皆录于此。",
 		1240.0, func() -> void: queue_free()
 	)
 
@@ -39,7 +39,7 @@ func _build() -> void:
 	for e: Dictionary in entries:
 		if not bool(e.get("is_fictional", false)):
 			history_count += 1
-	for spec: Array in [["all", "全部 %d" % entries.size()], ["history", "史实线索 %d" % history_count], ["fiction", "虚构演绎 %d" % (entries.size() - history_count)]]:
+	for spec: Array in [["all", "全部 %d" % entries.size()], ["history", "史料实录 %d" % history_count], ["fiction", "传奇演绎 %d" % (entries.size() - history_count)]]:
 		var mode := String(spec[0])
 		var b := UIKit.button(String(spec[1]), func() -> void:
 			filter_mode = mode
@@ -144,7 +144,7 @@ func _make_row(i: int) -> Button:
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t)
-	var tag := UIKit.label("虚构演绎" if fic else "史实线索", 12, c)
+	var tag := UIKit.label("传奇演绎" if fic else "史料实录", 12, c)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tag)
 	return b
@@ -168,8 +168,8 @@ func _show_detail(i: int) -> void:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
-	head.add_child(UIKit.seal("虚构" if fic else "史实", 50))
-	detail_box.add_child(UIKit.label("虚构演绎 · 游戏化内容" if fic else "史实线索 · 可核对来源", 13, tag_color))
+	head.add_child(UIKit.seal("演义" if fic else "史实", 50))
+	detail_box.add_child(UIKit.label("传奇演绎 · 堡城艺象" if fic else "史料实录 · 典籍有载", 13, tag_color))
 	detail_box.add_child(UIKit.ornament(560.0, Color(0.55, 0.42, 0.22, 0.8), true))
 
 	var claim := UIKit.label(String(e.get("claim", "")), 17, UIKit.COL_INK)
@@ -185,7 +185,7 @@ func _show_detail(i: int) -> void:
 		detail_box.add_child(q)
 		var qbox := UIKit.vbox(4)
 		q.add_child(qbox)
-		qbox.add_child(UIKit.label("引 文" + ("（来源转述）" if bool(e.get("excerpt_is_paraphrase", false)) else ""), 12, ink_soft))
+		qbox.add_child(UIKit.label("典籍引文" + ("（据史料意译）" if bool(e.get("excerpt_is_paraphrase", false)) else ""), 12, ink_soft))
 		var ex := UIKit.label(excerpt, 15, Color(0.22, 0.19, 0.15))
 		ex.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		qbox.add_child(ex)
@@ -193,7 +193,7 @@ func _show_detail(i: int) -> void:
 	var source_name := String(e.get("source_name", ""))
 	var source_url := String(e.get("source_url", ""))
 	if source_name != "" or source_url != "":
-		detail_box.add_child(UIKit.label("来 源", 12, ink_soft))
+		detail_box.add_child(UIKit.label("文献出处", 12, ink_soft))
 		if source_name != "":
 			var sn := UIKit.label(source_name, 15, UIKit.COL_INK)
 			sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -207,7 +207,7 @@ func _show_detail(i: int) -> void:
 	var confidence_raw := String(e.get("confidence", "待核"))
 	var conf_row := UIKit.hbox(8)
 	detail_box.add_child(conf_row)
-	conf_row.add_child(UIKit.label("可信度", 13, ink_soft))
+	conf_row.add_child(UIKit.label("史料印证", 13, ink_soft))
 	var level := int({"high": 3, "medium": 2, "low": 1}.get(confidence_raw, 0))
 	for k in 3:
 		conf_row.add_child(UIKit.title("●" if k < level else "○", 14, Color(0.16, 0.32, 0.56) if k < level else Color(0.55, 0.48, 0.38)))

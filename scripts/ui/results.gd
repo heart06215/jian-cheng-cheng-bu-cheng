@@ -96,18 +96,18 @@ func _build() -> void:
 	var gain_text := UIKit.vbox(2)
 	gain_row.add_child(gain_text)
 	gain_text.add_child(UIKit.spacer(4))
-	gain_text.add_child(UIKit.label("永久发展点", 17, UIKit.COL_TEXT))
+	gain_text.add_child(UIKit.label("获颁功勋", 17, UIKit.COL_TEXT))
 	var bonus := int(Content.balance_value("score.victory_bonus", 25))
 	gain_text.add_child(UIKit.label(
-		("含胜利加成 +%d" % bonus) if victory else "失败仍按战绩结算",
+		("含大捷嘉奖 +%d" % bonus) if victory else "虽败犹荣，仍按战绩授勋",
 		13, UIKit.COL_MUTED
 	))
 	left.add_child(UIKit.label(
-		"累计发展点 %d ｜ 最佳评分 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
+		"累计功勋 %d ｜ 最高战绩 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
 		15, UIKit.COL_MUTED
 	))
 	if Meta.cheat_mode:
-		left.add_child(UIKit.label("作弊模式 · 本局不计入最佳成绩", 13, Color(0.92, 0.68, 0.38)))
+		left.add_child(UIKit.label("演武模式 · 本局不计入最佳战绩", 13, Color(0.92, 0.68, 0.38)))
 
 	var supply: Dictionary = result.get("supply", {})
 	if not supply.is_empty():
@@ -145,12 +145,12 @@ func _build() -> void:
 	buttons.add_child(menu_btn)
 	if seed_value != 0:
 		left.add_child(UIKit.label(
-			"战局编号 %s ｜ 发展点会提高下一局的起始资源与可用储量" % str(seed_value),
+			"战役编号 %s ｜ 功勋可用于永昌武库，提升后续战局的初始物资" % str(seed_value),
 			13, Color(0.446, 0.452, 0.46)
 		))
 	else:
 		left.add_child(UIKit.label(
-			"发展点会提高下一局的起始资源与可用储量",
+			"功勋可用于永昌武库，提升后续战局的初始物资",
 			13, Color(0.446, 0.452, 0.46)
 		))
 
@@ -208,7 +208,7 @@ func _build() -> void:
 	right.add_child(advice_panel)
 	var advice_box := UIKit.vbox(4)
 	advice_panel.add_child(advice_box)
-	advice_box.add_child(UIKit.label("军师进言 · 下一局", 14, UIKit.COL_GOLD))
+	advice_box.add_child(UIKit.label("幕僚复盘 · 再战筹谋", 14, UIKit.COL_GOLD))
 	var advice_label := UIKit.label(_advice(result), 16)
 	advice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	advice_box.add_child(advice_label)
@@ -270,7 +270,7 @@ func _advice(result: Dictionary) -> String:
 		return "城防吃紧：下一局可多带刀盾兵、提前选择“修城良法”，并优先升级火炮塔清理攻城单位。"
 	if kills < int(kill_reference * 0.55):
 		return "击杀偏少：试试精兵远程 + 火铳塔，把火力集中在敌军进入塔射程的入口。"
-	return "守得很稳：可以尝试更激进的高经济开局，用局外发展点数滚雪球，再挑战更高难度章节。"
+	return "守得很稳：可以尝试更激进的开局筹措，用功勋强化永昌武库，稳步壮大后再战强敌。"
 
 
 class ResultBackdrop extends Control:

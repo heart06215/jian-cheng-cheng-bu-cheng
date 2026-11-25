@@ -16,6 +16,10 @@ var charge_dir: Vector3 = Vector3.ZERO
 var _charge_tick: float = 0.0
 var telegraph_node: Node3D = null
 var charge_length: float = 12.0
+## 韧性：蓄力/冲锋/齐射被重击打断；破防 3 秒，期间受到伤害 +35%。
+var poise_max: float = 120.0
+var poise: float = 120.0
+var break_until: float = -1.0
 
 
 func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void:
@@ -28,9 +32,14 @@ func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void
 	summon_cd = float(cfg.get("summon_interval", 13.0))
 	volley_cd = float(cfg.get("volley_interval", 8.5))
 	slam_cd = float(cfg.get("slam_interval", 8.0))
+	poise_max = maxf(1.0, float(cfg.get("poise", 120.0)))
+	poise = poise_max
 
 
 func think(d: float) -> void:
+	if is_broken():
+		_desired_dir = Vector3.ZERO
+		return
 	if state == State.TELEGRAPH:
 		state_timer -= d
 		_desired_dir = Vector3.ZERO
@@ -92,6 +101,41 @@ func think(d: float) -> void:
 				model_instance.play("skill_b", true)
 			_summon()
 	super.think(d)
+
+
+func is_broken() -> bool:
+	return GameClock.game_seconds < break_until
+
+
+func receive_damage(amount: float, source: Node = null) -> void:
+	if is_dead or not alive:
+		return
+	var incoming := amount * (1.35 if is_broken() else 1.0)
+	var before := hp
+	super.receive_damage(incoming, source)
+	var lost := maxf(0.0, before - hp)
+	if lost <= 0.001 or is_broken() or not alive:
+		return
+	var poise_hit := lost * (0.28 if source is HeroUnit else 0.14)
+	if source is TowerSlot:
+		poise_hit *= 0.7
+	poise = maxf(0.0, poise - poise_hit)
+	if poise > 0.0:
+		return
+	break_until = GameClock.game_seconds + 3.0
+	poise = poise_max
+	state = State.NORMAL
+	state_timer = 0.0
+	speed_mult = 1.0
+	if model_instance != null:
+		model_instance.play("hit", true)
+	if battlefield != null:
+		if battlefield.has_method("clear_charge_warning"):
+			battlefield.clear_charge_warning()
+		if battlefield.has_method("spawn_aoe_effect"):
+			battlefield.spawn_aoe_effect(global_position, 3.2, Color(1.0, 0.72, 0.30))
+		if battlefield.hud != null:
+			battlefield.hud.show_toast("敌将破防！趁势猛攻！")
 
 
 func die() -> void:

@@ -14,6 +14,7 @@ const VFX_GUN_HIT := "res://assets/glb/vfx/vfx_gun_hit.glb"
 const VFX_UPGRADE := "res://assets/glb/vfx/vfx_upgrade.glb"
 const VFX_SLASH := "res://assets/glb/vfx/vfx_slash.glb"
 const VFX_SLASH_SPIN := "res://assets/glb/vfx/vfx_slash_spin.glb"
+const VFX_SPEAR_THRUST := "res://assets/glb/vfx/vfx_spear_thrust.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -59,6 +60,7 @@ var _wall_broken_end: bool = false
 var _boss_killed_end: bool = false
 var _timeout_end: bool = false
 var _scripted_defeat_end: bool = false
+var _opening_cutscene_played: bool = false
 var _end_resolved: bool = false
 var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
@@ -78,6 +80,8 @@ var _upgrade_due: bool = false
 var _resolution_queued: bool = false
 var _last_hitstop_ms: int = 0
 var reroll_count: int = 0
+var _occlusion_timer: float = 0.0
+var _occlusion_roots: Array[Node3D] = []
 var _fx_box_mesh: BoxMesh
 var _fx_sphere_mesh: SphereMesh
 var _fx_arc_cache: Dictionary = {}
@@ -148,10 +152,13 @@ func _ready() -> void:
 		hero_unit.revive_wait = 100000.0
 		hero_unit.receive_damage(999999.0)
 	print("[战斗] 开始 seed=%d 章节=%s 友军=%d 塔=%d" % [Run.seed_value, Run.chapter_id, allies.size(), towers.size()])
+	_play_opening_cutscene.call_deferred()
 
 
 func _exit_tree() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if GameClock.is_modal_paused():
+		GameClock.set_modal_pause(false)
 
 
 func _ensure_run_ready() -> void:
@@ -458,6 +465,7 @@ func _process(delta: float) -> void:
 		projectiles = alive
 	_tick_pending_aoe(d)
 	_update_camera(delta)
+	_update_occlusion(delta)
 	if _smoke:
 		_smoke_elapsed += delta
 		if _smoke_elapsed > 5.0:
@@ -484,7 +492,10 @@ func _process(delta: float) -> void:
 	var scripted_at := float(chapter.get("scripted_defeat_at", 0.0))
 	if scripted_at > 0.0 and battle_time >= scripted_at and not _scripted_defeat_end:
 		_scripted_defeat_end = true
-		_play_scripted_cutscene()
+		if _opening_cutscene_played:
+			_queue_resolution()
+		else:
+			_play_scripted_cutscene()
 	elif battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
@@ -504,6 +515,92 @@ func _update_cursor() -> void:
 		Input.set_mouse_mode(want)
 
 
+## 相机与主将之间的城墙/塔身虚化：只改透明度，不改碰撞、不隐藏标签。
+func _update_occlusion(delta: float) -> void:
+	_occlusion_timer -= delta
+	if _occlusion_timer > 0.0:
+		return
+	_occlusion_timer = 0.08
+	if hero_unit == null or camera == null or hero_unit.dead or GameClock.is_strategy():
+		for root: Node3D in _occlusion_roots:
+			_set_occlusion_root_alpha(root, 0.0)
+		return
+	_refresh_occlusion_roots()
+	var from := camera.global_position
+	var targets := [
+		hero_unit.global_position + Vector3(0, 1.05, 0),
+		hero_unit.global_position + Vector3(0, 1.75, 0),
+	]
+	for root: Node3D in _occlusion_roots:
+		if not is_instance_valid(root):
+			continue
+		var box := _occlusion_aabb(root)
+		if not box.has_volume():
+			continue
+		var blocked := false
+		for target: Vector3 in targets:
+			if _segment_hits_aabb(from, target, box.grow(0.18)):
+				blocked = true
+				break
+		_set_occlusion_root_alpha(root, 0.55 if blocked else 0.0)
+
+
+func _refresh_occlusion_roots() -> void:
+	_occlusion_roots.clear()
+	if fort != null and is_instance_valid(fort):
+		for node: Node3D in fort.occlusion_nodes:
+			if node != null and is_instance_valid(node):
+				_occlusion_roots.append(node)
+	for slot: TowerSlot in towers:
+		if slot != null and is_instance_valid(slot) and slot.body != null:
+			_occlusion_roots.append(slot.body)
+
+
+func _occlusion_aabb(root: Node3D) -> AABB:
+	var result := AABB()
+	var has_point := false
+	for child: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := child as GeometryInstance3D
+		if geometry == null or not geometry.is_visible_in_tree():
+			continue
+		var source_mesh: Mesh = null
+		if geometry is MeshInstance3D:
+			source_mesh = (geometry as MeshInstance3D).mesh
+		elif geometry is MultiMeshInstance3D:
+			var multi := geometry as MultiMeshInstance3D
+			if multi.multimesh != null:
+				source_mesh = multi.multimesh.mesh
+		if source_mesh == null:
+			continue
+		var local := source_mesh.get_aabb()
+		for corner in 8:
+			var point := geometry.global_transform * local.get_endpoint(corner)
+			if not has_point:
+				result = AABB(point, Vector3.ZERO)
+				has_point = true
+			else:
+				result = result.expand(point)
+	return result
+
+
+func _segment_hits_aabb(from: Vector3, to: Vector3, box: AABB) -> bool:
+	var steps := 18
+	for i in steps + 1:
+		var point := from.lerp(to, float(i) / float(steps))
+		if box.has_point(point):
+			return true
+	return false
+
+
+func _set_occlusion_root_alpha(root: Node3D, alpha: float) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	for child: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := child as GeometryInstance3D
+		if geometry != null:
+			geometry.transparency = alpha
+
+
 func _update_camera(delta: float) -> void:
 	if camera == null or hero_unit == null:
 		return
@@ -512,8 +609,8 @@ func _update_camera(delta: float) -> void:
 	if GameClock.is_strategy():
 		# 等距/斜俯视，接近参考图的体素沙盘感；英雄模式仍为跟随透视。
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = 68.0
-		target_pos = Vector3(36, 38, -58)
+		camera.size = 56.0
+		target_pos = Vector3(26, 30, -48)
 		look = Vector3(0, 0, 0)
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -606,7 +703,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameClock.set_strategy(not GameClock.is_strategy())
 		if GameClock.is_strategy() and not Meta.has_flag("tutorial_strategy"):
 			Meta.set_flag("tutorial_strategy", true)
-			hud.show_toast("战略模式：倒计时与生产变为 1/4 速度，英雄由 AI 接管")
+			hud.show_toast("战略模式：战局流速放缓至 1/4，主将自动迎敌，可从容修城调塔")
 
 
 # ---------------------------------------------------------------- 目标查询
@@ -987,6 +1084,44 @@ func _arc_mesh(reach: float, arc: float, inner_ratio: float, outer_ratio: float)
 	return mesh
 
 
+## 长枪/投矛的近战突刺。ART-008 资产到位前用一条细长的临时枪风，不再套用宽扇形刀光。
+func spawn_spear_thrust(origin: Vector3, facing: float, reach: float) -> void:
+	if ResourceLoader.exists(VFX_SPEAR_THRUST):
+		var thrust_node := _spawn_glb_vfx(VFX_SPEAR_THRUST, origin, 1.0, "play", 0.3)
+		if thrust_node != null:
+			thrust_node.position = origin
+			thrust_node.rotation.y = facing
+			var thrust_scale := clampf(reach / 2.4, 0.65, 1.5)
+			thrust_node.scale = Vector3(thrust_scale, thrust_scale, thrust_scale)
+			return
+	if Meta.reduced_vfx or vfx_budget <= 0:
+		return
+	vfx_budget -= 1
+	var root := Node3D.new()
+	root.position = origin
+	root.rotation.y = facing
+	add_child(root)
+	var streak := MeshInstance3D.new()
+	var streak_mesh := BoxMesh.new()
+	streak_mesh.size = Vector3(0.10, 0.10, maxf(0.8, reach * 0.82))
+	streak.mesh = streak_mesh
+	var material := _fx_material(Color(0.82, 0.78, 0.64), 0.46, false)
+	streak.material_override = material
+	streak.position = Vector3(0, 1.05, maxf(0.55, reach * 0.42))
+	root.add_child(streak)
+	var tween := create_tween()
+	tween.tween_property(streak, "scale", Vector3(0.15, 0.15, 0.25), 0.16)
+	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.16)
+	tween.tween_callback(root.queue_free)
+
+
+func spawn_unit_melee_effect(source: CombatUnit) -> void:
+	if source == null or not is_instance_valid(source) or source.is_ranged:
+		return
+	if source is AllyUnit and String((source as AllyUnit).unit_id) == "spear":
+		spawn_spear_thrust(source.global_position, source.rotation.y, source.attack_range)
+
+
 func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Color, count: int = 5, spread_deg: float = 90.0) -> void:
 	# ART-007：Sol 交正式体素刀光后优先用资产；文件不存在时才用下面的临时扁片。
 	var slash_path := VFX_SLASH_SPIN if spread_deg >= 300.0 else VFX_SLASH
@@ -995,7 +1130,7 @@ func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Col
 		if slash_node != null:
 			slash_node.position = origin
 			if spread_deg < 300.0:
-				slash_node.rotation = Vector3(-0.22, facing, 0.0)
+				slash_node.rotation = Vector3(-0.34, facing, 0.0)
 			else:
 				slash_node.rotation.y = facing
 			var slash_scale := clampf(reach / 2.2, 0.7, 1.6)
@@ -1801,7 +1936,24 @@ func _on_wall_broken() -> void:
 	_queue_resolution()
 
 
+## 每章开场过场：ch01 是营寨战前，ch02/ch03 是围城开场；只播一次。
+func _play_opening_cutscene() -> void:
+	if _opening_cutscene_played or _smoke or Meta.qa_mode or hud == null or ended:
+		return
+	var cutscene: Array = Content.chapter_narrative(Run.chapter_id).get("cutscene", [])
+	if cutscene.is_empty():
+		return
+	_opening_cutscene_played = true
+	GameClock.set_modal_pause(true)
+	hud.show_cutscene(cutscene, func() -> void:
+		if ended:
+			return
+		GameClock.set_modal_pause(false)
+	)
+
+
 func _play_scripted_cutscene() -> void:
+	_opening_cutscene_played = true
 	if _smoke or Meta.qa_mode or hud == null:
 		_queue_resolution()
 		return
@@ -1857,13 +2009,13 @@ func _resolve_end() -> void:
 	_end_resolved = true
 	match decision:
 		"scripted":
-			end_battle(false, String(chapter.get("scripted_defeat_reason", "剧情杀")))
+			end_battle(false, String(chapter.get("scripted_defeat_reason", "主将力战殉国")))
 		"wall":
 			end_battle(false, "城防耐久归零")
 		"boss":
-			end_battle(true, "斩将：击败本局主将「%s」" % boss_name)
+			end_battle(true, "斩将：击破敌将「%s」" % boss_name)
 		_:
-			end_battle(true, "坚守：城防坚持到决战结束")
+			end_battle(true, "坚守：守住城防直至敌军退潮")
 
 
 func try_repair_wall() -> bool:
@@ -1902,7 +2054,7 @@ func _on_hero_died() -> void:
 	hero_deaths += 1
 	add_shake(0.3)
 	if hud != null:
-		hud.show_toast("主将战败：可花资源快速复活，或等待自动复活")
+		hud.show_toast("主将重伤退场：可耗费粮金急召归阵，或静待伤愈")
 
 
 func fast_revive_cost() -> Dictionary:
@@ -1930,7 +2082,7 @@ func request_tower_conversion(index: int, type_id: String) -> bool:
 
 func on_construction_started() -> void:
 	if hud != null:
-		hud.show_toast("重大改造开工：施工期间该塔停火，城墙受伤加重")
+		hud.show_toast("炮塔改建动工：施工期间暂且停火，城防承压加重")
 
 
 func on_construction_finished() -> void:

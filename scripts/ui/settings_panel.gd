@@ -23,8 +23,8 @@ func _build() -> void:
 	content.add_child(UIKit.spacer(2))
 	content.add_child(UIKit.section("画 面"))
 	var quality := OptionButton.new()
-	quality.add_item("高画质（阴影 + SSAO + 远景人群）", 0)
-	quality.add_item("低画质（关阴影/SSAO/远景）", 1)
+	quality.add_item("高画质（光影与远景全开）", 0)
+	quality.add_item("流畅画质（精简光影，帧率优先）", 1)
 	quality.selected = 0 if Meta.quality == "high" else 1
 	quality.item_selected.connect(func(index: int) -> void:
 		Meta.quality = "high" if index == 0 else "low"
@@ -75,7 +75,7 @@ func _build() -> void:
 		Meta.cheat_mode = pressed
 		Meta.save_meta()
 	)
-	content.add_child(_field_row("作弊模式", "无限资源与科技点；本局不计入最佳评分", cheat))
+	content.add_child(_field_row("演武模式", "无限粮材金与功勋，畅快试阵（不计入最佳战绩）", cheat))
 
 	content.add_child(UIKit.spacer(6))
 	var foot := UIKit.hbox(10)

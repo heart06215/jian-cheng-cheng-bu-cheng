@@ -55,6 +55,8 @@ var _loaded_models: int = 0
 var wall_segments: Array[Node3D] = []
 var wall_segment_positions: Array[Vector3] = []
 var segment_hidden: Array[bool] = []
+## 视野虚化候选：城墙/翼墙/侧墙/城门/敌台。塔身由 BattleRoot 的 TowerSlot 另加。
+var occlusion_nodes: Array[Node3D] = []
 var gate_door: MeshInstance3D = null
 var gate_node: Node3D = null
 var gate_damaged_spawned: bool = false
@@ -62,6 +64,7 @@ var _window_material: StandardMaterial3D
 
 
 func build() -> void:
+	occlusion_nodes.clear()
 	_build_ground()
 	_build_wall()
 	_build_side_walls()
@@ -311,6 +314,7 @@ func _build_wall() -> void:
 		var segment := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
 		if segment != null:
 			wall_segments.append(segment)
+			occlusion_nodes.append(segment)
 			wall_segment_positions.append(Vector3(x, 0, WALL_Z))
 			segment_hidden.append(false)
 			loaded += 1
@@ -319,6 +323,7 @@ func _build_wall() -> void:
 		var flank := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
 		if flank != null:
 			flank.scale.x *= 0.35
+			occlusion_nodes.append(flank)
 		else:
 			_box(Vector3(2.8, WALL_HEIGHT, 2.2), Vector3(x, WALL_HEIGHT * 0.5, WALL_Z), _wall_base)
 	if loaded >= 4:
@@ -334,6 +339,8 @@ func _build_side_walls() -> void:
 			var segment := _spawn_model(wall_path, pos, PI * 0.5)
 			if segment == null:
 				_box(Vector3(2.2, WALL_HEIGHT, 8.0), Vector3(pos.x, WALL_HEIGHT * 0.5, z), _wall_base)
+			else:
+				occlusion_nodes.append(segment)
 		var body := StaticBody3D.new()
 		body.position = Vector3(side * WALL_HALF_WIDTH, WALL_HEIGHT * 0.5, -34.0)
 		var shape := CollisionShape3D.new()
@@ -376,6 +383,7 @@ func _build_wall_boxes() -> void:
 func _build_gate() -> void:
 	gate_node = _spawn_model(GATE_MODEL, Vector3(0, 0, WALL_Z))
 	if gate_node != null:
+		occlusion_nodes.append(gate_node)
 		_add_gate_board(9.25)
 		_build_gate_door()
 		return
@@ -389,6 +397,7 @@ func _build_gate() -> void:
 	gate.position = Vector3(0, (WALL_HEIGHT + 0.4) * 0.5, WALL_Z - 0.1)
 	gate.material_override = gate_material
 	add_child(gate)
+	occlusion_nodes.append(gate)
 
 	for x: float in [-4.7, 4.7]:
 		_box(Vector3(1.1, WALL_HEIGHT + 1.2, 3.2), Vector3(x, (WALL_HEIGHT + 1.2) * 0.5, WALL_Z - 0.2), Color(0.44, 0.42, 0.38))
@@ -452,8 +461,11 @@ func _build_bastions() -> void:
 	for x: float in TOWER_X:
 		var pos := Vector3(x, 0, TOWER_Z)
 		tower_positions.append(pos)
-		if _spawn_model(BASTION_MODEL, pos) == null:
+		var bastion := _spawn_model(BASTION_MODEL, pos)
+		if bastion == null:
 			_box(Vector3(4.2, 0.9, 4.2), pos + Vector3(0, 0.45, 0), Color(0.44, 0.42, 0.37))
+		else:
+			occlusion_nodes.append(bastion)
 
 
 func _build_city() -> void:

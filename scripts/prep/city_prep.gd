@@ -12,15 +12,15 @@ const CAM_DIST_MAX := 78.0
 const CAM_YAW_RANGE := 0.9
 
 const BUILDINGS := {
-	"farm": {"glyph": "粮", "name": "农田/渔港", "role": "本关一次性收取食物 · 募兵与维持的根本", "color": Color(0.62, 0.84, 0.46)},
-	"logging": {"glyph": "材", "name": "伐木场", "role": "本关一次性收取建材 · 修城与换塔", "color": Color(0.84, 0.62, 0.40)},
-	"trade": {"glyph": "金", "name": "市集", "role": "本关一次性收取黄金 · 改造与复活", "color": Color(0.98, 0.80, 0.38)},
-	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不能补兵", "color": Color(0.92, 0.46, 0.36)},
-	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局锁定", "color": Color(0.98, 0.58, 0.30)},
+	"farm": {"glyph": "粮", "name": "农田/渔港", "role": "征收粮草 · 募兵与养军之本", "color": Color(0.62, 0.84, 0.46)},
+	"logging": {"glyph": "材", "name": "伐木场", "role": "采运建材 · 筑墙与造塔之基", "color": Color(0.84, 0.62, 0.40)},
+	"trade": {"glyph": "金", "name": "市集", "role": "筹措军饷 · 改建与急召之资", "color": Color(0.98, 0.80, 0.38)},
+	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不可补兵", "color": Color(0.92, 0.46, 0.36)},
+	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局择定不改", "color": Color(0.98, 0.58, 0.30)},
 	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
-	"city_hall": {"glyph": "祠", "name": "宗祠 / 主城", "role": "开局三选一 · 本局强化入口", "color": Color(0.72, 0.66, 0.92)},
+	"city_hall": {"glyph": "祠", "name": "宗祠 / 主城", "role": "宗祠议事 · 择定战前战法", "color": Color(0.72, 0.66, 0.92)},
 }
-const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 防御土/木/石 · 攻击投矛/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
+const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 塔身土/木/石 · 塔械投矛/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
 
 var fort: FortBuilder
 var camera: Camera3D
@@ -189,7 +189,7 @@ func _setup_ui() -> void:
 	var title_box := UIKit.vbox(0)
 	row.add_child(title_box)
 	title_box.add_child(UIKit.title(String(Run.chapter.get("name", "永昌堡")), 26, UIKit.COL_GOLD))
-	title_box.add_child(UIKit.label("城池经营 · 备战不限时", 13, UIKit.COL_MUTED))
+	title_box.add_child(UIKit.label("战前备守 · 从容筹备", 13, UIKit.COL_MUTED))
 
 	row.add_child(_vline())
 
@@ -221,8 +221,8 @@ func _setup_ui() -> void:
 	var claim_box := UIKit.vbox(2)
 	claim_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(claim_box)
-	claim_box.add_child(UIKit.label("本关资源", 12, UIKit.COL_MUTED))
-	claim_box.add_child(UIKit.label("在产能建筑各收取一次", 13, UIKit.COL_GOLD))
+	claim_box.add_child(UIKit.label("本局物资", 12, UIKit.COL_MUTED))
+	claim_box.add_child(UIKit.label("各处产业可征收一次", 13, UIKit.COL_GOLD))
 
 	row.add_child(_vline())
 	prep_button = UIKit.ghost_button("整军议事", _open_prep_cards, 0, 16)
@@ -246,8 +246,8 @@ func _setup_ui() -> void:
 	ui_root.add_child(side)
 	var side_row := UIKit.hbox(0)
 	side.add_child(side_row)
-	side_row.add_child(UIKit.ghost_button("章节纪事", _show_intro, 0, 15))
-	side_row.add_child(UIKit.ghost_button("图鉴", func() -> void: CodexPanel.open(ui_root), 0, 15))
+	side_row.add_child(UIKit.ghost_button("战役纪事", _show_intro, 0, 15))
+	side_row.add_child(UIKit.ghost_button("永昌志", func() -> void: CodexPanel.open(ui_root), 0, 15))
 	side_row.add_child(UIKit.ghost_button("返回章节", func() -> void: Flow.to_chapter_select(), 0, 15))
 
 	# 底部操作提示
@@ -774,8 +774,8 @@ func _make_industry_context(industry_id: String) -> void:
 	, 0)
 	policy.disabled = is_policy
 	context_box.add_child(policy)
-	context_box.add_child(UIKit.label("当前主攻：%s" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
-	context_box.add_child(UIKit.label("本关资源不随时间增长；每座产能建筑只能收取一次，升级后按当前等级和剩余储量计算。", 13, UIKit.COL_MUTED))
+	context_box.add_child(UIKit.label("当前重点：%s" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
+	context_box.add_child(UIKit.label("每处产业本局仅可征收一次；先行扩建再行征收，收益更丰。", 13, UIKit.COL_MUTED))
 	var amount := int(round(Economy.collection_amount(industry_id)))
 	var collect_text := "已收取本关资源"
 	if not is_collected and amount <= 0:
@@ -832,6 +832,10 @@ func _make_barracks_context() -> void:
 		box.add_child(actions)
 		var add1 := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 70)
 		actions.add_child(add1)
+		var add5 := UIKit.button("募 5", func() -> void: _recruit(unit_id, 5), 78)
+		add5.tooltip_text = "一次招募 5 名；受兵力上限与资源限制"
+		add5.disabled = Run.capacity() - Run.total_units() < 5
+		actions.add_child(add5)
 		var qty := UIKit.button("扩编 +2", func() -> void:
 			if Run.upgrade_quantity(unit_id):
 				_open_context("barracks")
@@ -909,7 +913,7 @@ func _make_armory_context() -> void:
 
 func _make_city_hall_context() -> void:
 	var left := maxi(0, Run.prep_card_limit - prep_cards_taken)
-	context_box.add_child(_note("每局开局在宗祠三选一。战斗中只有关底主将会再掉落卡牌；精英怪不掉。"))
+	context_box.add_child(_note("每局开战前可在宗祠议事中择定战法。交锋后唯击退敌将方能再领悟新法。"))
 	var b := UIKit.primary_button("开 局 三 选 一  ·  余 %d" % left, _open_prep_cards, 0, 18)
 	b.disabled = left <= 0 or modal_open
 	context_box.add_child(b)
@@ -1078,7 +1082,7 @@ func _set_speed(mult: float) -> void:
 
 func _start_battle() -> void:
 	if Run.total_units() == 0:
-		_toast("没有友军也可以开战，但风险很高")
+		_toast("孤身迎敌虽亦可出战，但城门恐难独支")
 	# 开局前每座产能建筑只能收一次；忘记点的在这里自动收齐，避免少资源。
 	var remaining := Economy.collect_all()
 	if not remaining.is_empty():
@@ -1409,16 +1413,16 @@ func _show_intro(mark_seen: bool = false) -> void:
 	center.add_child(panel)
 	var box := UIKit.vbox(12)
 	panel.add_child(box)
-	box.add_child(UIKit.label("章 节 纪 事", 14, Color(0.50, 0.36, 0.20)))
+	box.add_child(UIKit.label("战 役 纪 事", 14, Color(0.50, 0.36, 0.20)))
 	box.add_child(UIKit.title(String(narrative.get("title", "")), 34, UIKit.COL_RED))
 	box.add_child(UIKit.ornament(720.0, Color(0.50, 0.36, 0.20, 0.6)))
 	var intro := UIKit.label(String(narrative.get("intro", "")), 17, UIKit.COL_INK)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(intro)
-	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 13, Color(0.55, 0.22, 0.16))
+	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 13, Color(0.50, 0.36, 0.20))
 	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(disclaimer)
-	var go := UIKit.primary_button("开始经营", func() -> void:
+	var go := UIKit.primary_button("整备出征", func() -> void:
 		overlay.queue_free()
 		modal_open = false
 	, 220, 19)

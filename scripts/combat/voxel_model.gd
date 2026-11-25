@@ -75,7 +75,7 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 	if not restart and state == current_state:
 		return
 	# 行走/待机不能打断攻击、受击、死亡与技能动作
-	if (state == "walk" or state == "idle") and now < lock_until:
+	if (state == "walk" or state == "idle" or state == "run") and now < lock_until:
 		return
 	if not animation_player.has_animation(state):
 		return

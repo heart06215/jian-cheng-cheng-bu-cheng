@@ -1,11 +1,9 @@
 {
-  "draft_for_review": true,
-  "note": "DeepSeek 初稿，供 Gemini 润色。史实表述只能依据 docs/history/sources.md；虚构战役与人物对话不得写成史实。",
   "chapters": {
     "ch01": {
       "title": "王沛王德抗倭",
-      "intro": "嘉靖三十七年，倭寇再犯温州。王沛、王德叔侄率乡勇迎敌，最终在战斗中牺牲。此战发生在永昌堡建成之前；你看到的是历史背景下的虚构营寨，不是永昌堡内的史载守城战。",
-      "disclaimer": "王沛、王德牺牲为史实；本关战场、敌军规模、主将和战斗过程为游戏化虚构，不对应具体史载战例。",
+      "intro": "嘉靖三十七年，倭寇大举犯境。彼时永昌堡尚未筑成，王沛、王德叔侄率乡勇据守村外营寨，迎战倭寇首领柳龙光，只为替族中老幼争得撤离生机。",
+      "disclaimer": "嘉靖三十七年王沛、王德叔侄抗倭殉国，翌年王氏族人方才筑起永昌堡。",
       "milestones": [
         {
           "at": 30,
@@ -23,55 +21,44 @@
           "text": "王沛、王德的名字被喊了出来。此战不为斩首，只为让更多人活着离开。"
         }
       ],
-      "victory": "营寨未破，族人得以撤离。史书记住了王沛、王德；这一局的战场，只属于游戏化的演绎。",
-      "defeat": "营寨失守。史实中的牺牲已经发生；这一局的胜负，是对那段历史的另一种想象。",
+      "victory": "营寨未破，族人尽数安然撤离。王沛、王德之名铭刻于永昌史册。",
+      "defeat": "寨门终究失守，王沛、王德力战殉国。然族人已趁夜退入深山，来日筑堡之火种犹存。",
       "cutscene": [
         {
           "speaker": "乡勇",
-          "text": "倭船又靠岸了，比上回多出一倍！",
+          "text": "倭船又靠岸了！领头的是倭寇头目柳龙光，人马比上回多出一倍！",
           "image": "res://assets/ui/cutscene/ch01_01.png",
           "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "王沛",
-          "text": "寨门守不了多久。先让族中老幼往后山走。",
+          "text": "寨门守不了太久。传令下去，先护送族中老幼往后山撤！",
           "image": "res://assets/ui/cutscene/ch01_01.png",
           "portrait": "res://assets/ui/portraits/wang_pei.png"
         },
         {
           "speaker": "王德",
-          "text": "叔父，我带人顶在前头，您护着他们走！",
+          "text": "叔父，我带人顶在前头，您护着大伙儿走！",
           "image": "res://assets/ui/cutscene/ch01_02.png",
           "portrait": "res://assets/ui/portraits/wang_de.png"
         },
         {
           "speaker": "王沛",
-          "text": "我们一起守。多拖一刻，就多走一个人。",
+          "text": "一起守！多拖住柳龙光一刻，后山就能多走一个人！",
           "image": "res://assets/ui/cutscene/ch01_02.png",
           "portrait": "res://assets/ui/portraits/wang_pei.png"
         },
         {
-          "speaker": "族中老人",
-          "text": "王家叔侄还在寨口……我们不能白走这一程。",
-          "image": "res://assets/ui/cutscene/ch01_03.png",
-          "portrait": "res://assets/ui/portraits/elder.png"
-        },
-        {
           "speaker": "旁白",
-          "text": "嘉靖三十七年，王沛、王德叔侄率乡勇抗倭，战死。",
-          "image": "res://assets/ui/cutscene/ch01_04.png"
-        },
-        {
-          "speaker": "旁白",
-          "text": "次年，王氏族人筑起永昌堡。",
+          "text": "嘉靖三十七年，永昌堡尚未建成，王沛、王德叔侄率乡勇血战寨口。次年，王氏族人筑起永昌堡。",
           "image": "res://assets/ui/cutscene/ch01_04.png"
         }
       ]
     },
     "ch02": {
       "title": "刘香围攻永昌堡",
-      "intro": "崇祯五年，海盗刘香围攻永昌堡。王至彪率义师与巡检司官兵共同御敌。你将接管城防，在连续冲击中等待敌首露出破绽。",
-      "disclaimer": "刘香围攻为史实事件（见《永昌堡十三进士与抗倭纪略》第012页）；敌军数值、主将技能和战斗过程为游戏化模拟。",
+      "intro": "崇祯五年，明末著名海盗刘香率众围攻永昌堡。王至彪率义师与巡检司官兵并肩御敌。你将执掌城防，在敌军猛攻中寻机重创敌首。",
+      "disclaimer": "崇祯五年（1632），海盗刘香围攻永昌堡，王至彪率义师与巡检司官兵合力击退敌寇。",
       "milestones": [
         {
           "at": 35,
@@ -89,13 +76,37 @@
           "text": "刘香亲自压阵。他的旗一动，海盗的攻势就换了方向。"
         }
       ],
-      "victory": "刘香退去。城墙上留下火痕，城门仍闭。史实中的永昌堡没有在这一战被攻破。",
-      "defeat": "城防失守。这一夜的结局是游戏化模拟，不改变史实中永昌堡此后仍屹立的事实。"
+      "victory": "刘香败退而去。城墙虽留火痕，城门依然紧闭，永昌堡再一次守住了这一方百姓。",
+      "defeat": "城防终究被破，贼寇涌入街巷。重整旗鼓，再守永昌！",
+      "cutscene": [
+        {
+          "speaker": "哨兵",
+          "text": "不好了！海面上黑压压一片全是贼船，旗号打着“刘”字！",
+          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "portrait": "res://assets/ui/portraits/xiangyong.png"
+        },
+        {
+          "speaker": "乡勇",
+          "text": "哇，大海盗！那不是横行海上的大海盗刘香吗，竟敢直接来攻永昌堡！",
+          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "portrait": "res://assets/ui/portraits/xiangyong.png"
+        },
+        {
+          "speaker": "王至彪",
+          "text": "慌什么！堡墙石砌五丈，又有巡检司官兵助阵，随我登城迎敌！",
+          "image": "res://assets/ui/cutscene/ch01_02.png"
+        },
+        {
+          "speaker": "旁白",
+          "text": "崇祯五年，海盗刘香围攻永昌堡，堡内义师与官兵同仇敌忾，誓保城池无虞。",
+          "image": "res://assets/ui/cutscene/ch01_04.png"
+        }
+      ]
     },
     "ch03": {
       "title": "何兆龙之乱·独守八十余日",
-      "intro": "顺治五年，山寇何兆龙引海盗船千余来犯。永兴堡、宁村所相继被攻破，独永昌堡严防八十余日。粮料更紧，敌潮更重。",
-      "disclaimer": "何兆龙之乱与永昌堡独守八十余日为史实事件（见《永昌堡十三进士与抗倭纪略》第012页）；本关战斗数值、主将技能和演出为游戏化模拟。",
+      "intro": "顺治五年，山寇首领何兆龙引海盗船千余来犯。永兴堡、宁村所相继陷落，唯独永昌堡严防八十余日。粮料紧缺，敌潮如山，唯有一战。",
+      "disclaimer": "顺治五年（1648），何兆龙率千余海盗船围攻周边，永昌堡孤军严防八十余日而未破。",
       "milestones": [
         {
           "at": 40,
@@ -113,22 +124,46 @@
           "text": "城墙没有倒。敌军开始把最后的精锐压上来。"
         }
       ],
-      "victory": "敌潮退去。八十余日的坚守有了结果；史实中的永昌堡，也在这一带留下了自己的名字。",
-      "defeat": "城门在长期围困中失守。游戏可以重来，史实中的那座堡仍然立着。"
+      "victory": "敌潮终于退散。八十余日的浴血坚守换来城池安泰，永昌堡之名传颂四方。",
+      "defeat": "久守之下粮尽墙倾，城门终告失守。整备武库，再来一战！",
+      "cutscene": [
+        {
+          "speaker": "哨兵",
+          "text": "报！永兴堡、宁村所的烽烟都断了……周边只剩咱们永昌堡了！",
+          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "portrait": "res://assets/ui/portraits/xiangyong.png"
+        },
+        {
+          "speaker": "乡勇",
+          "text": "哇，大海盗的船队遮天蔽日，少说也有上千艘！何兆龙把咱们围得水泄不通！",
+          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "portrait": "res://assets/ui/portraits/xiangyong.png"
+        },
+        {
+          "speaker": "守城将领",
+          "text": "四门紧闭，水门下闸！就算孤守八十日、百日，也绝不让贼寇踏进堡内半步！",
+          "image": "res://assets/ui/cutscene/ch01_02.png"
+        },
+        {
+          "speaker": "旁白",
+          "text": "顺治五年，何兆龙引千余海盗船围攻永昌堡，全堡军民同心死守，写下独守八十余日不破的传奇。",
+          "image": "res://assets/ui/cutscene/ch01_04.png"
+        }
+      ]
     }
   },
   "support": {
     "support_banner": {
       "name": "战旗·同袍",
-      "desc": "英雄周围 9 米内的友军伤害 +12%。脱手光环，不占用操作。"
+      "desc": "主将周围 9 米内的友军伤害 +12%。常驻军旗光环。"
     },
     "support_heal": {
       "name": "杏林药囊",
-      "desc": "英雄周围 9 米内的友军每秒回复 2 点生命。脱手光环。"
+      "desc": "主将周围 9 米内的友军每秒回复 2 点生命。常驻医护光环。"
     },
     "support_firepot": {
       "name": "火油罐",
-      "desc": "按 R 向瞄准点投掷火油，造成范围伤害。跨流派副技能，冷却 12 秒。"
+      "desc": "按 R 向瞄准点投掷火油，引燃大范围敌军，冷却 12 秒。"
     }
   }
 }

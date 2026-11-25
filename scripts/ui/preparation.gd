@@ -58,7 +58,7 @@ func _build() -> void:
 	var title_row := UIKit.hbox(12)
 	title_row.add_child(UIKit.title(String(Run.chapter.get("name", "章节")), 30, UIKit.COL_GOLD))
 	if bool(Run.chapter.get("tutorial", false)):
-		title_row.add_child(UIKit.label("教程关：科技临时全开，结局为史实事件", 14, UIKit.COL_RED))
+		title_row.add_child(UIKit.label("序章演武 · 武备全开", 14, UIKit.COL_RED))
 	title_row.add_child(UIKit.seal("备战", 38))
 	title_box.add_child(title_row)
 	title_box.add_child(UIKit.label(
@@ -73,8 +73,8 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(gap)
-	header.add_child(UIKit.button("章节纪事", _show_chapter_intro, 120))
-	header.add_child(UIKit.button("查看图鉴", func() -> void: CodexPanel.open(self), 120))
+	header.add_child(UIKit.button("战役纪事", _show_chapter_intro, 120))
+	header.add_child(UIKit.button("永昌志", func() -> void: CodexPanel.open(self), 120))
 	header.add_child(UIKit.button("返回章节", _confirm_leave, 120))
 	var start_button := UIKit.button("开始决战", _start_battle, 200)
 	start_button.add_theme_font_size_override("font_size", 20)
@@ -200,7 +200,7 @@ func _build() -> void:
 	var fill2 := Control.new()
 	fill2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_box.add_child(fill2)
-	right_box.add_child(UIKit.label("提示：城防修复无冷却但很贵；被动回血需要局外科技。", 12, UIKit.COL_MUTED))
+	right_box.add_child(UIKit.label("提示：修缮城防无冷却但耗材颇多；城砖自愈需在永昌武库研习。", 12, UIKit.COL_MUTED))
 
 	toast_label = UIKit.label("", 15, UIKit.COL_GOLD)
 	root.add_child(toast_label)
@@ -287,7 +287,10 @@ func _make_recruit_row(entry: Dictionary) -> Control:
 	top_row.add_child(route_button)
 	var add_one := UIKit.button("+1", func() -> void: _recruit(unit_id, 1), 70)
 	top_row.add_child(add_one)
-	recruit_rows[unit_id] = {"label": label, "route": route_button, "tier": tier_button, "add1": add_one}
+	var add_five := UIKit.button("募 5", func() -> void: _recruit(unit_id, 5), 78)
+	add_five.tooltip_text = "一次招募 5 名；受兵力上限与资源限制"
+	top_row.add_child(add_five)
+	recruit_rows[unit_id] = {"label": label, "route": route_button, "tier": tier_button, "add1": add_one, "add5": add_five}
 	return panel
 
 
@@ -401,6 +404,8 @@ func _refresh() -> void:
 		]
 		(data["route"] as Button).disabled = locked
 		(data["add1"] as Button).disabled = space < 1 or not Economy.can_afford(cost)
+		if data.has("add5"):
+			(data["add5"] as Button).disabled = space < 5 or not Economy.can_afford(Run.total_cost_for(unit_id, route, 5))
 
 	for i in tower_labels.size():
 		if i >= Run.tower_slots.size():
@@ -620,15 +625,14 @@ func _show_chapter_intro(mark_seen: bool = false) -> void:
 	center.add_child(panel)
 	var box := UIKit.vbox(10)
 	panel.add_child(box)
-	box.add_child(UIKit.label("章节纪事 · " + String(narrative.get("title", "")), 26, UIKit.COL_GOLD))
+	box.add_child(UIKit.label("战役纪事 · " + String(narrative.get("title", "")), 26, UIKit.COL_GOLD))
 	var intro := UIKit.label(String(narrative.get("intro", "")), 17)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(intro)
-	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 14, UIKit.COL_RED)
+	var disclaimer := UIKit.label(String(narrative.get("disclaimer", "")), 14, UIKit.COL_MUTED)
 	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(disclaimer)
-	box.add_child(UIKit.label("战斗为游戏化模拟；史料与虚构边界以图鉴为准。", 13, UIKit.COL_MUTED))
-	box.add_child(UIKit.button("开始备战", func() -> void:
+	box.add_child(UIKit.button("整备出征", func() -> void:
 		overlay.queue_free()
 		modal_open = false
 	, 180))

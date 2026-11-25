@@ -53,8 +53,8 @@
     "max_level": 8
   },
   "hero": {
-    "hp": 240,
-    "speed": 6.0,
+    "hp": 2400,
+    "speed": 4.8,
     "auto_attack_range": 8.0,
     "model_path": "res://assets/glb/units/hero.glb",
     "sprint_speed_mult": 1.6

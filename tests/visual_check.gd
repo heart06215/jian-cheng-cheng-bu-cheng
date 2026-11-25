@@ -241,7 +241,7 @@ func _shot_results() -> void:
 		"base_score": 0.74,
 		"growth_points": 55,
 		"elapsed": 240.0,
-		"boss_name": "海寇首领·冯三（虚构）",
+		"boss_name": "倭寇首领·柳龙光",
 		"chapter_id": "ch02",
 		"supply": {"food": 180, "materials": 120, "gold": 48},
 	}

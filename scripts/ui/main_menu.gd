@@ -85,9 +85,9 @@ func _build() -> void:
 	menu.custom_minimum_size = Vector2(340, 0)
 	root.add_child(menu)
 	var entries := [
-		["局外科技", func() -> void: Flow.to_tech_tree()],
-		["史实与虚构图鉴", _on_codex],
-		["操作说明", _on_help],
+		["永昌武库", func() -> void: Flow.to_tech_tree()],
+		["永昌志", _on_codex],
+		["操作指南", _on_help],
 		["设置", _on_settings],
 		["退出", _on_quit],
 	]
@@ -109,7 +109,7 @@ func _build() -> void:
 
 	var footer := UIKit.hbox(10)
 	root.add_child(footer)
-	var stats := UIKit.label("发展点 %d   ·   最佳评分 %d%%   ·   出战 %d  胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 14, Color(0.66, 0.70, 0.76))
+	var stats := UIKit.label("功勋 %d   ·   最高战绩 %d%%   ·   出战 %d  胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 14, Color(0.66, 0.70, 0.76))
 	stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	stats.add_theme_constant_override("shadow_offset_y", 1)
 	footer.add_child(stats)
@@ -124,7 +124,7 @@ func _build() -> void:
 
 
 func _meta_text() -> String:
-	return "局外发展点数 %d ｜ 最佳评分 %d%% ｜ 出战 %d 场 / 胜 %d 场" % [
+	return "可用功勋 %d ｜ 最高战绩 %d%% ｜ 出战 %d 场 / 胜 %d 场" % [
 		Meta.growth_points,
 		int(round(Meta.best_score * 100.0)),
 		Meta.battles_played,
@@ -157,7 +157,7 @@ func _on_help() -> void:
 	center.add_child(panel)
 	var box := UIKit.vbox(12)
 	panel.add_child(box)
-	box.add_child(UIKit.title("操作说明", 34, UIKit.COL_GOLD))
+	box.add_child(UIKit.title("操作指南", 34, UIKit.COL_GOLD))
 	box.add_child(UIKit.ornament(560.0, Color(0.399, 0.499, 0.659, 0.7), true))
 
 	var keys := [
@@ -182,9 +182,9 @@ func _on_help() -> void:
 
 	box.add_child(UIKit.spacer(4))
 	var text := UIKit.label(
-		"战略模式：全局时间 25%，镜头拉高，英雄由最低限度 AI 接管，\n"
-		+ "可以同时处理经营、修复城防与塔型改造。\n"
-		+ "英雄死亡不会直接失败：可花资源快速复活，或等待免费复活。",
+		"战略模式：战场时间放缓至 1/4，视角拉远，主将将自动迎敌周旋，\n"
+		+ "让你从容修缮城防、改造箭塔。\n"
+		+ "主将重伤退场不会导致败北：可耗费粮金急召归阵，或静待伤愈重返。",
 		16,
 		UIKit.COL_MUTED
 	)

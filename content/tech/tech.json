@@ -28,7 +28,7 @@
     "id": "eco_granary",
     "branch": "economy",
     "name": "广积粮",
-    "desc": "可用储量再 +10%，长局更耐打。",
+    "desc": "可用储量再 +10%，久守之战更有底气。",
     "cost": 8,
     "requires": [
       "eco_market"
@@ -65,7 +65,7 @@
     "id": "def_regen",
     "branch": "defense",
     "name": "城砖自愈",
-    "desc": "解锁城墙极慢被动回血（不复活已破城防）。",
+    "desc": "城墙随时间缓慢自动修补（城破后不再生效）。",
     "cost": 8,
     "requires": [
       "def_repair"
@@ -115,7 +115,7 @@
     "id": "hero_blade",
     "branch": "hero",
     "name": "刀法教习",
-    "desc": "英雄伤害 +10%。",
+    "desc": "主将伤害 +10%。",
     "cost": 3,
     "requires": [],
     "effects": {
@@ -126,7 +126,7 @@
     "id": "hero_vigor",
     "branch": "hero",
     "name": "血气之勇",
-    "desc": "英雄最大生命 +12%。",
+    "desc": "主将最大生命 +12%。",
     "cost": 5,
     "requires": [
       "hero_blade"
@@ -139,7 +139,7 @@
     "id": "hero_lead",
     "branch": "hero",
     "name": "族人相随",
-    "desc": "开局免费获得 2 名长枪兵，整军议事 +1 次。",
+    "desc": "开局自带 2 名长枪兵随阵，整军议事次数 +1。",
     "cost": 8,
     "requires": [
       "hero_vigor"

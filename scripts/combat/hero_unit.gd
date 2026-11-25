@@ -50,11 +50,11 @@ func setup_hero(weapon_key: String) -> void:
 			hero_model = weapon_model
 	var stats := {
 		"name": "主将",
-		"hp": float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp")),
+		"hp": float(hero_cfg.get("hp", 2400.0)) * (1.0 + Run.modifier("hero_max_hp")),
 		"damage": float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage") + Run.weapon_modifier(weapon_id, "damage")),
 		"range": float(weapon.get("range", 2.4)) + Run.weapon_modifier(weapon_id, "range"),
 		"interval": float(weapon.get("interval", 0.5)) * maxf(0.45, 1.0 + Run.weapon_modifier(weapon_id, "interval")),
-		"speed": float(hero_cfg.get("speed", 6.0)),
+		"speed": float(hero_cfg.get("speed", 4.8)),
 		"ranged": String(weapon.get("type", "melee")) == "ranged",
 		"projectile_speed": float(weapon.get("projectile_speed", 30.0)),
 		"color": "#e8d27a",
@@ -98,7 +98,7 @@ func _attach_weapon() -> void:
 
 func refresh_modifiers() -> void:
 	var hero_cfg: Dictionary = Content.balance.get("hero", {})
-	var new_max := float(hero_cfg.get("hp", 240.0)) * (1.0 + Run.modifier("hero_max_hp"))
+	var new_max := float(hero_cfg.get("hp", 2400.0)) * (1.0 + Run.modifier("hero_max_hp"))
 	var gain := maxf(0.0, new_max - max_hp)
 	max_hp = new_max
 	hp = minf(max_hp, hp + gain)
@@ -280,7 +280,10 @@ func attack_if_ready() -> void:
 					pending_melee.append({"targets": [candidate], "damage": attack_damage * 0.55, "time": 0.12})
 					break
 		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
-		battlefield.spawn_slash(position, rotation.y, reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
+		if weapon_id == "spear":
+			battlefield.spawn_spear_thrust(position, rotation.y, reach)
+		else:
+			battlefield.spawn_slash(position, rotation.y, reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
 		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(1.0, 0.62, 0.24), 0.12)
 		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * 1.2
 		_attack_animation()
@@ -370,9 +373,9 @@ func _animate_walk(d: float) -> void:
 		var attacking := GameClock.game_seconds - last_attack_time < 0.22
 		if sprinting and moving and not attacking and model_instance.has_animation("run"):
 			var speed_ratio := clampf(velocity.length() / 5.0, 0.75, 1.8)
-			model_instance.play("run", true, speed_ratio)
+			model_instance.play("run", false, speed_ratio)
 		elif sprinting and moving and not attacking:
-			model_instance.play("walk", true, 1.4)
+			model_instance.play("walk", false, 1.4)
 		else:
 			model_instance.play("walk" if moving else "idle")
 		return

@@ -443,6 +443,8 @@ func _test_city_progress() -> void:
 func _test_sprint_rule() -> void:
 	var hero_cfg: Dictionary = Content.balance.get("hero", {})
 	almost(float(hero_cfg.get("sprint_speed_mult", 0.0)), 1.6, "疾跑速度倍率 1.6")
+	check(int(hero_cfg.get("hp", 0)) == 2400, "主将生命为原先 1000%")
+	almost(float(hero_cfg.get("speed", 0.0)), 4.8, "主将基础移速降低 20%")
 	check(InputMap.has_action("sprint"), "Shift 疾跑动作已注册")
 	var retired_action := "d" + "odge"
 	check(not InputMap.has_action(retired_action), "旧动作已移除")
@@ -453,10 +455,10 @@ func _test_user_economy_and_cutscene() -> void:
 	for entry: Variant in Content.list_of("units"):
 		if entry is Dictionary:
 			units[String(entry.get("id", ""))] = entry
-	check(int(units["spear"].get("hp", 0)) == 285, "长枪兵生命 +200%")
-	check(int(units["sword"].get("hp", 0)) == 390, "刀盾兵生命 +200%")
-	check(int(units["archer"].get("hp", 0)) == 186, "弓箭手生命 +200%")
-	check(int(units["gunner"].get("hp", 0)) == 210, "火器手生命 +200%")
+	check(int(units["spear"].get("hp", 0)) == 570, "长枪兵生命在当前基础上再翻倍")
+	check(int(units["sword"].get("hp", 0)) == 780, "刀盾兵生命在当前基础上再翻倍")
+	check(int(units["archer"].get("hp", 0)) == 372, "弓箭手生命在当前基础上再翻倍")
+	check(int(units["gunner"].get("hp", 0)) == 420, "火器手生命在当前基础上再翻倍")
 	check(int(units["spear"].get("cost", {}).get("food", 0)) == 45, "长枪兵价格调整")
 	check(int(units["gunner"].get("cost", {}).get("food", 0)) == 70, "火器手价格调整")
 	check(float(units["gunner"].get("projectile_speed", 0.0)) >= 70.0, "火器弹速 ≥ 70")

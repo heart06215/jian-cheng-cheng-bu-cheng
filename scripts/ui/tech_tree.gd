@@ -158,15 +158,15 @@ func _build() -> void:
 	root.add_child(header)
 	var head_text := UIKit.vbox(2)
 	header.add_child(head_text)
-	head_text.add_child(UIKit.title("局外科技", 40, UIKit.COL_GOLD))
-	head_text.add_child(UIKit.label("用每局结算获得的发展点，永久强化之后的每一局。", 14, UIKit.COL_MUTED))
+	head_text.add_child(UIKit.title("永昌武库", 40, UIKit.COL_GOLD))
+	head_text.add_child(UIKit.label("以每战所获功勋，永久研习兵法、加固城防，惠及日后每一场守城之战。", 14, UIKit.COL_MUTED))
 	header.add_child(UIKit.hspacer())
 	var points := UIKit.styled_panel(Color(0.85, 0.68, 0.35, 0.10), Color(0.85, 0.68, 0.35, 0.7), 1, 4, 18, 6)
 	points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(points)
 	var points_row := UIKit.hbox(10)
 	points.add_child(points_row)
-	var cap := UIKit.label("可用发展点", 14, UIKit.COL_MUTED)
+	var cap := UIKit.label("可用功勋", 14, UIKit.COL_MUTED)
 	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	points_row.add_child(cap)
 	points_label = UIKit.label("", 30, UIKit.COL_GOLD)
@@ -180,7 +180,7 @@ func _build() -> void:
 	legend.add_child(UIKit.chip("✓ 已解锁", UIKit.COL_GOLD, 13))
 	legend.add_child(UIKit.chip("● 可解锁", UIKit.COL_JADE, 13))
 	legend.add_child(UIKit.chip("锁 未满足前置", Color(0.575, 0.584, 0.594), 13))
-	var legend_note := UIKit.label("单击节点查看，双击直接解锁；科技永久生效，开局自动计入。", 13, UIKit.COL_FAINT)
+	var legend_note := UIKit.label("单击节点查看详情，双击直接研习；武备永久生效，出征自动生效。", 13, UIKit.COL_FAINT)
 	legend_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	legend.add_child(legend_note)
 
@@ -587,28 +587,28 @@ func _build_detail() -> void:
 	if state != "unlocked":
 		var stats := UIKit.hbox(34)
 		detail_box.add_child(stats)
-		stats.add_child(UIKit.stat_block("%d" % cost, "所需发展点", UIKit.COL_GOLD, 30))
+		stats.add_child(UIKit.stat_block("%d" % cost, "所需功勋", UIKit.COL_GOLD, 30))
 		var hold_color: Color = UIKit.COL_TEXT if Meta.growth_points >= cost else Color(0.92, 0.52, 0.42)
 		stats.add_child(UIKit.stat_block("%d" % Meta.growth_points, "当前持有", hold_color, 30))
 
-	var button_text := "解 锁"
+	var button_text := "研 习"
 	var enabled := false
 	match state:
 		"unlocked":
-			button_text = "已 解 锁"
+			button_text = "已 研 习"
 		"locked":
-			button_text = "需先解锁前置"
+			button_text = "需先研习前置"
 		_:
 			if Meta.growth_points >= cost:
 				enabled = true
 			else:
-				button_text = "点数不足（还差 %d）" % (cost - Meta.growth_points)
+				button_text = "功勋不足（还差 %d）" % (cost - Meta.growth_points)
 	var unlock := UIKit.primary_button(button_text, func() -> void: _unlock(selected_id), 0, 20)
 	unlock.custom_minimum_size = Vector2(0, 54)
 	unlock.disabled = not enabled
 	detail_box.add_child(unlock)
 	if state == "available" and not enabled:
-		detail_box.add_child(UIKit.label("发展点来自每局结算：击杀 70% + 城防 30%，胜利另有加成。", 12, UIKit.COL_FAINT))
+		detail_box.add_child(UIKit.label("功勋源于战后论功行赏：杀敌占七成，守城占三成，大捷另有嘉奖。", 12, UIKit.COL_FAINT))
 
 
 # ---------------------------------------------------------------- 交互

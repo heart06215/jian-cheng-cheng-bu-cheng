@@ -28,8 +28,8 @@ func _build() -> void:
 	root.add_child(header)
 	var head_text := UIKit.vbox(4)
 	header.add_child(head_text)
-	head_text.add_child(UIKit.title("选择历史章节", 42, UIKit.COL_GOLD))
-	head_text.add_child(UIKit.label("每一章锚定一段史料事件；具体战斗为游戏化模拟。资源储量、敌人组合与主将每局随机。", 15, UIKit.COL_MUTED))
+	head_text.add_child(UIKit.title("征战纪略", 42, UIKit.COL_GOLD))
+	head_text.add_child(UIKit.label("三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。每场战局的物资储量与敌军来势皆有变数。", 15, UIKit.COL_MUTED))
 	header.add_child(UIKit.hspacer())
 	var back := UIKit.ghost_button("‹ 返回主菜单", func() -> void: Flow.to_menu(), 0, 17)
 	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -87,7 +87,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	head.add_child(numeral)
 	head.add_child(UIKit.hspacer())
 	if tutorial:
-		head.add_child(UIKit.chip("教程关 · 史实结局", UIKit.COL_JADE, 13))
+		head.add_child(UIKit.chip("序章 · 初阵", UIKit.COL_JADE, 13))
 
 	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 36, UIKit.COL_PAPER)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -110,7 +110,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 				var is_history := short.begins_with("史实")
 				tags.add_child(UIKit.chip(short, Color(0.86, 0.40, 0.32) if is_history else Color(0.614, 0.624, 0.636), 13))
 	elif bool(chapter.get("is_fictional", true)):
-		tags.add_child(UIKit.chip("虚构模拟", Color(0.614, 0.624, 0.636), 13))
+		tags.add_child(UIKit.chip("烽火守城", Color(0.614, 0.624, 0.636), 13))
 
 	box.add_child(UIKit.ornament(240.0, Color(0.399, 0.499, 0.659, 0.6), true))
 
@@ -142,11 +142,11 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var threshold := int(chapter.get("boss_kill_threshold", 260))
 	var deadline := float(chapter.get("boss_deadline", 165.0))
 	if threshold >= 9999:
-		stats.add_child(UIKit.stat_block("史实结局", "王沛、王德战死", UIKit.COL_JADE, 26))
+		stats.add_child(UIKit.stat_block("护族撤离", "王沛、王德断后", UIKit.COL_JADE, 26))
 	else:
-		stats.add_child(UIKit.stat_block("%d" % threshold, "斩将击杀线", UIKit.COL_TEXT, 26))
+		stats.add_child(UIKit.stat_block("%d 斩" % threshold, "敌将现身", UIKit.COL_TEXT, 26))
 	if deadline < 9999.0:
-		stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "主将保底", UIKit.COL_TEXT, 26))
+		stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "最晚现身", UIKit.COL_TEXT, 26))
 
 	# 史料注记（默认收起）
 	var notes := UIKit.vbox(4)
@@ -181,10 +181,10 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var action := UIKit.hbox(10)
 	box.add_child(action)
 	var seed_edit := LineEdit.new()
-	seed_edit.placeholder_text = "战局编号"
+	seed_edit.placeholder_text = "战役编号"
 	seed_edit.custom_minimum_size = Vector2(128, 44)
 	seed_edit.editable = not locked
-	seed_edit.tooltip_text = "可留空；填写同一编号可复现同一局的资源与敌情"
+	seed_edit.tooltip_text = "留空则随机生成战局；输入相同编号可重温同一场战局"
 	action.add_child(seed_edit)
 	var chapter_id := String(chapter.get("id", ""))
 	var start_btn := UIKit.primary_button("未开放" if locked else "进入备战", Callable(), 0, 19)
@@ -200,7 +200,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 			Flow.start_chapter(chapter_id, seed_value)
 		)
 	action.add_child(start_btn)
-	box.add_child(UIKit.label("备战不限时 · 资源总量有限 · 开战后不能补兵", 12, Color(0.405, 0.506, 0.668)))
+	box.add_child(UIKit.label("备战从容不限时 · 物资有限需精打细算 · 开战后不可再募新兵", 12, Color(0.405, 0.506, 0.668)))
 	return card
 
 

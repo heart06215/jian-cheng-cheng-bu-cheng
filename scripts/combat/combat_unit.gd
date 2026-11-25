@@ -428,6 +428,8 @@ func attack_if_ready() -> void:
 		battlefield.spawn_projectile(self, target, final_damage, 0.0, projectile_speed, _projectile_color())
 	else:
 		pending_melee.append({"targets": [target], "damage": final_damage, "time": 0.1})
+		if battlefield != null and battlefield.has_method("spawn_unit_melee_effect"):
+			battlefield.spawn_unit_melee_effect(self)
 	_attack_animation()
 
 

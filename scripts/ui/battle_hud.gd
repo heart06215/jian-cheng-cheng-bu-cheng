@@ -16,6 +16,8 @@ var strategy_button: Button
 var repair_button: Button
 var boss_panel: PanelContainer
 var boss_bar: ProgressBar
+var boss_poise_bar: ProgressBar
+var boss_poise_label: Label
 var boss_label: Label
 var hero_bar: ProgressBar
 var hero_label: Label
@@ -241,6 +243,14 @@ func _build() -> void:
 	boss_row.add_child(boss_hp_label)
 	boss_bar = UIKit.bar(Color(0.86, 0.24, 0.18), 12.0)
 	boss_box.add_child(boss_bar)
+	var poise_row := UIKit.hbox(8)
+	boss_box.add_child(poise_row)
+	boss_poise_label = UIKit.label("韧性", 11, Color(0.92, 0.78, 0.44))
+	boss_poise_label.custom_minimum_size = Vector2(66, 0)
+	poise_row.add_child(boss_poise_label)
+	boss_poise_bar = UIKit.bar(Color(0.82, 0.64, 0.28), 5.0)
+	boss_poise_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	poise_row.add_child(boss_poise_bar)
 
 	# ---------- 底部指挥栏 ----------
 	var bar_style := UIKit.frame_style(Color(0.070, 0.098, 0.145, 0.95), Color(0.030, 0.045, 0.072, 0.97), UIKit.COL_LINE, 18, 10, false)
@@ -420,7 +430,7 @@ func _build() -> void:
 	center.add_child(up_panel)
 	var up_box := UIKit.vbox(12)
 	up_panel.add_child(up_box)
-	upgrade_title = UIKit.title("战场强化 · 游戏已暂停", 30, UIKit.COL_GOLD)
+	upgrade_title = UIKit.title("阵前悟道 · 战局暂歇", 30, UIKit.COL_GOLD)
 	upgrade_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	up_box.add_child(upgrade_title)
 	var up_sub := UIKit.label("", 14, UIKit.COL_MUTED)
@@ -534,14 +544,14 @@ func refresh() -> void:
 	]
 
 	if GameClock.is_strategy():
-		mode_label.text = "战略模式 ×0.25"
+		mode_label.text = "战略模式 · 1/4 速"
 		mode_label.add_theme_color_override("font_color", UIKit.COL_BLUE)
 		mode_panel_style.border = Color(0.36, 0.62, 0.95, 0.95)
 		mode_panel_style.top_accent = UIKit.COL_BLUE
 		mode_panel_style.top_accent_h = 2.0
 		strategy_button.text = "英雄模式  Tab"
 	else:
-		mode_label.text = "英雄模式 ×1.0"
+		mode_label.text = "英雄模式 · 常速"
 		mode_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
 		mode_panel_style.border = UIKit.COL_LINE
 		mode_panel_style.top_accent = UIKit.COL_GOLD
@@ -560,6 +570,12 @@ func refresh() -> void:
 		boss_hp_label.text = "%d / %d" % [int(boss_unit.hp), int(boss_unit.max_hp)]
 		boss_bar.max_value = boss_unit.max_hp
 		boss_bar.value = boss_unit.hp
+		if boss_unit is BossUnit:
+			var boss := boss_unit as BossUnit
+			boss_poise_bar.max_value = maxf(1.0, boss.poise_max)
+			boss_poise_bar.value = boss.poise
+			boss_poise_label.text = "破防 · 易伤" if boss.is_broken() else "韧性"
+			boss_poise_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.32) if boss.is_broken() else Color(0.92, 0.78, 0.44))
 	else:
 		boss_panel.visible = false
 
@@ -951,13 +967,13 @@ func open_info() -> void:
 	var left := UIKit.vbox(8)
 	left.custom_minimum_size = Vector2(400, 0)
 	cols.add_child(left)
-	left.add_child(UIKit.section("构 筑 总 览"))
+	left.add_child(UIKit.section("军 阵 战 力"))
 	var mods := [
-		["英雄伤害", 1.0 + Run.modifier("hero_damage")],
+		["主将伤害", 1.0 + Run.modifier("hero_damage")],
 		["友军伤害", 1.0 + Run.modifier("ally_damage")],
 		["友军生命", 1.0 + Run.modifier("ally_hp")],
-		["塔伤害", 1.0 + Run.modifier("tower_damage")],
-		["经济", 1.0 + Run.modifier("economy_yield")],
+		["箭塔伤害", 1.0 + Run.modifier("tower_damage")],
+		["产业产出", 1.0 + Run.modifier("economy_yield")],
 	]
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -989,7 +1005,7 @@ func open_info() -> void:
 	var right := UIKit.vbox(6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right)
-	right.add_child(UIKit.section("本 局 强 化  %d" % Run.taken_upgrades.size()))
+	right.add_child(UIKit.section("已 习 战 法  %d" % Run.taken_upgrades.size()))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 190)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -998,7 +1014,7 @@ func open_info() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	if Run.taken_upgrades.is_empty():
-		list.add_child(UIKit.label("暂无。战前三选一与战中击杀都会加入这里。", 14, UIKit.COL_MUTED))
+		list.add_child(UIKit.label("暂未习得战法。宗祠议事与阵前斩敌皆可领悟新法。", 14, UIKit.COL_MUTED))
 	else:
 		for entry: Variant in Run.taken_upgrades:
 			if entry is Dictionary:

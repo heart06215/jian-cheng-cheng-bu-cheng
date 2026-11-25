@@ -107,7 +107,7 @@
   {
     "id": "bow_pierce_1",
     "name": "贯阵箭 I",
-    "desc": "英雄弓普攻 · 命中上限 1 → 2 · 第二名 65%。",
+    "desc": "弓箭普攻可穿透 1 名敌人，对第二名目标造成 65% 伤害。",
     "phase": "combat",
     "rarity": "common",
     "category": "弓术",
@@ -121,7 +121,7 @@
   {
     "id": "bow_pierce_2",
     "name": "贯阵箭 II",
-    "desc": "英雄弓普攻 · 命中上限 2 → 3 · 第三名 45%（需贯阵箭 I）。",
+    "desc": "弓箭普攻最多穿透 2 名敌人，对第三名目标造成 45% 伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "弓术",
@@ -136,7 +136,7 @@
   {
     "id": "bow_heavy",
     "name": "重矢",
-    "desc": "英雄弓普攻 · 单发 ×1.38 · 弹速 ×0.82 · 间隔 ×1.22 · 只命中单个目标。",
+    "desc": "改用重箭：单发伤害 +38%，箭速略降、拉弓略慢，专注单体穿杀。",
     "phase": "combat",
     "rarity": "rare",
     "category": "弓术",
@@ -269,7 +269,7 @@
   {
     "id": "support_banner",
     "name": "战旗·同袍",
-    "desc": "英雄周围 9 米内的友军伤害 +12%。脱手光环。",
+    "desc": "主将周围 9 米内的友军伤害 +12%，常驻军旗光环。",
     "phase": "combat",
     "rarity": "rare",
     "category": "辅助",
@@ -279,7 +279,7 @@
   {
     "id": "support_heal",
     "name": "杏林药囊",
-    "desc": "英雄周围 9 米内的友军每秒回复 2 点生命。脱手光环。",
+    "desc": "主将周围 9 米内的友军每秒回复 2 点生命，常驻医护光环。",
     "phase": "combat",
     "rarity": "rare",
     "category": "辅助",
@@ -299,7 +299,7 @@
   {
     "id": "tower_pierce_1",
     "name": "连贯弩 I",
-    "desc": "所有弓弩塔 · 命中上限 1 → 2 · 第二名 65%。",
+    "desc": "所有弩箭塔箭矢可穿透 1 名敌人，对后方目标造成 65% 伤害。",
     "phase": "combat",
     "rarity": "common",
     "category": "塔防",
@@ -313,7 +313,7 @@
   {
     "id": "tower_pierce_2",
     "name": "连贯弩 II",
-    "desc": "所有弓弩塔 · 命中上限 2 → 3 · 第三名 45%（需连贯弩 I）。",
+    "desc": "所有弩箭塔箭矢最多穿透 2 名敌人，对第三名目标造成 45% 伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -328,7 +328,7 @@
   {
     "id": "tower_heavy",
     "name": "重弩矢",
-    "desc": "弓弩塔 · 单发 ×1.55 · 弹速 ×0.80 · 间隔 ×1.35 · 单目标。",
+    "desc": "弩箭塔改用重弩矢：单发伤害 +55%，箭速略降、射速略缓，专注单体杀伤。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -408,7 +408,7 @@
   {
     "id": "sword_guard",
     "name": "刀盾护身",
-    "desc": "腰刀局：英雄受到的伤害 -15%。",
+    "desc": "持腰刀出战时，主将受到的伤害降低 15%。",
     "phase": "combat",
     "rarity": "rare",
     "category": "近战",
