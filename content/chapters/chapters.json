@@ -139,6 +139,9 @@
     "history_status": "顺治孤守",
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
     "boss_id": "he_zhaolong",
-    "opening_enemies": 4
+    "opening_enemies": 4,
+    "last_stand_at": 95.0,
+    "last_stand_title": "粮尽孤守 · 背水一战",
+    "last_stand_text": "围困日久，城外余粮反被敌军抢占！贼寇饱食之后气焰更盛，守军唯有破釜沉舟、背水死战，方有一线生机！"
   }
 ]

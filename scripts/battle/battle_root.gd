@@ -61,7 +61,14 @@ var _boss_killed_end: bool = false
 var _timeout_end: bool = false
 var _scripted_defeat_end: bool = false
 var _opening_cutscene_played: bool = false
+var _last_stand_done: bool = false
+var _last_stand_active: bool = false
+var _enemy_hp_mult: float = 1.0
+var rolling_log_uses: int = 2
+var fire_barrel_uses: int = 2
 var _end_resolved: bool = false
+const ROLLING_LOG_COST := {"materials": 80}
+const FIRE_BARREL_COST := {"gold": 35, "materials": 35}
 var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
 var charge_warning: MeshInstance3D = null
@@ -343,6 +350,7 @@ func _setup_hero() -> void:
 	hero_unit.home_anchor = Vector3(0, 0, 4)
 	hero_unit.position = HERO_SPAWN
 	hero_unit.rotation.y = 0.0
+	hero_unit.aim_dir = Vector3(0, 0, 1)
 	hero_unit.hp_changed.connect(_on_hero_hp_changed)
 	hero_unit.died.connect(_on_hero_died)
 	add_child(hero_unit)
@@ -477,6 +485,7 @@ func _process(delta: float) -> void:
 	if d <= 0.0:
 		return
 	battle_time += d
+	_update_last_stand_event()
 	_update_narrative_milestones()
 	_apply_support_auras(d)
 	Economy.production_tick(d)
@@ -499,6 +508,87 @@ func _process(delta: float) -> void:
 	elif battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
+
+
+func use_rolling_logs() -> bool:
+	if ended or rolling_log_uses <= 0:
+		if hud != null:
+			hud.show_toast("城头滚木已用尽")
+		return false
+	if not Economy.try_spend(ROLLING_LOG_COST):
+		if hud != null:
+			hud.show_toast("建材不足：需要 " + UIKit.cost_text(ROLLING_LOG_COST))
+		return false
+	rolling_log_uses -= 1
+	var point := Vector3(0, 0, FortBuilder.WALL_Z + 5.0)
+	aoe_damage(CombatUnit.Team.ALLY, point, 210.0, 8.0, self)
+	for unit: CombatUnit in enemies.duplicate():
+		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 9.0:
+			unit.apply_knockback(Vector3(0, 0, -1), 1.1)
+	spawn_aoe_effect(point, 8.0, Color(0.72, 0.52, 0.25))
+	add_shake(0.2)
+	if hud != null:
+		hud.show_toast("城头滚木轰然压下，敌阵人仰马翻！")
+	return true
+
+
+func use_fire_barrel() -> bool:
+	if ended or fire_barrel_uses <= 0:
+		if hud != null:
+			hud.show_toast("火油桶已用尽")
+		return false
+	if not Economy.try_spend(FIRE_BARREL_COST):
+		if hud != null:
+			hud.show_toast("黄金/建材不足：需要 " + UIKit.cost_text(FIRE_BARREL_COST))
+		return false
+	fire_barrel_uses -= 1
+	var point := hero_unit.aim_point if hero_unit != null else Vector3(0, 0, -8)
+	if hero_unit == null or point.distance_to(hero_unit.global_position) > 18.0:
+		point = Vector3(0, 0, -9)
+	aoe_damage(CombatUnit.Team.ALLY, point, 150.0, 5.0, self)
+	for unit: CombatUnit in enemies.duplicate():
+		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 5.0:
+			unit.apply_burn(8.0, 4.0)
+	spawn_aoe_effect(point, 5.0, Color(1.0, 0.42, 0.12))
+	spawn_scorch_effect(point, 5.0)
+	add_shake(0.24)
+	if hud != null:
+		hud.show_toast("火油桶凌空炸裂，城门前化作一片火海！")
+	return true
+
+
+func _update_last_stand_event() -> void:
+	if _last_stand_done or Run.chapter_id != "ch03":
+		return
+	var at := float(chapter.get("last_stand_at", 0.0))
+	if at <= 0.0 or battle_time < at:
+		return
+	_last_stand_done = true
+	if _smoke or Meta.qa_mode or hud == null:
+		_activate_last_stand()
+		return
+	GameClock.set_modal_pause(true)
+	var title := String(chapter.get("last_stand_title", "粮尽孤守 · 背水一战"))
+	var body := String(chapter.get("last_stand_text", "贼寇劫走城外余粮，守军唯有背水死战。"))
+	hud.show_cutscene([{"speaker": title, "text": body}], func() -> void:
+		if ended:
+			return
+		_activate_last_stand()
+		GameClock.set_modal_pause(false)
+	)
+
+
+func _activate_last_stand() -> void:
+	if _last_stand_active:
+		return
+	_last_stand_active = true
+	_enemy_hp_mult = 1.3
+	for unit: CombatUnit in enemies:
+		if is_instance_valid(unit) and unit.alive:
+			unit.max_hp *= _enemy_hp_mult
+			unit.hp = unit.max_hp
+	if hud != null:
+		hud.show_toast("背水一战：全军伤害 +35% ｜ 敌军劫粮：敌方生命 +30%")
 
 
 ## 英雄模式把鼠标藏起来，只保留准星式朝向；战略模式/暂停/菜单/卡牌/HUD 悬停时恢复系统指针。
@@ -704,6 +794,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if GameClock.is_strategy() and not Meta.has_flag("tutorial_strategy"):
 			Meta.set_flag("tutorial_strategy", true)
 			hud.show_toast("战略模式：战局流速放缓至 1/4，主将自动迎敌，可从容修城调塔")
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1:
+				use_rolling_logs()
+				return
+			KEY_2:
+				use_fire_barrel()
+				return
 
 
 # ---------------------------------------------------------------- 目标查询
@@ -884,7 +983,10 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	if source == hero_unit:
 		notify_hero_attack()
 	var before := target.hp
-	target.receive_damage(amount, source)
+	var adjusted_amount := amount
+	if _last_stand_active and source != null and (source is HeroUnit or source is AllyUnit):
+		adjusted_amount *= 1.35
+	target.receive_damage(adjusted_amount, source)
 	var lost := before - target.hp
 	if lost <= 0.001:
 		return 0.0
@@ -1672,7 +1774,7 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	if cfg.is_empty():
 		return
 	var scale := float(chapter.get("enemy_scale", 1.0))
-	var hp_scale := scale * (1.0 + 0.5 * progress)
+	var hp_scale := scale * (1.0 + 0.5 * progress) * _enemy_hp_mult
 	var stats := {
 		"name": String(cfg.get("name", type_id)),
 		"hp": float(cfg.get("hp", 14.0)) * hp_scale,
@@ -1707,7 +1809,7 @@ func spawn_boss(cfg: Dictionary) -> void:
 	var scale := float(chapter.get("enemy_scale", 1.0))
 	var stats := {
 		"name": String(cfg.get("name", "主将")),
-		"hp": float(cfg.get("hp", 2000.0)) * scale,
+		"hp": float(cfg.get("hp", 2000.0)) * scale * _enemy_hp_mult,
 		"damage": float(cfg.get("damage", 30.0)) * scale,
 		"range": float(cfg.get("range", 3.0)),
 		"interval": float(cfg.get("interval", 1.1)),
@@ -1948,6 +2050,8 @@ func _play_opening_cutscene() -> void:
 	hud.show_cutscene(cutscene, func() -> void:
 		if ended:
 			return
+		if hero_unit != null and is_instance_valid(hero_unit):
+			hero_unit.reset_default_facing()
 		GameClock.set_modal_pause(false)
 	)
 
@@ -1965,6 +2069,8 @@ func _play_scripted_cutscene() -> void:
 	hud.show_cutscene(cutscene, func() -> void:
 		if ended:
 			return
+		if hero_unit != null and is_instance_valid(hero_unit):
+			hero_unit.reset_default_facing()
 		GameClock.set_modal_pause(false)
 		_queue_resolution()
 	)

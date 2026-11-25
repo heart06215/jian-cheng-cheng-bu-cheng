@@ -14,7 +14,10 @@ var camera: Camera3D = null
 var aim_point: Vector3 = Vector3.ZERO
 var aim_dir: Vector3 = Vector3(0, 0, 1)
 var _mouse_seen: bool = false
+var _mouse_armed: bool = false
+var _mouse_accum: float = 0.0
 var _last_mouse: Vector2 = Vector2(-1, -1)
+var _aim_gate_until_ms: int = 0
 
 var sprinting: bool = false
 var sprint_speed_mult: float = 1.6
@@ -68,6 +71,8 @@ func setup_hero(weapon_key: String) -> void:
 	sprint_speed_mult = float(hero_cfg.get("sprint_speed_mult", 1.6))
 	revive_wait = float(hero_cfg.get("revive_wait", 25.0))
 	skill_cd_total = float(weapon.get("skill", {}).get("cooldown", 9.0))
+	# 开局 0.6 秒内忽略窗口初始化产生的鼠标事件，主将先保持模型 +Z 朝向敌潮。
+	_aim_gate_until_ms = Time.get_ticks_msec() + 600
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 
 
@@ -220,16 +225,40 @@ func _update_aim() -> void:
 	if viewport == null:
 		return
 	var mouse := viewport.get_mouse_position()
-	# 开局鼠标常在屏幕角落/未移动；不要用它把英雄转成朝左。先保持默认 +Z（面向敌潮），
-	# 等玩家真正移动鼠标后再接管瞄准。
+	if _accept_mouse_motion(mouse):
+		_aim_at_screen(mouse)
+
+
+func reset_default_facing() -> void:
+	aim_dir = Vector3(0, 0, 1)
+	aim_point = position + Vector3(0, 0, 2)
+	rotation.y = 0.0
+	_mouse_seen = false
+	_mouse_armed = false
+	_mouse_accum = 0.0
+	_aim_gate_until_ms = Time.get_ticks_msec() + 600
+
+
+func _accept_mouse_motion(mouse: Vector2) -> bool:
+	# 窗口初始化时会送来一个“鼠标已在某处”的事件；不要让它把主将转成朝左/朝后。
+	if Time.get_ticks_msec() < _aim_gate_until_ms:
+		_last_mouse = mouse
+		return false
 	if not _mouse_seen:
 		_mouse_seen = true
 		_last_mouse = mouse
-		return
+		return false
+	if not _mouse_armed:
+		_mouse_accum += mouse.distance_to(_last_mouse)
+		_last_mouse = mouse
+		if _mouse_accum < 10.0:
+			return false
+		_mouse_armed = true
+		return true
 	if mouse.distance_to(_last_mouse) < 0.5:
-		return
+		return false
 	_last_mouse = mouse
-	_aim_at_screen(mouse)
+	return true
 
 
 func _aim_at_screen(mouse: Vector2) -> void:
@@ -386,7 +415,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if dead or auto_mode:
 		return
 	if event is InputEventMouseMotion:
-		_aim_at_screen((event as InputEventMouseMotion).position)
+		var motion := event as InputEventMouseMotion
+		if _accept_mouse_motion(motion.position):
+			_aim_at_screen(motion.position)
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton

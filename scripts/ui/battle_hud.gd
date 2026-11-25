@@ -14,6 +14,8 @@ var stats_label: Label
 var mode_label: Label
 var strategy_button: Button
 var repair_button: Button
+var rolling_log_button: Button
+var fire_barrel_button: Button
 var boss_panel: PanelContainer
 var boss_bar: ProgressBar
 var boss_poise_bar: ProgressBar
@@ -216,6 +218,14 @@ func _build() -> void:
 	repair_button = _small(UIKit.button("修城", _repair_wall), 13)
 	repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(repair_button)
+	var tactic_row := UIKit.hbox(6)
+	mode_box.add_child(tactic_row)
+	rolling_log_button = _small(UIKit.button("滚木 ×2", _use_rolling_logs, 0), 13)
+	rolling_log_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tactic_row.add_child(rolling_log_button)
+	fire_barrel_button = _small(UIKit.button("火油 ×2", _use_fire_barrel, 0), 13)
+	fire_barrel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tactic_row.add_child(fire_barrel_button)
 
 	# ---------- 主将血条（悬旗下方独占一行） ----------
 	var boss_style := UIKit.frame_style(Color(0.16, 0.04, 0.035, 0.92), Color(0.08, 0.02, 0.02, 0.92), Color(0.88, 0.32, 0.24, 0.9), 18, 8, true)
@@ -562,6 +572,12 @@ func refresh() -> void:
 	repair_button.text = "修城 +%d%%" % int(round(defense.repair_amount() / maxf(1.0, defense.max_hp) * 100.0))
 	repair_button.tooltip_text = "修复城防：" + UIKit.cost_text(cost)
 	repair_button.disabled = defense.broken or defense.hp >= defense.max_hp or not Economy.can_afford(cost)
+	if rolling_log_button != null:
+		rolling_log_button.text = "滚木 ×%d" % int(battle.rolling_log_uses)
+		rolling_log_button.disabled = int(battle.rolling_log_uses) <= 0 or not Economy.can_afford(battle.ROLLING_LOG_COST)
+	if fire_barrel_button != null:
+		fire_barrel_button.text = "火油 ×%d" % int(battle.fire_barrel_uses)
+		fire_barrel_button.disabled = int(battle.fire_barrel_uses) <= 0 or not Economy.can_afford(battle.FIRE_BARREL_COST)
 
 	var boss_unit: Node = battle.boss
 	if boss_unit != null and is_instance_valid(boss_unit) and boss_unit.alive:
@@ -1169,6 +1185,18 @@ func _toggle_strategy() -> void:
 	if battle == null or bool(battle.upgrade_open) or info_open:
 		return
 	GameClock.set_strategy(not GameClock.is_strategy())
+
+
+func _use_rolling_logs() -> void:
+	if battle == null or info_open or bool(battle.upgrade_open):
+		return
+	battle.use_rolling_logs()
+
+
+func _use_fire_barrel() -> void:
+	if battle == null or info_open or bool(battle.upgrade_open):
+		return
+	battle.use_fire_barrel()
 
 
 func _repair_wall() -> void:
