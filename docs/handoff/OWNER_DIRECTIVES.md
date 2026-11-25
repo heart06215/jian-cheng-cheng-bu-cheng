@@ -149,7 +149,8 @@
 ### 2.14 2026-11-24 夜追加：近战刀光
 | 事项 | 结论 | 负责 | 写在哪 |
 |---|---|---|---|
-| 战斗刀光 | 现有扁平橙色扇形“有点烂”，改为体素刀光资产；钢色为主、暖边极少，不做地面光环/纯白大闪 | Sol 出资产，DeepSeek 接入 | `astra_voxel_assets.md` TASK-ART-007 |
+| 战斗刀光 | **已完成并接入**：ART-007 `vfx_slash` / `vfx_slash_spin`；旧临时扇形只作缺失回退 | Sol 出资产，DeepSeek 接入 | `astra_voxel_assets.md` ART-007 |
+| 长枪突刺 | 英雄与长枪兵的 `attack` 改为向前突刺；新增 `vfx_spear_thrust.glb` 枪风 | Sol 出资产，DeepSeek 接入 | `astra_voxel_assets.md` TASK-ART-008 |
 
 ### 2.15 2026-11-24 夜：英雄模式鼠标
 | 事项 | 结论 | 负责 | 写在哪 |

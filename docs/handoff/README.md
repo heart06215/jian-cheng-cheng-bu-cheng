@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 战斗、弹道、局内强化和战斗特效 | DeepSeek（主开发） | [执行指南](deepseek_combat_upgrade_guide.md) · [独立复核](../qa/deepseek_combat_review.md) | 已复核当前实现，待修复和扩展 |
 | UI、玩法机制和首局易上手性优化 | DeepSeek（主开发） | [`deepseek_gameplay_polish.md`](deepseek_gameplay_polish.md) | 已初评，待优化与复核 |
-| 体素美术（角色/敌人/Boss/城墙/塔/道具/特效/2D） | GPT-6.2 Sol | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **ART-002~006 已交付接入；当前仅 TASK-ART-007 近战刀光重做** |
+| 体素美术（角色/敌人/Boss/城墙/塔/道具/特效/2D） | GPT-6.2 Sol | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **ART-002~007 已交付接入；当前 TASK-ART-008 长枪突刺动作与枪风** |
 | 章节文案、Boss 文案、图鉴、UI 短文案 | **Gemini（当前）** | [`narrative_copy_gemini.md`](narrative_copy_gemini.md) · [`flash_copywriting.md`](flash_copywriting.md) | **已开始改写 `content/narrative`、`chapters`、`bosses` 文案；DeepSeek 不改这些文案文件** |
 | 音效（后续换开源库） + ≤5 分钟演示视频 | 视频待指派 | [`audio_and_trailer.md`](audio_and_trailer.md) | 音效已降密度；视频未做 |
 | 美学/设计/UI 整体提升 | Opus 5.5 | [`opus55_aesthetic_ui.md`](opus55_aesthetic_ui.md) | 待接手；只做 UI/呈现，**建模归 Astra** |

@@ -1,7 +1,7 @@
 # 体素美术任务书 —— 交给 Sol（原代号 Astra）
 
-> **当前任务：`TASK-ART-007` 近战刀光重做（2026-11-24 夜，见第 3 章）。**
-> **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
+> **当前任务：`TASK-ART-008` 长枪突刺动作与枪风（2026-11-25，见第 3 章）。**
+> **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006 / ART-007。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
 > **执行方说明：** 3D 美术现由 **Sol** 执行（原代号 Astra）。文件名 `astra_voxel_assets.md` 保持不变，方便其他文档引用；文中旧称一律视为 Sol。
 > **配套文件：** `docs/contracts/asset_contract.md`（路径、坐标、预算的冻结契约）、`art_source/asset_manifest.csv`。
 > **对接人：** 项目主开发。Sol 只交付资产与生成脚本，不改代码。
@@ -13,7 +13,7 @@
 
 1. 硬规则（所有资产通用，违反即退回）
 2. 工作流程：先出概念图，再照图建模
-3. **`TASK-ART-007` 本轮任务：近战刀光重做**
+3. **`TASK-ART-008` 本轮任务：长枪突刺动作与枪风**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -69,8 +69,7 @@
 
 | 类别 | 三角面 | 材质 | 文件大小 |
 |---|---:|---:|---:|
-| 近战刀光 `vfx_slash` | ≤ 400 | 1 | ≤ 0.4 MB |
-| 旋风刀光 `vfx_slash_spin` | ≤ 500 | 1 | ≤ 0.5 MB |
+| 长枪枪风 `vfx_spear_thrust` | ≤ 300 | 1 | ≤ 0.3 MB |
 | 其他特效 | 按 `asset_contract.md` 对应行 | 1 | ≤ 1 MB |
 
 ---
@@ -80,102 +79,108 @@
 ### 2.1 六个步骤
 
 1. **读需求**：只读本文件第 3 章和 `asset_contract.md` 的对应行。
-2. **出概念图**：用你的生图功能出 1 张刀光形态板 + 1 张叠加在英雄攻击帧上的效果图；标注弧线方向、层次和颜色。
-3. **体素白模**：Blender 里用轴对齐方块搭 2–3 层月牙；不要用 smooth curve、不要用 transparent plane。
-4. **上色**：按 1.2 色板；钢色为主，暖色只做边缘，布米只做小尖；不要纯白。
-5. **动画**：30 FPS 做 0.28 s 的 `play`；起手、峰值、散开三段要能读出“挥砍”，不能像地面光环。
-6. **对照验收**：渲染一张英雄攻击帧叠加图；用 `validate_voxel_style.py` 检查轴向和面数；写 README。
+2. **出概念图**：用你的生图功能出 1 张枪风形态板 + 1 张叠加在长枪攻击命中帧上的效果图；标注 +Z 方向、枪尖位置和层次。
+3. **体素白模**：Blender 里用轴对齐方块搭 2–3 层向前收束的枪风；不要用 smooth curve、不要用 transparent plane。
+4. **上色**：按 1.2 色板；石灰/布米为主，锈铁或金只做尖端小面积；不要纯白。
+5. **动作**：先改 4 个长枪模型的 `attack` 为向前突刺，再做 0.20–0.26 s 的 `vfx_spear_thrust` 的 `play`；动作和枪风要能在同一帧读出枪尖方向。
+6. **对照验收**：渲染长枪攻击命中帧 + 枪风叠加图；用 `validate_voxel_style.py` 检查轴向和面数；写 README。
 
 ### 2.2 概念图自检
 
-- [ ] 不是平面扇形，也不是发光圆环；能看出三层体素月牙。
-- [ ] 刀光从角色武器一侧扫向前方，不穿到角色背后。
+- [ ] 不是平面扇形，也不是地面光环；能看出一条沿 +Z 收束的体素枪风。
+- [ ] 枪风从枪尖向前，不横扫到角色背后。
 - [ ] 颜色在色板内；没有纯白大块、没有彩虹渐变。
-- [ ] 叠加图里角色仍是主体；刀光不遮住角色头和脚。
+- [ ] 叠加图里角色仍是主体；枪风不遮住角色头和脚。
 - [ ] 模型/概念图上没有文字、Logo、水印。
 
 ---
 
-## 3. `TASK-ART-007` 本轮任务：近战刀光重做
+## 3. `TASK-ART-008` 本轮任务：长枪突刺动作与枪风
 
 ### 3.1 用户问题（原话）
 
-> “现在的战斗刀光有点烂。”
+> “英雄和小兵的矛戳的动作都很烂，这个也交给sol。”
+>
+> “给sol的文档里要求其制作矛戳特效。”
 
-当前代码的临时刀光是一个扁平的 ImmediateMesh 扇形：贴地、亮橙色、中心带一块近白色，读起来像“地面光环”，不像刀锋划过。要求 Sol 用正式资产替换它，不要再让主开发用代码画扁片。
+当前长枪主将和长枪兵的攻击动作仍是通用挥砍感，枪尖没有向前扎出的重量；同时长枪近战套用了宽扇形刀光。请重做**动作**和**枪风特效**两部分。
 
-### 3.2 要交付的资产
+### 3.2 交付 A：`vfx_spear_thrust.glb`
 
-| asset_id | 路径 | 动画 | 用途 |
-|---|---|---|---|
-| `vfx_slash` | `assets/glb/vfx/vfx_slash.glb` | `play`，0.28 s，一次 | 普通近战/枪刺的前向刀光 |
-| `vfx_slash_spin` | `assets/glb/vfx/vfx_slash_spin.glb` | `play`，0.34 s，一次 | 360° 旋风斩/范围横扫 |
-
-**可以只交 `vfx_slash` 先解 P0；`vfx_slash_spin` 为 P1，但同批交最好。**
-
-### 3.3 形态与坐标
-
-- **原点**：角色脚底中心 `(0,0,0)`；刀光主体在 `Y = 0.75–1.45 m`，不要贴地。
-- **朝向**：Godot +Z 为角色正前方；前向刀光从 **左侧 −X 扫向右侧 +X**（或相反，但必须在 README 写清；代码会按角色 rotation.y 旋转）。
-- **前向刀光**：约 **120° 弧**，外半径 **2.2 m**，内半径 1.35–1.65 m；弧心在角色前方 0.3–0.6 m。
-- **旋风刀光**：完整 360° 环，外半径 2.2 m，但**不要做成一个均匀圆盘**；用 6–8 段长短不同的体素月牙组成，段间留缺口。
-- **体素结构**：2–3 层，每层 0.06–0.12 m 厚；外层最长、内层短；边缘用 0.10–0.18 m 的小方块做锯齿，不要一条光滑弧线。
-- **厚度**：从起手侧到收尾侧逐渐变薄；不要整条一样宽。
-
-### 3.4 颜色
-
-| 层 | 用途 | 色板 |
-|---|---|---|
-| 外层 | 刀锋冷光 | 石灰 `#B9B3A4` + 局部金 `#C9A24A` |
-| 中层 | 挥砍残影 | 布米 `#C9BE9E` / 深石 `#7A7468` |
-| 内层 | 极少量暖边 | 旗红 `#A23A2F` 或锈铁 `#6E6A63`，面积 ≤ 8% |
-
-- 禁止纯白核心、禁止整条亮橙、禁止加法透明大光晕。
-- 夜战里要能读出来，但**不能比英雄还亮**；最终截图里英雄仍是主体。
-
-### 3.5 动画节奏
-
-| 时间 | 画面 |
+| 项目 | 规格 |
 |---|---|
-| 0.00–0.05 s | 刀光出现在起手侧，尺度 0.65–0.8，少量体素 |
-| 0.05–0.16 s | 扫到峰值，完整月牙，最亮但不纯白 |
-| 0.16–0.28 s | 方块向外散开/缩短，逐块消失；不要用整片 alpha 淡出做成一团雾 |
+| 路径 | `assets/glb/vfx/vfx_spear_thrust.glb` |
+| 动画 | `play`，0.20–0.26 s，一次 |
+| 原点 | 角色脚底中心 `(0,0,0)` |
+| 朝向 | Godot +Z 向前；代码按角色 `rotation.y` 旋转 |
+| 形状 | 一条向前收束的枪风，不是扇形/月牙/地面光环 |
+| 长度 | 基准向前 2.4 m；主体在 `Z=0.35–2.4` |
+| 高度 | 约 `Y=0.80–1.50 m`，枪尖高度约 1.15 m |
+| 体素 | 2–3 层轴对齐方块，尖端收窄；可带 2–4 粒碎屑 |
+| 面数 | ≤ 300，材质 1 个，文件 ≤ 0.3 MB |
+| 颜色 | 石灰/布米为主，锈铁或金只做尖端小面积；禁止纯白大块 |
 
-- 根节点不位移；只做旋转/缩放/隐藏块。
-- 结束时所有体素必须不可见；不要留一圈持续的光环。
+代码已预留 `spawn_spear_thrust()`：文件存在时自动加载，按 `reach / 2.4` 缩放。文件不存在时当前使用细长临时枪风。
 
-### 3.6 代码接入约定
+### 3.3 交付 B：重做长枪 `attack` 动作
 
-- 主开发会把 `spawn_slash()` 改为优先加载 `res://assets/glb/vfx/vfx_slash.glb`；文件不存在时才回退当前临时效果。
-- 因此路径、原点、+Z 朝向、`play` 动画名必须严格一致；不要改代码里的路径。
-- 前向/旋风按 `spread_deg` 选择：< 300° 用 `vfx_slash`，≥ 300° 用 `vfx_slash_spin`。
-- 刀光长度由代码按武器 `reach` 缩放；模型按 **2.2 m** 基准做，不要自带根缩放。
-- 不需要做命中闪光/伤害数字/镜头震动；这些由代码负责。
+需要修改的模型（保持其他动画、骨骼、挂点和模型外观不变）：
 
-### 3.7 验收
+| 模型 | 对应单位 |
+|---|---|
+| `assets/glb/units/hero_with_spear.glb` | 长枪主将 |
+| `assets/glb/units/militia_spear.glb` | 长枪民兵 |
+| `assets/glb/units/soldier_spear.glb` | 长枪士兵 |
+| `assets/glb/units/unit_spear.glb` | 长枪精英 |
 
-- [ ] Godot 4.7 导入无报错；`AnimationPlayer` 有且只有 `play`。
-- [ ] 三角面 ≤ 400（前向）/ ≤ 500（旋风），材质 1 个，文件大小达标。
-- [ ] 1600×900 夜战截图中：英雄攻击帧叠加刀光，能看出月牙方向；不是地面光环/白扇/橙雾。
-- [ ] 连续 3 次攻击不糊成一片；低特效模式下可以被代码跳过。
-- [ ] 附 1 张形态板、1 张英雄叠加图、1 张旋风图、`README_delivery.md`、manifest 行。
+动作要求：
 
----
+- 只替换 `attack` 关键帧；`idle` / `walk` / `run` / `hit` / `death` 保持可用。
+- 0.34–0.42 s，一次；**枪尖沿 +Z 向前突刺**，不是横挥。
+- 起手 0.00–0.08 s 收枪/沉肩；0.08–0.15 s 枪尖到达最前；0.15–0.28 s 回收；0.28–0.40 s 回站姿。
+- 命中帧尽量在 **0.10–0.14 s**（代码在 0.10–0.12 s 结算）；如果没有办法完全对齐，在 README 写明实际命中帧。
+- 双脚落地，重心前移；不要整个人向前滑、不要根节点位移、不要脚底离地“飘”。
+- 枪杆和手部不穿模；枪尖最终位置约在角色前方 2.2–2.6 m。
+- 四档动作要有同样的节奏；民兵/士兵/精英的枪长度不同，允许枪尖距离略有差异。
+
+### 3.4 代码接入约定
+
+- 主将长枪攻击调用 `BattleRoot.spawn_spear_thrust()`；长枪兵近战也调用同一方法。
+- 刀盾/腰刀仍使用 `vfx_slash`，不要把长枪动作改成挥刀。
+- 资源不存在时代码回退到细长临时枪风；不要改代码、不要改其他武器动作。
+- 路径、原点、+Z 朝向、`play` 动画名必须严格一致；代码按 `reach / 2.4` 缩放，模型根缩放保持 1。
+
+### 3.5 验收
+
+- [ ] Godot 4.7 导入无报错；`vfx_spear_thrust` 只有 `play` 0.20–0.26 s。
+- [ ] 长枪主将、长枪民兵/士兵/精英的 `attack` 是向前突刺，不是横向挥砍。
+- [ ] 攻击帧脚底稳定，不出现滑步/飘移；枪杆与手不穿模。
+- [ ] 夜战 1600×900 截图中枪风沿枪尖方向，不是扇形或地面光环。
+- [ ] 附 4 个模型的新攻击帧渲染、枪风叠加图、blend/生成脚本、manifest、README。
 
 ## 4. 交付结构、manifest 与 README
 
 ```text
-deliver_ART007_<YYYYMMDD>/
-  art_source/concepts/slash_shape.png
-  art_source/concepts/slash_overlay.png
-  art_source/blend_files/vfx_slash.blend
-  art_source/blend_files/vfx_slash_spin.blend
-  art_source/blender_scripts/gen_slash.py
+deliver_ART008_<YYYYMMDD>/
+  art_source/concepts/spear_thrust_shape.png
+  art_source/concepts/spear_thrust_overlay.png
+  art_source/blend_files/vfx_spear_thrust.blend
+  art_source/blend_files/hero_with_spear.blend
+  art_source/blend_files/militia_spear.blend
+  art_source/blend_files/soldier_spear.blend
+  art_source/blend_files/unit_spear.blend
+  art_source/blender_scripts/gen_spear_thrust.py
   art_source/blender_scripts/validate_voxel_style.py
-  assets/glb/vfx/vfx_slash.glb
-  assets/glb/vfx/vfx_slash_spin.glb
-  renders/slash_hero_overlay.png
-  renders/slash_spin.png
+  assets/glb/vfx/vfx_spear_thrust.glb
+  assets/glb/units/hero_with_spear.glb
+  assets/glb/units/militia_spear.glb
+  assets/glb/units/soldier_spear.glb
+  assets/glb/units/unit_spear.glb
+  renders/spear_thrust_overlay.png
+  renders/attack_hero.png
+  renders/attack_militia.png
+  renders/attack_soldier.png
+  renders/attack_elite.png
   art_source/asset_manifest.csv
   README_delivery.md
 ```
@@ -188,13 +193,13 @@ deliver_ART007_<YYYYMMDD>/
 asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materials,animations,author_ai,human_edits,license,prompt_ref,status,notes
 ```
 
-- `animations` 填 `play`；`author_ai` 填 `GPT-6.2 Sol`；`license` 填 `项目自制`。
-- `status` 用 `delivered`；`notes` 写明“AI 概念图仅作参考，未入包；刀光由主开发接入”。
+- 特效 `animations` 填 `play`；模型填 `attack` 等现有动作；`author_ai` 填 `GPT-6.2 Sol`；`license` 填 `项目自制`。
+- `status` 用 `delivered`；`notes` 写明“AI 概念图仅作参考，未入包；枪风由主开发接入”。
 
 ### 4.2 `README_delivery.md` 必须包含
 
 1. 本批 asset_id 与新建/重做。
-2. 原点、朝向、基准半径、动画时长。
+2. 原点、朝向、基准长度、动画时长与命中帧。
 3. 自发光登记（如果有）。
 4. 概念图到模型的偏差说明。
 5. 复现命令：`blender --background --python ...`。
@@ -220,15 +225,16 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 - [ ] Godot 4.7 导入无报错、无材质/动画丢失。
 - [ ] 模型与概念图上没有任何文字。
 
-**刀光专项**
+**长枪专项**
 
-- [ ] 前向刀光 120°，外半径 2.2 m，主体高度 0.75–1.45 m，不贴地。
-- [ ] 3 层体素月牙；外层长、内层短；边缘有方块锯齿。
-- [ ] 不是平面扇形、不是地面圆环、不是纯白/亮橙大光晕。
-- [ ] `play` 0.28 s；结尾体素完全消失；无根位移。
-- [ ] 英雄叠加图在夜战背景里可读，英雄仍是主体。
+- [ ] `vfx_spear_thrust` 向前 2.4 m，主体 Y 0.80–1.50 m，不贴地、不是扇形。
+- [ ] 2–3 层体素枪风，尖端收窄；不是纯白/亮橙大光晕。
+- [ ] `play` 0.20–0.26 s；结尾体素完全消失；无根位移。
+- [ ] 4 个长枪模型的 `attack` 是向前突刺；命中帧约 0.10–0.14 s（或 README 说明实际值）。
+- [ ] 攻击时脚底稳定，不滑步、不飘；枪杆与手不穿模。
+- [ ] 英雄/民兵/士兵/精英各一张攻击帧渲染；英雄枪风叠加图在夜战里可读。
 
-**常见退回原因：** Blender 朝 +Y 导致背对镜头、原点在脚底以上、每体素一个 Object、动画名写成 `Play`、多个材质、用圆柱/球体做弧线、用透明平面冒充刀光、只交方案没交文件。
+**常见退回原因：** Blender 朝 +Y 导致背对镜头、原点在脚底以上、每体素一个 Object、动画名写成 `Play`、多个材质、用圆柱/球体做枪风、用透明平面冒充枪风、攻击带根位移/滑步、只交方案没交文件。
 
 ---
 
@@ -236,8 +242,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 | 优先级 | 内容 | 截止 | 主开发动作 |
 |---|---|---|---|
-| P0 | `vfx_slash.glb`（含概念图、blend、校验、README） | 2026-11-25 | 接入 `spawn_slash`，截英雄攻击帧 |
-| P1 | `vfx_slash_spin.glb`（旋风斩） | 2026-11-26 | 接入 360° 技能 |
+| P0 | `vfx_spear_thrust.glb` + 4 个长枪 `attack` 动作 | 2026-11-26 | 接入枪风，核对命中帧 |
+| P1 | 长枪兵各档枪尖距离/穿模微调 | 2026-11-27 | 实机截图验收 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
 
 - 开始前回一条“接单确认”：列出 asset_id、预计时间。
@@ -248,8 +254,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ## 7. 不要做的事
 
 - 不改 `scripts/**`、`content/**`、`scenes/**`、UI、数值、AI 行为。
-- 不做已完成批次（ART-002/003/004/005/006）的重做；不要重新交城池、单位、首页、过场、火铳资产。
-- 特效不用粒子贴图、光晕、拖尾、屏幕后处理；刀光必须是体素几何。
+- 不做已完成批次（ART-002/003/004/005/006/007）的重做；不要重新交城池、首页、过场、火铳、刀光资产。
+- 特效不用粒子贴图、光晕、拖尾、屏幕后处理；枪风必须是体素几何。
 - 不做音效、音乐、配音。
 - 不使用第三方 IP、网络图片、商业游戏素材、无授权纹理；概念图不入包。
 - 不只交计划或文字方案。
@@ -259,20 +265,19 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ## 8. 开场指令（直接粘贴给 Sol）
 
 ```text
-你是本项目的体素美术执行方（Sol）。本轮只做 TASK-ART-007：近战刀光重做。
+你是本项目的体素美术执行方（Sol）。本轮只做 TASK-ART-008：长枪突刺动作与枪风。
 
 先读：
 - docs/handoff/astra_voxel_assets.md 第 1、3、4、5 章
-- docs/contracts/asset_contract.md 的 v1.5 行
+- docs/contracts/asset_contract.md 的 v1.6 行
 
-只交两个文件（P0 至少交第一个）：
-- assets/glb/vfx/vfx_slash.glb：前向 120° 三层体素月牙，外半径 2.2 m，
-  原点角色脚底，主体 Y=0.75–1.45 m，Godot +Z 朝前，AnimationPlayer 动画名 play 0.28 s。
-- assets/glb/vfx/vfx_slash_spin.glb：360° 分段体素刀光，play 0.34 s。
+只交这些文件：
+- assets/glb/vfx/vfx_spear_thrust.glb：向前 2.4 m 的体素枪风，
+  原点角色脚底，Godot +Z 朝前，AnimationPlayer 动画名 play 0.20–0.26 s。
+- 重做 attack 的长枪模型：hero_with_spear.glb、militia_spear.glb、soldier_spear.glb、unit_spear.glb。
+  只改 attack；向前突刺，0.34–0.42 s，命中帧约 0.10–0.14 s，脚底不滑、不飘。
 
-用户原话：“现在的战斗刀光有点烂。”当前代码的扁平橙色扇形像地面光环；
-新资产要像刀锋扫过，钢色为主、暖边极少，不用纯白、不用透明平面、不用粒子贴图。
-附概念图、blend、生成脚本、validate_voxel_style.py、渲染图、manifest、README。
-
-不要重做已完成的 ART-002/003/004/005/006；不改游戏代码；只交资产文件。
+用户原话：“英雄和小兵的矛戳的动作都很烂，这个也交给sol。”
+不要改成挥刀；不要改其他武器动作；不要改游戏代码。
+附概念图/渲染、blend、生成脚本、validate_voxel_style.py、manifest、README。
 ```

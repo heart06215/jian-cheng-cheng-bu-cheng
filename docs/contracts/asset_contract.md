@@ -2,7 +2,7 @@
 
 > 适用范围：所有进入游戏的 3D 体素模型、动画与素材清单。
 > 变更流程：先改本文并通知代码侧，再改资产；违者返工。
-> 关联任务：`TASK-ART-007`（当前，见 `docs/handoff/astra_voxel_assets.md`）；ART-002~006 已交付并接入。
+> 关联任务：`TASK-ART-008`（当前，见 `docs/handoff/astra_voxel_assets.md`）；ART-002~007 已交付并接入。
 
 ---
 
@@ -160,3 +160,14 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 - 刀光必须由轴对齐体素方块组成，禁止透明平面/粒子/纯白大光晕。
 - 代码优先加载资产；文件不存在时才回退现有 ImmediateMesh 临时效果。
+
+
+## v1.6 追加（2026-11-25）：长枪突刺 `TASK-ART-008`
+
+| asset_id | 路径 | 动画 | 建模基准 | 面数上限 |
+|---|---|---|---|---|
+| vfx_spear_thrust | `assets/glb/vfx/vfx_spear_thrust.glb` | `play` 0.20–0.26 s，一次 | 角色脚底原点，+Z 朝前；向前 2.4 m、主体 Y 0.80–1.50 m | 300 |
+
+- `hero_with_spear.glb`、`militia_spear.glb`、`soldier_spear.glb`、`unit_spear.glb` 的 `attack` 改为向前突刺；保留其他动画与骨骼。
+- 代码优先加载 `vfx_spear_thrust`；文件不存在时回退细长临时枪风。
+- 长枪 `attack` 的命中帧按 **0.10–0.14 s（约 25–35%）** 作为本任务例外，便于对接代码 0.10–0.12 s 的结算。
