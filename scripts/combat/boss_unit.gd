@@ -119,6 +119,7 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	var poise_hit := lost * (0.28 if source is HeroUnit else 0.14)
 	if source is TowerSlot:
 		poise_hit *= 0.7
+	poise_hit *= 1.0 + Run.modifier("boss_poise_damage")
 	poise = maxf(0.0, poise - poise_hit)
 	if poise > 0.0:
 		return

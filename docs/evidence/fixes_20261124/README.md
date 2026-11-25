@@ -2,13 +2,13 @@
 
 对应清单：`docs/qa/issues_for_deepseek_20261123.md`
 
-- 代码提交：`2db70df`
-- 清单状态提交：`2db70df`
-- 逻辑测试：**265 通过 / 0 失败**
+- 代码提交：本轮
+- 清单状态提交：本轮
+- 逻辑测试：**266 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`c83ce0d9f36f1b998976511b6f5326018e8dbe147c1243f3784fc91601d36fd8`
+- SHA256：`fa963c0dfba6fd06451a96df41baf84f71aa741a3182e1b6726d1c76c0dca3e1`
 
 ## 截图
 
@@ -20,6 +20,7 @@
 | `03_preparation.png` | P0-05 城池镜头、P0-06 匾额、P1-01 点位；Sol ART-003 城池模型 |
 | `03d_collected.png` | P1-02 三座产能建筑收取后顶栏显示 `+N` |
 | `03b_barracks.png` | P1-13 招募提供 `+1` / `募 5` |
+| `03g_tower.png` | P1-35 空塔基只能先建投矛塔 |
 | `13_cutscene.png` | P1-19 / P1-28 三章开场过场（ch01 5 句） |
 | `15_art005_upgrade.png` | ART-005 `vfx_upgrade` 木架/金块/彩纸升级特效（测试位） |
 | `03a_hover.png` | 建筑轮廓悬停微光；名称标签常态显示 |

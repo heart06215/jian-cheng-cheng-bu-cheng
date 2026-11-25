@@ -57,8 +57,10 @@ func _test_prep() -> void:
 	Economy.stock["food"] = 9000.0
 	prep._set_weapon("bow")
 	check(Run.hero_weapon == "bow", "主武器可选")
+	prep._set_tower(1, "spear_tower")
+	prep._set_tower(1, "bow_tower")
 	prep._set_tower(1, "cannon_tower")
-	check(Run.tower_slots[1] == "cannon_tower", "战前塔型可更换")
+	check(Run.tower_slots[1] == "cannon_tower", "战前塔型沿投矛→弩箭→大炮升级")
 	var reserve_before := Economy.reserve_amount("food")
 	prep._apply_prep_card({"effects": {"reserve_bonus": 0.1}})
 	check(Economy.reserve_amount("food") > reserve_before, "军屯积谷增加储量")

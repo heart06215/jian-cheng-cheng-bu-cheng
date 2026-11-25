@@ -328,6 +328,9 @@ func tower_built(index: int) -> bool:
 func build_tower(index: int, attack_id: String) -> bool:
 	if index < 0 or index >= tower_slots.size() or tower_built(index):
 		return false
+	# 空塔基只能先建投矛塔；弩箭/大炮必须沿攻击路线逐级升级。
+	if attack_id != TOWER_ATTACK_ORDER[0]:
+		return false
 	var cfg := Content.tower(attack_id)
 	if cfg.is_empty():
 		return false

@@ -107,6 +107,7 @@ func refresh_modifiers() -> void:
 	var gain := maxf(0.0, new_max - max_hp)
 	max_hp = new_max
 	hp = minf(max_hp, hp + gain)
+	move_speed = float(hero_cfg.get("speed", 4.8)) * (1.0 + Run.modifier("hero_speed"))
 	attack_damage = float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage") + Run.weapon_modifier(weapon_id, "damage"))
 	attack_range = float(weapon.get("range", 2.4)) + Run.weapon_modifier(weapon_id, "range")
 	var weapon_interval_mult := 1.0 + Run.weapon_modifier(weapon_id, "interval")

@@ -6,8 +6,8 @@ extends Control
 const BRANCHES := [
 	{"id": "economy", "name": "经济", "desc": "起始资源、产业产出与可用储量", "color": Color(0.62, 0.80, 0.46)},
 	{"id": "defense", "name": "城防", "desc": "城防耐久、修复费用与自愈", "color": Color(0.58, 0.70, 0.86)},
-	{"id": "military", "name": "军事", "desc": "友军伤害、生命与兵力上限", "color": Color(0.90, 0.58, 0.40)},
-	{"id": "hero", "name": "英雄", "desc": "主将伤害、生命与随从", "color": Color(0.92, 0.74, 0.36)},
+	{"id": "military", "name": "军事", "desc": "友军伤害、生命、攻速与兵力上限", "color": Color(0.90, 0.58, 0.40)},
+	{"id": "hero", "name": "英雄", "desc": "主将伤害、移速、击杀回复与技能", "color": Color(0.92, 0.74, 0.36)},
 	{"id": "weapon", "name": "兵器", "desc": "四种主武器各自的专精路线", "color": Color(0.92, 0.46, 0.36)},
 ]
 const TIERS := ["壹", "贰", "叁", "肆", "伍", "陆"]

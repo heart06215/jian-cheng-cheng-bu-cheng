@@ -464,12 +464,15 @@ func _projectile_color() -> Color:
 	return Color(0.95, 0.93, 0.8)
 
 
-func receive_damage(amount: float, _source: Node = null) -> void:
+func receive_damage(amount: float, source: Node = null) -> void:
 	if is_dead or not alive:
 		return
 	if GameClock.game_seconds < invuln_until:
 		return
-	hp -= amount * (1.0 - clampf(damage_reduction, 0.0, 0.9))
+	var incoming := amount
+	if team == Team.ALLY and source is EnemyUnit and not (source as CombatUnit).is_ranged:
+		incoming *= 1.0 - clampf(Run.modifier("ally_melee_reduction"), 0.0, 0.5)
+	hp -= incoming * (1.0 - clampf(damage_reduction, 0.0, 0.9))
 	_hit_flash()
 	if model_instance != null:
 		model_instance.play("hit", true)

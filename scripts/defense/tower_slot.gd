@@ -23,6 +23,8 @@ func setup(bf: Node, index: int, initial_type: String, initial_defense: String =
 	slot_index = index
 	type_id = initial_type
 	defense_material = initial_defense
+	construction_left = 0.0
+	pending_type = ""
 	cfg = Content.tower(type_id)
 	_build()
 
@@ -176,6 +178,14 @@ func request_conversion(new_type: String) -> bool:
 	if is_constructing():
 		return false
 	if new_type == type_id:
+		return false
+	# 空塔基只能先建投矛塔；之后只能沿投矛→弩箭→大炮逐级改造。
+	var current_index := Run.TOWER_ATTACK_ORDER.find(type_id)
+	var new_index := Run.TOWER_ATTACK_ORDER.find(new_type)
+	if type_id == "":
+		if new_type != Run.TOWER_ATTACK_ORDER[0]:
+			return false
+	elif new_index != current_index + 1:
 		return false
 	var new_cfg: Dictionary = Content.tower(new_type)
 	if new_cfg.is_empty():

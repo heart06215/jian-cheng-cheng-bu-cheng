@@ -3,62 +3,62 @@
     "id": "eco_farm",
     "branch": "economy",
     "name": "劝农桑",
-    "desc": "每局起始资源 +8%，可用储量 +4%。",
+    "desc": "每局起始资源 +10%，可用储量 +5%。",
     "cost": 3,
     "requires": [],
     "effects": {
-      "start_bonus": 0.08,
-      "reserve_bonus": 0.04
+      "start_bonus": 0.1,
+      "reserve_bonus": 0.05
     }
   },
   {
     "id": "eco_market",
     "branch": "economy",
     "name": "通商贾",
-    "desc": "全局产业产出 +10%。",
+    "desc": "全局产业产出 +12%。",
     "cost": 5,
     "requires": [
       "eco_farm"
     ],
     "effects": {
-      "economy_yield": 0.1
+      "economy_yield": 0.12
     }
   },
   {
     "id": "eco_granary",
     "branch": "economy",
     "name": "广积粮",
-    "desc": "可用储量再 +10%，久守之战更有底气。",
-    "cost": 8,
+    "desc": "可用储量再 +12%，久守之战更有底气。",
+    "cost": 7,
     "requires": [
       "eco_market"
     ],
     "effects": {
-      "reserve_bonus": 0.1
+      "reserve_bonus": 0.12
     }
   },
   {
     "id": "def_mason",
     "branch": "defense",
     "name": "石工法",
-    "desc": "城防最大耐久 +8%。",
+    "desc": "城防最大耐久 +10%。",
     "cost": 3,
     "requires": [],
     "effects": {
-      "wall_max_hp": 0.08
+      "wall_max_hp": 0.1
     }
   },
   {
     "id": "def_repair",
     "branch": "defense",
     "name": "修城则例",
-    "desc": "城防修复费用 -15%。",
+    "desc": "城防修复费用 -18%。",
     "cost": 5,
     "requires": [
       "def_mason"
     ],
     "effects": {
-      "repair_discount": 0.15
+      "repair_discount": 0.18
     }
   },
   {
@@ -66,7 +66,7 @@
     "branch": "defense",
     "name": "城砖自愈",
     "desc": "城墙随时间缓慢自动修补（城破后不再生效）。",
-    "cost": 8,
+    "cost": 7,
     "requires": [
       "def_repair"
     ],
@@ -78,73 +78,98 @@
     "id": "mil_drill",
     "branch": "military",
     "name": "乡勇操练",
-    "desc": "友军伤害 +8%。",
+    "desc": "友军伤害 +12%。",
     "cost": 3,
     "requires": [],
     "effects": {
-      "ally_damage": 0.08
+      "ally_damage": 0.12
     }
   },
   {
     "id": "mil_armor",
     "branch": "military",
     "name": "甲胄规制",
-    "desc": "友军最大生命 +10%。",
+    "desc": "友军最大生命 +15%，并减少 10% 所受近战伤害。",
     "cost": 5,
     "requires": [
       "mil_drill"
     ],
     "effects": {
-      "ally_hp": 0.1
+      "ally_hp": 0.15,
+      "ally_melee_reduction": 0.1
+    }
+  },
+  {
+    "id": "mil_haste",
+    "branch": "military",
+    "name": "同仇敌忾",
+    "desc": "友军攻击速度 +12%，阵前拼杀更迅猛。",
+    "cost": 5,
+    "requires": [],
+    "effects": {
+      "ally_haste": 0.12
     }
   },
   {
     "id": "mil_capacity",
     "branch": "military",
     "name": "卫所扩编",
-    "desc": "每局兵力上限 +6。",
-    "cost": 8,
+    "desc": "每局兵力上限 +8，可集结更庞大的守城军阵。",
+    "cost": 7,
     "requires": [
-      "mil_armor"
+      "mil_haste"
     ],
     "effects": {
-      "capacity": 6
+      "capacity": 8
     }
   },
   {
     "id": "hero_blade",
     "branch": "hero",
     "name": "刀法教习",
-    "desc": "主将伤害 +10%。",
+    "desc": "主将伤害 +12%，挥砍杀敌更干脆。",
     "cost": 3,
     "requires": [],
     "effects": {
-      "hero_damage": 0.1
+      "hero_damage": 0.12
     }
   },
   {
-    "id": "hero_vigor",
+    "id": "hero_swift",
     "branch": "hero",
-    "name": "血气之勇",
-    "desc": "主将最大生命 +12%。",
+    "name": "疾步如风",
+    "desc": "主将移动速度 +12%，游走支援更灵动。",
     "cost": 5,
     "requires": [
       "hero_blade"
     ],
     "effects": {
-      "hero_max_hp": 0.12
+      "hero_speed": 0.12
+    }
+  },
+  {
+    "id": "hero_blood",
+    "branch": "hero",
+    "name": "以战养战",
+    "desc": "主将每击杀 1 名敌人回复 2 点生命，越战越勇。",
+    "cost": 7,
+    "requires": [],
+    "effects": {
+      "hero_kill_heal": 2
     }
   },
   {
     "id": "hero_lead",
     "branch": "hero",
-    "name": "族人相随",
-    "desc": "开局自带 2 名长枪兵随阵，整军议事次数 +1。",
-    "cost": 8,
+    "name": "将星煞气",
+    "desc": "主将武器技能冷却 -18%，对敌将削韧 +25%；开局自带 2 名长枪兵，整军议事 +1。",
+    "cost": 9,
     "requires": [
-      "hero_vigor"
+      "hero_blood"
     ],
     "effects": {
+      "skill_cooldown": -0.18,
+      "boss_poise_damage": 0.25,
       "start_units": {
         "spear": 2
       },
@@ -155,12 +180,12 @@
     "id": "weapon_sword_1",
     "branch": "weapon",
     "name": "腰刀·开锋",
-    "desc": "腰刀伤害 +12%。",
+    "desc": "腰刀伤害 +15%。",
     "cost": 3,
     "requires": [],
     "effects": {
       "weapon_damage": {
-        "sword": 0.12
+        "sword": 0.15
       }
     }
   },
@@ -168,14 +193,14 @@
     "id": "weapon_sword_2",
     "branch": "weapon",
     "name": "腰刀·快斩",
-    "desc": "腰刀攻击间隔 -8%。",
+    "desc": "腰刀攻速 +12%。",
     "cost": 5,
     "requires": [
       "weapon_sword_1"
     ],
     "effects": {
       "weapon_interval": {
-        "sword": -0.08
+        "sword": -0.12
       }
     }
   },
@@ -183,14 +208,14 @@
     "id": "weapon_sword_3",
     "branch": "weapon",
     "name": "腰刀·回风",
-    "desc": "腰刀挥砍弧度 +20°。",
+    "desc": "腰刀挥砍弧度 +25°。",
     "cost": 8,
     "requires": [
       "weapon_sword_2"
     ],
     "effects": {
       "weapon_arc": {
-        "sword": 20.0
+        "sword": 25.0
       }
     }
   },
@@ -203,7 +228,7 @@
     "requires": [],
     "effects": {
       "weapon_damage": {
-        "spear": 0.12
+        "spear": 0.15
       }
     }
   },
@@ -218,7 +243,7 @@
     ],
     "effects": {
       "weapon_range": {
-        "spear": 0.6
+        "spear": 0.8
       }
     }
   },
@@ -246,7 +271,7 @@
     "requires": [],
     "effects": {
       "weapon_damage": {
-        "bow": 0.12
+        "bow": 0.15
       }
     }
   },
@@ -261,7 +286,7 @@
     ],
     "effects": {
       "weapon_range": {
-        "bow": 3.0
+        "bow": 3.5
       }
     }
   },
@@ -289,7 +314,7 @@
     "requires": [],
     "effects": {
       "weapon_damage": {
-        "firelance": 0.15
+        "firelance": 0.18
       }
     }
   },
@@ -304,7 +329,7 @@
     ],
     "effects": {
       "weapon_interval": {
-        "firelance": -0.1
+        "firelance": -0.15
       }
     }
   },

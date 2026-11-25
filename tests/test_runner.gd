@@ -251,10 +251,10 @@ func _test_tech_tree() -> void:
 	check(Meta.unlock_tech("eco_farm"), "无前置科技可解锁")
 	check(Meta.growth_points == 97, "解锁扣除发展点数")
 	var bonuses := Meta.tech_bonuses()
-	almost(float(bonuses.get("start_bonus", 0.0)), 0.08, "科技加成汇总：起始资源")
+	almost(float(bonuses.get("start_bonus", 0.0)), 0.10, "科技加成汇总：起始资源")
 	check(Meta.unlock_tech("eco_market"), "前置满足后可解锁")
 	bonuses = Meta.tech_bonuses()
-	almost(float(bonuses.get("economy_yield", 0.0)), 0.1, "科技加成汇总：产出")
+	almost(float(bonuses.get("economy_yield", 0.0)), 0.12, "科技加成汇总：产出")
 	check(not Meta.unlock_tech("eco_farm"), "已解锁科技不能重复购买")
 	Meta.growth_points = saved_points
 	Meta.unlocked_tech = saved_tech
@@ -392,6 +392,7 @@ func _test_tower_routes() -> void:
 	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
 	check(not Run.tower_built(0), "新局塔位默认空塔基")
+	check(not Run.build_tower(1, "bow_tower"), "空塔基不能直接建弩箭塔")
 	check(Run.build_tower(0, "spear_tower"), "空塔基可以建造投矛塔")
 	check(Run.tower_attack(0) == "spear_tower", "建造后攻击为投矛")
 	check(Run.tower_defense(0) == "earth", "建造后防御为土")
@@ -509,7 +510,7 @@ func _test_weapon_tech_and_town() -> void:
 	Meta.unlocked_tech.append("weapon_sword_1")
 	var bonuses: Dictionary = Meta.tech_bonuses()
 	var damage_bucket: Variant = bonuses.get("weapon_damage", {})
-	check(damage_bucket is Dictionary and is_equal_approx(float(damage_bucket.get("sword", 0.0)), 0.12), "兵器科技进入武器加成")
+	check(damage_bucket is Dictionary and is_equal_approx(float(damage_bucket.get("sword", 0.0)), 0.15), "兵器科技进入武器加成")
 	Meta.unlocked_tech = old_tech
 	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Content.chapter("ch01"), 0.0, 0.0)

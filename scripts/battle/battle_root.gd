@@ -421,7 +421,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.base_damage = base_damage
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
-	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0))
+	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
 	if ally.visual != null:
 		ally.visual.scale = Vector3.ONE * tier_visual * rng.randf_range(0.97, 1.03)
 		ally.base_visual_scale = ally.visual.scale
@@ -1035,8 +1035,12 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 		if thorns > 0.0 and source is CombatUnit:
 			apply_damage(null, source, lost * thorns, true)
 	if not target.alive:
-		if source == hero_unit and Run.grants.has("sword_harvest"):
-			hero_unit.heal(4.0)
+		if source == hero_unit:
+			if Run.grants.has("sword_harvest"):
+				hero_unit.heal(4.0)
+			var kill_heal := Run.modifier("hero_kill_heal")
+			if kill_heal > 0.0:
+				hero_unit.heal(kill_heal)
 		if not (target is HeroUnit):
 			_handle_kill(target)
 		_queue_resolution()
@@ -2021,7 +2025,7 @@ func _refresh_from_modifiers() -> void:
 		hero_unit.damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	for ally: CombatUnit in allies:
 		if is_instance_valid(ally):
-			ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0))
+			ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
 	if defense != null:
 		defense.repair_ratio_bonus = Run.modifier("repair_ratio")
 		defense.repair_discount = Run.modifier("repair_discount")

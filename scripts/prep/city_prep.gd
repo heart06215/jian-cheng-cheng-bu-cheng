@@ -990,17 +990,16 @@ func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
 	if not Run.tower_built(index):
-		context_box.add_child(_note("空塔基：选择一种攻击塔建造。建造需要建材；建造后可在本关继续升级防御与攻击。"))
-		for type_id: String in Run.TOWER_ATTACK_ORDER:
-			var cfg := Content.tower(type_id)
-			var cost: Dictionary = cfg.get("cost", {})
-			var b := UIKit.primary_button(
-				"建造 " + String(cfg.get("name", type_id)) + "  ·  " + UIKit.cost_text(cost),
-				func() -> void: _build_tower(index, type_id),
-				0, 18
-			)
-			b.disabled = not Economy.can_afford(cost)
-			context_box.add_child(b)
+		context_box.add_child(_note("空塔基只能先建投矛塔；之后攻击路线为 投矛 → 弩箭 → 大炮，逐级升级。"))
+		var spear_cfg := Content.tower("spear_tower")
+		var spear_cost: Dictionary = spear_cfg.get("cost", {})
+		var spear_button := UIKit.primary_button(
+			"建造 " + String(spear_cfg.get("name", "投矛塔")) + "  ·  " + UIKit.cost_text(spear_cost),
+			func() -> void: _build_tower(index, "spear_tower"),
+			0, 18
+		)
+		spear_button.disabled = not Economy.can_afford(spear_cost)
+		context_box.add_child(spear_button)
 		return
 	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击投矛→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
 	var attack := Run.tower_attack(index)

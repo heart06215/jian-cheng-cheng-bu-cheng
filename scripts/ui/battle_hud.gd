@@ -647,11 +647,14 @@ func refresh() -> void:
 				]
 				tower_labels[i].add_theme_color_override("font_color", UIKit.COL_TEXT)
 				counts[tower_name] = int(counts.get(tower_name, 0)) + 1
+		var current_attack_index := Run.TOWER_ATTACK_ORDER.find(slot.type_id)
+		var next_attack_id: String = String(Run.TOWER_ATTACK_ORDER[current_attack_index + 1]) if current_attack_index >= 0 and current_attack_index + 1 < Run.TOWER_ATTACK_ORDER.size() else ""
 		for b: Button in tower_buttons[i]:
 			var type_id := String(b.get_meta("type_id", ""))
 			var is_current := type_id == current_id
 			var price := Run.tower_cost(Content.tower(type_id).get("cost", {}))
-			b.disabled = constructing or is_current
+			var valid_next: bool = (slot.type_id == "" and type_id == Run.TOWER_ATTACK_ORDER[0]) or (slot.type_id != "" and type_id == next_attack_id)
+			b.disabled = constructing or is_current or not valid_next
 			b.tooltip_text = ("当前塔型：" if is_current else "改造为") + String(Content.tower(type_id).get("name", type_id)) + ("" if is_current else "  " + UIKit.cost_text(price))
 			b.add_theme_color_override("font_disabled_color", UIKit.COL_GOLD_BRIGHT if is_current else Color(0.40, 0.45, 0.52))
 			if is_current:

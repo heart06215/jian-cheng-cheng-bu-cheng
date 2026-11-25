@@ -397,6 +397,14 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 ### P1-33 四武器专属卡与进化（Gemini 文档 5.4，2026-11-25）
 - 状态：PARTIAL（本轮） — 已加入腰刀/长枪/火铳 12 张专属卡与 `shura_slash` / `dragon_charge` / `thunder_volley` 三条进化；已接快刀攻速、横扫、刀气、收割回血、长驱、横枪、穿甲、连珠快铳、铁砂、炽焰、震天爆弹等基础效果。部分卡仍是近似实现，武库/兵营校场/趣味流派未完成。
 
+
+### P1-34 永昌武库重做（Gemini 文档 5.5，2026-11-25）
+- 状态：FIXED（本轮） — 军事/主将改为双链各 2 节点（4 节点），经济/城防/兵器同步到 Gemini 方案；新增友军攻速、友军近战减伤、主将移速、击杀回复、Boss 削韧等效果。武库总节点 26。
+
+
+### P1-35 弩箭塔必须由投矛塔升级 + 开局建造特效清理（用户 2026-11-25）
+- 状态：FIXED（本轮） — 空塔基只能建投矛塔；攻击路线强制投矛→弩箭→大炮，城备战/战中 HUD/旧准备界面同步限制。`TowerSlot.setup()` 每次重置 `construction_left/pending_type`，避免跨场景残留施工状态把升级特效带到开局随机位置。
+
 ## P2-01 三个页面背景仍是暖棕色
 - 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。
 - **现象**：`07_results.png` 背景是大片暖棕色光晕加金色水印；章节页底部也是暖棕色渐变；科技树背景是暖色圆环。

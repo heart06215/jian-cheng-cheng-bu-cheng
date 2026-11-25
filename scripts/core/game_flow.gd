@@ -49,7 +49,7 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 				tech[key] = bucket
 			else:
 				tech[key] = float(tech.get(key, 0.0)) + float(value)
-	for key: String in ["ally_hp", "ally_damage", "tower_damage", "hero_damage", "hero_max_hp", "wall_max_hp", "repair_discount", "economy_yield"]:
+	for key: String in ["ally_hp", "ally_damage", "ally_haste", "ally_melee_reduction", "tower_damage", "hero_damage", "hero_max_hp", "hero_speed", "hero_kill_heal", "skill_cooldown", "boss_poise_damage", "wall_max_hp", "repair_discount", "economy_yield"]:
 		if tech.has(key):
 			Run.add_modifier(key, float(tech[key]))
 	for stat: String in ["damage", "interval", "range", "penetration", "arc"]:

@@ -479,6 +479,12 @@ func _set_tower(index: int, type_id: String) -> void:
 		return
 	if Run.tower_slots[index] == type_id:
 		return
+	var current := String(Run.tower_slots[index])
+	var current_index := Run.TOWER_ATTACK_ORDER.find(current)
+	var new_index := Run.TOWER_ATTACK_ORDER.find(type_id)
+	if (current == "" and type_id != Run.TOWER_ATTACK_ORDER[0]) or (current != "" and new_index != current_index + 1):
+		_show_toast("投矛塔需先建，攻击路线只能逐级升级")
+		return
 	var cost: Dictionary = Run.tower_cost(Content.tower(type_id).get("cost", {}))
 	if not Economy.try_spend(cost):
 		_show_toast("资源不足，无法换装该塔型")
