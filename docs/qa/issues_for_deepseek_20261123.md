@@ -366,11 +366,11 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 - 状态：FIXED（0241558） — 英雄模式下每 0.08 s 从相机向主将胸口/头部做线段，与城墙段、翼墙、侧墙、城门、敌台和塔身的 AABB 相交时，把对应 `GeometryInstance3D.transparency` 设为 0.55；离开遮挡恢复 0。战略模式直接恢复，不改碰撞/标签。证据：`scripts/battle/battle_root.gd::_update_occlusion`、`scripts/world/fort_builder.gd::occlusion_nodes`、`.screenshots/04a_battle_start.png`。
 
 ### P1-26 长枪突刺动作与枪风（用户 2026-11-25）
-- 状态：OPEN（Sol `TASK-ART-008` 已交付资产，接入完成；2026-11-26 验收） — 英雄长枪和长枪兵当前 `attack` 仍是通用挥砍，已写进 Sol 文档：交付 `vfx_spear_thrust.glb`（play 0.20–0.26s）并重做 `hero_with_spear/militia_spear/soldier_spear/unit_spear` 的 `attack` 为向前突刺。代码已加 `spawn_spear_thrust` 钩子和细长临时枪风；资产不存在时回退。
+- 状态：FIXED（ART-008 资产已接入） — `vfx_spear_thrust.glb` 与四个新长枪模型已替换；`spawn_spear_thrust` 优先加载资产。Sol 交付包缺 README 与 `_lod1.glb`，远距离仍用旧 LOD1，需补。
 
 
 ### P1-27 敌人绕过己方小兵、只追英雄（用户 2026-11-25）
-- 状态：OPEN（已记录，未修，0241558 记录） — 现象：敌人在有更近友军挡路时仍直扑主将，甚至从长枪/刀盾兵身侧穿过去追英雄。
+- 状态：FIXED（2db70df） — 敌人索敌现在先比较最近友军；只有主将明显更近才越过前排。
 - 原因定位：`scripts/combat/enemy_unit.gd::acquire_target()` 先判断主将距离：`hero_dist < 7.0` 或 `hero_aggro and hero_dist < 12.0` 就直接锁主将，完全没有和更近的友军比较；`BattleRoot.notify_hero_attack()` 又把 `hero_aggro_until` 刷新 6 秒，导致英雄一攻击，附近敌人集体无视前排。
 - 复现：ch02/ch03 把长枪兵排在敌人与主将之间，主将攻击一次，观察敌人绕开/穿过友军直追主将。
 - 修复建议：先取最近存活友军距离；只有友军不存在、或主将明显更近（例如 `hero_dist + 1.5 < ally_dist`）时才选主将；`hero_aggro` 只扩大索敌范围，不直接越过前排。修完补一条战斗规则测试。
@@ -395,7 +395,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 
 ### P1-33 四武器专属卡与进化（Gemini 文档 5.4，2026-11-25）
-- 状态：PARTIAL（本轮） — 已加入腰刀/长枪/火铳 12 张专属卡与 `shura_slash` / `dragon_charge` / `thunder_volley` 三条进化；已接快刀攻速、横扫、刀气、收割回血、长驱、横枪、穿甲、连珠快铳、铁砂、炽焰、震天爆弹等基础效果。部分卡仍是近似实现，武库/兵营校场/趣味流派未完成。
+- 状态：PARTIAL（本轮） — 已加入腰刀/长枪/火铳 12 张专属卡与 `shura_slash` / `dragon_charge` / `thunder_volley` 三条进化；已接快刀攻速、横扫、刀气、收割回血、长驱、横枪、穿甲、连珠快铳、铁砂、炽焰、震天爆弹等基础效果。部分卡仍是近似实现；武库、兵营校场、趣味流派已另行接入。
 
 
 ### P1-34 永昌武库重做（Gemini 文档 5.5，2026-11-25）
@@ -407,7 +407,7 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 
 
 ### P1-36 趣味卡牌流派（Gemini 文档 6，2026-11-25）
-- 状态：PARTIAL（本轮） — 已加入灼烧、军阵、破韧、战技、城防五类趣味卡；已接灼烧叠层/引爆、灼烧传染、死士殉爆/义不独生、趁虚而入、裂甲震荡、城砖反震、弃塔狂攻、聚怪/斩将冷却/烽火齐射/全军协射等基础效果。武魂残影、弹射飞矢、运筹决胜的完整计时特效仍待补。
+- 状态：PARTIAL（本轮） — 已加入灼烧、军阵、破韧、战技、城防五类趣味卡；已接灼烧叠层/引爆、灼烧传染、死士殉爆/义不独生、趁虚而入、裂甲震荡、城砖反震、弃塔狂攻、聚怪/斩将冷却/烽火齐射/全军协射等基础效果。武魂残影、弹射飞矢、运筹决胜已在 P1-38 接入；仍待实机调参。
 
 
 ### P1-37 兵营点将卡与 3D 校场（Gemini 文档 7，2026-11-25）
