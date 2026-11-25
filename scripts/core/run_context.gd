@@ -203,7 +203,7 @@ func upgrade_quality(unit_id: String) -> bool:
 
 const TOWER_ATTACK_ORDER := ["spear_tower", "bow_tower", "cannon_tower"]
 const TOWER_DEFENSE_ORDER := ["earth", "wood", "stone"]
-const TOWER_ATTACK_LABEL := {"spear_tower": "投矛", "bow_tower": "弩箭", "cannon_tower": "大炮"}
+const TOWER_ATTACK_LABEL := {"spear_tower": "弓箭", "bow_tower": "弩箭", "cannon_tower": "大炮"}
 const TOWER_DEFENSE_LABEL := {"earth": "土", "wood": "木", "stone": "石"}
 const TOWER_ATTACK_UPGRADE_COST := {
 	"bow_tower": {"materials": 150},
@@ -328,7 +328,7 @@ func tower_built(index: int) -> bool:
 func build_tower(index: int, attack_id: String) -> bool:
 	if index < 0 or index >= tower_slots.size() or tower_built(index):
 		return false
-	# 空塔基只能先建投矛塔；弩箭/大炮必须沿攻击路线逐级升级。
+	# 空塔基只能先建弓箭塔；弩箭/大炮必须沿攻击路线逐级升级。
 	if attack_id != TOWER_ATTACK_ORDER[0]:
 		return false
 	var cfg := Content.tower(attack_id)

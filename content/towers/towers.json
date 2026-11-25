@@ -1,8 +1,8 @@
 [
   {
     "id": "spear_tower",
-    "name": "投矛塔",
-    "desc": "轻便易建的哨塔，投掷长矛阻敌，造价低廉，适合开局布防。",
+    "name": "弓箭塔",
+    "desc": "轻便易建的哨塔，驻守弓箭手，以箭雨阻敌；继续升级为弩箭塔。",
     "cost": {
       "materials": 60
     },
@@ -10,8 +10,8 @@
     "range": 17.0,
     "interval": 1.45,
     "color": "#9a8b73",
-    "height": 4.8,
-    "model_path": "",
+    "height": 5.0,
+    "model_path": "res://assets/glb/towers/tower_bow.glb",
     "projectile_speed": 18.0,
     "projectile_radius": 0.42
   },

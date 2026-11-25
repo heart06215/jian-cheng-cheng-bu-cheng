@@ -16,7 +16,7 @@
 2. 工作流程：先出概念图，再照图建模
 3. **`TASK-ART-008` 长枪突刺动作与枪风（已交付，待收尾）**
 3A. **`TASK-ART-009` 高难度战斗演出收尾**
-3B. **`TASK-ART-010` 缺失 Boss / 投矛塔 / 3D 资产补完**
+3B. **`TASK-ART-010` 缺失独立 Boss 3D 资产补完**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -205,24 +205,14 @@
 - [ ] 长枪四档 LOD1 仍为双手突刺；远距离无旧单手动作。
 - [ ] 所有文件在 `deliver_ART009_<YYYYMMDD>/` 下按 manifest 交付。
 
-## 3B. `TASK-ART-010` 缺失 Boss / 投矛塔 / 3D 资产补完
+## 3B. `TASK-ART-010` 缺失独立 Boss 3D 资产补完
 
 > 这些不是“再加一点细节”，而是当前游戏里仍在用占位/复用模型的正式资产。优先级高于纯装饰。
 
-### 3B.1 投矛塔（P0，当前是代码方块）
-
-当前攻击塔默认从投矛塔开始，但 `tower_spear` 没有 GLB，只有代码灰盒。需要：
-
-| 路径 | 用途 | 要求 |
-|---|---|---|
-| `assets/glb/towers/tower_spear_earth.glb` | 土质投矛塔 | 4.8–5.2 m 高，塔顶有投矛架/短矛，和弩塔、炮塔轮廓明显不同 |
-| `assets/glb/towers/tower_spear_wood.glb` | 木质投矛塔 | 木构塔身、层级更轻 |
-| `assets/glb/towers/tower_spear_stone.glb` | 石质投矛塔 | 石基、厚重，仍要有投矛机构 |
-| 各自 `_lod1.glb` | 远景 | 保留投矛架剪影 |
-
-- 原点脚底中心，+Z 正面；塔顶攻击点约 Y=4.8–5.2 m。
-- 不要让投矛塔看起来像弩塔；必须有向上斜置的矛束/投掷臂。
-- 三角面 ≤1600，1 材质，文件 ≤1 MB。
+### 3B.1 投矛塔已取消（2026-11-25 用户决定）
+- 不再制作 `tower_spear_*.glb`。
+- 首层攻击塔改为**弓箭塔**：直接复用 `tower_bow.glb` / `tower_bow_{earth,wood,stone}.glb`，塔顶放现有弓箭手模型。
+- 因此本任务不需要新塔模型；后续只验收入口和弓箭手站位/比例。
 
 ### 3B.2 第二章 / 第三章独立 Boss（P0）
 
@@ -241,14 +231,13 @@
 
 ### 3B.3 现有资产的必要收尾（P1）
 - ART-008 四档长枪 `_lod1.glb`（见 3A.1）。
-- 投矛塔、两名新 Boss 的 manifest、README、概念图、blend、校验脚本。
+- 两名新 Boss 的 manifest、README、概念图、blend、校验脚本。
 - 如果时间允许，给 `boss_warlord_feng` / `boss_brute_tieniu` 补 300% 放大后的近景细节；不是新建模型。
 
 ### 3B.4 优先级
-1. `tower_spear_earth/wood/stone` + LOD1（默认塔，空塔基第一眼就看到）
-2. `boss_liu_xiang` + LOD1
-3. `boss_he_zhaolong` + LOD1
-4. ART-008 LOD1/README
+1. `boss_liu_xiang` + LOD1
+2. `boss_he_zhaolong` + LOD1
+3. ART-008 LOD1/README
 
 ## 4. 交付结构、manifest 与 README
 
@@ -336,7 +325,6 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | 优先级 | 内容 | 截止 | 主开发动作 |
 |---|---|---|---|
 | P0 | `vfx_boss_break` / `vfx_last_stand` / `vfx_skyfire` + ART-008 LOD1/README | 2026-11-27 | 接入破防/背水/天火演出 |
-| P0 | `tower_spear_earth/wood/stone` + LOD1 | 2026-11-27 | 替换空塔基默认灰盒 |
 | P0 | `boss_liu_xiang` / `boss_he_zhaolong` + LOD1 | 2026-11-28 | 替换复用 Boss 模型 |
 | P1 | `vfx_rolling_logs` / `vfx_fire_barrel` / `vfx_soul_tide` / `vfx_bounce_hit` | 2026-11-29 | 接入城防机关与怒潮/弹射 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
@@ -376,7 +364,7 @@ P1：
 - vfx_rolling_logs、vfx_fire_barrel、vfx_soul_tide、vfx_bounce_hit。
 
 追加 ART-010（P0，优先级高于纯 VFX）：
-- tower_spear_earth/wood/stone + 各自 LOD1：投矛塔现在是代码灰盒，而它是空塔基默认第一座塔。
+- 首层弓箭塔已复用 `tower_bow` + 现有弓箭手，不再需要新塔模型。
 - boss_liu_xiang + LOD1：不要复用 boss_warlord_feng。
 - boss_he_zhaolong + LOD1：不要复用 boss_brute_tieniu。
 - 新 Boss 模型本体按 3.4–3.8m 建，不要再预先乘 300%，游戏代码会统一放大。

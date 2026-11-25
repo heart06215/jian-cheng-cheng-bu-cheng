@@ -393,8 +393,8 @@ func _test_tower_routes() -> void:
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
 	check(not Run.tower_built(0), "新局塔位默认空塔基")
 	check(not Run.build_tower(1, "bow_tower"), "空塔基不能直接建弩箭塔")
-	check(Run.build_tower(0, "spear_tower"), "空塔基可以建造投矛塔")
-	check(Run.tower_attack(0) == "spear_tower", "建造后攻击为投矛")
+	check(Run.build_tower(0, "spear_tower"), "空塔基可以建造弓箭塔")
+	check(Run.tower_attack(0) == "spear_tower", "建造后攻击为弓箭")
 	check(Run.tower_defense(0) == "earth", "建造后防御为土")
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "bow_tower", "攻击升级到弩箭")
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "cannon_tower", "攻击升级到大炮")

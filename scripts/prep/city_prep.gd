@@ -20,7 +20,7 @@ const BUILDINGS := {
 	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
 	"city_hall": {"glyph": "祠", "name": "宗祠 / 主城", "role": "宗祠议事 · 择定战前战法", "color": Color(0.72, 0.66, 0.92)},
 }
-const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 塔身土/木/石 · 塔械投矛/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
+const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 塔身土/木/石 · 塔械弓箭/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
 
 var fort: FortBuilder
 var camera: Camera3D
@@ -1124,18 +1124,18 @@ func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
 	if not Run.tower_built(index):
-		context_box.add_child(_note("空塔基只能先建投矛塔；之后攻击路线为 投矛 → 弩箭 → 大炮，逐级升级。"))
+		context_box.add_child(_note("空塔基只能先建弓箭塔；之后攻击路线为 弓箭 → 弩箭 → 大炮，逐级升级。"))
 		var spear_cfg := Content.tower("spear_tower")
 		var spear_cost: Dictionary = spear_cfg.get("cost", {})
 		var spear_button := UIKit.primary_button(
-			"建造 " + String(spear_cfg.get("name", "投矛塔")) + "  ·  " + UIKit.cost_text(spear_cost),
+			"建造 " + String(spear_cfg.get("name", "弓箭塔")) + "  ·  " + UIKit.cost_text(spear_cost),
 			func() -> void: _build_tower(index, "spear_tower"),
 			0, 18
 		)
 		spear_button.disabled = not Economy.can_afford(spear_cost)
 		context_box.add_child(spear_button)
 		return
-	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击投矛→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
+	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击弓箭→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
 	var stats := UIKit.hbox(30)

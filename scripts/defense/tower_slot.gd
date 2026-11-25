@@ -15,6 +15,7 @@ var pending_type: String = ""
 var body: Node3D
 var muzzle_timer: float = 0.0
 var model: VoxelModel = null
+var archer_model: VoxelModel = null
 var range_ring: MeshInstance3D = null
 
 
@@ -32,6 +33,7 @@ func setup(bf: Node, index: int, initial_type: String, initial_defense: String =
 func _build() -> void:
 	if body != null:
 		body.queue_free()
+	archer_model = null
 	body = Node3D.new()
 	add_child(body)
 	if type_id == "" or cfg.is_empty():
@@ -65,7 +67,29 @@ func _build() -> void:
 
 	if not loaded_model:
 		_build_boxes(tower_color, height)
+	if type_id == "spear_tower":
+		_add_archer(height)
 	_add_label(height)
+
+
+func _add_archer(height: float) -> void:
+	var tier_path := "res://assets/glb/units/militia_archer.glb"
+	if defense_material == "wood":
+		tier_path = "res://assets/glb/units/soldier_archer.glb"
+	elif defense_material == "stone":
+		tier_path = "res://assets/glb/units/unit_archer.glb"
+	if not ResourceLoader.exists(tier_path):
+		tier_path = "res://assets/glb/units/militia_archer.glb"
+	if not ResourceLoader.exists(tier_path):
+		return
+	archer_model = VoxelModel.new()
+	body.add_child(archer_model)
+	if archer_model.setup(tier_path, ""):
+		archer_model.scale = Vector3.ONE * 0.58
+		archer_model.position = Vector3(0, maxf(2.3, height - 0.25), 0.1)
+	else:
+		archer_model.queue_free()
+		archer_model = null
 
 
 func _build_empty_base() -> void:
@@ -120,26 +144,6 @@ func _build_boxes(tower_color: Color, height: float) -> void:
 	pole.material_override = _mat(Color(0.75, 0.68, 0.5))
 	body.add_child(pole)
 
-	# 投矛塔暂时没有专用 GLB；塔顶先放枪矛架，投出的矛复用 hero_spear 形态。
-	if type_id == "spear_tower":
-		for offset: float in [-0.55, 0.0, 0.55]:
-			var spear := MeshInstance3D.new()
-			var spear_mesh := BoxMesh.new()
-			spear_mesh.size = Vector3(0.12, 2.2, 0.12)
-			spear.mesh = spear_mesh
-			spear.position = Vector3(offset, height + 0.85, 0.35)
-			spear.rotation.z = 0.16
-			spear.material_override = _mat(Color(0.42, 0.29, 0.18))
-			body.add_child(spear)
-			var tip := MeshInstance3D.new()
-			var tip_mesh := BoxMesh.new()
-			tip_mesh.size = Vector3(0.28, 0.28, 0.12)
-			tip.mesh = tip_mesh
-			tip.position = Vector3(offset - 0.17, height + 1.95, 0.35)
-			tip.material_override = _mat(Color(0.64, 0.64, 0.58))
-			body.add_child(tip)
-
-
 func _mat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -179,7 +183,7 @@ func request_conversion(new_type: String) -> bool:
 		return false
 	if new_type == type_id:
 		return false
-	# 空塔基只能先建投矛塔；之后只能沿投矛→弩箭→大炮逐级改造。
+	# 空塔基只能先建弓箭塔；之后只能沿弓箭→弩箭→大炮逐级改造。
 	var current_index := Run.TOWER_ATTACK_ORDER.find(type_id)
 	var new_index := Run.TOWER_ATTACK_ORDER.find(new_type)
 	if type_id == "":
@@ -275,6 +279,8 @@ func _fire() -> void:
 	)
 	if model != null:
 		model.play("fire", true)
+	if archer_model != null:
+		archer_model.play("attack", true)
 	AudioManager.play_sfx("tower_fire", -18.0)
 	_recoil()
 

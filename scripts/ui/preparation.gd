@@ -314,7 +314,7 @@ func _make_tower_row(index: int) -> Control:
 func _tower_short_name(type_id: String) -> String:
 	match type_id:
 		"spear_tower":
-			return "投矛"
+			return "弓箭"
 		"bow_tower":
 			return "弩箭"
 		"cannon_tower":
@@ -483,7 +483,7 @@ func _set_tower(index: int, type_id: String) -> void:
 	var current_index := Run.TOWER_ATTACK_ORDER.find(current)
 	var new_index := Run.TOWER_ATTACK_ORDER.find(type_id)
 	if (current == "" and type_id != Run.TOWER_ATTACK_ORDER[0]) or (current != "" and new_index != current_index + 1):
-		_show_toast("投矛塔需先建，攻击路线只能逐级升级")
+		_show_toast("弓箭塔需先建，攻击路线只能逐级升级")
 		return
 	var cost: Dictionary = Run.tower_cost(Content.tower(type_id).get("cost", {}))
 	if not Economy.try_spend(cost):

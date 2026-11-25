@@ -193,11 +193,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 | asset_id | 路径 | 动画 | 基准 | 面数上限 |
 |---|---|---|---|---|
-| tower_spear_earth | `assets/glb/towers/tower_spear_earth.glb` | `idle/fire` | 约 4.8–5.2 m，脚底原点，+Z | 1600 |
-| tower_spear_wood | `assets/glb/towers/tower_spear_wood.glb` | `idle/fire` | 同上 | 1600 |
-| tower_spear_stone | `assets/glb/towers/tower_spear_stone.glb` | `idle/fire` | 同上 | 1600 |
 | boss_liu_xiang | `assets/glb/bosses/boss_liu_xiang.glb` | `idle/walk/attack/hit/death/skill_a/skill_b` | 3.4–3.8 m，脚底原点，+Z | 2500 |
 | boss_he_zhaolong | `assets/glb/bosses/boss_he_zhaolong.glb` | 同上 | 3.4–3.8 m，脚底原点，+Z | 2500 |
 
 - 每个资产需 LOD1；Boss 本体不要再乘 300%，游戏代码统一放大。
-- 投矛塔必须与弩塔/炮塔轮廓明显不同，塔顶有矛束或投掷臂。
+- 首层攻击塔已改为弓箭塔，复用 `tower_bow` + 现有弓箭手；不再新建投矛塔资产。

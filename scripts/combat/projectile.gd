@@ -129,16 +129,7 @@ func _build_mesh() -> void:
 				ball.scale = Vector3.ONE * maxf(0.65, visual_scale)
 				VoxelModel.apply_vertex_colors(ball)
 				arrow_loaded = true
-	if not arrow_loaded and source_type == "spear_tower" and ResourceLoader.exists(SPEAR_MODEL):
-		var spear_packed := load(SPEAR_MODEL)
-		if spear_packed is PackedScene:
-			var spear := (spear_packed as PackedScene).instantiate() as Node3D
-			if spear != null:
-				add_child(spear)
-				spear.rotation.y = PI
-				spear.scale = Vector3.ONE * (0.9 * visual_scale)
-				VoxelModel.apply_vertex_colors(spear)
-				arrow_loaded = true
+	# 投矛塔已改为弓箭塔：不再使用长矛弹体，走默认箭矢。
 	if not arrow_loaded and ResourceLoader.exists(ARROW_MODEL):
 		var packed := load(ARROW_MODEL)
 		if packed is PackedScene:
