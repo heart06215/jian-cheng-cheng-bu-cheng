@@ -1,88 +1,75 @@
-# 章节叙事文案（初稿，交 Gemini 润色）
+# Gemini 文案交接（2026-11-25）
 
-> **2026-11-25 状态：Gemini 已开始改写。** 当前工作区里的 `content/narrative/narrative.json`、`content/chapters/chapters.json`、`content/bosses/bosses.json` 是 Gemini 的进行中版本；DeepSeek 不覆盖这些文案文件。
+> **状态：** Gemini 已接手章节叙事、章节短文案与 Boss 文案，当前正在改工作区里的：
+> - `content/narrative/narrative.json`
+> - `content/chapters/chapters.json`
+> - `content/bosses/bosses.json`
 >
-> **技术约束（改文案时必须保留）：**
-> - `narrative.ch01.cutscene` 的 7 条台词必须保留 `image` / `portrait` 字段；4 张插画与 4 个头像已接入，删掉字段会让过场变黑屏。
-> - 不改 `id`、`at`、数值、`boss_id`、`scripted_defeat_at`、`enemy_scale` 等玩法键。
-> - 保留 `is_fictional` / `historical_note`；虚构 Boss 的合规标识不要依赖玩家自己猜。
-> - 以下章节示例是 2026-11-24 初稿，已过期；以工作区 JSON 和 Gemini 当前版本为准。
+> **主开发（DeepSeek）不覆盖这些文案文件。** 本文只给 Gemini 的改稿边界和接入约束；旧的 DeepSeek 示例稿已删除，以工作区 JSON 为准。
 
+---
 
-> 源文件：`content/narrative/narrative.json`（改这里即可生效，改完重启游戏）
-> 作家：DeepSeek 初稿 ｜ 润色：Gemini ｜ 约束：史实只能依据 `docs/history/sources.md`
-> 标记：`draft_for_review: true`；润色后把该字段改为 `false`
+## 1. 可以改的字段
 
-## 一、润色规则
-
-1. **不得新增史实断言**：年份、人名、战果、伤亡数字只能来自 `docs/history/sources.md` 的原文摘录。
-2. 三章战斗与季节均标注“虚构模拟”，文案里不得暗示“史书明确记载此战”。
-3. 保持短句与画面感，单条开场 ≤ 180 字，单条里程碑 ≤ 60 字。
-4. 不写现代网络用语；可以有一点明代海防的质感，但不要文言堆砌。
-5. 不改变键名与结构；只改 `title` / `intro` / `text` / `victory` / `defeat` / `disclaimer`。
-6. 辅助卡文案与效果必须一致；改效果要先改 `content/upgrades/upgrades.json`，不能只改文案。
-
-## 二、章节开场
-
-### ch01 筑堡之后·初守
-
-**intro**
-> 嘉靖三十八年十一月，永昌堡成。银钱由英桥王氏族人自筹，城墙以石块垒砌、杂土夯填。次年秋，海警再起。你站在新筑的城门内，手里只有一季的粮、几船的料，和一群刚放下农具的乡人。
-
-**disclaimer**
-> 本章的战斗、季节与人物均为历史背景下的虚构模拟，不对应史书所载的具体战役。
-
-**milestones**
-- 35 秒「海寇前锋」：远处升起烟柱。先到的不是大军，是试探城墙的亡命之徒。
-- 95 秒「敌阵鼓噪」：敌阵里有人高声呼喝，像是在收拢人心，也像是在等一个时机。
-- 165 秒「墙灰落下」：墙灰簌簌落在脚边。修与不修，接下来每一把建材都要算清楚。
-
-**victory**
-> 城门未失。族人把伤员抬回城内，锅里重新添了水——这只是许多次守城中的一次。
-
-**defeat**
-> 城门破了。史书说永昌堡此后未曾被攻破；这一局的失守，只属于你与这座模拟的城。
-
-### ch02 沿海警讯·物资抉择
-
-**intro**
-> 嘉靖四十年春，海警与春汛一起来了。渔获尚可，农耕未起，商路时断时续。族中长辈问你：先把粮留给守军，还是先修那条通往市集的路？
-
-**milestones**
-- 40 秒「春雨误期」：雨下得不是时候。田里出不了人，渔港却挤满了船。
-- 120 秒「商路断绝」：去市集的路断了。黄金不会自己走进城门，除非你先付出点什么。
-
-**victory**
-> 你守住了城门，也守住了账本上最后一行数字。下一季的种子，还有着落。
-
-**defeat**
-> 城门与账本一起见底。物资抉择没有标准答案，只有代价。
-
-### ch03 永昌坚守·大型敌潮
-
-**intro**
-> 嘉靖四十一年夏，海寇合股而来。攻城槌混在人群里，精锐押着普通贼众往前推。城墙比去年更厚，但这一次，对面也更多。
-
-**milestones**
-- 50 秒「攻城槌」：人群里传出沉闷的撞击声——他们把撞木抬上岸了。
-- 150 秒「合围之势」：敌军不再试探。所有方向都在往城门挤，像潮水寻找缺口。
-
-**victory**
-> 敌潮退去。城墙上多了几道新痕，但没有一道通向城内。
-
-**defeat**
-> 这一夜，城墙没有撑住。虚构的战局可以重来，史实中的那座堡仍然立着。
-
-## 三、辅助卡文案
-
-| 键 | 名称 | 文案 |
+| 文件 | 可以改 | 不要改 |
 |---|---|---|
-| `support_banner` | 战旗·同袍 | 英雄周围 9 米内的友军伤害 +12%。脱手光环，不占用操作。 |
-| `support_heal` | 杏林药囊 | 英雄周围 9 米内的友军每秒回复 2 点生命。脱手光环。 |
-| `support_firepot` | 火油罐 | 按 R 向瞄准点投掷火油，造成范围伤害。跨流派副技能，冷却 12 秒。 |
+| `content/narrative/narrative.json` | `title`、`intro`、`disclaimer`、`milestones[].title/text`、`cutscene[].speaker/text`、`victory`、`defeat`、`support.*.name/desc` | 键名、数组顺序、`at`、`image`、`portrait` |
+| `content/chapters/chapters.json` | `name`、`era`、`season_note`、`desc`、`objective`、`history_status` | `id`、`enemy_scale`、`wall_hp`、`battle_seconds`、`boss_id`、`scripted_defeat_at`、`opening_enemies`、经济数值、`is_fictional` |
+| `content/bosses/bosses.json` | `name`、`desc`、`historical_note` | `id`、`hp/damage/range/interval/speed`、`mechanics` 及数值、`model_path`、`is_fictional` |
 
-## 四、交付
+改完必须保持合法 JSON / UTF-8；不要写注释，不要改缩进风格以外的结构。
 
-- 直接改 `content/narrative/narrative.json`（UTF-8，保留键名）。
-- 同步更新本文档，方便审查。
-- 把 `draft_for_review` 改为 `false`，并在提交说明里写“文案润色，未改动史实口径”。
+---
+
+## 2. 过场接入约束（P1-19 / ART-006）
+
+`narrative.ch01.cutscene` 目前是 **7 条台词、4 张插画、4 个头像**：
+
+| 台词条 | 插画 | 头像 |
+|---|---|---|
+| 1–2 | `ch01_01.png` | 乡勇 / 王沛 |
+| 3–4 | `ch01_02.png` | 王德 / 王沛 |
+| 5 | `ch01_03.png` | 族中老人 |
+| 6–7 | `ch01_04.png` | 无（旁白） |
+
+**必须保留每条台词的 `image` / `portrait` 字段。** 只改 `speaker` / `text` 时不要删除这两个键；如果确实要改段落结构，先和主开发说，不要单独删图。
+
+---
+
+## 3. 史实边界
+
+- ch01：嘉靖三十七年（1558）王沛、王德抗倭殉国；永昌堡次年（1559）才建成。**不要把 ch01 写成“在永昌堡内守城”**。
+- ch02：崇祯五年（1632）刘香围攻永昌堡，王至彪率义师与巡检司官兵御敌。
+- ch03：顺治五年（1648）何兆龙引海盗船来犯，永昌堡独守八十余日。
+- 只依据 `docs/history/sources.md` 和 `content/historical_codex/codex.json`；年份、人名、战果、伤亡数字不得新增。
+- 虚构 Boss 的 `is_fictional: true` 必须保留；文案里要能让玩家看出这是游戏化人物，不要写成史书原话。
+- 游戏化战斗数值、技能、季节、具体对话均属演绎，不要写成“史载此战如此”。
+
+---
+
+## 4. 文风
+
+- 短句、画面感、明代海防质感；不堆文言，不用现代网络语。
+- 开场 ≤ 180 字；单条里程碑 ≤ 60 字；Boss 说明 ≤ 80 字；UI 提示 ≤ 24 字。
+- 章节名/短标题可以文学化，但不要改变玩法事实：守城门、撑时间、斩敌首、护族人。
+- 卡牌/辅助文案必须和实际效果一致；不要写“必胜/无敌/永不失败”。
+
+---
+
+## 5. 交付与验收
+
+1. 直接改上述三个 JSON；不需要改代码。
+2. 跑一次：
+   ```text
+   Godot --headless --path . --quit-after 600 res://tests/test_runner.tscn
+   Godot --headless --path . --quit-after 1800 res://tests/scene_smoke.tscn
+   ```
+3. 确认 ch01 过场仍能显示 4 张图与头像，不黑屏。
+4. 在提交说明里写：改了哪些文件、是否动了史实口径、是否保留 `image/portrait` 与 `is_fictional`。
+
+---
+
+## 6. 当前已知待确认
+
+- Gemini 当前版本把部分 Boss 名的“（虚构）”后缀去掉了；`is_fictional` 字段仍在。如果 UI 没有额外标注，请保留名称或描述里的虚构提示。
+- 旧文档里“ch01 在永昌堡内初守”的示例已经过期，以 1558 年筑堡前营寨为准。
