@@ -393,6 +393,10 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 ### P1-32 每关最终 Boss 模型 300% 与血条匹配（用户 2026-11-25）
 - 状态：FIXED（本轮） — `BattleRoot.spawn_boss()` 对每关最终 Boss 调用 `scale_body(3.0)`，视觉、碰撞体、体型半径同步放大；HUD 敌将面板宽度 600→900，血条厚度 12→18，文字放大。Boss 血量数值不变，只放大模型与 HUD 血条。
 
+
+### P1-33 四武器专属卡与进化（Gemini 文档 5.4，2026-11-25）
+- 状态：PARTIAL（本轮） — 已加入腰刀/长枪/火铳 12 张专属卡与 `shura_slash` / `dragon_charge` / `thunder_volley` 三条进化；已接快刀攻速、横扫、刀气、收割回血、长驱、横枪、穿甲、连珠快铳、铁砂、炽焰、震天爆弹等基础效果。部分卡仍是近似实现，武库/兵营校场/趣味流派未完成。
+
 ## P2-01 三个页面背景仍是暖棕色
 - 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。
 - **现象**：`07_results.png` 背景是大片暖棕色光晕加金色水印；章节页底部也是暖棕色渐变；科技树背景是暖色圆环。

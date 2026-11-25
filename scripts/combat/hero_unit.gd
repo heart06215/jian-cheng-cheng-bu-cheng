@@ -109,7 +109,12 @@ func refresh_modifiers() -> void:
 	hp = minf(max_hp, hp + gain)
 	attack_damage = float(weapon.get("damage", 20.0)) * (1.0 + Run.modifier("hero_damage") + Run.weapon_modifier(weapon_id, "damage"))
 	attack_range = float(weapon.get("range", 2.4)) + Run.weapon_modifier(weapon_id, "range")
-	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.45, 1.0 + Run.weapon_modifier(weapon_id, "interval"))
+	var weapon_interval_mult := 1.0 + Run.weapon_modifier(weapon_id, "interval")
+	if weapon_id == "sword":
+		weapon_interval_mult -= float(Run.grants.get("sword_haste", 0.0))
+	elif weapon_id == "firelance":
+		weapon_interval_mult -= float(Run.grants.get("firelance_haste", 0.0))
+	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.2, weapon_interval_mult)
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	hp_changed.emit(hp, max_hp)
 
@@ -294,6 +299,16 @@ func attack_if_ready() -> void:
 		var arc := float(weapon.get("arc", 90.0)) + Run.weapon_modifier(weapon_id, "arc")
 		var reach := attack_range
 		var damage_value := attack_damage
+		if weapon_id == "sword":
+			arc += float(Run.grants.get("sword_arc", 0.0))
+			reach *= 1.0 + float(Run.grants.get("sword_range", 0.0))
+			if Run.grants.has("shura_slash"):
+				arc += 40.0
+				damage_value *= 1.2
+		elif weapon_id == "spear":
+			reach += float(Run.grants.get("spear_reach", 0.0))
+			if Run.grants.has("spear_sweep"):
+				arc = maxf(arc, 120.0)
 		if bool(Run.grants.get("whirlwind", false)) and combo_count >= 3:
 			combo_count = 0
 			arc = 360.0
@@ -314,6 +329,20 @@ func attack_if_ready() -> void:
 		else:
 			battlefield.spawn_slash(position, rotation.y, reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
 		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(1.0, 0.62, 0.24), 0.12)
+		if weapon_id == "sword" and (Run.grants.has("shura_slash") or (Run.grants.has("sword_qi") and combo_count % 2 == 0)):
+			var qi_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			battlefield.spawn_projectile_ray(
+				self, position + Vector3(0, 1.0, 0) + qi_dir * 0.6, qi_dir,
+				attack_damage * 0.75, 32.0, 16.0, 0.32, 1, 0.0,
+				Color(0.86, 0.32, 0.24), 1.1
+			)
+		if weapon_id == "spear" and Run.grants.has("dragon_charge"):
+			var dragon_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			battlefield.spawn_projectile_ray(
+				self, position + Vector3(0, 1.0, 0) + dragon_dir * 0.6, dragon_dir,
+				attack_damage * 1.15, 34.0, 20.0, 0.4, 3, 0.0,
+				Color(0.62, 0.82, 0.95), 1.2
+			)
 		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * 1.2
 		_attack_animation()
 		return
@@ -323,6 +352,8 @@ func attack_if_ready() -> void:
 	var speed_mult := 1.0
 	var interval_mult := 1.0
 	var penetration := 1 + int(Run.weapon_modifier(weapon_id, "penetration"))
+	if weapon_id == "firelance" and Run.grants.has("firelance_iron"):
+		penetration += 1
 	var size_mult := 1.0
 	var heavy := false
 	match tier:
@@ -344,13 +375,15 @@ func attack_if_ready() -> void:
 		on_hit["frost"] = true
 	if arrow_burn:
 		on_hit["burn"] = true
+	if weapon_id == "firelance" and Run.grants.has("firelance_burn"):
+		on_hit["burn"] = true
 	if Run.grants.has("knockback"):
 		on_hit["knockback"] = float(Run.grants.get("knockback", 0.0))
 	var explosive_radius := 0.0
 	var explosive_ratio := 0.0
-	if bool(Run.grants.get("explosive", false)):
-		explosive_radius = 2.2
-		explosive_ratio = 0.5
+	if bool(Run.grants.get("explosive", false)) or (weapon_id == "firelance" and Run.grants.has("firelance_blast")):
+		explosive_radius = 2.4 if weapon_id == "firelance" else 2.2
+		explosive_ratio = 0.55 if weapon_id == "firelance" else 0.5
 	if auto_mode:
 		var auto_target: CombatUnit = target
 		if auto_target == null or not is_instance_valid(auto_target) or not auto_target.alive:
@@ -480,6 +513,8 @@ func try_skill() -> void:
 	var skill: Dictionary = weapon.get("skill", {})
 	var skill_type := String(skill.get("type", "aoe"))
 	skill_cd = float(skill.get("cooldown", 9.0)) * maxf(0.3, 1.0 + Run.modifier("skill_cooldown"))
+	if weapon_id == "spear":
+		skill_cd = maxf(1.0, skill_cd - float(Run.grants.get("spear_skill_cd", 0.0)))
 	var power := float(skill.get("damage", 40.0)) * (1.0 + Run.modifier("hero_damage"))
 	var radius := float(skill.get("radius", 4.0))
 	match skill_type:

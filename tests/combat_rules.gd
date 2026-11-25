@@ -194,6 +194,26 @@ func _test_cards() -> void:
 	check(not battle._card_available(Content.upgrade("gunner_scatter")), "非火铳局不抽散铳")
 	Run.hero_weapon = "firelance"
 	check(battle._card_available(Content.upgrade("gunner_scatter")), "火铳局可抽散铳")
+	check(battle._card_available(Content.upgrade("firelance_haste")), "火铳局可抽连珠快铳")
+	check(battle._card_available(Content.upgrade("firelance_iron")), "火铳局可抽铁砂破甲")
+	check(battle._card_available(Content.upgrade("firelance_burn")), "火铳局可抽炽焰铳管")
+	check(battle._card_available(Content.upgrade("firelance_blast")), "火铳局可抽震天爆弹")
+	Run.hero_weapon = "sword"
+	check(battle._card_available(Content.upgrade("sword_quick")), "腰刀局可抽快刀乱麻")
+	check(battle._card_available(Content.upgrade("sword_sweep")), "腰刀局可抽横扫千军")
+	check(battle._card_available(Content.upgrade("sword_qi")), "腰刀局可抽破风刀气")
+	check(battle._card_available(Content.upgrade("sword_harvest")), "腰刀局可抽血刃收割")
+	battle.apply_upgrade(Content.upgrade("sword_sweep"))
+	battle.apply_upgrade(Content.upgrade("sword_qi"))
+	check(Run.grants.has("shura_slash"), "横扫 + 破风触发修罗血斩")
+	Run.hero_weapon = "spear"
+	battle.apply_upgrade(Content.upgrade("spear_line"))
+	battle.apply_upgrade(Content.upgrade("spear_reach"))
+	check(Run.grants.has("dragon_charge"), "破阵枪 + 长驱触发游龙破阵")
+	Run.hero_weapon = "firelance"
+	battle.apply_upgrade(Content.upgrade("gunner_scatter"))
+	battle.apply_upgrade(Content.upgrade("firelance_blast"))
+	check(Run.grants.has("thunder_volley"), "散铳 + 震天爆弹触发雷火齐鸣")
 	Run.hero_weapon = "bow"
 
 

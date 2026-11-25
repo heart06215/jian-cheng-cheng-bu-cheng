@@ -430,5 +430,163 @@
     "grants": {
       "gunner_scatter": true
     }
+  },
+  {
+    "id": "sword_quick",
+    "name": "快刀乱麻",
+    "desc": "腰刀挥砍速度提升 20%，刀光更连贯。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "腰刀",
+    "requires_weapon": "sword",
+    "effects": {},
+    "grants": {
+      "sword_haste": 0.2
+    }
+  },
+  {
+    "id": "sword_sweep",
+    "name": "横扫千军",
+    "desc": "腰刀挥砍弧度 +35°、攻击范围 +20%。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "腰刀",
+    "requires_weapon": "sword",
+    "effects": {},
+    "grants": {
+      "sword_arc": 35.0,
+      "sword_range": 0.2
+    }
+  },
+  {
+    "id": "sword_qi",
+    "name": "破风刀气",
+    "desc": "腰刀每第 2 次挥砍向前劈出刀气，造成 75% 伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "腰刀",
+    "requires_weapon": "sword",
+    "effects": {},
+    "grants": {
+      "sword_qi": true
+    }
+  },
+  {
+    "id": "sword_harvest",
+    "name": "血刃收割",
+    "desc": "腰刀击杀敌人回复 4 点生命，下一次挥砍伤害 +30%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "腰刀",
+    "requires_weapon": "sword",
+    "effects": {},
+    "grants": {
+      "sword_harvest": true
+    }
+  },
+  {
+    "id": "spear_reach",
+    "name": "长驱直入",
+    "desc": "长枪攻击距离 +0.8 米，先手穿刺更从容。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "长枪",
+    "requires_weapon": "spear",
+    "effects": {},
+    "grants": {
+      "spear_reach": 0.8
+    }
+  },
+  {
+    "id": "spear_sweep",
+    "name": "横枪扫阵",
+    "desc": "长枪普攻变为前方扇形横扫刺击，并附带轻微击退。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "长枪",
+    "requires_weapon": "spear",
+    "effects": {},
+    "grants": {
+      "spear_sweep": true
+    }
+  },
+  {
+    "id": "spear_dragon",
+    "name": "枪出如龙",
+    "desc": "长枪战技冷却 -2.5 秒，突刺路径更容易削韧。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "长枪",
+    "requires_weapon": "spear",
+    "effects": {},
+    "grants": {
+      "spear_skill_cd": 2.5,
+      "spear_poise": true
+    }
+  },
+  {
+    "id": "spear_pierce",
+    "name": "百战穿甲",
+    "desc": "长枪对高血量敌将与攻城器械伤害 +40%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "长枪",
+    "requires_weapon": "spear",
+    "effects": {},
+    "grants": {
+      "spear_armor_pierce": true
+    }
+  },
+  {
+    "id": "firelance_haste",
+    "name": "连珠快铳",
+    "desc": "火铳装填间隔缩短 20%，火力节奏加快。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "火铳",
+    "requires_weapon": "firelance",
+    "effects": {},
+    "grants": {
+      "firelance_haste": 0.2
+    }
+  },
+  {
+    "id": "firelance_iron",
+    "name": "铁砂破甲",
+    "desc": "火铳弹丸穿透 +1，并对敌将造成额外 25% 韧性伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "火铳",
+    "requires_weapon": "firelance",
+    "effects": {},
+    "grants": {
+      "firelance_iron": true
+    }
+  },
+  {
+    "id": "firelance_burn",
+    "name": "炽焰铳管",
+    "desc": "火铳命中引燃目标，每秒 4 点灼烧，持续 4 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "火铳",
+    "requires_weapon": "firelance",
+    "effects": {},
+    "grants": {
+      "firelance_burn": true
+    }
+  },
+  {
+    "id": "firelance_blast",
+    "name": "震天爆弹",
+    "desc": "火铳弹丸命中时爆裂，对 2.4 米内敌军造成 55% 范围伤害。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "火铳",
+    "requires_weapon": "firelance",
+    "effects": {},
+    "grants": {
+      "firelance_blast": true
+    }
   }
 ]

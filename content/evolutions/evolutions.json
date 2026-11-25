@@ -1,5 +1,56 @@
 [
-  { "id": "frost_fan", "name": "冰霜扇射", "requires": ["arrow_frost", "arrow_multishot"], "desc": "连珠箭附带寒霜，减速提升至 50%。" },
-  { "id": "flame_pierce", "name": "烈焰贯阵", "requires": ["bow_pierce_1", "arrow_burn"], "desc": "贯阵箭的灼烧提升至每秒 4.5 点。" },
-  { "id": "blood_whirl", "name": "血旋风", "requires": ["combat_whirlwind", "combat_lifesteal"], "desc": "旋风斩的吸血提升至 25%。" }
+  {
+    "id": "frost_fan",
+    "name": "冰霜扇射",
+    "requires": [
+      "arrow_frost",
+      "arrow_multishot"
+    ],
+    "desc": "连珠箭附带寒霜，减速提升至 50%。"
+  },
+  {
+    "id": "flame_pierce",
+    "name": "烈焰贯阵",
+    "requires": [
+      "bow_pierce_1",
+      "arrow_burn"
+    ],
+    "desc": "贯阵箭的灼烧提升至每秒 4.5 点。"
+  },
+  {
+    "id": "blood_whirl",
+    "name": "血旋风",
+    "requires": [
+      "combat_whirlwind",
+      "combat_lifesteal"
+    ],
+    "desc": "旋风斩的吸血提升至 25%。"
+  },
+  {
+    "id": "shura_slash",
+    "name": "修罗血斩",
+    "requires": [
+      "sword_sweep",
+      "sword_qi"
+    ],
+    "desc": "刀气与横扫融为一体，每刀必出大范围血色刀气。"
+  },
+  {
+    "id": "dragon_charge",
+    "name": "游龙破阵",
+    "requires": [
+      "spear_line",
+      "spear_reach"
+    ],
+    "desc": "长枪刺出游龙虚影，贯穿直线上的敌人并震退。"
+  },
+  {
+    "id": "thunder_volley",
+    "name": "雷火齐鸣",
+    "requires": [
+      "gunner_scatter",
+      "firelance_blast"
+    ],
+    "desc": "散铳弹丸全部附带爆裂火光，近距离齐射清场。"
+  }
 ]

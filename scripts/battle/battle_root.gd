@@ -986,6 +986,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	var adjusted_amount := amount
 	if _last_stand_active and source != null and (source is HeroUnit or source is AllyUnit):
 		adjusted_amount *= 1.35
+	if source == hero_unit and hero_unit != null and hero_unit.weapon_id == "spear" and Run.grants.has("spear_armor_pierce") and target.max_hp >= 900.0:
+		adjusted_amount *= 1.4
 	target.receive_damage(adjusted_amount, source)
 	var lost := before - target.hp
 	if lost <= 0.001:
@@ -1033,6 +1035,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 		if thorns > 0.0 and source is CombatUnit:
 			apply_damage(null, source, lost * thorns, true)
 	if not target.alive:
+		if source == hero_unit and Run.grants.has("sword_harvest"):
+			hero_unit.heal(4.0)
 		if not (target is HeroUnit):
 			_handle_kill(target)
 		_queue_resolution()

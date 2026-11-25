@@ -13,10 +13,15 @@ var spawn_side: float = 0.0
 
 func acquire_target() -> void:
 	var hero: Node3D = battlefield.hero_unit
+	var nearest_ally: CombatUnit = battlefield.find_nearest_ally(self, 42.0)
 	if hero != null and is_instance_valid(hero) and hero.alive:
 		var hero_dist := _flat_distance_to(hero.position)
 		var hero_aggro := GameClock.game_seconds < float(battlefield.hero_aggro_until)
-		if hero_dist < 7.0 or (hero_aggro and hero_dist < 12.0):
+		var ally_dist := INF
+		if nearest_ally != null and is_instance_valid(nearest_ally) and nearest_ally.alive:
+			ally_dist = _flat_distance_to(nearest_ally.position)
+		# 不要为了追主将穿过更近的己方小兵；只有主将明显更近时才优先主将。
+		if (hero_dist < 7.0 or (hero_aggro and hero_dist < 12.0)) and (nearest_ally == null or hero_dist + 1.5 < ally_dist):
 			target = hero
 			return
 	if siege:
