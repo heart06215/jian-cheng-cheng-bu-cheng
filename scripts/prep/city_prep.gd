@@ -41,6 +41,9 @@ var markers: Array[Area3D] = []
 var selected_id: String = ""
 var hovered_id: String = ""
 var marker_fx: Dictionary = {}
+var muster_ground: Node3D = null
+var muster_units: Array[Node3D] = []
+var muster_signature: String = ""
 var res_badges: Dictionary = {}
 var rate_labels: Dictionary = {}
 var troop_label: Label
@@ -129,6 +132,7 @@ func _setup_city() -> void:
 	fort.name = "City"
 	add_child(fort)
 	fort.build()
+	_build_muster_ground()
 
 
 func _setup_camera() -> void:
@@ -800,6 +804,110 @@ func _collect_industry(industry_id: String) -> void:
 	_toast("收取 %s：+%d" % [String(Economy.RES_NAMES.get(key, key)), gained])
 
 
+func _build_muster_ground() -> void:
+	muster_ground = Node3D.new()
+	muster_ground.name = "MusterGround"
+	muster_ground.position = Vector3(-24, 0, -33)
+	add_child(muster_ground)
+	var ground := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(12.0, 0.08, 7.0)
+	ground.mesh = mesh
+	ground.position.y = 0.04
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.30, 0.27, 0.21)
+	mat.roughness = 0.95
+	ground.material_override = mat
+	muster_ground.add_child(ground)
+	var frame := MeshInstance3D.new()
+	var border_mesh := BoxMesh.new()
+	border_mesh.size = Vector3(12.4, 0.03, 0.12)
+	frame.mesh = border_mesh
+	frame.position = Vector3(0, 0.09, -3.35)
+	frame.material_override = _unlit_add(Color(0.78, 0.60, 0.30, 0.55))
+	muster_ground.add_child(frame)
+	var back := frame.duplicate() as MeshInstance3D
+	back.position.z = 3.35
+	muster_ground.add_child(back)
+	var label := Label3D.new()
+	label.text = "校场 · 点兵列阵"
+	label.font_size = 32
+	label.pixel_size = 0.008
+	label.position = Vector3(0, 2.2, 3.7)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(0.92, 0.80, 0.48)
+	label.outline_size = 8
+	label.outline_modulate = Color(0.06, 0.04, 0.02, 0.9)
+	muster_ground.add_child(label)
+	_refresh_muster(true)
+
+
+func _refresh_muster(force: bool = false) -> void:
+	if muster_ground == null:
+		return
+	var sig_parts: Array[String] = []
+	for unit_id: String in ["spear", "sword", "archer", "gunner"]:
+		sig_parts.append("%s:%d:%s:%d" % [unit_id, Run.count_of(unit_id), Run.tier_of(unit_id), Run.quality_level_of(unit_id)])
+	var signature := "|".join(sig_parts)
+	if not force and signature == muster_signature:
+		return
+	muster_signature = signature
+	for node: Node3D in muster_units:
+		if is_instance_valid(node):
+			node.queue_free()
+	muster_units.clear()
+	var front: Array[String] = []
+	var back: Array[String] = []
+	for unit_id: String in ["spear", "sword", "archer", "gunner"]:
+		var role := String(Content.unit(unit_id).get("role", "melee"))
+		for i in Run.count_of(unit_id):
+			if role == "ranged":
+				back.append(unit_id)
+			else:
+				front.append(unit_id)
+	var slots: Array[Dictionary] = []
+	for row in 4:
+		for col in 9:
+			slots.append({"x": (col - 4) * 1.2, "z": (row - 1.5) * 1.45})
+	var ordered: Array[String] = front + back
+	for i in mini(ordered.size(), slots.size()):
+		var unit_id: String = ordered[i]
+		var cfg: Dictionary = Content.unit(unit_id)
+		var path := String(cfg.get("model_paths", {}).get(Run.tier_of(unit_id), cfg.get("model_path", "")))
+		var holder := Node3D.new()
+		var slot: Dictionary = slots[i]
+		holder.position = Vector3(float(slot["x"]), 0.04, float(slot["z"]))
+		if path != "" and ResourceLoader.exists(path):
+			var model := VoxelModel.new()
+			holder.add_child(model)
+			if model.setup(path, ""):
+				model.scale = Vector3.ONE * 0.52
+			else:
+				model.queue_free()
+		else:
+			var box := MeshInstance3D.new()
+			var box_mesh := BoxMesh.new()
+			box_mesh.size = Vector3(0.45, 1.0, 0.45)
+			box.mesh = box_mesh
+			box.position.y = 0.5
+			var box_mat := StandardMaterial3D.new()
+			box_mat.albedo_color = Color(String(cfg.get("color", "#c8c8a0")))
+			box_mat.roughness = 0.9
+			box.material_override = box_mat
+			holder.add_child(box)
+		muster_ground.add_child(holder)
+		muster_units.append(holder)
+
+
+func _unit_preview(unit_id: String) -> String:
+	var cfg: Dictionary = Content.unit(unit_id)
+	var tier := Run.tier_cfg(unit_id)
+	var route: Dictionary = Content.balance.get("routes", {}).get(Run.route_of(unit_id), {})
+	var hp := float(cfg.get("hp", 0.0)) * float(route.get("hp_mult", 1.0)) * float(tier.get("hp_mult", 1.0)) * (1.0 + Run.modifier("ally_hp"))
+	var dmg := float(cfg.get("damage", 0.0)) * float(route.get("damage_mult", 1.0)) * float(tier.get("damage_mult", 1.0)) * (1.0 + Run.modifier("ally_damage"))
+	return "%s · 生命 %d · 攻击 %d · %s" % [String(cfg.get("name", unit_id)), int(round(hp)), int(round(dmg)), "远程" if bool(cfg.get("ranged", false)) else "近战"]
+
+
 func _make_barracks_context() -> void:
 	var head := UIKit.hbox(8)
 	context_box.add_child(head)
@@ -811,18 +919,44 @@ func _make_barracks_context() -> void:
 	head.add_child(cap_bar)
 	head.add_child(UIKit.label("%d / %d" % [Run.total_units(), Run.capacity()], 15))
 	context_box.add_child(_note("开战后不能补兵；数量扩编提高上限，精训提高单兵品质。"))
+	var front_count := 0
+	var back_count := 0
+	for unit_id: String in ["spear", "sword", "archer", "gunner"]:
+		var role := String(Content.unit(unit_id).get("role", "melee"))
+		if role == "ranged":
+			back_count += Run.count_of(unit_id)
+		else:
+			front_count += Run.count_of(unit_id)
+	var formation := MusterBar.new()
+	formation.custom_minimum_size = Vector2(0, 14)
+	formation.front = front_count
+	formation.back = back_count
+	context_box.add_child(formation)
+	var formation_text := "⚠ 尚无前排顶阵，敌军将直扑城门" if front_count == 0 else ("提示：增补弓铳可大幅加快清敌" if back_count == 0 else "✓ 阵型均衡 · 攻守兼备")
+	context_box.add_child(UIKit.label(formation_text, 12, UIKit.COL_GOLD if front_count > 0 and back_count > 0 else UIKit.COL_RED))
+	var preview := UIKit.label("悬停兵种卡查看当前属性", 12, UIKit.COL_MUTED)
+	context_box.add_child(preview)
 	for entry: Variant in Content.list_of("units"):
 		if not (entry is Dictionary):
 			continue
 		var unit_id := String(entry.get("id", ""))
 		var unit: Dictionary = entry
-		var card := UIKit.styled_panel(Color(0.059, 0.084, 0.13, 0.95), Color(0.269, 0.336, 0.443, 0.7), 1, 3, 12, 8)
+		var tier_name := String(Content.balance.get("tiers", {}).get(Run.tier_of(unit_id), {}).get("name", "民兵"))
+		var tier_color := Color(0.52, 0.56, 0.62) if Run.tier_of(unit_id) == "militia" else (Color(0.46, 0.68, 0.96) if Run.tier_of(unit_id) == "soldier" else UIKit.COL_GOLD)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UIKit.frame_style(Color(0.059, 0.084, 0.13, 0.95), Color(0.045, 0.06, 0.09, 0.95), tier_color, 12, 8, false))
 		context_box.add_child(card)
 		var box := UIKit.vbox(4)
 		card.add_child(box)
+		card.mouse_entered.connect(func() -> void: preview.text = _unit_preview(unit_id))
+		card.mouse_exited.connect(func() -> void: preview.text = "悬停兵种卡查看当前属性")
 		var top := UIKit.hbox(6)
 		box.add_child(top)
-		top.add_child(UIKit.label(String(unit.get("name", unit_id)), 17, UIKit.COL_PAPER))
+		top.add_child(UIKit.icon_tile(String({"spear": "枪", "sword": "刀", "archer": "弓", "gunner": "铳"}.get(unit_id, "兵")), tier_color, 34))
+		var name_box := UIKit.vbox(0)
+		top.add_child(name_box)
+		name_box.add_child(UIKit.label(String(unit.get("name", unit_id)), 17, UIKit.COL_PAPER))
+		name_box.add_child(UIKit.label("生命 %d · 攻击 %d · %s" % [int(round(float(unit.get("hp", 0)))), int(round(float(unit.get("damage", 0)))), "远程" if bool(unit.get("ranged", false)) else "近战"], 11, UIKit.COL_MUTED))
 		top.add_child(UIKit.label("×%d" % Run.count_of(unit_id), 17, UIKit.COL_GOLD))
 		var route_label: String = String({"horde": "人海", "elite": "精兵", "balanced": "均衡"}.get(Run.route_of(unit_id), "均衡"))
 		var qual_name: String = "民兵" if Run.quality_level_of(unit_id) == 0 else ("士兵" if Run.quality_level_of(unit_id) == 1 else "精英")
@@ -1137,6 +1271,7 @@ func _refresh() -> void:
 		prep_button.text = "整军议事 · 余 %d" % left
 		prep_button.disabled = left <= 0
 	_refresh_plaques()
+	_refresh_muster()
 
 
 func _apply_town_ui() -> void:
@@ -1428,3 +1563,18 @@ func _show_intro(mark_seen: bool = false) -> void:
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
 	box.add_child(go)
 	go.grab_focus.call_deferred()
+
+
+## 军阵双色条：前排近战 vs 后排远程。
+class MusterBar extends Control:
+	var front: int = 0
+	var back: int = 0
+
+	func _draw() -> void:
+		var total := maxi(1, front + back)
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(0.035, 0.05, 0.075, 0.95))
+		var fw := r.size.x * float(front) / float(total)
+		draw_rect(Rect2(r.position, Vector2(fw, r.size.y)), Color(0.78, 0.34, 0.24))
+		draw_rect(Rect2(r.position + Vector2(fw, 0), Vector2(r.size.x - fw, r.size.y)), Color(0.34, 0.58, 0.86))
+		draw_line(Vector2(0, r.size.y - 1), Vector2(r.size.x, r.size.y - 1), Color(0.55, 0.62, 0.75, 0.7), 1.0)

@@ -2,13 +2,13 @@
 
 对应清单：`docs/qa/issues_for_deepseek_20261123.md`
 
-- 代码提交：`f7ce4a6`
-- 清单状态提交：`f7ce4a6`
+- 代码提交：本轮
+- 清单状态提交：本轮
 - 逻辑测试：**266 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`7bd0a650b4bb65adeb0ae6258e32cb19b6d3be4be80e68b9253dfbd82266e41a`
+- SHA256：`71deaf2ec7400d1824c4f83078b5542255efc1e8ee9ccbfcd74b8cf43231edb3`
 
 ## 截图
 
@@ -19,7 +19,8 @@
 | `02b_tech_tree.png` | P2-01 科技树深蓝背景 |
 | `03_preparation.png` | P0-05 城池镜头、P0-06 匾额、P1-01 点位；Sol ART-003 城池模型 |
 | `03d_collected.png` | P1-02 三座产能建筑收取后顶栏显示 `+N` |
-| `03b_barracks.png` | P1-13 招募提供 `+1` / `募 5` |
+| `03b_barracks.png` | P1-37 点将卡、属性预览、军阵双色条、+1/募5 |
+| `03_preparation.png` | P1-37 兵营旁专属校场方阵 |
 | `03g_tower.png` | P1-35 空塔基只能先建投矛塔 |
 | `13_cutscene.png` | P1-19 / P1-28 三章开场过场（ch01 5 句） |
 | `15_art005_upgrade.png` | ART-005 `vfx_upgrade` 木架/金块/彩纸升级特效（测试位） |

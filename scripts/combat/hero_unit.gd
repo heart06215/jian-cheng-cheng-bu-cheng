@@ -37,6 +37,7 @@ var last_attack_time: float = -10.0
 var combo_count: int = 0
 var combo_last_time: float = -10.0
 var fury_until: float = -1.0
+var fury_cd_until: float = -1.0
 var weapon_model: Node3D
 
 
@@ -103,7 +104,14 @@ func _attach_weapon() -> void:
 
 
 func apply_strategy_fury() -> void:
+	if GameClock.game_seconds < fury_cd_until:
+		return
 	fury_until = GameClock.game_seconds + 4.0
+	fury_cd_until = GameClock.game_seconds + 15.0
+
+
+func is_fury() -> bool:
+	return GameClock.game_seconds < fury_until
 
 
 func reduce_cooldowns(seconds: float) -> void:
@@ -147,6 +155,8 @@ func think(d: float) -> void:
 	# 疾跑是按住加速：攻击动作期间回到基础移动速度。
 	var attacking := GameClock.game_seconds - last_attack_time < 0.22
 	speed_mult = sprint_speed_mult if sprinting and not attacking else 1.0
+	if is_fury():
+		speed_mult *= 1.4
 	skill_state.emit(skill_cd, skill_cd_total)
 
 
@@ -298,6 +308,8 @@ func _aim_at_screen(mouse: Vector2) -> void:
 func attack_if_ready() -> void:
 	if attack_cd > 0.0 or dead:
 		return
+	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
+		battlefield.soul_tide_strike(position, rotation.y)
 	# 英雄覆盖了 CombatUnit.attack_if_ready，必须自己驱动模型攻击动作。
 	if model_instance != null:
 		model_instance.play("attack", true, 1.45)
@@ -564,6 +576,10 @@ func try_skill() -> void:
 		battlefield.trigger_tower_volley()
 	if Run.grants.has("army_volley") and battlefield.has_method("trigger_army_volley"):
 		battlefield.trigger_army_volley()
+	if Run.grants.has("skill_echo") and battlefield.has_method("spawn_soul_echo"):
+		battlefield.spawn_soul_echo(position, rotation.y)
+	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
+		battlefield.soul_tide_strike(position, rotation.y)
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
 	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)

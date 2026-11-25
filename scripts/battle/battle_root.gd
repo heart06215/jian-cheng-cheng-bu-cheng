@@ -65,6 +65,7 @@ var _last_stand_done: bool = false
 var _last_stand_active: bool = false
 var _last_clock_mode: int = GameClock.Mode.HERO
 var _ally_deaths: int = 0
+var _soul_tide_ready: bool = false
 var _enemy_hp_mult: float = 1.0
 var rolling_log_uses: int = 2
 var fire_barrel_uses: int = 2
@@ -755,6 +756,47 @@ func _update_gate_marker() -> void:
 	hud.set_gate_marker(text, true)
 
 
+func consume_soul_tide() -> bool:
+	if not _soul_tide_ready:
+		return false
+	_soul_tide_ready = false
+	_ally_deaths = 0
+	return true
+
+
+func soul_tide_strike(origin: Vector3, facing: float) -> void:
+	if Run.grants.has("soul_tide"):
+		aoe_damage(CombatUnit.Team.ALLY, origin, 240.0, 12.0, hero_unit)
+		spawn_aoe_effect(origin, 12.0, Color(1.0, 0.42, 0.18))
+		spawn_slash(origin, facing, 8.0, Color(1.0, 0.45, 0.20), 10, 360.0)
+		add_shake(0.3)
+		if hud != null:
+			hud.show_toast("英魂怒潮：全屏烈焰震荡！")
+
+
+func spawn_soul_echo(point: Vector3, facing: float) -> void:
+	if hero_unit == null or not is_instance_valid(hero_unit):
+		return
+	var echo: Node3D = load("res://scripts/battle/soul_echo.gd").new()
+	echo.setup(self, hero_unit)
+	echo.position = point + Vector3(sin(facing + PI), 0, cos(facing + PI)) * 0.8
+	echo.rotation.y = facing
+	add_child(echo)
+
+
+func find_bounce_target(point: Vector3, max_dist: float, exclude: Array) -> CombatUnit:
+	var best: CombatUnit = null
+	var best_dist := max_dist
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive or exclude.has(unit):
+			continue
+		var dist := point.distance_to(unit.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = unit
+	return best
+
+
 func count_burning_enemies() -> int:
 	var count := 0
 	for unit: CombatUnit in enemies:
@@ -811,7 +853,14 @@ func _on_clock_mode_changed(mode: int, _scale_value: float) -> void:
 	if hero_unit != null:
 		hero_unit.auto_mode = mode == GameClock.Mode.STRATEGY
 		if mode == GameClock.Mode.HERO and _last_clock_mode == GameClock.Mode.STRATEGY and Run.grants.has("strategy_fury"):
+			var fury_before := hero_unit.is_fury()
+			var fury_cd_before := hero_unit.fury_cd_until
 			hero_unit.apply_strategy_fury()
+			if not fury_before and hero_unit.fury_cd_until > fury_cd_before:
+				spawn_aoe_effect(hero_unit.global_position, 3.0, Color(1.0, 0.78, 0.35))
+				add_shake(0.08)
+				if hud != null:
+					hud.show_toast("运筹决胜：破阵狂热 4 秒！")
 	_last_clock_mode = mode
 	if _env != null:
 		if mode == GameClock.Mode.STRATEGY:
@@ -1737,10 +1786,9 @@ func _handle_kill(unit: CombatUnit) -> void:
 			_refresh_from_modifiers()
 		_ally_deaths += 1
 		if Run.grants.has("soul_tide") and _ally_deaths % 5 == 0 and hero_unit != null:
-			aoe_damage(CombatUnit.Team.ALLY, hero_unit.global_position, 180.0, 6.0, hero_unit)
-			spawn_aoe_effect(hero_unit.global_position, 6.0, Color(1.0, 0.42, 0.22))
+			_soul_tide_ready = true
 			if hud != null:
-				hud.show_toast("英魂怒潮：五名同袍的怒火化作烈焰！")
+				hud.show_toast("英魂怒潮：下一次攻击或技能将化作烈焰斩！")
 		spawn_death_burst(unit.global_position, Color(0.62, 0.78, 0.92))
 		allies.erase(unit)
 
@@ -1796,7 +1844,8 @@ func spawn_projectile_ray(
 	on_hit_effects: Dictionary = {},
 	explosive_radius: float = 0.0,
 	explosive_ratio: float = 0.0,
-	model_override: String = ""
+	model_override: String = "",
+	bounce_count: int = -1
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
 		return null
@@ -1807,6 +1856,7 @@ func spawn_projectile_ray(
 		spawn_muzzle_flash(origin, color, 0.55)
 	var node := Projectile.new()
 	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio, model_override)
+	node.bounces_left = bounce_count if bounce_count >= 0 else (1 if Run.grants.has("bounce_shot") and aoe <= 0.0 else 0)
 	projectiles_root.add_child(node)
 	projectiles.append(node)
 	return node

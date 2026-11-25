@@ -30,6 +30,7 @@ var on_hit: Dictionary = {}
 var explosive_radius: float = 0.0
 var explosive_ratio: float = 0.0
 var visual_override: String = ""
+var bounces_left: int = 0
 
 
 func setup_ray(
@@ -250,6 +251,19 @@ func _physics_process(delta: float) -> void:
 			if not on_hit.is_empty():
 				battlefield.apply_on_hit(unit, on_hit, source_node)
 			hit_count += 1
+			if bounces_left > 0 and aoe_radius <= 0.0 and battlefield != null:
+				bounces_left -= 1
+				var next_target: CombatUnit = battlefield.find_bounce_target(point, 6.0, [unit, source_node])
+				if next_target != null:
+					var bounce_dir := next_target.global_position + Vector3(0, 0.9, 0) - point
+					if bounce_dir.length() > 0.1:
+						var bounce: Projectile = battlefield.spawn_projectile_ray(
+							source_node, point, bounce_dir.normalized(), damage * 0.65,
+							speed, 8.0, hit_radius, 1, 0.0, tint, visual_scale,
+							[], false, {}, 0.0, 0.0, visual_override, 0
+						)
+						if bounce != null:
+							bounce.bounces_left = 0
 			if hit_count >= penetration:
 				global_position = point
 				if explosive_radius > 0.0:
