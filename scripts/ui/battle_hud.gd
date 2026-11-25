@@ -235,8 +235,8 @@ func _build() -> void:
 	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_panel.visible = false
 	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	boss_panel.offset_left = -300
-	boss_panel.offset_right = 300
+	boss_panel.offset_left = -450
+	boss_panel.offset_right = 450
 	boss_panel.offset_top = 112
 	boss_panel.offset_bottom = 112
 	add_child(boss_panel)
@@ -245,13 +245,13 @@ func _build() -> void:
 	var boss_row := UIKit.hbox(10)
 	boss_box.add_child(boss_row)
 	boss_row.add_child(UIKit.chip("敌将", Color(0.98, 0.46, 0.36), 12))
-	boss_label = UIKit.title("主将", 20, Color(0.99, 0.90, 0.84))
+	boss_label = UIKit.title("主将", 24, Color(0.99, 0.90, 0.84))
 	boss_row.add_child(boss_label)
 	boss_row.add_child(UIKit.hspacer())
 	boss_hp_label = UIKit.label("", 14, Color(0.96, 0.72, 0.64))
 	boss_hp_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	boss_row.add_child(boss_hp_label)
-	boss_bar = UIKit.bar(Color(0.86, 0.24, 0.18), 12.0)
+	boss_bar = UIKit.bar(Color(0.86, 0.24, 0.18), 18.0)
 	boss_box.add_child(boss_bar)
 	var poise_row := UIKit.hbox(8)
 	boss_box.add_child(poise_row)

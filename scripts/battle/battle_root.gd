@@ -1823,6 +1823,8 @@ func spawn_boss(cfg: Dictionary) -> void:
 	boss = BossUnit.new()
 	boss.battlefield = self
 	boss.configure_boss(cfg, CombatUnit.Team.ENEMY, stats)
+	# 用户 2026-11-25：每关最终 Boss 模型为原来的 300%，碰撞体/血条一起放大。
+	boss.scale_body(3.0)
 	boss.wall_point = fort.wall_attack_point(0.0)
 	enemies_root.add_child(boss)
 	boss.global_position = Vector3(0, 0, 26)

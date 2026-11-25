@@ -171,6 +171,7 @@
 | 招募入口 | **+1 与募 5 并存**，取消“只能一个一个买”；仍受兵力上限与资源限制 | DeepSeek | `city_prep.gd`、`preparation.gd` |
 | 长枪动作 | 所有长枪单位双手持矛；允许有限穿模，不要求零穿模 | Sol / DeepSeek 接入 | `astra_voxel_assets.md` TASK-ART-008 |
 | 视野遮挡 | 相机与主将之间的城墙/塔身虚化，不隐藏碰撞与标签 | DeepSeek | P1-25 |
+| Boss 体型/血条 | 每关最终 Boss 模型统一为原来 300%；碰撞体同步放大；HUD 敌将血条 600→900、厚度 12→18 | DeepSeek | P1-32 |
 | 敌人越线 | 敌人绕过更近友军只追主将的 bug 已记录 | DeepSeek | P1-27 |
 
 ---

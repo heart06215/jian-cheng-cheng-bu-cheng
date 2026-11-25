@@ -389,6 +389,10 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 ### P1-31 第三章背水一战与城防机关（Gemini 文档，2026-11-25）
 - 状态：FIXED（本轮，基础版） — ch03 95 秒触发「粮尽孤守 · 背水一战」；主将/友军伤害 +35%，场上与后续敌军生命 +30%。新增 HUD「滚木 ×2」「火油 ×2」与 1/2 快捷键：滚木消耗 80 建材，火油消耗 35 金+35 建材；仍待按实战调数值。
 
+
+### P1-32 每关最终 Boss 模型 300% 与血条匹配（用户 2026-11-25）
+- 状态：FIXED（本轮） — `BattleRoot.spawn_boss()` 对每关最终 Boss 调用 `scale_body(3.0)`，视觉、碰撞体、体型半径同步放大；HUD 敌将面板宽度 600→900，血条厚度 12→18，文字放大。Boss 血量数值不变，只放大模型与 HUD 血条。
+
 ## P2-01 三个页面背景仍是暖棕色
 - 状态：FIXED（5b32793） — 章节/科技树/结算背景改为深蓝底、低透明度冷光；证据：`docs/evidence/fixes_20261124/02_chapters.png`、`docs/evidence/fixes_20261124/02b_tech_tree.png`、`docs/evidence/fixes_20261124/07_results.png`。
 - **现象**：`07_results.png` 背景是大片暖棕色光晕加金色水印；章节页底部也是暖棕色渐变；科技树背景是暖色圆环。

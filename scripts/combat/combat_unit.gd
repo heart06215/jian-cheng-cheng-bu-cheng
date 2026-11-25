@@ -29,6 +29,7 @@ var invuln_until: float = -1.0
 var visual: Node3D
 var body_mesh: MeshInstance3D
 var model_instance: VoxelModel
+var collision_shape: CollisionShape3D
 var sep_timer: float = 0.0
 var sep_vector: Vector3 = Vector3.ZERO
 var _desired_dir: Vector3 = Vector3.ZERO
@@ -125,7 +126,22 @@ func _build_collision() -> void:
 	capsule.height = 1.6
 	shape.shape = capsule
 	shape.position.y = 0.8
+	collision_shape = shape
 	add_child(shape)
+
+
+func scale_body(multiplier: float) -> void:
+	if multiplier <= 0.0:
+		return
+	if visual != null:
+		visual.scale *= multiplier
+		base_visual_scale = visual.scale
+	body_radius *= multiplier
+	if collision_shape != null and collision_shape.shape is CapsuleShape3D:
+		var capsule := collision_shape.shape as CapsuleShape3D
+		capsule.radius *= multiplier
+		capsule.height *= multiplier
+		collision_shape.position.y *= multiplier
 
 
 func apply_slow(factor: float, duration: float) -> void:

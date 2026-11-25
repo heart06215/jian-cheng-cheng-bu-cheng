@@ -8,7 +8,7 @@
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**56 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`11852826e8324b5cd77bc5c039386fc3242b202eb7f497bb67f6027961edbbb9`
+- SHA256：`f555f721f332846ee11b3007da59d565c64f4f2fb4c51639da74db69a339e17a`
 
 ## 截图
 
@@ -30,6 +30,7 @@
 | `04_battle_hero.png` | P0-01/P0-02/P1-07 英雄模式、阵营环、无大白光；Sol 单位/特效 |
 | `09b_fx_showcase.png` | Sol `vfx_explosion` / 灼烧 / 火铳命中碎屑 |
 | `09_fx_showcase.png` | ART-007 `vfx_slash` 前向刀光 |
+|  | Boss 模型统一 300%，HUD 血条 600→900、厚度 12→18 |
 | `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾；P1-29 镜头拉近 |
 | `06_upgrade_picker.png` | P2-06 “换一批”次级样式 |
 | `07_results.png` | P0-04 坚守时长、隐藏 seed 0、P2-06 累计点 |
