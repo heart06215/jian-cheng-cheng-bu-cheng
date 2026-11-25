@@ -218,6 +218,9 @@ func _fx_showcase(battle: Node3D) -> void:
 	battle.spawn_wall_dust(p + Vector3(-1.4, 1.2, 2.0))
 	await _frames(3)
 	await _capture("09b_fx_showcase.png")
+	battle.spawn_soul_echo(p + Vector3(1.7, 0, 1.5), 0.0)
+	await _frames(4)
+	await _capture("17_soul_echo.png")
 	# ART-005 单独留档：升级特效与火铳枪口/命中，避免被爆炸环遮住。
 	await get_tree().create_timer(1.1).timeout
 	battle.spawn_upgrade_effect(p + Vector3(0, 0, 2.2), 4.0, 3.4)

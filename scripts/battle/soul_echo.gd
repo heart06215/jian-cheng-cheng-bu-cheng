@@ -9,6 +9,7 @@ var weapon_id: String = "sword"
 var life: float = 4.0
 var attack_timer: float = 0.25
 var attack_interval: float = 0.55
+var _ghost_materials: Array[StandardMaterial3D] = []
 
 
 func setup(bf: Node, owner: HeroUnit) -> void:
@@ -28,8 +29,22 @@ func setup(bf: Node, owner: HeroUnit) -> void:
 		model.queue_free()
 	for node: Node in visual.find_children("*", "GeometryInstance3D", true, false):
 		var geometry := node as GeometryInstance3D
-		if geometry != null:
-			geometry.transparency = 0.45
+		if geometry == null:
+			continue
+		# 残影不是原色模型：统一覆盖为半透明白色虚影，保留原模型的体素轮廓和骨骼动画。
+		var ghost := StandardMaterial3D.new()
+		ghost.albedo_color = Color(0.86, 0.94, 1.0, 0.20)
+		ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ghost.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ghost.emission_enabled = true
+		ghost.emission = Color(0.72, 0.88, 1.0)
+		ghost.emission_energy_multiplier = 0.14
+		ghost.render_priority = 1
+		geometry.transparency = 0.0
+		geometry.material_override = ghost
+		geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ghost_materials.append(ghost)
 	scale = Vector3.ONE * 0.92
 	life = 4.0
 	attack_timer = 0.2
@@ -41,6 +56,9 @@ func _process(delta: float) -> void:
 		return
 	life -= d
 	attack_timer -= d
+	var ghost_alpha := 0.20 * clampf(life / 0.65, 0.0, 1.0)
+	for material: StandardMaterial3D in _ghost_materials:
+		material.albedo_color.a = ghost_alpha
 	if life <= 0.0:
 		queue_free()
 		return

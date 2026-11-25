@@ -2,13 +2,13 @@
 
 对应清单：`docs/qa/issues_for_deepseek_20261123.md`
 
-- 代码提交：`6217693`
-- 清单状态提交：`6217693`
+- 代码提交：本轮
+- 清单状态提交：本轮
 - 逻辑测试：**266 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`71deaf2ec7400d1824c4f83078b5542255efc1e8ee9ccbfcd74b8cf43231edb3`
+- SHA256：`905e535deb5480ce93780cd4cbda3d110668599db8750e0267985e4c4ba6834d`
 
 ## 截图
 
@@ -33,6 +33,7 @@
 | `09b_fx_showcase.png` | Sol `vfx_explosion` / 灼烧 / 火铳命中碎屑 |
 | `09_fx_showcase.png` | ART-007 `vfx_slash` 前向刀光 |
 | `06_upgrade_picker.png` | 新增腰刀/长枪/火铳专属卡与趣味流派后的三选一 |
+| `17_soul_echo.png` | 透明白色武魂残影 |
 |  | Boss 模型统一 300%，HUD 血条 600→900、厚度 12→18 |
 | `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾；P1-29 镜头拉近 |
 | `06_upgrade_picker.png` | P2-06 “换一批”次级样式 |
