@@ -7,11 +7,17 @@
    - 来源：https://godotengine.org
    - 用途：游戏引擎运行时。
 
-2. **Noto Sans CJK SC / 思源黑体同源字体**
-   - 文件：`assets/fonts/NotoSansCJKsc-Regular.otf`
+2. **Noto Sans / Noto Serif CJK SC（思源黑体 / 思源宋体同源）**
+   - 文件：`assets/fonts/NotoSansCJKsc-Regular.otf`、`assets/fonts/NotoSerifCJKsc-Bold.otf`
    - 许可：SIL Open Font License 1.1（全文见 `assets/fonts/OFL.txt`）
    - 来源：https://github.com/notofonts/noto-cjk
-   - 用途：游戏界面统一无衬线字体；已随项目分发，不再依赖 Windows 系统字体。
+   - 用途：正文无衬线与标题衬线；已随项目分发，不再依赖 Windows 系统字体。
+
+3. **霞鹜文楷 LXGW WenKai Medium**
+   - 文件：`assets/fonts/LXGWWenKai-Medium.ttf`
+   - 许可：SIL Open Font License 1.1（全文见 `assets/fonts/OFL-LXGW.txt`）
+   - 来源：https://github.com/lxgw/LxgwWenKai
+   - 用途：剧情台词、史料风味文字。
 
 3. **音效素材（CC0）**
    - Kenney Impact Sounds：CC0 1.0，https://kenney.nl/assets/impact-sounds

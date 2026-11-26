@@ -1,6 +1,6 @@
 # 体素美术任务书 —— 交给 Sol（原代号 Astra）
 
-> **交付状态（2026-11-26）：`TASK-ART-009`/`010`/`011` 已交付并接入；ART-008 的四个长枪 `_lod1.glb` 随 ART-009 补齐；ART-010 补件铁牛近景/LOD1 也已接入。** 本文保留任务规格，后续只做验收与返修。
+> **交付状态（2026-11-26）：`TASK-ART-009`/`010`/`011` 与 `TASK-ART-012` 界面贴图/图标已交付并接入；ART-008 的四个长枪 `_lod1.glb` 随 ART-009 补齐；ART-010 补件铁牛近景/LOD1 也已接入。** 本文保留任务规格，后续只做验收与返修。
 > **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006 / ART-007。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
 > **执行方说明：** 3D 美术现由 **Sol** 执行（原代号 Astra）。文件名 `astra_voxel_assets.md` 保持不变，方便其他文档引用；文中旧称一律视为 Sol。
 > **配套文件：** `docs/contracts/asset_contract.md`（路径、坐标、预算的冻结契约）、`art_source/asset_manifest.csv`。
@@ -18,6 +18,7 @@
 3A. **`TASK-ART-009` 高难度战斗演出收尾**
 3B. **`TASK-ART-010` 缺失独立 Boss 3D 资产补完（含三 Boss 特征技能）**
 3C. **`TASK-ART-011` 主将新武器「苗刀」、盾刀改型与「五雷正法」闪电特效**
+3D. **`TASK-ART-012` 界面贴图与图标（生图，2026-11-26 新增）**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -308,6 +309,130 @@
 4. **命中爆裂碎屑特效 `assets/glb/vfx/vfx_hit_spark.glb`**：
    - `play` 0.18 s；命中点原点；4–6 粒向外迸溅的体素小方块（金 `#C9A24A` / 布米 `#C9BE9E`），强化刀刀到肉的打击反馈（三角面 ≤ 150）。
 
+## 3D. `TASK-ART-012` 界面贴图与图标（P0，生图；2026-11-26 新增）
+
+> **为什么要做**：用户认为界面“AI 味”重。诊断（`docs/qa/ui_ai_flavor_audit_20261126.md`）结论：界面的“质感”全靠代码画描边和渐变，没有真实材质；图标是“方框里放一个字”。帝国时代 4 那种精致来自**贴图材质**和**画出来的图标**。
+> Opus 已把代码改好：**下面每个文件只要按路径放进项目，游戏会自动换上**；文件不存在就继续用代码画的版本。所以**文件名、目录、尺寸、边距必须逐字一致**。
+> **本任务全部用你的图片生成功能出图，不做 Blender 场景渲染。** 这是 2D 界面素材，第 1 章“只能轴对齐方块”的规则只对**图标**生效（图标是体素小物件）；**贴图**是平面材质。
+
+### 3D.1 参考图（生图时作为输入图片一起给）
+
+| 用途 | 参考图 |
+|---|---|
+| 已交付的资源图标（图标风格基准） | `assets/ui/icons/food.png`、`materials.png`、`gold.png`、`troops.png` |
+| 主将与武器 | `deliver_ART003_20261124/renders/hero_weapons.png`、`deliver_ART003_20261124/renders/weapon_poses/hero*_idle_01.png`；苗刀、盾刀用 ART-011 交付的模型截图 |
+| 三档守军 | `deliver_ART003_20261124/renders/tiers_{spear,sword,archer,gunner}.png` |
+| 城池建筑 | `deliver_ART003_20261124/renders/model/<asset_id>/three_quarter.png` |
+| 首页背景（整体色调） | `assets/ui/menu_backdrop_1080.png` |
+
+每张图：出 2–4 张候选 → 按本节自检 → 不过就改提示词或换参考图重出，最多 6 轮 → 提示词、参考图、结果记进 `art_source/concepts/prompts.md` 的“ART-012”一节。后期只允许裁切、去底、整体亮度微调，不允许手工重画或拼贴。
+
+### 3D.2 统一风格
+
+- **配色**：只用体素 16 色板里的暖色：墨黑 `#24211D`、深木 `#3F2C1E`、木褐 `#6B4B32`、土黄 `#A98A5B`、布米 `#C9BE9E`、金 `#C9A24A`、旗红 `#A23A2F`、锈铁 `#6E6A63`、石灰 `#B9B3A4`。**不要蓝色、紫色、霓虹色**（蓝色在界面里只留给“我方”阵营标记，代码自己画）。
+- **材质**：黑漆木、旧铜、铸铁、旧宣纸——明代器物感（漆器、铜包角、铁钉）。**不要**西式盾牌纹章、哥特花纹、日式纹样、奇幻宝石。
+- **光向**：统一左上方 45°，阴影向右下。
+- **PNG 透明底**。生图做不出透明底：交纯色底并在 README 写明，由主开发去底。
+- 没有任何文字、字母、数字、印章字、符文。
+
+### 3D.3 九宫格贴图 `assets/ui/skin/`（P0）
+
+九宫格：图片四个角原样保留，四条边沿边方向拉伸，中间整块拉伸。所以：
+- **四个角**放装饰（铜包角、铁钉）；
+- **四条边**必须是沿边方向**可重复**的花纹（直的铜条、顺边木纹），不能有只出现一次的图案；
+- **中间区域**必须平、低对比、**偏暗**（卡牌除外），拉伸后看不出变形，上面要压布米色文字；
+- 表里“边距”= 角的大小（px）。角饰必须完全落在边距内。
+
+| 文件 | 尺寸 | 边距 | 内容 | 游戏里用在 |
+|---|---|---|---|---|
+| `panel_heavy.png` | 256×256 | **28** | 黑漆木板：中间深色漆面（约 `#1E1B17`）、极细木纹；四边 6–8 px 旧铜包边；四角铜包角 + 一颗铁钉 | 每屏唯一的重框：弹窗、战斗底部指挥栏、主菜单左侧木牌、过场对话框 |
+| `panel_plain.png` | 128×128 | **14** | 暗漆面板：中间约 `#2A2520`，边缘 2 px 古铜细线，**四角无装饰**，边缘轻微磨损 | 所有普通面板 |
+| `card_common.png` | 300×360 | **26** | 卡牌：**中间旧宣纸**（布米偏暖、四周略暗），外框**铸铁**（锈铁），四角小铁钉 | 三选一卡·寻常 |
+| `card_rare.png` | 300×360 | **26** | 同上，外框**古铜**，四角铜包角 | 三选一卡·稀有 |
+| `card_epic.png` | 300×360 | **26** | 同上，外框**鎏金**，四角方折线云纹包角（不要圆滑卷草），外框内侧一道旗红细线 | 三选一卡·史诗 |
+| `button_red.png` | 192×56 | **14** | 主按钮：朱漆（旗红，上半部稍亮），2 px 古铜描边，四角无装饰 | 开始游戏、选择、继续等主按钮 |
+| `button_red_hover.png` | 192×56 | **14** | 同上，整体提亮约 12%，描边更亮 | 悬停 |
+| `button_red_pressed.png` | 192×56 | **14** | 同上，压暗约 15%，去掉上半部亮面 | 按下 |
+| `button_dark.png` | 192×48 | **12** | 次级按钮：暗漆木（深木压暗），1 px 古铜细边 | 菜单项、“跳过”等 |
+| `button_dark_hover.png` | 192×48 | **12** | 同上，提亮约 10%，描边换金色 | 悬停 |
+
+**卡面说明**：卡上的文字用**深墨色**压在宣纸上。扣除 26 px 边距后的中间区域：上 25% 放图标，中 45% 放卡名和说明，下 20% 放“选择”按钮——这三块不要放纹样。
+
+**提示词骨架**：
+```text
+flat UI texture for a game, orthographic front view, no perspective, Ming dynasty Chinese lacquerware and aged bronze,
+<本张内容>, decoration only in the four corners, straight repeatable edges, plain low-contrast center for text,
+warm muted palette (ink black, dark wood, wood brown, ochre, cloth beige, muted gold, banner red, rust iron),
+soft light from top-left, transparent background outside the panel
+negative: no text, no letters, no symbols, no blue, no purple, no neon, no gems, no western heraldry, no gothic ornament,
+no Japanese patterns, no perspective, no glow, no lens flare
+```
+
+**自检（每张）**
+- [ ] 在图片软件里按九宫格方式横向拉到 3 倍、纵向拉到 2 倍：角不变形、边看不出接缝、中间看不出拉伸
+- [ ] 中间压一行布米色字（卡面压墨色字）清楚可读
+- [ ] 角饰全部在边距以内
+- [ ] 没有蓝、紫
+- [ ] 三张卡并排一眼分得出铁 / 铜 / 金
+
+另交 `art_source/concepts/skin_sheet.png`：按实际尺寸拉伸后并排（弹窗 900×600、卡牌 300×360 ×3、按钮 380×60、指挥栏 1560×140）。
+
+### 3D.4 图标 `assets/ui/icons/`（卡牌、兵种 P0；其余 P1）
+
+统一规格：**256×256 透明底**；体素小物件（看得见方块），3/4 俯视，左上光；物件占画面 80%；1–2 px 深色外描边；**和已交付的 4 个资源图标同一风格**；每组并排交一张 `art_source/concepts/icons_<组名>_sheet.png`，大小、光向、描边粗细一致。
+
+**① 卡牌类别 `icons/cards/`（P0，18 个）**——三选一卡面中间的大图标，游戏按卡牌的“类别”字段选图：
+
+| 文件 | 类别 | 画什么 |
+|---|---|---|
+| `tower.png` | 塔防 | 一座小木箭楼 |
+| `formation.png` | 军阵 | 三面并排小方旗 |
+| `archery.png` | 弓术 | 拉开的弓 + 一支箭 |
+| `firearm.png` | 火器 | 一杆火铳（参照火铳主将的武器） |
+| `economy.png` | 经济 | 一叠铜钱 + 一枚元宝 |
+| `blade.png` | 刀术 | 一把单手刀（参照盾刀主将的刀） |
+| `spear.png` | 枪术 | 长枪枪头（参照长枪主将） |
+| `bastion.png` | 城防 | 一段石城墙垛口 |
+| `survival.png` | 生存 | 一个药葫芦 |
+| `melee.png` | 近战 | 交叉的刀与盾 |
+| `support.png` | 辅助 | 一面战鼓 |
+| `break.png` | 破韧 | 一面裂开的盾 |
+| `technique.png` | 战技 | 一卷竹简兵书 |
+| `miaodao.png` | 苗刀 | 一把长柄苗刀（参照 ART-011 苗刀） |
+| `element.png` | 元素 | 一团方块火焰 + 一块冰 |
+| `burn.png` | 灼烧 | 一个点燃的火油罐 |
+| `thunder.png` | 雷法 | 一道方折线闪电 + 一张空白符纸（**符上不要字**） |
+| `default.png` | 兜底 | 一枚古铜虎符 |
+
+**② 兵种 `icons/units/`（P0，4 个）**——城池兵营每行兵种前的小图标（34 px 显示，剪影要粗）。画**头盔 + 兵器**半身，参照精英档：`spear.png`、`sword.png`（刀盾）、`archer.png`、`gunner.png`。
+
+**③ 主将技能 `icons/skills/`（P1，3 个）**——战斗指挥栏技能格（72 px 显示）：`skill.png`（E 武器技能：一道方块刀光弧）、`sprint.png`（Shift 闪 / 跑：踏步的靴子 + 三道速度线）、`secondary.png`（R 副技能：一面令旗）。
+
+**④ 主将头像 `icons/weapons/`（P1，5 个）**——指挥栏左侧主将头像（74 px 显示），主将半身持该武器，严格参照对应模型：`sword.png`（盾刀，`hero.glb`）、`spear.png`、`bow.png`、`firelance.png`、`miaodao.png`。
+
+**⑤ 城池建筑 `icons/buildings/`（P1，7 个）**——城池卷宗标题旁的图标，画该建筑模型的缩小 3/4 视图：`farm.png`（农渔大院）、`logging.png`（伐木场）、`trade.png`（市集）、`barracks.png`（兵营）、`armory.png`（铁匠铺）、`wall.png`（城门楼）、`city_hall.png`（宗祠）。
+
+**提示词骨架**：
+```text
+single game icon, one voxel object built from visible axis-aligned cubes, 3/4 top-down view, centered, fills 80% of the frame,
+<物件>, same style as the attached resource icons, matches the attached reference model exactly,
+warm muted palette (ink black, dark wood, wood brown, ochre, cloth beige, muted gold, banner red, rust iron, lime white),
+soft light from top-left, thin dark outline, transparent background
+negative: no text, no letters, no blue, no purple, no glow, no background scene, no pedestal
+```
+
+### 3D.5 交付与验收
+
+- 目录 `deliver_ART012_<日期>/`，内部结构与游戏一致：`assets/ui/skin/*.png`、`assets/ui/icons/{cards,units,skills,weapons,buildings}/*.png`；`art_source/concepts/` 放候选、`skin_sheet.png`、各组 sheet；`prompts.md` 加“ART-012”一节；README 写每张贴图的边距、哪些没做到透明底、已知偏差。
+- **先交**：`panel_heavy`、`card_*` 三张、`button_red*` 三张、卡牌图标 18 个、兵种图标 4 个；其余随后。
+- 验收：
+  - [ ] 文件名、目录、尺寸、边距与 3D.3 / 3D.4 逐字一致
+  - [ ] 贴图拉伸自检全过；`skin_sheet.png` 无变形
+  - [ ] 图标每组并排一致，兵器甲胄与参考模型一致
+  - [ ] 全部无文字、无蓝紫
+
+---
+
 ## 4. 交付结构、manifest 与 README
 
 ```text
@@ -398,6 +523,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | P0 | 英雄武器「苗刀」`hero_with_miaodao` + `vfx_miaodao_slash`，原 `hero.glb` 改为左手持盾「盾刀」 | 2026-11-28 | 接入苗刀与盾刀主将 |
 | P1 | `vfx_rolling_logs` / `vfx_fire_barrel` / `vfx_soul_tide` / `vfx_bounce_hit` | 2026-11-29 | 接入城防机关与怒潮/弹射 |
 | P1 | 主将 `dash` 闪避动作 + 盾刀/苗刀三段连击 `attack_1/2/3` + `vfx_dash_afterimage` / `vfx_hit_spark` | 2026-11-30 | 接入闪避滑步、三段连招与打击碎屑 |
+| **P0** | **ART-012 界面贴图**：`panel_heavy`、`card_{common,rare,epic}`、`button_red*`；**卡牌类别图标 18 + 兵种图标 4**（生图） | **2026-11-28** | 放入即生效，重拍截图 |
+| P1 | ART-012 其余：`panel_plain`、`button_dark*`、技能 / 主将头像 / 建筑图标 | 2026-11-30 | 放入即生效 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
 
 - 开始前回一条“接单确认”：列出 asset_id、预计时间。
@@ -410,6 +537,7 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 - 不改 `scripts/**`、`content/**`、`scenes/**`、UI、数值、AI 行为。
 - 不做已完成批次（ART-002/003/004/005/006/007）的重做；ART-008 的模型/枪风已交付，只补 LOD1/README，不要重做整套。
 - 特效不用粒子贴图、光晕、拖尾、屏幕后处理；枪风必须是体素几何。
+- ART-012 的界面贴图与图标用生图出，**不做 Blender 场景渲染**；贴图里不要文字。
 - 不做音效、音乐、配音。
 - 不使用第三方 IP、网络图片、商业游戏素材、无授权纹理；概念图不入包。
 - 不只交计划或文字方案。
@@ -444,4 +572,12 @@ P1：
 
 用户要求：这是游戏，优先战斗可读性；用现有体素色板，允许有限穿模，不做透明平面/粒子贴图/纯白大闪。
 不改代码、不改数值、只交资产文件；每个资产附概念图、blend、生成脚本、manifest、README。
+
+追加 TASK-ART-012（读第 3D 章）：界面贴图与图标，全部用生图功能出图，不做 Blender 渲染。
+- 九宫格贴图 assets/ui/skin/：panel_heavy(256², 边距28)、panel_plain(128², 14)、card_common/rare/epic(300×360, 26；中间旧宣纸，外框铁/铜/鎏金)、
+  button_red / _hover / _pressed(192×56, 14；朱漆)、button_dark / _hover(192×48, 12)。四角放装饰、四边可重复、中间平而暗（卡牌中间是纸）。
+- 图标 assets/ui/icons/（256² 透明底，体素小物件，与已交付的 food/materials/gold/troops 同风格）：
+  cards/ 18 个（按卡牌类别）、units/ 4 个、skills/ 3 个、weapons/ 5 个（主将头像）、buildings/ 7 个。
+- 暖色色板，无蓝紫、无文字；文件名与尺寸必须逐字一致，放进项目就会自动生效。
+P0 先交：panel_heavy、三张卡面、三张红按钮、卡牌图标 18 个、兵种图标 4 个。
 ```

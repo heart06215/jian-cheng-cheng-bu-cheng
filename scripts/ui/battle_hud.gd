@@ -79,7 +79,7 @@ func _ready() -> void:
 
 
 func _hud_panel(min_width: float = 0.0, border_alpha: float = 0.6) -> PanelContainer:
-	var p := UIKit.frame_panel(Color(0.075, 0.105, 0.155, 0.88), Color(0.040, 0.058, 0.090, 0.88), Color(0.30, 0.40, 0.54, border_alpha + 0.2), 14, 9, false)
+	var p := UIKit.frame_panel(Color(0.112, 0.102, 0.085, 0.88), Color(0.062, 0.056, 0.047, 0.88), Color(0.30, 0.40, 0.54, border_alpha + 0.2), 14, 9, false)
 	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if min_width > 0.0:
 		p.custom_minimum_size = Vector2(min_width, 0)
@@ -99,7 +99,7 @@ func _weapon_glyph(weapon_id: String) -> String:
 
 func _vline(height: float = 96.0) -> Control:
 	var l := ColorRect.new()
-	l.color = Color(0.30, 0.40, 0.54, 0.55)
+	l.color = Color(0.425, 0.386, 0.324, 0.55)
 	l.custom_minimum_size = Vector2(1, height)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,7 +123,7 @@ func _build() -> void:
 	UIKit.full_rect(danger_edge)
 
 	# ---------- 左上：资源条 ----------
-	var res_panel := UIKit.frame_panel(Color(0.075, 0.105, 0.155, 0.90), Color(0.040, 0.058, 0.090, 0.90), UIKit.COL_LINE, 14, 7, false)
+	var res_panel := UIKit.frame_panel(Color(0.112, 0.102, 0.085, 0.90), Color(0.062, 0.056, 0.047, 0.90), UIKit.COL_LINE, 14, 7, false)
 	res_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	res_panel.offset_left = 14
 	res_panel.offset_top = 14
@@ -146,7 +146,7 @@ func _build() -> void:
 	res_values["troops"] = troop_value
 
 	# ---------- 正中：城防悬旗 ----------
-	var banner_style := UIKit.frame_style(Color(0.085, 0.115, 0.165, 0.94), Color(0.040, 0.058, 0.090, 0.94), UIKit.COL_LINE, 22, 8, true)
+	var banner_style := UIKit.frame_style(Color(0.123, 0.112, 0.094, 0.94), Color(0.062, 0.056, 0.047, 0.94), UIKit.COL_LINE, 22, 8, false)
 	banner_style.top_accent = UIKit.COL_GOLD
 	banner_style.top_accent_h = 2.0
 	var wall_panel := PanelContainer.new()
@@ -190,7 +190,7 @@ func _build() -> void:
 	wall_box.add_child(stats_label)
 
 	# ---------- 右上：模式 / 修城 / 菜单 ----------
-	mode_panel_style = UIKit.frame_style(Color(0.075, 0.105, 0.155, 0.90), Color(0.040, 0.058, 0.090, 0.90), UIKit.COL_LINE, 12, 8, false)
+	mode_panel_style = UIKit.frame_style(Color(0.112, 0.102, 0.085, 0.90), Color(0.062, 0.056, 0.047, 0.90), UIKit.COL_LINE, 12, 8, false)
 	var mode_panel := PanelContainer.new()
 	mode_panel.add_theme_stylebox_override("panel", mode_panel_style)
 	mode_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -228,7 +228,7 @@ func _build() -> void:
 	tactic_row.add_child(fire_barrel_button)
 
 	# ---------- 主将血条（悬旗下方独占一行） ----------
-	var boss_style := UIKit.frame_style(Color(0.16, 0.04, 0.035, 0.92), Color(0.08, 0.02, 0.02, 0.92), Color(0.88, 0.32, 0.24, 0.9), 18, 8, true)
+	var boss_style := UIKit.frame_style(Color(0.16, 0.04, 0.035, 0.92), Color(0.08, 0.02, 0.02, 0.92), Color(0.88, 0.32, 0.24, 0.9), 18, 8, false)
 	boss_style.corner_color = Color(0.98, 0.46, 0.36)
 	boss_panel = PanelContainer.new()
 	boss_panel.add_theme_stylebox_override("panel", boss_style)
@@ -266,12 +266,13 @@ func _build() -> void:
 	poise_row.add_child(boss_poise_bar)
 
 	# ---------- 底部指挥栏 ----------
-	var bar_style := UIKit.frame_style(Color(0.070, 0.098, 0.145, 0.95), Color(0.030, 0.045, 0.072, 0.97), UIKit.COL_LINE, 18, 10, false)
+	var bar_style := UIKit.frame_style(Color(0.150, 0.132, 0.110, 1.0), Color(0.080, 0.070, 0.058, 1.0), UIKit.COL_LINE, 18, 10, true)
+	bar_style.heavy = true
 	bar_style.top_accent = UIKit.COL_GOLD
 	bar_style.top_accent_h = 2.0
 	bar_style.top_line = Color(1, 1, 1, 0.06)
 	var command := PanelContainer.new()
-	command.add_theme_stylebox_override("panel", bar_style)
+	command.add_theme_stylebox_override("panel", UIKit.skin_or("panel_heavy", bar_style))
 	command.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	command.offset_left = 14
 	command.offset_right = -14
@@ -287,7 +288,8 @@ func _build() -> void:
 	hero_col.custom_minimum_size = Vector2(380, 0)
 	cmd_row.add_child(hero_col)
 	var weapon_name := String(Content.weapon(String(Run.hero_weapon)).get("name", "主将"))
-	var portrait := UIKit.seal(_weapon_glyph(String(Run.hero_weapon)), 74)
+	var portrait_path := "res://assets/ui/icons/weapons/%s.png" % String(Run.hero_weapon)
+	var portrait: Control = UIKit.icon_tile("", UIKit.COL_GOLD, 74, portrait_path) if ResourceLoader.exists(portrait_path) else UIKit.seal(_weapon_glyph(String(Run.hero_weapon)), 74)
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hero_col.add_child(portrait)
 	var hero_box := UIKit.vbox(5)
@@ -350,7 +352,7 @@ func _build() -> void:
 	var cards := UIKit.hbox(8)
 	tower_rows.add_child(cards)
 	for i in 4:
-		var card := UIKit.frame_panel(Color(0.10, 0.135, 0.19, 0.95), Color(0.060, 0.085, 0.125, 0.95), UIKit.COL_LINE_SOFT, 10, 6, false)
+		var card := UIKit.frame_panel(Color(0.144, 0.131, 0.11, 0.95), Color(0.09, 0.082, 0.069, 0.95), UIKit.COL_LINE_SOFT, 10, 6, false)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cards.add_child(card)
 		tower_cards.append(card)
@@ -393,7 +395,7 @@ func _build() -> void:
 	add_child(gate_marker)
 
 	# 提示条：屏幕上方三分之一处。
-	toast_panel = UIKit.frame_panel(Color(0.085, 0.115, 0.165, 0.94), Color(0.045, 0.065, 0.10, 0.94), UIKit.COL_GOLD, 22, 8, false)
+	toast_panel = UIKit.frame_panel(Color(0.123, 0.112, 0.094, 0.94), Color(0.069, 0.063, 0.053, 0.94), UIKit.COL_GOLD, 22, 8, false)
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -406,7 +408,7 @@ func _build() -> void:
 	toast_panel.add_child(toast_label)
 
 	# 终局横幅
-	var end_style := UIKit.style(Color(0.02, 0.03, 0.05, 0.92), UIKit.COL_GOLD, 0, 0, 40, 22)
+	var end_style := UIKit.style(Color(0.032, 0.029, 0.025, 0.92), UIKit.COL_GOLD, 0, 0, 40, 22)
 	end_style.border_width_top = 1
 	end_style.border_width_bottom = 1
 	end_panel = PanelContainer.new()
@@ -429,13 +431,14 @@ func _build() -> void:
 	add_child(overlay)
 	UIKit.full_rect(overlay)
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.04, 0.80)
+	dim.color = Color(0.021, 0.019, 0.016, 0.80)
 	overlay.add_child(dim)
 	UIKit.full_rect(dim)
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	UIKit.full_rect(center)
-	var up_style := UIKit.frame_style(Color(0.075, 0.105, 0.155, 0.98), Color(0.040, 0.058, 0.090, 0.98), UIKit.COL_LINE, 26, 22, true)
+	var up_style := UIKit.frame_style(Color(0.112, 0.102, 0.085, 0.98), Color(0.062, 0.056, 0.047, 0.98), UIKit.COL_LINE, 26, 22, true)
+	up_style.heavy = true
 	up_style.top_accent = UIKit.COL_GOLD
 	up_style.top_accent_h = 2.0
 	var up_panel := PanelContainer.new()
@@ -443,7 +446,7 @@ func _build() -> void:
 	center.add_child(up_panel)
 	var up_box := UIKit.vbox(12)
 	up_panel.add_child(up_box)
-	upgrade_title = UIKit.title("阵前悟道 · 战局暂歇", 30, UIKit.COL_GOLD)
+	upgrade_title = UIKit.title("阵前悟道", 30, UIKit.COL_GOLD)
 	upgrade_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	up_box.add_child(upgrade_title)
 	var up_sub := UIKit.label("", 14, UIKit.COL_MUTED)
@@ -470,6 +473,8 @@ func _ability_tile(glyph: String, key: String, caption: String) -> AbilityTile:
 	var t := AbilityTile.new()
 	t.glyph = glyph
 	t.key = key
+	var icon_id := String({"E": "skill", "Shift": "sprint", "R": "secondary"}.get(key, ""))
+	t.icon = UIKit.icon_texture("res://assets/ui/icons/skills/%s.png" % icon_id)
 	t.custom_minimum_size = Vector2(72, 72)
 	t.tooltip_text = "%s（%s）" % [caption, key]
 	t.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -495,7 +500,7 @@ func _set_cd(target: Label, cd: float) -> void:
 
 func _wall_color(ratio: float) -> Color:
 	if ratio >= 0.6:
-		return Color(0.36, 0.62, 0.95)
+		return Color(0.80, 0.75, 0.62)
 	if ratio >= 0.35:
 		return Color(0.95, 0.68, 0.28)
 	return Color(0.98, 0.28, 0.20)
@@ -614,7 +619,7 @@ func refresh() -> void:
 		revive_button.visible = false
 	_set_cd(skill_label, hero.skill_cd)
 	skill_tile.set_cd(hero.skill_cd)
-	sprint_label.text = "疾跑中" if hero.is_sprinting() else "短按闪 / 长按跑"
+	sprint_label.text = "疾跑中" if hero.is_sprinting() else "闪 / 跑"
 	sprint_tile.set_cd(0.0)
 	sprint_tile.modulate = Color(1.0, 0.92, 0.62) if hero.is_sprinting() else Color.WHITE
 	if hero.has_secondary():
@@ -659,7 +664,7 @@ func refresh() -> void:
 			var valid_next: bool = (slot.type_id == "" and type_id == Run.TOWER_ATTACK_ORDER[0]) or (slot.type_id != "" and type_id == next_attack_id)
 			b.disabled = constructing or is_current or not valid_next
 			b.tooltip_text = ("当前塔型：" if is_current else "改造为") + String(Content.tower(type_id).get("name", type_id)) + ("" if is_current else "  " + UIKit.cost_text(price))
-			b.add_theme_color_override("font_disabled_color", UIKit.COL_GOLD_BRIGHT if is_current else Color(0.40, 0.45, 0.52))
+			b.add_theme_color_override("font_disabled_color", UIKit.COL_GOLD_BRIGHT if is_current else Color(0.487, 0.443, 0.372))
 			if is_current:
 				b.add_theme_stylebox_override("disabled", _current_tower_style)
 			else:
@@ -770,10 +775,11 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	panel.anchor_bottom = 1.0
 	panel.offset_top = -292.0
 	panel.offset_bottom = -28.0
-	var panel_style := UIKit.frame_style(Color(0.030, 0.043, 0.064, 0.96), Color(0.018, 0.027, 0.044, 0.97), Color(0.62, 0.53, 0.34, 0.95), 24, 18, true)
+	var panel_style := UIKit.frame_style(Color(0.046, 0.042, 0.035, 0.96), Color(0.029, 0.026, 0.022, 0.97), Color(0.62, 0.53, 0.34, 0.95), 24, 18, true)
 	panel_style.top_accent = UIKit.COL_GOLD
 	panel_style.top_accent_h = 2.0
-	panel.add_theme_stylebox_override("panel", panel_style)
+	panel_style.heavy = true
+	panel.add_theme_stylebox_override("panel", UIKit.skin_or("panel_heavy", panel_style))
 	overlay.add_child(panel)
 	var row := UIKit.hbox(22)
 	panel.add_child(row)
@@ -809,7 +815,8 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(progress)
 	title_row.add_child(UIKit.hspacer())
-	var text := UIKit.label("", 25, UIKit.COL_PAPER)
+	var text := UIKit.label("", 26, UIKit.COL_PAPER)
+	text.add_theme_font_override("font", UIKit.flavor_font())
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(720, 82)
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -817,16 +824,16 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 
 	var action_row := UIKit.hbox(10)
 	copy.add_child(action_row)
-	var hint := UIKit.label("点击继续 · Esc 跳过", 13, UIKit.COL_FAINT)
+	var hint := UIKit.label("点击继续　Esc 跳过", 13, UIKit.COL_FAINT)
 	action_row.add_child(hint)
 	action_row.add_child(UIKit.hspacer())
 	# 用字典持有回调，避免 lambda 在 finish/advance 赋值前捕获到空 Callable；
 	# 这是“继续/跳过点了没反应”的根因。
 	var state := {"index": 0, "finished": false}
 	var calls := {"finish": Callable(), "advance": Callable()}
-	var skip := UIKit.button("跳 过", func() -> void: calls["finish"].call(), 100)
+	var skip := UIKit.button("跳过", func() -> void: calls["finish"].call(), 100)
 	action_row.add_child(skip)
-	var next := UIKit.primary_button("继 续", func() -> void: calls["advance"].call(), 140, 16)
+	var next := UIKit.primary_button("继续", func() -> void: calls["advance"].call(), 140, 16)
 	action_row.add_child(next)
 
 	calls["finish"] = func() -> void:
@@ -959,7 +966,7 @@ func open_info() -> void:
 	if int(Run.seed_value) != 0:
 		subtitle += "  ·  战局编号 %d" % int(Run.seed_value)
 	var content := UIKit.modal_frame(
-		info, "战 况 · 已暂停", subtitle, 980.0
+		info, "战况", subtitle, 980.0
 	)
 
 	var objective := String(battle.chapter.get("objective", ""))
@@ -971,7 +978,7 @@ func open_info() -> void:
 		content.add_child(obj)
 		var obj_box := UIKit.vbox(2)
 		obj.add_child(obj_box)
-		obj_box.add_child(UIKit.label("本 局 目 标", 12, Color(0.92, 0.52, 0.42)))
+		obj_box.add_child(UIKit.label("本局目标", 12, Color(0.92, 0.52, 0.42)))
 		var objective_label := UIKit.label(objective, 16, UIKit.COL_TEXT)
 		objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		obj_box.add_child(objective_label)
@@ -993,7 +1000,7 @@ func open_info() -> void:
 	var left := UIKit.vbox(8)
 	left.custom_minimum_size = Vector2(400, 0)
 	cols.add_child(left)
-	left.add_child(UIKit.section("军 阵 战 力"))
+	left.add_child(UIKit.section("军阵战力"))
 	var mods := [
 		["主将伤害", 1.0 + Run.modifier("hero_damage")],
 		["友军伤害", 1.0 + Run.modifier("ally_damage")],
@@ -1031,7 +1038,7 @@ func open_info() -> void:
 	var right := UIKit.vbox(6)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right)
-	right.add_child(UIKit.section("已 习 战 法  %d" % Run.taken_upgrades.size()))
+	right.add_child(UIKit.section("已习战法  %d" % Run.taken_upgrades.size()))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 190)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1070,14 +1077,14 @@ func open_info() -> void:
 	buttons.add_child(abandon_button)
 	buttons.add_child(UIKit.hspacer())
 	buttons.add_child(UIKit.button("设置", func() -> void: SettingsPanel.open(self), 120))
-	var resume := UIKit.primary_button("继 续 作 战", close_info, 200, 18)
+	var resume := UIKit.primary_button("继续作战", close_info, 200, 18)
 	buttons.add_child(resume)
 	resume.grab_focus.call_deferred()
 	info_overlay = info
 
 
 func _info_tile(value: String, caption: String, color: Color) -> PanelContainer:
-	var p := UIKit.styled_panel(Color(0.061, 0.087, 0.135, 0.92), Color(0.269, 0.336, 0.443, 0.8), 1, 4, 14, 10)
+	var p := UIKit.styled_panel(Color(0.093, 0.085, 0.071, 0.92), Color(0.361, 0.328, 0.276, 0.8), 1, 4, 14, 10)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := UIKit.vbox(2)
 	p.add_child(box)
@@ -1266,6 +1273,7 @@ class DangerEdge extends Control:
 ## 技能格：方形图标 + 右上键帽 + 自上而下的冷却遮罩（最大冷却时长自动记录）。
 class AbilityTile extends Control:
 	var glyph: String = ""
+	var icon: Texture2D = null
 	var key: String = ""
 	var cd: float = 0.0
 	var cd_max: float = 0.01
@@ -1281,22 +1289,26 @@ class AbilityTile extends Control:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var is_ready := cd <= 0.01
-		draw_rect(r, Color(0.10, 0.14, 0.20, 0.98))
+		draw_rect(r, Color(0.148, 0.135, 0.113, 0.98))
 		draw_rect(Rect2(Vector2(0, 0), Vector2(size.x, size.y * 0.5)), Color(1, 1, 1, 0.04))
-		var f := UIKit.title_font()
-		var fs := 30
-		var tw := f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var gc := Color(1.0, 0.95, 0.85) if is_ready else Color(0.62, 0.68, 0.76)
-		draw_string(f, Vector2((size.x - tw) * 0.5, size.y * 0.5 + fs * 0.30), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gc)
+		var gc := Color(1.0, 0.95, 0.85) if is_ready else Color(0.738, 0.671, 0.564)
+		if icon != null:
+			var isz := minf(size.x, size.y) * 0.62
+			draw_texture_rect(icon, Rect2((size - Vector2(isz, isz)) * 0.5 - Vector2(0, 4), Vector2(isz, isz)), false, Color.WHITE if is_ready else Color(0.6, 0.6, 0.6))
+		else:
+			var f := UIKit.title_font()
+			var fs := 30
+			var tw := f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(f, Vector2((size.x - tw) * 0.5, size.y * 0.5 + fs * 0.30), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gc)
 		if not is_ready:
 			var frac := clampf(cd / maxf(cd_max, 0.01), 0.0, 1.0)
-			draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, size.y * frac)), Color(0.01, 0.02, 0.04, 0.62))
+			draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, size.y * frac)), Color(0.021, 0.019, 0.016, 0.62))
 		var border := UIKit.COL_GOLD if is_ready else UIKit.COL_LINE
 		draw_rect(r, border, false, 2.0 if is_ready else 1.0)
 		var kf := UIKit.font()
 		var kfs := 11
 		var kw := kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x + 8.0
 		var kr := Rect2(Vector2(size.x - kw - 2.0, 2.0), Vector2(kw, 15.0))
-		draw_rect(kr, Color(0.03, 0.045, 0.07, 0.95))
+		draw_rect(kr, Color(0.048, 0.043, 0.036, 0.95))
 		draw_rect(kr, Color(0.90, 0.75, 0.45, 0.8), false, 1.0)
 		draw_string(kf, Vector2(kr.position.x + 4.0, kr.position.y + 12.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs, UIKit.COL_GOLD)

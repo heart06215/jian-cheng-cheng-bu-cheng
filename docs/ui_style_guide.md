@@ -31,8 +31,8 @@
 | `COL_GREEN` / `COL_JADE` | 绿 / 青绿 | 生命、可解锁、正向 |
 | `COL_PAPER` / `COL_INK` | 羊皮纸 / 墨 | **仅**史料、纪事、图鉴卷宗 |
 
-字体：正文与标题统一 `UIKit.font()` / `UIKit.title()`，使用 **Noto Sans CJK SC**（SIL OFL 1.1，文件 `assets/fonts/NotoSansCJKsc-Regular.otf`）。标题用 `FontVariation` 轻微加粗 + 字距 1，不再使用系统雅黑/宋体。
-边框：`AoeFrame` 统一绘制 2px 铜线 + 24px 双层角条 + 16px 角片 + 中心铆钉；武库节点卡也使用同一套角片。
+字体：正文 `UIKit.font()` 用 **Noto Sans CJK SC**；标题 `UIKit.title()` 用 **Noto Serif CJK SC Bold**（SIL OFL，`assets/fonts/NotoSerifCJKsc-Bold.otf`）；剧情/风味文字用 **霞鹜文楷**（`assets/fonts/LXGWWenKai-Medium.ttf`）。不再使用系统雅黑/宋体，也不靠 `variation_embolden` 假粗。
+边框：装饰分级——L1 重框（弹窗、指挥栏、主菜单木牌、过场对话）使用 `panel_heavy` 贴图与角饰；L2 卡牌/科技节点/列表只用细铜边；L3 按钮/键帽无角片。贴图缺失时回退到 `AoeFrame` 程序绘制。
 
 ## 3. 组件
 

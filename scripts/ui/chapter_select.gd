@@ -35,7 +35,7 @@ func _build() -> void:
 	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	header.add_child(back)
 
-	root.add_child(UIKit.ornament(1496.0, Color(0.399, 0.499, 0.659, 0.45)))
+	root.add_child(UIKit.ornament(1496.0, Color(0.536, 0.487, 0.409, 0.45)))
 	root.add_child(UIKit.spacer(6))
 
 	var scroll := ScrollContainer.new()
@@ -61,11 +61,11 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var tutorial := bool(chapter.get("tutorial", false))
 	var accent: Color = UIKit.COL_JADE if tutorial else UIKit.COL_GOLD
 
-	var normal_style := UIKit.style(Color(0.051, 0.073, 0.113, 0.97), Color(0.286, 0.358, 0.472, 0.85), 1, 4, 26, 22)
+	var normal_style := UIKit.style(Color(0.078, 0.071, 0.06, 0.97), Color(0.384, 0.349, 0.294, 0.85), 1, 4, 26, 22)
 	normal_style.border_width_top = 3
-	normal_style.border_color = Color(0.286, 0.358, 0.472, 0.85)
+	normal_style.border_color = Color(0.384, 0.349, 0.294, 0.85)
 	var hover_style: StyleBoxFlat = normal_style.duplicate()
-	hover_style.bg_color = Color(0.066, 0.095, 0.147, 0.98)
+	hover_style.bg_color = Color(0.101, 0.092, 0.077, 0.98)
 	hover_style.border_color = Color(accent.r, accent.g, accent.b, 0.95)
 	hover_style.shadow_color = Color(accent.r, accent.g, accent.b, 0.18)
 	hover_style.shadow_size = 14
@@ -90,7 +90,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		head.add_child(UIKit.chip("序章 · 初阵", UIKit.COL_JADE, 13))
 
 	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 36, UIKit.COL_PAPER)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(name_label)
 	var era := String(chapter.get("era", ""))
 	if era.contains("·"):
@@ -108,13 +108,13 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 			var short := part.split("（")[0].strip_edges()
 			if short != "":
 				var is_history := short.begins_with("史实")
-				tags.add_child(UIKit.chip(short, Color(0.86, 0.40, 0.32) if is_history else Color(0.614, 0.624, 0.636), 13))
+				tags.add_child(UIKit.chip(short, Color(0.86, 0.40, 0.32) if is_history else Color(0.685, 0.622, 0.523), 13))
 	elif bool(chapter.get("is_fictional", true)):
-		tags.add_child(UIKit.chip("烽火守城", Color(0.614, 0.624, 0.636), 13))
+		tags.add_child(UIKit.chip("烽火守城", Color(0.685, 0.622, 0.523), 13))
 
-	box.add_child(UIKit.ornament(240.0, Color(0.399, 0.499, 0.659, 0.6), true))
+	box.add_child(UIKit.ornament(240.0, Color(0.536, 0.487, 0.409, 0.6), true))
 
-	var desc := UIKit.label(String(chapter.get("desc", "")), 16, Color(0.805, 0.822, 0.839))
+	var desc := UIKit.label(String(chapter.get("desc", "")), 16, Color(0.901, 0.819, 0.688))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(300, 0)
 	box.add_child(desc)
@@ -129,7 +129,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		box.add_child(obj)
 		var obj_box := UIKit.vbox(2)
 		obj.add_child(obj_box)
-		obj_box.add_child(UIKit.label("本 局 目 标", 12, Color(0.92, 0.52, 0.42)))
+		obj_box.add_child(UIKit.label("本局目标", 12, Color(0.92, 0.52, 0.42)))
 		var obj_label := UIKit.label(objective_text, 16, UIKit.COL_TEXT)
 		obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		obj_label.custom_minimum_size = Vector2(280, 0)
@@ -153,12 +153,12 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	notes.visible = false
 	var season_note := String(chapter.get("season_note", ""))
 	if season_note != "":
-		var n := UIKit.label(season_note, 13, Color(0.486, 0.607, 0.801))
+		var n := UIKit.label(season_note, 13, Color(0.652, 0.593, 0.498))
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		n.custom_minimum_size = Vector2(280, 0)
 		notes.add_child(n)
 	if String(chapter.get("source", "")) != "":
-		var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.405, 0.506, 0.668))
+		var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.544, 0.494, 0.415))
 		source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		source.custom_minimum_size = Vector2(280, 0)
 		notes.add_child(source)
@@ -200,7 +200,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 			Flow.start_chapter(chapter_id, seed_value)
 		)
 	action.add_child(start_btn)
-	box.add_child(UIKit.label("备战从容不限时 · 物资有限需精打细算 · 开战后不可再募新兵", 12, Color(0.405, 0.506, 0.668)))
+	box.add_child(UIKit.label("备战从容不限时 · 物资有限需精打细算 · 开战后不可再募新兵", 12, Color(0.544, 0.494, 0.415)))
 	return card
 
 
@@ -208,8 +208,8 @@ class ChapterBackdrop extends Control:
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
-		var top := Color(0.019, 0.027, 0.041, 0.0)
-		var deep_blue := Color(0.055, 0.105, 0.18, 0.38)
+		var top := Color(0.029, 0.026, 0.022, 0.0)
+		var deep_blue := Color(0.108, 0.099, 0.083, 0.38)
 		draw_polygon(
 			PackedVector2Array([Vector2(0, h * 0.45), Vector2(w, h * 0.45), Vector2(w, h), Vector2(0, h)]),
 			PackedColorArray([top, top, deep_blue, deep_blue])

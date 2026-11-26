@@ -17,10 +17,10 @@ const BUILDINGS := {
 	"trade": {"glyph": "金", "name": "市集", "role": "筹措军饷 · 改建与急召之资", "color": Color(0.98, 0.80, 0.38)},
 	"barracks": {"glyph": "兵", "name": "兵营", "role": "招募与操练 · 开战后不可补兵", "color": Color(0.92, 0.46, 0.36)},
 	"armory": {"glyph": "铁", "name": "铁匠铺", "role": "主武器 · 本局择定不改", "color": Color(0.98, 0.58, 0.30)},
-	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.74, 0.80, 0.88)},
-	"city_hall": {"glyph": "祠", "name": "宗祠 / 主城", "role": "宗祠议事 · 择定战前战法", "color": Color(0.72, 0.66, 0.92)},
+	"wall": {"glyph": "门", "name": "城门 / 城墙", "role": "城墙等级 · 土 → 木 → 石", "color": Color(0.87, 0.791, 0.665)},
+	"city_hall": {"glyph": "祠", "name": "宗祠 / 主城", "role": "宗祠议事 · 择定战前战法", "color": Color(0.778, 0.708, 0.594)},
 }
-const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 塔身土/木/石 · 塔械弓箭/弩箭/大炮", "color": Color(0.72, 0.64, 0.98)}
+const TOWER_INFO := {"glyph": "塔", "role": "防御塔 · 塔身土/木/石 · 塔械弓箭/弩箭/大炮", "color": Color(0.773, 0.703, 0.59)}
 
 var fort: FortBuilder
 var camera: Camera3D
@@ -179,7 +179,7 @@ func _setup_ui() -> void:
 	UIKit.apply(ui_root)
 
 	# 顶栏：章节名 | 资源徽记 | 速度 | 功能 | 开始决战
-	var top_style := UIKit.style(Color(0.033, 0.047, 0.073, 0.90), Color(0.384, 0.48, 0.634, 0.75), 0, 0, 22, 12)
+	var top_style := UIKit.style(Color(0.05, 0.046, 0.038, 0.90), Color(0.516, 0.469, 0.394, 0.75), 0, 0, 22, 12)
 	top_style.border_width_bottom = 1
 	var top := PanelContainer.new()
 	top.add_theme_stylebox_override("panel", top_style)
@@ -238,7 +238,7 @@ func _setup_ui() -> void:
 	row.add_child(start)
 
 	# 左下角：次级入口
-	var side_style := UIKit.style(Color(0.029, 0.042, 0.065, 0.72), Color(0.384, 0.48, 0.634, 0.35), 1, 4, 6, 6)
+	var side_style := UIKit.style(Color(0.045, 0.041, 0.034, 0.72), Color(0.516, 0.469, 0.394, 0.35), 1, 4, 6, 6)
 	var side := PanelContainer.new()
 	side.add_theme_stylebox_override("panel", side_style)
 	side.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -255,7 +255,7 @@ func _setup_ui() -> void:
 	side_row.add_child(UIKit.ghost_button("返回章节", func() -> void: Flow.to_chapter_select(), 0, 15))
 
 	# 底部操作提示
-	var hint_panel := UIKit.styled_panel(Color(0.029, 0.042, 0.065, 0.72), Color(0.384, 0.48, 0.634, 0.4), 1, 14, 16, 6)
+	var hint_panel := UIKit.styled_panel(Color(0.045, 0.041, 0.034, 0.72), Color(0.516, 0.469, 0.394, 0.4), 1, 14, 16, 6)
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -268,7 +268,7 @@ func _setup_ui() -> void:
 	hint_panel.add_child(hint_label)
 	_set_hint_default()
 
-	toast_panel = UIKit.styled_panel(Color(0.053, 0.076, 0.117, 0.92), UIKit.COL_GOLD, 1, 16, 20, 8)
+	toast_panel = UIKit.styled_panel(Color(0.081, 0.074, 0.062, 0.92), UIKit.COL_GOLD, 1, 16, 20, 8)
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -284,7 +284,7 @@ func _setup_ui() -> void:
 
 func _vline() -> Control:
 	var line := ColorRect.new()
-	line.color = Color(0.384, 0.48, 0.634, 0.35)
+	line.color = Color(0.516, 0.469, 0.394, 0.35)
 	line.custom_minimum_size = Vector2(1, 46)
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -293,7 +293,7 @@ func _vline() -> Control:
 
 func _set_hint_default() -> void:
 	if hint_label != null:
-		hint_label.text = "左键 选择　·　双击 聚焦　·　滚轮 缩放　·　Q / E 或右键拖动 环视　·　F 复位　·　Esc 关闭卷宗"
+		hint_label.text = "右键拖动环视　　滚轮缩放　　F 复位"
 
 
 # ---------------------------------------------------------------- 建筑标识
@@ -339,7 +339,7 @@ func _plaque_text(prep_id: String) -> String:
 					Run.tower_defense_label(Run.tower_defense(index)),
 				]
 			else:
-				text = "塔%d · 空塔基" % (index + 1)
+				text = "空塔基"
 	return text
 
 
@@ -567,7 +567,7 @@ func _update_marker_fx(delta: float) -> void:
 		quad.size = Vector2(base_width * label_scale, 0.78 * label_scale)
 		var stripe_quad: QuadMesh = fx["stripe_quad"]
 		stripe_quad.size = Vector2(quad.size.x, 0.07 * label_scale)
-		label.modulate = Color(1.0, 0.95, 0.80) if (is_sel or is_hover) else Color(0.863, 0.882, 0.902)
+		label.modulate = Color(1.0, 0.95, 0.80) if (is_sel or is_hover) else Color(0.966, 0.879, 0.738)
 
 
 func _refresh_plaques() -> void:
@@ -665,7 +665,7 @@ func _set_hovered(prep_id: String) -> void:
 	else:
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 		var info := _info(prep_id)
-		hint_label.text = "左键 经营「%s」　·　%s" % [String(info.get("name", "")), String(info.get("role", ""))]
+		hint_label.text = String(info.get("role", ""))
 
 
 # ---------------------------------------------------------------- 卷宗面板
@@ -681,7 +681,7 @@ func _open_context(prep_id: String) -> void:
 	var info := _info(prep_id)
 	var color: Color = info.get("color", MARKER_COLOR)
 
-	var panel_style := UIKit.style(Color(0.038, 0.055, 0.085, 0.95), Color(color.r, color.g, color.b, 0.75), 1, 4, 22, 18)
+	var panel_style := UIKit.style(Color(0.059, 0.053, 0.045, 0.95), Color(color.r, color.g, color.b, 0.75), 1, 4, 22, 18)
 	panel_style.border_width_top = 3
 	context_panel = PanelContainer.new()
 	context_panel.add_theme_stylebox_override("panel", panel_style)
@@ -699,7 +699,7 @@ func _open_context(prep_id: String) -> void:
 
 	var head := UIKit.hbox(12)
 	context_box.add_child(head)
-	head.add_child(UIKit.icon_tile(String(info.get("glyph", "")), color, 56))
+	head.add_child(UIKit.icon_tile(String(info.get("glyph", "")), color, 56, "res://assets/ui/icons/buildings/%s.png" % prep_id))
 	var head_text := UIKit.vbox(0)
 	head.add_child(head_text)
 	var title := String(info.get("name", prep_id))
@@ -942,9 +942,9 @@ func _make_barracks_context() -> void:
 		var unit_id := String(entry.get("id", ""))
 		var unit: Dictionary = entry
 		var tier_name := String(Content.balance.get("tiers", {}).get(Run.tier_of(unit_id), {}).get("name", "民兵"))
-		var tier_color := Color(0.52, 0.56, 0.62) if Run.tier_of(unit_id) == "militia" else (Color(0.46, 0.68, 0.96) if Run.tier_of(unit_id) == "soldier" else UIKit.COL_GOLD)
+		var tier_color := Color(0.61, 0.555, 0.466) if Run.tier_of(unit_id) == "militia" else (Color(0.46, 0.68, 0.96) if Run.tier_of(unit_id) == "soldier" else UIKit.COL_GOLD)
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UIKit.frame_style(Color(0.059, 0.084, 0.13, 0.95), Color(0.045, 0.06, 0.09, 0.95), tier_color, 12, 8, false))
+		card.add_theme_stylebox_override("panel", UIKit.frame_style(Color(0.09, 0.082, 0.069, 0.95), Color(0.065, 0.059, 0.05, 0.95), tier_color, 12, 8, false))
 		context_box.add_child(card)
 		var box := UIKit.vbox(4)
 		card.add_child(box)
@@ -952,7 +952,7 @@ func _make_barracks_context() -> void:
 		card.mouse_exited.connect(func() -> void: preview.text = "悬停兵种卡查看当前属性")
 		var top := UIKit.hbox(6)
 		box.add_child(top)
-		top.add_child(UIKit.icon_tile(String({"spear": "枪", "sword": "刀", "archer": "弓", "gunner": "铳"}.get(unit_id, "兵")), tier_color, 34))
+		top.add_child(UIKit.icon_tile(String({"spear": "枪", "sword": "刀", "archer": "弓", "gunner": "铳"}.get(unit_id, "兵")), tier_color, 34, "res://assets/ui/icons/units/%s.png" % unit_id))
 		var name_box := UIKit.vbox(0)
 		top.add_child(name_box)
 		name_box.add_child(UIKit.label(String(unit.get("name", unit_id)), 17, UIKit.COL_PAPER))
@@ -1018,8 +1018,8 @@ func _make_armory_context() -> void:
 		var weapon_id := String(entry.get("id", ""))
 		var selected := Run.hero_weapon == weapon_id
 		var card_style := UIKit.style(
-			Color(0.98, 0.58, 0.30, 0.12) if selected else Color(0.059, 0.084, 0.13, 0.95),
-			Color(0.98, 0.58, 0.30, 0.85) if selected else Color(0.269, 0.336, 0.443, 0.7),
+			Color(0.98, 0.58, 0.30, 0.12) if selected else Color(0.09, 0.082, 0.069, 0.95),
+			Color(0.98, 0.58, 0.30, 0.85) if selected else Color(0.361, 0.328, 0.276, 0.7),
 			1, 3, 12, 8
 		)
 		var card := PanelContainer.new()
@@ -1048,7 +1048,7 @@ func _make_armory_context() -> void:
 func _make_city_hall_context() -> void:
 	var left := maxi(0, Run.prep_card_limit - prep_cards_taken)
 	context_box.add_child(_note("每局开战前可在宗祠议事中择定战法。交锋后唯击退敌将方能再领悟新法。"))
-	var b := UIKit.primary_button("开 局 三 选 一  ·  余 %d" % left, _open_prep_cards, 0, 18)
+	var b := UIKit.primary_button("开局选卡（余 %d）" % left, _open_prep_cards, 0, 18)
 	b.disabled = left <= 0 or modal_open
 	context_box.add_child(b)
 	context_box.add_child(UIKit.label("已选 %d / %d 张" % [prep_cards_taken, Run.prep_card_limit], 13, UIKit.COL_MUTED))
@@ -1547,7 +1547,7 @@ func _show_intro(mark_seen: bool = false) -> void:
 	center.add_child(panel)
 	var box := UIKit.vbox(12)
 	panel.add_child(box)
-	box.add_child(UIKit.label("战 役 纪 事", 14, Color(0.50, 0.36, 0.20)))
+	box.add_child(UIKit.label("战役纪事", 14, Color(0.50, 0.36, 0.20)))
 	box.add_child(UIKit.title(String(narrative.get("title", "")), 34, UIKit.COL_RED))
 	box.add_child(UIKit.ornament(720.0, Color(0.50, 0.36, 0.20, 0.6)))
 	var intro := UIKit.label(String(narrative.get("intro", "")), 17, UIKit.COL_INK)
@@ -1573,8 +1573,8 @@ class MusterBar extends Control:
 	func _draw() -> void:
 		var total := maxi(1, front + back)
 		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, Color(0.035, 0.05, 0.075, 0.95))
+		draw_rect(r, Color(0.053, 0.048, 0.041, 0.95))
 		var fw := r.size.x * float(front) / float(total)
 		draw_rect(Rect2(r.position, Vector2(fw, r.size.y)), Color(0.78, 0.34, 0.24))
 		draw_rect(Rect2(r.position + Vector2(fw, 0), Vector2(r.size.x - fw, r.size.y)), Color(0.34, 0.58, 0.86))
-		draw_line(Vector2(0, r.size.y - 1), Vector2(r.size.x, r.size.y - 1), Color(0.55, 0.62, 0.75, 0.7), 1.0)
+		draw_line(Vector2(0, r.size.y - 1), Vector2(r.size.x, r.size.y - 1), Color(0.675, 0.614, 0.516, 0.7), 1.0)

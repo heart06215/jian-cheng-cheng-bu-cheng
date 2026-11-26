@@ -2,37 +2,53 @@ class_name UIKit
 extends RefCounted
 ## 统一 UI 工具：中文字体、深色主题、常用控件构造。
 ## 所有界面用代码构建，减少手写 .tscn 的格式风险。
-## 视觉方向（2026-11-23 重设计，参考《帝国时代 4》现代简洁的 UI 气质，不使用其任何素材）：
-## 深海军蓝扁平面板 + 细冷色描边 + 克制的金色强调；标题用宋体衬线并加字距；
-## 主行动按钮是“王旗蓝”；金色只给标题、选中态、关键数字。纸面（vellum）只留给史料/纪事。
-const COL_BG := Color(0.035, 0.050, 0.075)
-const COL_PANEL := Color(0.055, 0.080, 0.120, 0.94)
-const COL_PANEL_LIGHT := Color(0.085, 0.115, 0.165, 0.96)
-const COL_TEXT := Color(0.93, 0.94, 0.95)
-const COL_MUTED := Color(0.62, 0.68, 0.76)
-const COL_GOLD := Color(0.90, 0.75, 0.45)
-const COL_BRONZE := Color(0.55, 0.46, 0.30)
-const COL_RED := Color(0.86, 0.30, 0.26)
-const COL_GREEN := Color(0.46, 0.76, 0.44)
-const COL_BLUE := Color(0.36, 0.62, 0.95)
+## 视觉方向（2026-11-26 去“AI 味”）：颜色取自体素 16 色板——暖炭面板、古铜描边、布米文字、漆红主按钮、金色只给数字与选中；
+## 蓝色只用于“我方”阵营标识。装饰分三级：每屏只有一个重框（弹窗、指挥栏、主菜单木牌）带角饰，其余面板只有细铜边，按钮无角片。
+## 有 Sol 的贴图（assets/ui/skin/*.png）与图标（assets/ui/icons/**）就自动替换程序绘制，见 docs/handoff/astra_voxel_assets.md §13。
+const COL_BG := Color(0.075, 0.066, 0.055)
+const COL_PANEL := Color(0.118, 0.106, 0.090, 0.95)
+const COL_PANEL_LIGHT := Color(0.165, 0.145, 0.122, 0.96)
+const COL_TEXT := Color(0.90, 0.86, 0.76)
+const COL_MUTED := Color(0.68, 0.63, 0.54)
+const COL_GOLD := Color(0.79, 0.64, 0.32)
+const COL_BRONZE := Color(0.48, 0.36, 0.21)
+const COL_RED := Color(0.74, 0.27, 0.21)
+const COL_GREEN := Color(0.52, 0.66, 0.36)
+const COL_BLUE := Color(0.42, 0.60, 0.80)
 const COL_PAPER := Color(0.90, 0.86, 0.77)
 const COL_INK := Color(0.12, 0.11, 0.10)
 const COL_CINNABAR := Color(0.70, 0.20, 0.16)
-const COL_JADE := Color(0.40, 0.80, 0.68)
+const COL_JADE := Color(0.46, 0.68, 0.56)
 const COL_EMBER := Color(0.98, 0.62, 0.26)
-const COL_LACQUER := Color(0.045, 0.065, 0.100, 0.97)
-const COL_FAINT := Color(0.42, 0.48, 0.56)
+const COL_LACQUER := Color(0.10, 0.085, 0.07, 0.97)
+const COL_FAINT := Color(0.50, 0.46, 0.40)
 ## 新 token
-const COL_LINE := Color(0.30, 0.40, 0.54, 0.90)
-const COL_LINE_SOFT := Color(0.24, 0.32, 0.44, 0.60)
-const COL_GOLD_BRIGHT := Color(1.0, 0.88, 0.60)
-const COL_ROYAL := Color(0.16, 0.38, 0.70)
-const COL_ROYAL_DEEP := Color(0.08, 0.20, 0.42)
+const COL_LINE := Color(0.48, 0.36, 0.21, 0.95)
+const COL_LINE_SOFT := Color(0.36, 0.28, 0.18, 0.60)
+const COL_GOLD_BRIGHT := Color(0.94, 0.82, 0.52)
+const COL_ROYAL := Color(0.62, 0.23, 0.18)
+const COL_ROYAL_DEEP := Color(0.40, 0.13, 0.10)
 
 const FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
+## 标题衬线体与风味楷体：DeepSeek 下载后放入 assets/fonts/，存在即启用；否则用系统宋体/楷体。
+const SERIF_PATHS := ["res://assets/fonts/NotoSerifCJKsc-Bold.otf", "res://assets/fonts/SourceHanSerifSC-Bold.otf", "res://assets/fonts/NotoSerifSC-Bold.otf"]
+const FLAVOR_PATHS := ["res://assets/fonts/LXGWWenKai-Medium.ttf", "res://assets/fonts/LXGWWenKai-Regular.ttf"]
+## Sol 贴图的九宫格边距（px），与 Sol 文档 §13.2 一致。
+const SKIN_MARGINS := {
+	"panel_heavy": 28, "panel_plain": 14, "card_common": 26, "card_rare": 26, "card_epic": 26,
+	"button_red": 14, "button_red_hover": 14, "button_red_pressed": 14, "button_dark": 12, "button_dark_hover": 12,
+}
+## 卡牌类别 → 图标文件名（assets/ui/icons/cards/<key>.png）。
+const CARD_ICON_KEYS := {
+	"塔防": "tower", "军阵": "formation", "弓术": "archery", "火器": "firearm", "经济": "economy", "刀术": "blade",
+	"枪术": "spear", "城防": "bastion", "生存": "survival", "近战": "melee", "辅助": "support", "破韧": "break",
+	"战技": "technique", "苗刀": "miaodao", "元素": "element", "灼烧": "burn", "雷法": "thunder",
+}
 
 static var _font: Font
 static var _title_font: Font
+static var _flavor_font: Font
+static var _skins: Dictionary = {}
 static var _theme: Theme
 
 
@@ -51,14 +67,78 @@ static func font() -> Font:
 	return _font
 
 
+static func _first_existing(paths: Array) -> String:
+	for p: String in paths:
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+
+## 标题字体：衬线粗体（思源宋体）。没有字体文件时用系统宋体并加粗。不加字距。
 static func title_font() -> Font:
 	if _title_font == null:
 		var fv := FontVariation.new()
-		fv.base_font = font()
-		fv.spacing_glyph = 1
-		fv.variation_embolden = 0.28
+		var path := _first_existing(SERIF_PATHS)
+		if path != "":
+			fv.base_font = load(path)
+		else:
+			var sf := SystemFont.new()
+			sf.font_names = PackedStringArray(["Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", "SimSun", "NSimSun"])
+			sf.font_weight = 700
+			fv.base_font = sf
+			fv.variation_embolden = 0.45
 		_title_font = fv
 	return _title_font
+
+
+## 风味字体：剧情台词、史料风味文字（霞鹜文楷）。没有字体文件时用系统楷体。
+static func flavor_font() -> Font:
+	if _flavor_font == null:
+		var path := _first_existing(FLAVOR_PATHS)
+		if path != "":
+			_flavor_font = load(path)
+		else:
+			var sf := SystemFont.new()
+			sf.font_names = PackedStringArray(["LXGW WenKai", "KaiTi", "STKaiti"])
+			_flavor_font = sf
+	return _flavor_font
+
+
+## Sol 的九宫格贴图：assets/ui/skin/<name>.png 存在时返回 StyleBoxTexture，否则返回 null。
+static func skin(name: String) -> StyleBox:
+	if _skins.has(name):
+		return _skins[name]
+	var path := "res://assets/ui/skin/%s.png" % name
+	var sb: StyleBox = null
+	if ResourceLoader.exists(path):
+		var t := StyleBoxTexture.new()
+		t.texture = load(path) as Texture2D
+		var m := float(SKIN_MARGINS.get(name, 16))
+		t.texture_margin_left = m
+		t.texture_margin_right = m
+		t.texture_margin_top = m
+		t.texture_margin_bottom = m
+		sb = t
+	_skins[name] = sb
+	return sb
+
+
+## 有贴图用贴图（沿用 fallback 的内容边距），没有就用程序绘制的 fallback。
+static func skin_or(name: String, fallback: StyleBox) -> StyleBox:
+	var s := skin(name)
+	if s == null:
+		return fallback
+	var d: StyleBox = s.duplicate()
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		d.set_content_margin(side, fallback.get_content_margin(side))
+	return d
+
+
+## 图标文件存在就返回贴图。
+static func icon_texture(path: String) -> Texture2D:
+	if path != "" and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
 
 
 static func title(text: String, size: int = 44, color: Color = COL_GOLD) -> Label:
@@ -73,53 +153,53 @@ static func theme() -> Theme:
 		t.default_font = font()
 		t.default_font_size = 17
 
-		t.set_stylebox("panel", "PanelContainer", frame_style(COL_PANEL_LIGHT, COL_PANEL, COL_LINE, 14, 12, false))
+		t.set_stylebox("panel", "PanelContainer", skin_or("panel_plain", frame_style(COL_PANEL_LIGHT, COL_PANEL, COL_LINE, 14, 12, false)))
 
-		var btn_normal := frame_style(Color(0.13, 0.17, 0.23), Color(0.085, 0.115, 0.160), COL_LINE, 14, 7, false)
+		var btn_normal := frame_style(Color(0.181, 0.165, 0.138), Color(0.122, 0.111, 0.093), COL_LINE, 14, 7, false)
 		btn_normal.top_line = Color(1, 1, 1, 0.06)
 		btn_normal.gloss = 0.05
-		t.set_stylebox("normal", "Button", btn_normal)
-		var btn_hover := frame_style(Color(0.17, 0.23, 0.31), Color(0.11, 0.15, 0.21), COL_GOLD, 14, 7, false)
+		t.set_stylebox("normal", "Button", skin_or("button_dark", btn_normal))
+		var btn_hover := frame_style(Color(0.243, 0.221, 0.186), Color(0.159, 0.145, 0.122), COL_GOLD, 14, 7, false)
 		btn_hover.top_line = Color(1, 1, 1, 0.10)
 		btn_hover.gloss = 0.08
-		t.set_stylebox("hover", "Button", btn_hover)
-		var btn_pressed := frame_style(Color(0.06, 0.085, 0.12), Color(0.10, 0.135, 0.19), COL_GOLD, 14, 7, false)
+		t.set_stylebox("hover", "Button", skin_or("button_dark_hover", btn_hover))
+		var btn_pressed := frame_style(Color(0.09, 0.082, 0.068), Color(0.144, 0.131, 0.11), COL_GOLD, 14, 7, false)
 		t.set_stylebox("pressed", "Button", btn_pressed)
 		t.set_stylebox("hover_pressed", "Button", btn_pressed)
-		t.set_stylebox("disabled", "Button", frame_style(Color(0.07, 0.085, 0.11), Color(0.06, 0.075, 0.10), Color(0.20, 0.25, 0.32, 0.8), 14, 7, false))
+		t.set_stylebox("disabled", "Button", frame_style(Color(0.092, 0.083, 0.07), Color(0.081, 0.073, 0.062), Color(0.267, 0.243, 0.204, 0.8), 14, 7, false))
 		t.set_stylebox("focus", "Button", style(Color(0, 0, 0, 0), Color(0.90, 0.75, 0.45, 0.55), 1, 1, 14, 7, false))
 		t.set_color("font_color", "Button", COL_TEXT)
 		t.set_color("font_hover_color", "Button", COL_GOLD_BRIGHT)
 		t.set_color("font_pressed_color", "Button", COL_GOLD)
 		t.set_color("font_hover_pressed_color", "Button", COL_GOLD)
 		t.set_color("font_focus_color", "Button", COL_TEXT)
-		t.set_color("font_disabled_color", "Button", Color(0.40, 0.45, 0.52))
+		t.set_color("font_disabled_color", "Button", Color(0.487, 0.443, 0.372))
 
-		t.set_stylebox("background", "ProgressBar", style(Color(0.03, 0.045, 0.07, 0.92), Color(0.22, 0.30, 0.42, 0.9), 1, 1, 0, 0))
+		t.set_stylebox("background", "ProgressBar", style(Color(0.048, 0.043, 0.036, 0.92), Color(0.319, 0.29, 0.243, 0.9), 1, 1, 0, 0))
 		t.set_stylebox("fill", "ProgressBar", style(COL_GOLD, Color(0, 0, 0, 0), 0, 1, 0, 0))
 
-		t.set_stylebox("normal", "LineEdit", style(Color(0.03, 0.045, 0.07, 0.9), COL_LINE, 1, 1, 10, 6))
+		t.set_stylebox("normal", "LineEdit", style(Color(0.048, 0.043, 0.036, 0.9), COL_LINE, 1, 1, 10, 6))
 		t.set_stylebox("focus", "LineEdit", style(Color(0, 0, 0, 0), COL_GOLD, 1, 1, 10, 6, false))
 		t.set_color("font_color", "LineEdit", COL_TEXT)
-		t.set_color("font_placeholder_color", "LineEdit", Color(0.45, 0.51, 0.59))
+		t.set_color("font_placeholder_color", "LineEdit", Color(0.551, 0.501, 0.421))
 
-		t.set_stylebox("slider", "HSlider", style(Color(0.03, 0.045, 0.07, 0.95), Color(0.22, 0.30, 0.42, 0.9), 1, 1, 0, 3))
+		t.set_stylebox("slider", "HSlider", style(Color(0.048, 0.043, 0.036, 0.95), Color(0.319, 0.29, 0.243, 0.9), 1, 1, 0, 3))
 		t.set_stylebox("grabber_area", "HSlider", style(COL_ROYAL, Color(0, 0, 0, 0), 0, 1, 0, 3))
-		t.set_stylebox("grabber_area_highlight", "HSlider", style(COL_BLUE, Color(0, 0, 0, 0), 0, 1, 0, 3))
+		t.set_stylebox("grabber_area_highlight", "HSlider", style(COL_GOLD, Color(0, 0, 0, 0), 0, 1, 0, 3))
 
-		t.set_stylebox("normal", "OptionButton", frame_style(Color(0.13, 0.17, 0.23), Color(0.085, 0.115, 0.160), COL_LINE, 12, 6, false))
-		t.set_stylebox("hover", "OptionButton", frame_style(Color(0.17, 0.23, 0.31), Color(0.11, 0.15, 0.21), COL_GOLD, 12, 6, false))
-		t.set_stylebox("pressed", "OptionButton", frame_style(Color(0.06, 0.085, 0.12), Color(0.10, 0.135, 0.19), COL_GOLD, 12, 6, false))
+		t.set_stylebox("normal", "OptionButton", frame_style(Color(0.181, 0.165, 0.138), Color(0.122, 0.111, 0.093), COL_LINE, 12, 6, false))
+		t.set_stylebox("hover", "OptionButton", frame_style(Color(0.243, 0.221, 0.186), Color(0.159, 0.145, 0.122), COL_GOLD, 12, 6, false))
+		t.set_stylebox("pressed", "OptionButton", frame_style(Color(0.09, 0.082, 0.068), Color(0.144, 0.131, 0.11), COL_GOLD, 12, 6, false))
 		t.set_stylebox("focus", "OptionButton", style(Color(0, 0, 0, 0), Color(0.90, 0.75, 0.45, 0.55), 1, 1, 12, 6, false))
 		t.set_color("font_color", "OptionButton", COL_TEXT)
 		t.set_color("font_hover_color", "OptionButton", COL_GOLD_BRIGHT)
-		t.set_stylebox("panel", "PopupMenu", style(Color(0.05, 0.07, 0.105, 0.98), COL_LINE, 1, 1, 6, 6))
-		t.set_stylebox("hover", "PopupMenu", style(Color(0.36, 0.62, 0.95, 0.20), Color(0, 0, 0, 0), 0, 1, 8, 4))
+		t.set_stylebox("panel", "PopupMenu", style(Color(0.075, 0.068, 0.057, 0.98), COL_LINE, 1, 1, 6, 6))
+		t.set_stylebox("hover", "PopupMenu", style(Color(0.79, 0.64, 0.32, 0.18), Color(0, 0, 0, 0), 0, 1, 8, 4))
 		t.set_color("font_color", "PopupMenu", COL_TEXT)
 		t.set_color("font_hover_color", "PopupMenu", COL_GOLD_BRIGHT)
 
 		var empty := StyleBoxEmpty.new()
-		var check_hover := style(Color(0.36, 0.62, 0.95, 0.08), Color(0, 0, 0, 0), 0, 1, 4, 4)
+		var check_hover := style(Color(0.79, 0.64, 0.32, 0.08), Color(0, 0, 0, 0), 0, 1, 4, 4)
 		t.set_stylebox("normal", "CheckButton", empty)
 		t.set_stylebox("hover", "CheckButton", check_hover)
 		t.set_stylebox("pressed", "CheckButton", empty)
@@ -130,12 +210,12 @@ static func theme() -> Theme:
 		t.set_color("font_pressed_color", "CheckButton", COL_TEXT)
 		t.set_color("font_hover_pressed_color", "CheckButton", COL_GOLD_BRIGHT)
 
-		t.set_stylebox("scroll", "VScrollBar", style(Color(0.03, 0.045, 0.07, 0.6), Color(0, 0, 0, 0), 0, 1, 4, 0))
-		t.set_stylebox("grabber", "VScrollBar", style(Color(0.30, 0.40, 0.54, 0.80), Color(0, 0, 0, 0), 0, 1, 0, 0))
-		t.set_stylebox("grabber_highlight", "VScrollBar", style(Color(0.36, 0.62, 0.95, 0.90), Color(0, 0, 0, 0), 0, 1, 0, 0))
+		t.set_stylebox("scroll", "VScrollBar", style(Color(0.048, 0.043, 0.036, 0.6), Color(0, 0, 0, 0), 0, 1, 4, 0))
+		t.set_stylebox("grabber", "VScrollBar", style(Color(0.425, 0.386, 0.324, 0.80), Color(0, 0, 0, 0), 0, 1, 0, 0))
+		t.set_stylebox("grabber_highlight", "VScrollBar", style(Color(0.70, 0.54, 0.30, 0.90), Color(0, 0, 0, 0), 0, 1, 0, 0))
 		t.set_stylebox("grabber_pressed", "VScrollBar", style(COL_GOLD, Color(0, 0, 0, 0), 0, 1, 0, 0))
 
-		t.set_stylebox("panel", "TooltipPanel", frame_style(Color(0.07, 0.10, 0.15, 0.98), Color(0.045, 0.065, 0.10, 0.98), COL_GOLD, 10, 6, false))
+		t.set_stylebox("panel", "TooltipPanel", frame_style(Color(0.106, 0.097, 0.081, 0.98), Color(0.069, 0.063, 0.053, 0.98), COL_GOLD, 10, 6, false))
 		t.set_color("font_color", "TooltipLabel", COL_TEXT)
 
 		t.set_color("font_color", "Label", COL_TEXT)
@@ -146,7 +226,7 @@ static func theme() -> Theme:
 ## 面板样式（自绘 StyleBox）：竖向渐变底 + 1px 描边 + 顶部高光线 + 可选内描边 / 角标 / 顶色条 / 外发光。
 static func frame_style(top: Color, bottom: Color, border: Color = COL_LINE, pad_x: int = 14, pad_y: int = 10, corners: bool = true) -> AoeFrame:
 	var f := AoeFrame.new()
-	f.brushed = pad_y >= 10
+	f.brushed = false
 	f.bg_a = top
 	f.bg_b = bottom
 	f.border = border
@@ -236,31 +316,28 @@ static func button(text: String, on_pressed: Callable = Callable(), min_width: f
 ## 主行动按钮：王旗蓝渐变 + 金色描边 + 角标。每个页面只放一个，告诉玩家“下一步点这里”。
 static func primary_button(text: String, on_pressed: Callable = Callable(), min_width: float = 0.0, font_size: int = 20) -> Button:
 	var b := button(text, on_pressed, min_width)
-	var normal := frame_style(COL_ROYAL, COL_ROYAL_DEEP, Color(0.90, 0.75, 0.45, 0.95), 22, 10, true)
-	normal.top_line = Color(1, 1, 1, 0.22)
-	normal.inner = Color(0.60, 0.78, 1.0, 0.22)
-	normal.gloss = 0.10
-	normal.brushed = false
-	var hover := frame_style(Color(0.22, 0.48, 0.84), Color(0.11, 0.27, 0.54), COL_GOLD_BRIGHT, 22, 10, true)
-	hover.top_line = Color(1, 1, 1, 0.30)
-	hover.inner = Color(0.70, 0.85, 1.0, 0.30)
-	hover.glow = Color(0.36, 0.62, 0.95, 0.35)
-	hover.gloss = 0.14
-	hover.brushed = false
-	var pressed := frame_style(COL_ROYAL_DEEP, COL_ROYAL, COL_GOLD, 22, 10, true)
-	var disabled := frame_style(Color(0.09, 0.11, 0.14), Color(0.07, 0.085, 0.11), Color(0.25, 0.30, 0.38, 0.8), 22, 10, false)
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("hover_pressed", pressed)
-	b.add_theme_stylebox_override("focus", style(Color(0, 0, 0, 0), Color(1.0, 0.88, 0.60, 0.7), 1, 1, 22, 10, false))
+	# 漆红主按钮：古铜描边、上半部微光，无角片、无外发光。
+	var normal := frame_style(COL_ROYAL, COL_ROYAL_DEEP, Color(0.74, 0.56, 0.30, 0.95), 22, 10, false)
+	normal.top_line = Color(1.0, 0.85, 0.70, 0.20)
+	normal.gloss = 0.07
+	var hover := frame_style(Color(0.72, 0.29, 0.22), Color(0.48, 0.17, 0.12), COL_GOLD_BRIGHT, 22, 10, false)
+	hover.top_line = Color(1.0, 0.88, 0.74, 0.28)
+	hover.gloss = 0.10
+	var pressed := frame_style(COL_ROYAL_DEEP, COL_ROYAL, COL_GOLD, 22, 10, false)
+	pressed.depth = 0.35
+	var disabled := frame_style(Color(0.16, 0.14, 0.12), Color(0.11, 0.10, 0.085), Color(0.34, 0.30, 0.25, 0.8), 22, 10, false)
+	b.add_theme_stylebox_override("normal", skin_or("button_red", normal))
+	b.add_theme_stylebox_override("hover", skin_or("button_red_hover", hover))
+	b.add_theme_stylebox_override("pressed", skin_or("button_red_pressed", pressed))
+	b.add_theme_stylebox_override("hover_pressed", skin_or("button_red_pressed", pressed))
+	b.add_theme_stylebox_override("focus", style(Color(0, 0, 0, 0), Color(0.94, 0.82, 0.52, 0.7), 1, 1, 22, 10, false))
 	b.add_theme_stylebox_override("disabled", disabled)
-	b.add_theme_color_override("font_color", Color(0.98, 0.98, 1.0))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	b.add_theme_color_override("font_color", Color(0.97, 0.93, 0.84))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.97, 0.90))
 	b.add_theme_color_override("font_pressed_color", COL_GOLD_BRIGHT)
-	b.add_theme_color_override("font_focus_color", Color(0.98, 0.98, 1.0))
-	b.add_theme_color_override("font_disabled_color", Color(0.45, 0.50, 0.57))
-	b.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.12, 0.8))
+	b.add_theme_color_override("font_focus_color", Color(0.97, 0.93, 0.84))
+	b.add_theme_color_override("font_disabled_color", Color(0.50, 0.46, 0.40))
+	b.add_theme_color_override("font_outline_color", Color(0.18, 0.05, 0.03, 0.85))
 	b.add_theme_constant_override("outline_size", 3)
 	b.add_theme_font_override("font", title_font())
 	b.add_theme_font_size_override("font_size", font_size)
@@ -290,19 +367,19 @@ static func ghost_button(text: String, on_pressed: Callable = Callable(), min_wi
 	normal.content_margin_right = 18
 	normal.content_margin_top = 7
 	normal.content_margin_bottom = 7
-	var hover := frame_style(Color(0.36, 0.62, 0.95, 0.26), Color(0.36, 0.62, 0.95, 0.0), Color(0, 0, 0, 0), 18, 7, false)
+	var hover := frame_style(Color(0.79, 0.64, 0.32, 0.20), Color(0.79, 0.64, 0.32, 0.0), Color(0, 0, 0, 0), 18, 7, false)
 	hover.horizontal = true
 	hover.top_line = Color(0, 0, 0, 0)
 	hover.left_bar = COL_GOLD
 	var pressed: AoeFrame = hover.duplicate()
-	pressed.bg_a = Color(0.36, 0.62, 0.95, 0.38)
+	pressed.bg_a = Color(0.79, 0.64, 0.32, 0.32)
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_stylebox_override("hover_pressed", pressed)
 	b.add_theme_stylebox_override("focus", hover)
 	b.add_theme_stylebox_override("disabled", normal)
-	b.add_theme_color_override("font_color", Color(0.80, 0.85, 0.91))
+	b.add_theme_color_override("font_color", Color(0.926, 0.842, 0.707))
 	b.add_theme_color_override("font_hover_color", COL_GOLD_BRIGHT)
 	b.add_theme_color_override("font_focus_color", COL_GOLD_BRIGHT)
 	b.add_theme_color_override("font_pressed_color", COL_GOLD)
@@ -334,7 +411,7 @@ static func styled_panel(bg: Color, border: Color = Color(0, 0, 0, 0), border_wi
 
 ## 小标签/徽记：用于“教程关”“史实事件”等短信息，代替整句红字。
 static func chip(text: String, color: Color = COL_GOLD, size: int = 14) -> PanelContainer:
-	var f := frame_style(Color(0.10, 0.13, 0.18, 0.92), Color(0.06, 0.08, 0.12, 0.92), Color(color.r, color.g, color.b, 0.40), 10, 2, false)
+	var f := frame_style(Color(0.139, 0.127, 0.106, 0.92), Color(0.086, 0.079, 0.066, 0.92), Color(color.r, color.g, color.b, 0.40), 10, 2, false)
 	f.bevel = false
 	f.left_bar = color
 	f.content_margin_left = 11
@@ -349,7 +426,7 @@ static func chip(text: String, color: Color = COL_GOLD, size: int = 14) -> Panel
 
 ## 键帽：E / Shift / Tab 等按键提示（立体键帽：上亮下暗 + 底部厚边）。
 static func key_cap(key: String, size: int = 13) -> PanelContainer:
-	var f := frame_style(Color(0.30, 0.33, 0.38), Color(0.14, 0.16, 0.20), Color(0.62, 0.66, 0.72, 0.95), 6, 1, false)
+	var f := frame_style(Color(0.359, 0.327, 0.274), Color(0.174, 0.159, 0.133), Color(0.72, 0.655, 0.55, 0.95), 6, 1, false)
 	f.gloss = 0.10
 	f.depth = 0.0
 	f.content_margin_bottom = 3
@@ -401,7 +478,7 @@ static func pop_in(node: CanvasItem, delay: float = 0.0, duration: float = 0.38)
 ## 史料 / 纪事专用的“羊皮纸”面板：浅色纸面 + 深色描边 + 内线 + 金角标。其他内容不要用纸面。
 static func paper_panel(border_color: Color = COL_BRONZE) -> PanelContainer:
 	var p := PanelContainer.new()
-	var f := frame_style(Color(0.93, 0.89, 0.80), Color(0.85, 0.80, 0.69), Color(0.30, 0.26, 0.20, 0.95), 18, 14, true)
+	var f := frame_style(Color(0.93, 0.89, 0.80), Color(0.85, 0.80, 0.69), Color(0.30, 0.26, 0.20, 0.95), 18, 14, false)
 	f.inner = Color(border_color.r, border_color.g, border_color.b, 0.55)
 	f.top_line = Color(1, 1, 1, 0.25)
 	f.corner_color = Color(0.62, 0.48, 0.24)
@@ -414,7 +491,7 @@ static func rarity_color(rarity: String) -> Color:
 		"epic":
 			return COL_RED
 		"rare":
-			return Color(0.30, 0.45, 0.55)
+			return Color(0.458, 0.417, 0.35)
 		_:
 			return Color(0.45, 0.38, 0.26)
 
@@ -582,27 +659,55 @@ static func glyph_icon_key(glyph: String) -> String:
 
 
 ## 图标方砖：金属包边方块 + 图标（或单字）。用于卷宗、卡牌、技能格。
-static func icon_tile(glyph: String, color: Color, px: int = 52) -> PanelContainer:
-	var f := frame_style(Color(color.r * 0.45, color.g * 0.45, color.b * 0.45, 0.95), Color(0.04, 0.05, 0.08, 0.95), Color(0.62, 0.55, 0.40, 0.95), 4, 4, false)
-	f.brushed = false
-	f.gloss = 0.06
+static func icon_tile(glyph: String, color: Color, px: int = 52, icon_path: String = "") -> PanelContainer:
+	var f := frame_style(Color(color.r * 0.40, color.g * 0.36, color.b * 0.30, 0.95), Color(0.06, 0.05, 0.04, 0.95), Color(0.56, 0.44, 0.26, 0.95), 4, 4, false)
+	f.gloss = 0.05
 	var tile := PanelContainer.new()
 	tile.add_theme_stylebox_override("panel", f)
 	tile.custom_minimum_size = Vector2(px, px)
 	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex := icon_texture(icon_path)
 	var k := glyph_icon_key(glyph)
-	if k != "":
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(px * 0.8, px * 0.8)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(tr)
+	elif k != "":
 		tile.add_child(res_icon(k, int(px * 0.72)))
 	else:
-		var l := title(glyph, int(px * 0.52), color.lightened(0.35))
+		var l := title(glyph, int(px * 0.50), color.lightened(0.30))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("shadow_offset_y", 2)
 		tile.add_child(l)
 	return tile
+
+
+## 科技 / 状态小标记：已解锁（金勾）、可解锁（青环）、未满足（灰锁），程序绘制，不用字符。
+static func state_mark(state: String, px: int = 16) -> Control:
+	var m := StateMark.new()
+	m.state = state
+	m.custom_minimum_size = Vector2(px, px)
+	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return m
+
+
+## 卡牌徽记文字：取类别首字（去掉书名号等标点），不再取卡名首字。
+static func card_glyph(card: Dictionary) -> String:
+	var cat := String(card.get("category", ""))
+	var src := cat if cat != "" else String(card.get("name", "战"))
+	for ch in ["《", "》", "「", "」", "·", "（", "）", " "]:
+		src = src.replace(ch, "")
+	return src.substr(0, 1) if src != "" else "战"
+
 
 # ---------------------------------------------------------------- 弹层与卡片（统一样式）
 
@@ -611,7 +716,7 @@ static func icon_tile(glyph: String, color: Color, px: int = 52) -> PanelContain
 static func modal_frame(host: Control, title_text: String, subtitle: String = "", width: float = 720.0, close_cb: Callable = Callable(), accent: Color = COL_GOLD) -> VBoxContainer:
 	host.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.04, 0.78)
+	dim.color = Color(0.021, 0.019, 0.016, 0.78)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	host.add_child(dim)
 	full_rect(dim)
@@ -619,18 +724,18 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(center)
 	full_rect(center)
-	var panel_style := frame_style(Color(0.070, 0.098, 0.145, 0.99), Color(0.036, 0.052, 0.082, 0.99), Color(0.42, 0.50, 0.62, 0.95), 0, 0, true)
-	panel_style.brushed = true
+	var panel_style := frame_style(Color(0.150, 0.132, 0.110, 0.99), Color(0.085, 0.075, 0.062, 0.99), Color(0.56, 0.42, 0.24, 0.95), 0, 0, true)
+	panel_style.heavy = true
 	panel_style.shadow = 10.0
 	panel_style.inner = Color(accent.r, accent.g, accent.b, 0.16)
 	var panel_node := PanelContainer.new()
-	panel_node.add_theme_stylebox_override("panel", panel_style)
+	panel_node.add_theme_stylebox_override("panel", skin_or("panel_heavy", panel_style))
 	panel_node.custom_minimum_size = Vector2(width, 0)
 	center.add_child(panel_node)
 	var outer := vbox(0)
 	panel_node.add_child(outer)
 	# 标题横幅：更深的渐变条 + 底部金线（中间亮、两端渐隐）
-	var head_style := frame_style(Color(0.12, 0.16, 0.23, 1.0), Color(0.065, 0.09, 0.135, 1.0), Color(0, 0, 0, 0), 30, 14, false)
+	var head_style := frame_style(Color(0.20, 0.17, 0.135, 1.0), Color(0.12, 0.105, 0.085, 1.0), Color(0, 0, 0, 0), 30, 14, false)
 	head_style.bevel = false
 	head_style.brushed = false
 	head_style.top_line = Color(1, 1, 1, 0.07)
@@ -695,7 +800,7 @@ static func rarity_glow(rarity: String) -> Color:
 		"epic":
 			return Color(0.95, 0.38, 0.28)
 		"rare":
-			return Color(0.48, 0.70, 0.88)
+			return Color(0.72, 0.655, 0.55)
 		_:
 			return Color(0.74, 0.62, 0.42)
 
@@ -705,22 +810,31 @@ static func rarity_glow(rarity: String) -> Color:
 static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) -> PanelContainer:
 	var rarity := String(card.get("rarity", "common"))
 	var rc := rarity_glow(rarity)
-	var normal := frame_style(Color(0.085, 0.115, 0.165, 0.99), Color(0.040, 0.058, 0.090, 0.99), Color(rc.r, rc.g, rc.b, 0.55), 18, 16, true)
-	normal.corner_color = Color(0.62, 0.55, 0.40)
+	var parchment := skin("card_" + rarity) != null
+	# L2 面板：细边 + 稀有度顶条，无角片（角饰只留给外层弹窗）。
+	var normal := frame_style(Color(0.165, 0.145, 0.120, 0.99), Color(0.095, 0.083, 0.068, 0.99), Color(rc.r, rc.g, rc.b, 0.60), 18, 16, false)
 	normal.shadow = 6.0
 	normal.top_accent = rc
 	normal.top_accent_h = 3.0
 	var hover: AoeFrame = normal.duplicate()
-	hover.bg_a = Color(0.11, 0.15, 0.21, 0.99)
+	hover.bg_a = Color(0.20, 0.175, 0.145, 0.99)
 	hover.border = rc
-	hover.corner_color = rc
-	hover.glow = Color(rc.r, rc.g, rc.b, 0.30)
+	hover.glow = Color(rc.r, rc.g, rc.b, 0.22)
+	var normal_sb := skin_or("card_" + rarity, normal)
+	var hover_sb: StyleBox = normal_sb
+	if parchment:
+		hover_sb = normal_sb.duplicate()
+		(hover_sb as StyleBoxTexture).modulate_color = Color(1.06, 1.04, 1.0)
+	else:
+		hover_sb = hover
+	var ink := Color(0.16, 0.12, 0.08) if parchment else COL_TEXT
+	var ink_soft := Color(0.28, 0.22, 0.16) if parchment else Color(0.84, 0.80, 0.71)
 	var panel_node := PanelContainer.new()
-	panel_node.add_theme_stylebox_override("panel", normal)
+	panel_node.add_theme_stylebox_override("panel", normal_sb)
 	panel_node.custom_minimum_size = Vector2(300, 360)
 	panel_node.mouse_filter = Control.MOUSE_FILTER_PASS
-	panel_node.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover))
-	panel_node.mouse_exited.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", normal))
+	panel_node.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover_sb))
+	panel_node.mouse_exited.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", normal_sb))
 	var box := vbox(10)
 	panel_node.add_child(box)
 	var hotkey := "%d" % (index + 1)
@@ -728,22 +842,29 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	box.add_child(top)
 	top.add_child(key_cap(hotkey, 13))
 	top.add_child(hspacer())
-	var rl := label(rarity_name(rarity), 13, rc.lightened(0.15))
+	var rl := label(rarity_name(rarity), 13, rc.darkened(0.35) if parchment else rc.lightened(0.15))
 	rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(rl)
-	var emblem := icon_tile(String(card.get("name", "?")).substr(0, 1), rc, 84)
-	box.add_child(emblem)
-	var name_label := title(String(card.get("name", "")), 26, rc.lightened(0.45) if rarity == "epic" else COL_TEXT)
+	var cat_name := String(card.get("category", ""))
+	var icon_key := String(CARD_ICON_KEYS.get(cat_name, "default"))
+	var icon_path := "res://assets/ui/icons/cards/%s.png" % icon_key
+	if not ResourceLoader.exists(icon_path):
+		icon_path = "res://assets/ui/icons/cards/default.png"
+	box.add_child(icon_tile(card_glyph(card), rc, 84, icon_path))
+	var card_name := String(card.get("name", ""))
+	var name_size := 26 if card_name.length() <= 6 else (22 if card_name.length() <= 9 else 19)
+	var name_label := title(card_name, name_size, ink)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.max_lines_visible = 2
-	name_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	name_label.add_theme_constant_override("shadow_offset_y", 2)
+	if not parchment:
+		name_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		name_label.add_theme_constant_override("shadow_offset_y", 2)
 	box.add_child(name_label)
-	var cat := label(String(card.get("category", "战法")), 13, COL_FAINT)
+	var cat := label(cat_name if cat_name != "" else "战法", 13, ink_soft if parchment else COL_FAINT)
 	cat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(cat)
-	var desc := label(String(card.get("desc", "")), 15, Color(0.82, 0.86, 0.92))
+	var desc := label(String(card.get("desc", "")), 15, ink_soft)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.max_lines_visible = 4
@@ -758,11 +879,12 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	pick.custom_minimum_size = Vector2(0, 44)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.tooltip_text = "快捷键 " + hotkey
-	pick.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover))
+	pick.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover_sb))
 	box.add_child(pick)
 	panel_node.set_meta("pick_button", pick)
 	pop_in(panel_node, 0.06 + index * 0.08, 0.3)
 	return panel_node
+
 
 
 ## 数字键 1/2/3 选卡。挂在三选一容器里即可。
@@ -813,7 +935,7 @@ class CardEmblem extends Control:
 	func _draw() -> void:
 		var c := Vector2(size.x * 0.5, size.y * 0.5)
 		var r := minf(size.y * 0.47, 38.0)
-		draw_circle(c, r, Color(0.03, 0.045, 0.07, 0.95))
+		draw_circle(c, r, Color(0.048, 0.043, 0.036, 0.95))
 		draw_circle(c, r - 4.0, Color(color.r, color.g, color.b, 0.16))
 		draw_arc(c, r, 0.0, TAU, 48, Color(color.r, color.g, color.b, 0.95), 2.0, true)
 		draw_arc(c, r - 6.0, 0.0, TAU, 48, Color(color.r, color.g, color.b, 0.40), 1.0, true)
@@ -835,7 +957,7 @@ class Ornament extends Control:
 		var w := size.x
 		var cy := size.y * 0.5
 		var mid := 8.0 if left_diamond else w * 0.5
-		var lc := Color(0.36, 0.46, 0.60, 0.75)
+		var lc := Color(0.491, 0.446, 0.375, 0.75)
 		var lc0 := Color(lc.r, lc.g, lc.b, 0.0)
 		if not left_diamond:
 			draw_polyline_colors(PackedVector2Array([Vector2(0, cy), Vector2(mid - 12, cy)]), PackedColorArray([lc0, lc]), 1.0)
@@ -882,10 +1004,10 @@ class Crest extends Control:
 ## 自绘面板 StyleBox（帝国时代式金属包边）：外阴影 → 渐变底 → 拉丝纹理 → 内阴影 → 斜角包边（上亮下暗 + 外黑线）→ 内金线 → 角片。
 ## 所有字段 @export，保证 duplicate() 完整复制。
 class AoeFrame extends StyleBox:
-	@export var bg_a: Color = Color(0.085, 0.115, 0.165)
-	@export var bg_b: Color = Color(0.055, 0.080, 0.120)
+	@export var bg_a: Color = Color(0.123, 0.112, 0.094)
+	@export var bg_b: Color = Color(0.085, 0.077, 0.065)
 	@export var horizontal: bool = false
-	@export var border: Color = Color(0.30, 0.40, 0.54, 0.9)
+	@export var border: Color = Color(0.425, 0.386, 0.324, 0.9)
 	@export var inner: Color = Color(0, 0, 0, 0)
 	@export var top_line: Color = Color(1, 1, 1, 0.05)
 	@export var bottom_line: Color = Color(0, 0, 0, 0)
@@ -893,6 +1015,7 @@ class AoeFrame extends StyleBox:
 	@export var top_accent_h: float = 0.0
 	@export var left_bar: Color = Color(0, 0, 0, 0)
 	@export var corners: bool = true
+	@export var heavy: bool = false
 	@export var corner_color: Color = Color(0.90, 0.75, 0.45)
 	@export var glow: Color = Color(0, 0, 0, 0)
 	@export var bevel: bool = true
@@ -964,15 +1087,15 @@ class AoeFrame extends StyleBox:
 			RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(0, top_accent_h), Vector2(s.x, 1)), Color(0, 0, 0, 0.45))
 		if left_bar.a > 0.0:
 			RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(3, s.y)), left_bar)
-		if corners and s.x > 40.0 and s.y > 40.0:
+		if corners and heavy and s.x > 40.0 and s.y > 40.0:
 			for c: Vector2 in [p, p + Vector2(s.x, 0), p + Vector2(0, s.y), p + s]:
 				var sx := 1.0 if c.x <= p.x + 0.5 else -1.0
 				var sy := 1.0 if c.y <= p.y + 0.5 else -1.0
 				_corner(ci, c, sx, sy)
 
 	func _corner(ci: RID, c: Vector2, sx: float, sy: float) -> void:
-		var arm := 24.0
-		var t := 3.0
+		var arm := 14.0
+		var t := 2.0
 		var cc := corner_color
 		# 双层 L 形金属角条：外深线 + 主体亮线 + 内高光，古建铜包角的感觉。
 		var outer_x := Vector2(c.x if sx > 0 else c.x - arm - 2.0, c.y if sy > 0 else c.y - t - 2.0)
@@ -986,14 +1109,14 @@ class AoeFrame extends StyleBox:
 		RenderingServer.canvas_item_add_rect(ci, Rect2(lx + Vector2(0, 1), Vector2(arm - 2.0, 1)), cc.lightened(0.35))
 		RenderingServer.canvas_item_add_rect(ci, Rect2(ly + Vector2(1, 0), Vector2(1, arm - 2.0)), cc.lightened(0.35))
 		# 方形角片：黑边、铜面、上左高光、中心铆钉。
-		var pl := Rect2(Vector2(c.x - 4.0 if sx > 0 else c.x - 12.0, c.y - 4.0 if sy > 0 else c.y - 12.0), Vector2(16, 16))
+		var pl := Rect2(Vector2(c.x - 3.0 if sx > 0 else c.x - 7.0, c.y - 3.0 if sy > 0 else c.y - 7.0), Vector2(10, 10))
 		RenderingServer.canvas_item_add_rect(ci, pl.grow(2.0), Color(0, 0, 0, 0.72))
 		RenderingServer.canvas_item_add_rect(ci, pl, cc.darkened(0.42))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 1), Vector2(14, 1)), cc.lightened(0.30))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 1), Vector2(1, 14)), cc.lightened(0.30))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 13), Vector2(14, 1)), cc.darkened(0.55))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(13, 1), Vector2(1, 14)), cc.darkened(0.55))
-		var rivet := Rect2(pl.position + Vector2(6, 6), Vector2(4, 4))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 1), Vector2(8, 1)), cc.lightened(0.30))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 1), Vector2(1, 8)), cc.lightened(0.30))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 8), Vector2(8, 1)), cc.darkened(0.55))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(8, 1), Vector2(1, 8)), cc.darkened(0.55))
+		var rivet := Rect2(pl.position + Vector2(4, 4), Vector2(2, 2))
 		RenderingServer.canvas_item_add_rect(ci, rivet.grow(1.0), Color(0, 0, 0, 0.75))
 		RenderingServer.canvas_item_add_rect(ci, rivet, cc.lightened(0.50))
 		RenderingServer.canvas_item_add_rect(ci, Rect2(rivet.position, Vector2(1, 1)), Color(1, 1, 1, 0.55))
@@ -1068,11 +1191,32 @@ class ResIcon extends Control:
 				for k in 9:
 					var ang := PI + PI * k / 8.0
 					pts.append(Vector2(0.5 + cos(ang) * 0.32, 0.66 + sin(ang) * 0.36))
-				_poly(o, s, pts, Color(0.66, 0.72, 0.80), ink)
-				draw_colored_polygon(PackedVector2Array([_pt(o, s, 0.5, 0.30), _pt(o, s, 0.82, 0.66), _pt(o, s, 0.5, 0.66)]), Color(0.46, 0.52, 0.60, 0.85))
-				_poly(o, s, [Vector2(0.08, 0.64), Vector2(0.92, 0.64), Vector2(0.86, 0.76), Vector2(0.14, 0.76)], Color(0.40, 0.45, 0.53), ink)
+				_poly(o, s, pts, Color(0.782, 0.711, 0.597), ink)
+				draw_colored_polygon(PackedVector2Array([_pt(o, s, 0.5, 0.30), _pt(o, s, 0.82, 0.66), _pt(o, s, 0.5, 0.66)]), Color(0.562, 0.511, 0.429, 0.85))
+				_poly(o, s, [Vector2(0.08, 0.64), Vector2(0.92, 0.64), Vector2(0.86, 0.76), Vector2(0.14, 0.76)], Color(0.489, 0.444, 0.373), ink)
 				draw_rect(Rect2(_pt(o, s, 0.46, 0.18), Vector2(s * 0.08, s * 0.14)), Color(0.90, 0.75, 0.45))
 				_poly(o, s, [Vector2(0.50, 0.04), Vector2(0.62, 0.20), Vector2(0.38, 0.20)], Color(0.80, 0.22, 0.18), ink)
 			_:
 				draw_circle(o + Vector2(s, s) * 0.5, s * 0.3, Color(0.7, 0.7, 0.7))
+
+
+## 状态小标记（程序绘制）。
+class StateMark extends Control:
+	var state: String = "locked"
+
+	func _draw() -> void:
+		var s := minf(size.x, size.y)
+		var o := (size - Vector2(s, s)) * 0.5
+		match state:
+			"unlocked":
+				draw_polyline(PackedVector2Array([o + Vector2(s * 0.15, s * 0.52), o + Vector2(s * 0.42, s * 0.78), o + Vector2(s * 0.88, s * 0.22)]), UIKit.COL_GOLD, maxf(2.0, s * 0.16), true)
+			"available":
+				draw_arc(o + Vector2(s, s) * 0.5, s * 0.36, 0.0, TAU, 20, UIKit.COL_JADE, maxf(1.5, s * 0.12), true)
+				draw_circle(o + Vector2(s, s) * 0.5, s * 0.14, UIKit.COL_JADE)
+			_:
+				var c := Color(0.52, 0.49, 0.44)
+				draw_arc(o + Vector2(s * 0.5, s * 0.42), s * 0.22, PI, TAU, 12, c, maxf(1.5, s * 0.11), true)
+				draw_line(o + Vector2(s * 0.28, s * 0.42), o + Vector2(s * 0.28, s * 0.50), c, maxf(1.5, s * 0.11))
+				draw_line(o + Vector2(s * 0.72, s * 0.42), o + Vector2(s * 0.72, s * 0.50), c, maxf(1.5, s * 0.11))
+				draw_rect(Rect2(o + Vector2(s * 0.18, s * 0.48), Vector2(s * 0.64, s * 0.42)), c)
 

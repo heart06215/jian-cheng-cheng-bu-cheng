@@ -221,3 +221,20 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 - 闪电链代码按 `(A→B)` 距离缩放 `vfx_five_thunder` 的 Z 轴并拼接；资产未到位时使用程序化电弧兜底。
 - 主将缺 `hero_with_miaodao` 时回退 `hero.glb`；苗刀刀风缺件时回退现有 `vfx_slash`。
 - 所有 VFX 必须以体素几何和现有色板制作，禁止透明平面、粒子贴图、纯白大闪。
+
+## 界面贴图与图标（ART-012，2026-11-26；Sol 生图，放入即生效）
+
+| 类型 | 路径 | 尺寸 / 九宫格边距 |
+|---|---|---|
+| 重框 | `assets/ui/skin/panel_heavy.png` | 256×256，28 |
+| 普通面板 | `assets/ui/skin/panel_plain.png` | 128×128，14 |
+| 卡牌 | `assets/ui/skin/card_{common,rare,epic}.png` | 300×360，26 |
+| 主按钮 | `assets/ui/skin/button_red{,_hover,_pressed}.png` | 192×56，14 |
+| 次按钮 | `assets/ui/skin/button_dark{,_hover}.png` | 192×48，12 |
+| 卡牌类别图标 | `assets/ui/icons/cards/<key>.png`（key 见 `UIKit.CARD_ICON_KEYS`，另加 `default`） | 256×256 透明底 |
+| 兵种图标 | `assets/ui/icons/units/{spear,sword,archer,gunner}.png` | 256×256 |
+| 技能图标 | `assets/ui/icons/skills/{skill,sprint,secondary}.png` | 256×256 |
+| 主将头像 | `assets/ui/icons/weapons/{sword,spear,bow,firelance,miaodao}.png` | 256×256 |
+| 建筑图标 | `assets/ui/icons/buildings/{farm,logging,trade,barracks,armory,wall,city_hall}.png` | 256×256 |
+
+边距写在 `UIKit.SKIN_MARGINS`，改尺寸要同时改代码。

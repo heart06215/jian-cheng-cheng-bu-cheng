@@ -114,10 +114,23 @@ func _test_battle() -> void:
 	check(not battle.allies.is_empty(), "友军已出城部署")
 	var model_ally: AllyUnit = battle.allies[0] as AllyUnit
 	check(model_ally.model_instance != null, "友军使用体素模型")
+	# 英雄攻击必须真正播放动作，而不是只有特效。
+	var hero_model = battle.hero_unit.model_instance
+	check(hero_model != null, "英雄使用体素模型")
+	if hero_model != null:
+		GameClock.set_modal_pause(false)
+		battle.hero_unit.attack_cd = 0.0
+		battle.hero_unit.attack_if_ready()
+		var progressed := false
+		for _i in 8:
+			await get_tree().create_timer(0.03).timeout
+			if hero_model.animation_player.current_animation_position > 0.01:
+				progressed = true
+		check(progressed, "英雄攻击动作实际推进")
 	if model_ally.model_instance != null and model_ally.model_instance.animation_player != null:
 		check(model_ally.model_instance.animation_player.current_animation != "", "模型动画已开始播放")
 		GameClock.set_strategy(true)
-		await get_tree().process_frame
+		await get_tree().create_timer(0.05).timeout
 		check(absf(model_ally.model_instance.animation_player.speed_scale - 0.25) < 0.001, "战略模式动画速度 0.25")
 		GameClock.set_strategy(false)
 	var melee_z := -100.0
@@ -146,6 +159,23 @@ func _test_battle() -> void:
 			break
 	await get_tree().process_frame
 	check(bool(cutscene_state["done"]), "过场“跳过”按钮可触发回调")
+
+	GameClock.set_modal_pause(true)
+	var resume_state := {"done": false}
+	battle.hud.show_cutscene([
+		{"speaker": "测试", "text": "恢复时钟", "image": ""},
+	], func() -> void:
+		GameClock.set_modal_pause(false)
+		resume_state["done"] = true
+	)
+	await get_tree().process_frame
+	for node: Node in battle.hud.find_children("*", "Button", true, false):
+		if (node as Button).text.contains("跳"):
+			(node as Button).pressed.emit()
+			break
+	await get_tree().process_frame
+	check(bool(resume_state["done"]), "过场跳过执行完成回调")
+	check(not GameClock.is_modal_paused(), "过场结束后恢复游戏时钟")
 
 	var continue_state := {"done": false}
 	battle.hud.show_cutscene([

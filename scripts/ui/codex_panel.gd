@@ -27,7 +27,7 @@ func _build() -> void:
 		if entry is Dictionary:
 			entries.append(entry)
 	var content := UIKit.modal_frame(
-		self, "永 昌 志",
+		self, "永昌志",
 		"一方堡城，半部抗倭史；史料实录与传奇演义，皆录于此。",
 		1240.0, func() -> void: queue_free()
 	)
@@ -110,8 +110,8 @@ func _make_row(i: int) -> Button:
 	var c: Color = COL_FICTION if fic else COL_HISTORY
 	var active := i == selected_index
 	var normal := UIKit.frame_style(
-		Color(c.r, c.g, c.b, 0.16) if active else Color(0.085, 0.115, 0.165, 0.92),
-		Color(c.r, c.g, c.b, 0.04) if active else Color(0.055, 0.080, 0.120, 0.92),
+		Color(c.r, c.g, c.b, 0.16) if active else Color(0.123, 0.112, 0.094, 0.92),
+		Color(c.r, c.g, c.b, 0.04) if active else Color(0.085, 0.077, 0.065, 0.92),
 		Color(c.r, c.g, c.b, 0.85) if active else UIKit.COL_LINE_SOFT, 0, 0, false
 	)
 	normal.left_bar = c
@@ -140,7 +140,7 @@ func _make_row(i: int) -> Button:
 	var v := UIKit.vbox(0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(v)
-	var t := UIKit.label(String(e.get("title", "")), 16, UIKit.COL_TEXT if active else Color(0.80, 0.85, 0.91))
+	var t := UIKit.label(String(e.get("title", "")), 16, UIKit.COL_TEXT if active else Color(0.926, 0.842, 0.707))
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(t)
@@ -159,13 +159,13 @@ func _show_detail(i: int) -> void:
 		return
 	var e: Dictionary = entries[i]
 	var fic := bool(e.get("is_fictional", false))
-	var tag_color := Color(0.62, 0.20, 0.14) if fic else Color(0.16, 0.32, 0.56)
+	var tag_color := Color(0.62, 0.20, 0.14) if fic else Color(0.329, 0.3, 0.252)
 	var ink_soft := Color(0.36, 0.30, 0.22)
 
 	var head := UIKit.hbox(12)
 	detail_box.add_child(head)
 	var name_label := UIKit.title(String(e.get("title", "")), 30, UIKit.COL_INK)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
 	head.add_child(UIKit.seal("演义" if fic else "史实", 50))
@@ -199,8 +199,8 @@ func _show_detail(i: int) -> void:
 			sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			detail_box.add_child(sn)
 		if source_url != "":
-			var su := UIKit.label(source_url, 13, Color(0.20, 0.30, 0.46))
-			su.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+			var su := UIKit.label(source_url, 13, Color(0.317, 0.288, 0.242))
+			su.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			detail_box.add_child(su)
 
 	var confidence_map := {"high": "高", "medium": "中", "low": "低"}
@@ -210,5 +210,5 @@ func _show_detail(i: int) -> void:
 	conf_row.add_child(UIKit.label("史料印证", 13, ink_soft))
 	var level := int({"high": 3, "medium": 2, "low": 1}.get(confidence_raw, 0))
 	for k in 3:
-		conf_row.add_child(UIKit.title("●" if k < level else "○", 14, Color(0.16, 0.32, 0.56) if k < level else Color(0.55, 0.48, 0.38)))
+		conf_row.add_child(UIKit.title("●" if k < level else "○", 14, Color(0.329, 0.3, 0.252) if k < level else Color(0.55, 0.48, 0.38)))
 	conf_row.add_child(UIKit.label(String(confidence_map.get(confidence_raw, confidence_raw)), 14, UIKit.COL_INK))

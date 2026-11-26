@@ -21,13 +21,13 @@ func _build() -> void:
 	var result: Dictionary = Flow.results
 	var victory := bool(result.get("victory", false))
 	var reason := String(result.get("reason", ""))
-	var title := "城 防 失 守"
+	var title := "城防失守"
 	var seal_text := "城破"
 	if reason.begins_with("斩将"):
-		title = "斩 将 成 功"
+		title = "斩将成功"
 		seal_text = "大捷"
 	elif reason.begins_with("坚守"):
-		title = "守 城 成 功"
+		title = "守城成功"
 		seal_text = "城存"
 	var accent: Color = UIKit.COL_GOLD if victory else Color(0.86, 0.30, 0.22)
 
@@ -67,7 +67,7 @@ func _build() -> void:
 	seal_box.add_child(UIKit.seal(seal_text, 60))
 	title_row.add_child(seal_box)
 
-	left.add_child(UIKit.label(reason, 20, Color(0.805, 0.822, 0.839)))
+	left.add_child(UIKit.label(reason, 20, Color(0.901, 0.819, 0.688)))
 	left.add_child(UIKit.ornament(460.0, Color(accent.r, accent.g, accent.b, 0.7), true))
 	left.add_child(UIKit.spacer(8))
 
@@ -111,7 +111,7 @@ func _build() -> void:
 
 	var supply: Dictionary = result.get("supply", {})
 	if not supply.is_empty():
-		var supply_panel := UIKit.styled_panel(Color(0.32, 0.52, 0.42, 0.12), Color(0.48, 0.72, 0.58, 0.55), 1, 4, 18, 10)
+		var supply_panel := UIKit.styled_panel(Color(0.494, 0.449, 0.377, 0.12), Color(0.696, 0.632, 0.531, 0.55), 1, 4, 18, 10)
 		supply_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		left.add_child(supply_panel)
 		var supply_box := UIKit.vbox(2)
@@ -133,7 +133,7 @@ func _build() -> void:
 	var buttons := UIKit.hbox(12)
 	left.add_child(buttons)
 	var seed_value := int(result.get("seed", 0))
-	var next_btn := UIKit.primary_button("再 战 一 章", func() -> void: Flow.to_chapter_select(), 220, 20)
+	var next_btn := UIKit.primary_button("再战一章", func() -> void: Flow.to_chapter_select(), 220, 20)
 	next_btn.custom_minimum_size = Vector2(220, 52)
 	buttons.add_child(next_btn)
 	if seed_value != 0 and chapter_id != "":
@@ -159,7 +159,7 @@ func _build() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(right)
 	right.add_child(UIKit.spacer(26))
-	right.add_child(UIKit.label("战 况", 15, UIKit.COL_GOLD))
+	right.add_child(UIKit.label("战况", 15, UIKit.COL_GOLD))
 
 	var tiles := GridContainer.new()
 	tiles.columns = 2
@@ -201,7 +201,7 @@ func _build() -> void:
 		narrative_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		narrative_box.add_child(narrative_label)
 
-	var advice_style := UIKit.style(Color(0.061, 0.087, 0.135, 0.95), UIKit.COL_GOLD, 0, 3, 18, 14)
+	var advice_style := UIKit.style(Color(0.093, 0.085, 0.071, 0.95), UIKit.COL_GOLD, 0, 3, 18, 14)
 	advice_style.border_width_left = 3
 	var advice_panel := PanelContainer.new()
 	advice_panel.add_theme_stylebox_override("panel", advice_style)
@@ -226,7 +226,7 @@ func _build() -> void:
 
 
 func _tile(value: String, caption: String, color: Color) -> PanelContainer:
-	var p := UIKit.styled_panel(Color(0.061, 0.087, 0.135, 0.92), Color(0.269, 0.336, 0.443, 0.8), 1, 4, 18, 14)
+	var p := UIKit.styled_panel(Color(0.093, 0.085, 0.071, 0.92), Color(0.361, 0.328, 0.276, 0.8), 1, 4, 18, 14)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := UIKit.vbox(4)
 	p.add_child(box)
@@ -288,8 +288,8 @@ class ResultBackdrop extends Control:
 		var mark := "胜" if victory else "败"
 		draw_string(f, Vector2(w * 0.70, h * 0.92), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 520, Color(0.42, 0.62, 0.86, 0.035))
 		# 底部深蓝雾
-		var clear := Color(0.03, 0.06, 0.11, 0.0)
-		var low := Color(0.03, 0.06, 0.11, 0.32)
+		var clear := Color(0.062, 0.057, 0.048, 0.0)
+		var low := Color(0.062, 0.057, 0.048, 0.32)
 		draw_polygon(
 			PackedVector2Array([Vector2(0, h * 0.6), Vector2(w, h * 0.6), Vector2(w, h), Vector2(0, h)]),
 			PackedColorArray([clear, clear, low, low])

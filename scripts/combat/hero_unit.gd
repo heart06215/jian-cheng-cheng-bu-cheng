@@ -535,7 +535,10 @@ func _animate_walk(d: float) -> void:
 		return
 	if model_instance != null:
 		var moving := _desired_dir.length() > 0.05
-		var attacking := GameClock.game_seconds - last_attack_time < 0.22
+		var attacking := GameClock.game_seconds - last_attack_time < 0.45
+		# 攻击/连击期间不要让 idle/walk 顶掉动作；这是 ART-011 attack_1/2/3 必须的保护。
+		if attacking:
+			return
 		if sprinting and moving and not attacking and model_instance.has_animation("run"):
 			var speed_ratio := clampf(velocity.length() / 5.0, 0.75, 1.8)
 			model_instance.play("run", false, speed_ratio)

@@ -5,7 +5,7 @@ extends Control
 
 const BRANCHES := [
 	{"id": "economy", "name": "经济", "desc": "起始资源、产业产出与可用储量", "color": Color(0.62, 0.80, 0.46)},
-	{"id": "defense", "name": "城防", "desc": "城防耐久、修复费用与自愈", "color": Color(0.58, 0.70, 0.86)},
+	{"id": "defense", "name": "城防", "desc": "城防耐久、修复费用与自愈", "color": Color(0.751, 0.682, 0.573)},
 	{"id": "military", "name": "军事", "desc": "友军伤害、生命、攻速与兵力上限", "color": Color(0.90, 0.58, 0.40)},
 	{"id": "hero", "name": "英雄", "desc": "主将伤害、移速、击杀回复与技能", "color": Color(0.92, 0.74, 0.36)},
 	{"id": "weapon", "name": "兵器", "desc": "四种主武器各自的专精路线", "color": Color(0.92, 0.46, 0.36)},
@@ -176,10 +176,11 @@ func _build() -> void:
 	header.add_child(back)
 
 	var legend := UIKit.hbox(10)
+	legend.visible = false  # 图例改由节点上的状态标记直接表达
 	root.add_child(legend)
 	legend.add_child(UIKit.chip("✓ 已解锁", UIKit.COL_GOLD, 13))
 	legend.add_child(UIKit.chip("● 可解锁", UIKit.COL_JADE, 13))
-	legend.add_child(UIKit.chip("锁 未满足前置", Color(0.575, 0.584, 0.594), 13))
+	legend.add_child(UIKit.chip("未满足前置", Color(0.575, 0.584, 0.594), 13))
 	var legend_note := UIKit.label("单击节点查看详情，双击直接研习；武备永久生效，出征自动生效。", 13, UIKit.COL_FAINT)
 	legend_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	legend.add_child(legend_note)
@@ -192,7 +193,7 @@ func _build() -> void:
 	tab_box.custom_minimum_size = Vector2(230, 0)
 	body.add_child(tab_box)
 
-	var canvas_panel := UIKit.styled_panel(Color(0.03, 0.043, 0.066, 0.92), Color(0.351, 0.439, 0.58, 0.55), 1, 4, 0, 0)
+	var canvas_panel := UIKit.styled_panel(Color(0.046, 0.042, 0.035, 0.92), Color(0.472, 0.429, 0.36, 0.55), 1, 4, 0, 0)
 	canvas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(canvas_panel)
@@ -202,14 +203,14 @@ func _build() -> void:
 	tree_box.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
 	canvas_center.add_child(tree_box)
 
-	var detail_panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.384, 0.48, 0.634, 0.7), 1, 4, 24, 20)
+	var detail_panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.516, 0.469, 0.394, 0.7), 1, 4, 24, 20)
 	detail_panel.custom_minimum_size = Vector2(380, 0)
 	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(detail_panel)
 	detail_box = UIKit.vbox(10)
 	detail_panel.add_child(detail_box)
 
-	toast_panel = UIKit.styled_panel(Color(0.053, 0.076, 0.117, 0.94), UIKit.COL_GOLD, 1, 16, 22, 8)
+	toast_panel = UIKit.styled_panel(Color(0.081, 0.074, 0.062, 0.94), UIKit.COL_GOLD, 1, 16, 22, 8)
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -252,7 +253,7 @@ func _clear(node: Node) -> void:
 
 func _build_tabs() -> void:
 	_clear(tab_box)
-	tab_box.add_child(UIKit.label("分 支", 13, UIKit.COL_FAINT))
+	tab_box.add_child(UIKit.label("分支", 13, UIKit.COL_FAINT))
 	for branch: Dictionary in BRANCHES:
 		tab_box.add_child(_make_tab(branch))
 	var total := 0
@@ -290,7 +291,7 @@ func _make_tab(branch: Dictionary) -> Button:
 	b.custom_minimum_size = Vector2(230, 74)
 	b.focus_mode = Control.FOCUS_NONE
 	var normal := UIKit.style(
-		Color(c.r, c.g, c.b, 0.15) if active else Color(0.045, 0.064, 0.1, 0.92),
+		Color(c.r, c.g, c.b, 0.15) if active else Color(0.069, 0.062, 0.052, 0.92),
 		Color(c.r, c.g, c.b, 0.95 if active else 0.30), 1, 4, 0, 0
 	)
 	normal.border_width_left = 4
@@ -418,7 +419,7 @@ func _build_canvas() -> void:
 				edges.append({
 					"from": pos - Vector2(COL_GAP, -node_h * 0.5),
 					"to": pos + Vector2(-4, node_h * 0.5),
-					"color": c if open else Color(0.302, 0.377, 0.498, 0.75),
+					"color": c if open else Color(0.405, 0.368, 0.309, 0.75),
 					"width": 3.0 if open else 2.0,
 					"dashed": not open,
 					"arrow": true,
@@ -438,29 +439,29 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 	var desc_color: Color
 	match state:
 		"unlocked":
-			bg = Color(0.127, 0.181, 0.281, 0.96)
+			bg = Color(0.194, 0.176, 0.148, 0.96)
 			border = UIKit.COL_GOLD
 			name_color = Color(1.0, 0.88, 0.60)
 			desc_color = Color(0.90, 0.84, 0.72)
 		"available":
-			bg = Color(0.061, 0.087, 0.135, 0.97)
+			bg = Color(0.093, 0.085, 0.071, 0.97)
 			border = c
 			name_color = UIKit.COL_PAPER
-			desc_color = Color(0.786, 0.802, 0.818)
+			desc_color = Color(0.879, 0.799, 0.671)
 		_:
-			bg = Color(0.036, 0.052, 0.08, 0.92)
+			bg = Color(0.055, 0.05, 0.042, 0.92)
 			border = Color(0.32, 0.28, 0.22, 0.7)
 			name_color = Color(0.517, 0.524, 0.532)
 			desc_color = Color(0.426, 0.432, 0.439)
 	# 武库节点用带铜角/铆钉的框体，和全局古风边框一致；文字超出时省略，不再压到下一行。
-	var st := UIKit.frame_style(bg, border, 2 if selected else 1, 14, 10, true)
+	var st := UIKit.frame_style(bg, bg.darkened(0.25), border, 14, 10, false)
 	st.corner_color = UIKit.COL_GOLD if state != "locked" else Color(0.58, 0.50, 0.34)
 	st.depth = 0.10
 	st.brushed = false
 	if selected:
-		st.glow = Color(c.r, c.g, c.b, 0.40)
-		st.shadow = 8.0
-		st.border = Color(1.0, 0.92, 0.66)
+		st.shadow = 6.0
+		st.border = UIKit.COL_GOLD_BRIGHT
+		st.inner = Color(0.94, 0.82, 0.52, 0.35)
 	var hover: StyleBox = st.duplicate(true)
 	hover.set("bg_a", bg.lightened(0.06))
 	hover.set("bg_b", bg.lightened(0.03))
@@ -496,11 +497,7 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 	m.add_child(box)
 	var row := UIKit.hbox(8)
 	box.add_child(row)
-	var glyph := "✓" if state == "unlocked" else ("●" if state == "available" else "锁")
-	var glyph_color: Color = UIKit.COL_GOLD if state == "unlocked" else (UIKit.COL_JADE if state == "available" else Color(0.412, 0.415, 0.42))
-	var g := UIKit.title(glyph, 15, glyph_color)
-	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(g)
+	row.add_child(UIKit.state_mark(state, 15))
 	var full_name := String(node.get("name", tech_id))
 	# 节点卡空间有限：书名/长名前缀放到右侧详情，卡片只显示短名；避免截成“《齐”。
 	var shown_name := full_name.split("·")[1].strip_edges() if full_name.contains("·") else full_name
@@ -527,7 +524,7 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 		desc.max_lines_visible = 1
 		desc.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	else:
-		desc.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		desc.max_lines_visible = 3
 		desc.custom_minimum_size = Vector2(node_size.x - 28, 58)
@@ -564,16 +561,16 @@ func _build_detail() -> void:
 
 	detail_box.add_child(UIKit.label("%s  ·  第%s阶" % [String(branch["name"]), String(TIERS[mini(depth, TIERS.size() - 1)])], 14, c))
 	var name_label := UIKit.title(String(node.get("name", selected_id)), 36, UIKit.COL_PAPER)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.custom_minimum_size = Vector2(330, 0)
 	detail_box.add_child(name_label)
 	match state:
 		"unlocked":
-			detail_box.add_child(UIKit.chip("✓ 已解锁 · 永久生效", UIKit.COL_GOLD, 13))
+			detail_box.add_child(UIKit.chip("已解锁", UIKit.COL_GOLD, 13))
 		"available":
 			detail_box.add_child(UIKit.chip("● 可解锁", UIKit.COL_JADE, 13))
 		_:
-			detail_box.add_child(UIKit.chip("锁 未满足前置", Color(0.575, 0.584, 0.594), 13))
+			detail_box.add_child(UIKit.chip("未满足前置", Color(0.575, 0.584, 0.594), 13))
 	detail_box.add_child(UIKit.ornament(330.0, Color(c.r, c.g, c.b, 0.55), true))
 
 	var desc := UIKit.label(String(node.get("desc", "")), 18, UIKit.COL_TEXT)
@@ -582,7 +579,7 @@ func _build_detail() -> void:
 	detail_box.add_child(desc)
 	detail_box.add_child(UIKit.spacer(6))
 
-	detail_box.add_child(UIKit.label("前 置", 13, UIKit.COL_FAINT))
+	detail_box.add_child(UIKit.label("前置", 13, UIKit.COL_FAINT))
 	var requirements: Array = node.get("requires", [])
 	if requirements.is_empty():
 		detail_box.add_child(UIKit.label("无 · 分支起点", 15, UIKit.COL_MUTED))
@@ -604,7 +601,7 @@ func _build_detail() -> void:
 	var next := _child_of(selected_id, _branch_nodes(String(node.get("branch", current_branch))))
 	if not next.is_empty():
 		detail_box.add_child(UIKit.spacer(2))
-		detail_box.add_child(UIKit.label("后 续", 13, UIKit.COL_FAINT))
+		detail_box.add_child(UIKit.label("后续", 13, UIKit.COL_FAINT))
 		detail_box.add_child(UIKit.label("解锁后开放「%s」" % String(next.get("name", "")), 15, UIKit.COL_MUTED))
 
 	var fill := Control.new()
@@ -618,11 +615,11 @@ func _build_detail() -> void:
 		var hold_color: Color = UIKit.COL_TEXT if Meta.growth_points >= cost else Color(0.92, 0.52, 0.42)
 		stats.add_child(UIKit.stat_block("%d" % Meta.growth_points, "当前持有", hold_color, 30))
 
-	var button_text := "研 习"
+	var button_text := "研习"
 	var enabled := false
 	match state:
 		"unlocked":
-			button_text = "已 研 习"
+			button_text = "已研习"
 		"locked":
 			button_text = "需先研习前置"
 		_:

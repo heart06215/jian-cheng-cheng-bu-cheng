@@ -12,16 +12,16 @@ static func open(parent: Control) -> SettingsPanel:
 
 
 func _build() -> void:
-	var content := UIKit.modal_frame(self, "设 置", "永昌堡 · 偏好会自动保存", 640.0, func() -> void: queue_free())
+	var content := UIKit.modal_frame(self, "设置", "偏好会自动保存", 640.0, func() -> void: queue_free())
 
-	content.add_child(UIKit.section("声 音"))
+	content.add_child(UIKit.section("声音"))
 	content.add_child(_slider_row("音乐", Meta.music_volume, func(value: float) -> void: AudioManager.set_music_volume(value)))
 	content.add_child(_slider_row("音效", Meta.sfx_volume, func(value: float) -> void:
 		AudioManager.set_sfx_volume(value)
 	))
 
 	content.add_child(UIKit.spacer(2))
-	content.add_child(UIKit.section("画 面"))
+	content.add_child(UIKit.section("画面"))
 	var quality := OptionButton.new()
 	quality.add_item("高画质（光影与远景全开）", 0)
 	quality.add_item("流畅画质（精简光影，帧率优先）", 1)
@@ -75,7 +75,7 @@ func _build() -> void:
 	content.add_child(_field_row("无边框窗口", "铺满屏幕，避免鼠标移出窗口", borderless))
 
 	content.add_child(UIKit.spacer(2))
-	content.add_child(UIKit.section("体 验"))
+	content.add_child(UIKit.section("体验"))
 	var shake := CheckButton.new()
 	shake.button_pressed = Meta.screen_shake
 	shake.toggled.connect(func(pressed: bool) -> void:
@@ -109,7 +109,7 @@ func _build() -> void:
 	content.add_child(_field_row("演武模式", "无限粮材金与功勋，畅快试阵（不计入最佳战绩）", cheat))
 
 	content.add_child(UIKit.spacer(2))
-	content.add_child(UIKit.section("键 位"))
+	content.add_child(UIKit.section("键位"))
 	var keys := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT,
 		KEY_E, KEY_R, KEY_Q, KEY_F, KEY_SHIFT, KEY_SPACE, KEY_TAB, KEY_1, KEY_2]
 	var bindings := [
@@ -137,7 +137,7 @@ func _build() -> void:
 	content.add_child(foot)
 	foot.add_child(UIKit.label("Esc 关闭", 13, UIKit.COL_FAINT))
 	foot.add_child(UIKit.hspacer())
-	var close := UIKit.primary_button("完 成", func() -> void: queue_free(), 160, 18)
+	var close := UIKit.primary_button("完成", func() -> void: queue_free(), 160, 18)
 	foot.add_child(close)
 	close.grab_focus.call_deferred()
 
@@ -153,7 +153,7 @@ func _row_label(title: String, hint: String) -> VBoxContainer:
 
 
 func _row_panel() -> PanelContainer:
-	return UIKit.frame_panel(Color(0.085, 0.115, 0.165, 0.85), Color(0.065, 0.090, 0.130, 0.85), UIKit.COL_LINE_SOFT, 16, 8, false)
+	return UIKit.frame_panel(Color(0.123, 0.112, 0.094, 0.85), Color(0.096, 0.087, 0.073, 0.85), UIKit.COL_LINE_SOFT, 16, 8, false)
 
 
 func _field_row(title: String, hint: String, control: Control) -> PanelContainer:

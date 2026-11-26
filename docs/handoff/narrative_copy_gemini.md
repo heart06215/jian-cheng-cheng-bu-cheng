@@ -75,6 +75,6 @@
 - 章节目标改为与当前玩法一致（ch01 不再写“援军抵达”，改为“拖住敌军、掩护撤离”）；ch02 里程碑改为“水门告急”，对应实际水门侧袭事件。
 - 未改 `id`、经济/战斗数值、`boss_id`、`scripted_defeat_at`、`opening_enemies`、`model_path`、`image`/`portrait` 结构；`is_fictional`/`historical_note` 保留。
 - 三章 `disclaimer` 均补“游戏化演绎”说明；史实年份、人物与战果仍以 `docs/history/sources.md` 为准；逐条文案依据见 `docs/history/copy_sources.md`。
-- 回归：逻辑 381 / 场景 69 全通过；`scene_smoke` 确认过场可构建、不黑屏。
+- 回归：逻辑 387 / 场景 73 全通过；`scene_smoke` 确认过场可构建、不黑屏。
 
 ---

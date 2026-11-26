@@ -79,7 +79,7 @@ func begin_battle() -> void:
 		return
 	Run.deployed = true
 	state = State.COMBAT
-	_change_scene(SCENES.battle, "决 战", String(Run.chapter.get("name", "")))
+	_change_scene(SCENES.battle, "决战", String(Run.chapter.get("name", "")))
 
 
 func finish_battle(result: Dictionary) -> void:
@@ -185,7 +185,7 @@ func _ensure_fade() -> void:
 	_fade_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_fade_layer)
 	_fade_rect = ColorRect.new()
-	_fade_rect.color = Color(0.023, 0.033, 0.051, 0.0)
+	_fade_rect.color = Color(0.035, 0.032, 0.027, 0.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade_layer.add_child(_fade_rect)
 	_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

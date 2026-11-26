@@ -36,13 +36,14 @@
 | 素材 | 来源 | 许可 | 使用位置 |
 |---|---|---|---|
 | Godot Engine 4.7.2 | godotengine.org | MIT | 引擎运行时 |
-| Noto Sans CJK SC | notofonts/noto-cjk | SIL OFL 1.1（`assets/fonts/OFL.txt`） | UI 文本；文件 `assets/fonts/NotoSansCJKsc-Regular.otf` |
+| Noto Sans / Noto Serif CJK SC | notofonts/noto-cjk | SIL OFL 1.1（`assets/fonts/OFL.txt`） | 正文无衬线、标题衬线；`NotoSansCJKsc-Regular.otf`、`NotoSerifCJKsc-Bold.otf` |
+| 霞鹜文楷 LXGW WenKai | lxgw/LxgwWenKai | SIL OFL 1.1（`assets/fonts/OFL-LXGW.txt`） | 剧情台词、史料风味文字；`LXGWWenKai-Medium.ttf` |
 | 项目内所有灰盒几何与体素模型 | 本项目代码/Blender 脚本生成 | 项目自制 | 决战场、界面、角色与建筑 |
 | 战斗/UI 音效 | Kenney Impact Sounds + Freesound 选段 | CC0 1.0 | 命中、闪避、技能、城防、强化、Boss、胜负；见 `assets/audio/SOURCES.md` |
 | 循环音乐 | `scripts_tooling/gen_audio.py` 程序合成 | 项目自制 | 备战/战斗/Boss 音乐 |
 | 章节叙事与辅助卡文案 | DeepSeek 初稿 + Gemini 改写 + DeepSeek 2026-11-26 二次统一润色（`content/narrative/narrative.json`、`chapters.json`、`bosses.json`） | 项目自制 | 史实口径受 `docs/history/sources.md` 约束；提交前仍需逐条最终签字 |
 
-- 当前已引入 Kenney/Freesound 的 CC0 音效、Noto Sans CJK SC 字体（SIL OFL）；未引入第三方图片、视频或商业模型。
+- 当前已引入 Kenney/Freesound 的 CC0 音效、Noto Sans/Serif CJK SC 与 LXGW WenKai 字体（SIL OFL）；未引入第三方图片、视频或商业模型。
 - 后续新增音频/美术必须在此表逐项登记：文件名、来源链接、许可类型、作者、是否需要署名。
 - 音乐/音效若为 AI 生成，需要同时登记生成模型、提示词摘要与人工编辑内容。
 

@@ -22,7 +22,7 @@ MAIN_MENU → CHAPTER_SELECT → PREPARATION → COMBAT → RESULTS → META(主
 - 切场景统一走 `Flow`；`Run` 保存单局上下文（章节、seed、阵容、塔型、武器、局内倍率）。
 - `Economy` 是跨准备/战斗的同一个账本；战前采尽的储量不会在战中重新出现。
 - 启动默认无边框窗口铺满当前屏幕（`Meta.borderless`）；英雄模式鼠标使用 `MOUSE_MODE_CONFINED_HIDDEN`，避免移出窗口后瞄准失效。
-- UI 统一使用 `assets/fonts/NotoSansCJKsc-Regular.otf`（SIL OFL 1.1），不再依赖系统字体。
+- UI 字体：正文 `assets/fonts/NotoSansCJKsc-Regular.otf`、标题 `NotoSerifCJKsc-Bold.otf`、剧情 `LXGWWenKai-Medium.ttf`（均为 SIL OFL），不再依赖系统字体。
 
 ## 2. 时间系统（硬约束）
 
@@ -116,7 +116,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 - 所有数值在 `content/**/*.json`；代码只通过 `Content` 读取。
 - 单位/敌人/塔/Boss/英雄的模型路径为 JSON 字段 `model_path`；`VoxelModel` 加载失败时静默回退灰盒。
-- 动画名：`idle / walk / attack / hit / death`；Boss 额外 `skill_a / skill_b`；塔 `idle / fire`。
+- 动画名：`idle / walk / attack / hit / death`；主将额外 `attack_1 / attack_2 / attack_3 / dash`；Boss 额外 `skill_a / skill_b`；塔 `idle / fire`。
+- 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill_a / skill_b`；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
 - 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
@@ -126,7 +127,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗；更新频率按画质 0.24/0.36 秒分档。
 - 伤害数字：固定 48 个 `Label3D` 池循环复用，避免密集命中反复分配节点。
 - 过场对话：`show_cutscene` 用字典持有 finish/advance 回调，避免 lambda 捕获空 Callable；继续/跳过/自动播放在同一入口收尾。
-- 界面字体：`UIKit.font()`/`title_font()` 读取 Noto Sans CJK SC，`project.godot` 的 `gui/theme/custom_font` 同步设置；边框角片与铆钉在 `AoeFrame._corner()` 统一绘制。
+- 界面字体：`UIKit.font()` / `title_font()` / `flavor_font()` 分别读取 Noto Sans、Noto Serif Bold、霞鹜文楷；`project.godot` 的 `gui/theme/custom_font` 设正文字体。
+- 界面皮肤：`UIKit.skin_or()` / `icon_texture()` 优先读取 `assets/ui/skin/*.png` 与 `assets/ui/icons/**`（ART-012），缺失时回退 `AoeFrame` 程序绘制。
 - 性能基准：`tests/benchmark.tscn` + `docs/qa/performance_results.md`。
 - 完整规范：`docs/contracts/asset_contract.md`。
 
@@ -151,8 +153,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 381 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
-| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 69 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 387 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 73 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
 | `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |
 | `--path . res://tests/visual_check.tscn` | 六个界面截图，供人工检查布局 |

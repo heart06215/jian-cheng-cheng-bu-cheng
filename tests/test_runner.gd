@@ -698,6 +698,15 @@ func _test_sol_delivery_assets() -> void:
 	]
 	for path: String in paths:
 		check(ResourceLoader.exists(path), "Sol 资产已接入: " + path)
+	for path: String in [
+		"res://assets/ui/skin/panel_heavy.png",
+		"res://assets/ui/skin/card_common.png",
+		"res://assets/ui/icons/cards/tower.png",
+		"res://assets/ui/icons/units/spear.png",
+		"res://assets/ui/icons/weapons/miaodao.png",
+		"res://assets/ui/icons/buildings/farm.png",
+	]:
+		check(ResourceLoader.exists(path), "ART-012 界面资源已接入: " + path)
 
 
 func _test_save_migration() -> void:

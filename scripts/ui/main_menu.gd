@@ -28,38 +28,37 @@ func _build() -> void:
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(art)
 		UIKit.full_rect(art)
-	# 左侧压暗渐变：保证菜单可读，不再用实心立柱
-	var g := Gradient.new()
-	g.set_color(0, Color(0.015, 0.025, 0.045, 0.92))
-	g.set_color(1, Color(0.015, 0.025, 0.045, 0.0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0.35, 0)
-	gt.fill_to = Vector2(1, 0)
-	gt.width = 256
-	gt.height = 4
-	var scrim := TextureRect.new()
-	scrim.texture = gt
-	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(scrim)
-	scrim.anchor_right = 0.55
-	scrim.anchor_bottom = 1.0
+	# 左侧竖向黑漆木牌（本屏唯一的重框）：菜单都在牌上，背景图保持明亮。有 Sol 的 panel_heavy 贴图就用贴图。
+	var board_style := UIKit.frame_style(Color(0.105, 0.090, 0.074, 0.93), Color(0.060, 0.052, 0.043, 0.95), Color(0.56, 0.42, 0.24, 0.95), 0, 0, true)
+	board_style.heavy = true
+	board_style.shadow = 12.0
+	board_style.inner = Color(0.79, 0.64, 0.32, 0.18)
+	var board := PanelContainer.new()
+	board.add_theme_stylebox_override("panel", UIKit.skin_or("panel_heavy", board_style))
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(board)
+	board.anchor_left = 0.0
+	board.anchor_right = 0.0
+	board.anchor_top = 0.0
+	board.anchor_bottom = 1.0
+	board.offset_left = 64
+	board.offset_right = 64 + 470
+	board.offset_top = 0
+	board.offset_bottom = -48
 
-	var margin := UIKit.margin(76)
-	add_child(margin)
-	UIKit.full_rect(margin)
+	var margin := UIKit.margin(44)
+	board.add_child(margin)
 	var root := UIKit.vbox(10)
 	margin.add_child(root)
 
-	root.add_child(UIKit.spacer(40))
-	var kicker := UIKit.label("嘉靖三十八年 · 温州永嘉", 16, Color(0.70, 0.74, 0.80))
+
+	root.add_child(UIKit.spacer(48))
+	var kicker := UIKit.label("嘉靖三十八年　温州永嘉", 16, Color(0.74, 0.68, 0.56))
 	root.add_child(kicker)
 
 	var title_row := UIKit.hbox(22)
 	root.add_child(title_row)
-	var title_label := UIKit.title("永昌堡", 112, Color(0.95, 0.78, 0.42))
+	var title_label := UIKit.title("永昌堡", 100, Color(0.93, 0.78, 0.44))
 	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	title_label.add_theme_constant_override("shadow_offset_x", 0)
 	title_label.add_theme_constant_override("shadow_offset_y", 5)
@@ -68,21 +67,21 @@ func _build() -> void:
 	title_label.add_theme_constant_override("outline_size", 4)
 	title_row.add_child(title_label)
 
-	var subtitle := UIKit.title("抗倭守城", 26, Color(0.86, 0.88, 0.92))
+	var subtitle := UIKit.title("抗倭守城", 26, Color(0.88, 0.84, 0.74))
 	subtitle.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	subtitle.add_theme_constant_override("shadow_offset_y", 2)
 	root.add_child(subtitle)
 
 	root.add_child(UIKit.spacer(46))
-	var start := UIKit.primary_button("开始游戏", _on_start, 340, 24)
-	start.custom_minimum_size = Vector2(340, 62)
+	var start := UIKit.primary_button("开始游戏", _on_start, 380, 24)
+	start.custom_minimum_size = Vector2(380, 60)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(start)
 	root.add_child(UIKit.spacer(10))
 
 	var menu := UIKit.vbox(2)
 	menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	menu.custom_minimum_size = Vector2(340, 0)
+	menu.custom_minimum_size = Vector2(380, 0)
 	root.add_child(menu)
 	var entries := [
 		["永昌武库", func() -> void: Flow.to_tech_tree()],
@@ -93,8 +92,8 @@ func _build() -> void:
 	]
 	var index := 0
 	for entry: Array in entries:
-		var b := UIKit.button(String(entry[0]), entry[1], 340)
-		b.custom_minimum_size = Vector2(340, 44)
+		var b := UIKit.button(String(entry[0]), entry[1], 380)
+		b.custom_minimum_size = Vector2(380, 44)
 		b.add_theme_font_override("font", UIKit.title_font())
 		b.add_theme_font_size_override("font_size", 19)
 		UIKit.press_feedback(b)
@@ -109,12 +108,12 @@ func _build() -> void:
 
 	var footer := UIKit.hbox(10)
 	root.add_child(footer)
-	var stats := UIKit.label("功勋 %d   ·   最高战绩 %d%%   ·   出战 %d  胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 14, Color(0.66, 0.70, 0.76))
+	var stats := UIKit.label("功勋 %d　　最高战绩 %d%%　　出战 %d　胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 13, Color(0.70, 0.65, 0.55))
 	stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	stats.add_theme_constant_override("shadow_offset_y", 1)
 	footer.add_child(stats)
 	footer.add_child(UIKit.hspacer())
-	footer.add_child(UIKit.label("v0.1.0", 14, Color(0.55, 0.58, 0.62)))
+	footer.add_child(UIKit.label("v0.3.1", 13, Color(0.56, 0.52, 0.45)))
 
 	UIKit.pop_in(kicker, 0.0)
 	UIKit.pop_in(title_row, 0.05, 0.6)
