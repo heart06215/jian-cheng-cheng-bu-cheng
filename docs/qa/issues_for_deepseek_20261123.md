@@ -503,3 +503,18 @@ Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
 5. 问用户：P1-03、P1-04、P1-09。
 6. P2 风格统一。
 7. 跑全部测试，重拍截图，更新本文件的 FIXED 标记，并更新 `GDD.md` / `outline_audit.md`。
+
+
+---
+
+## 2026-11-26 新任务执行状态（盾刀 / 苗刀 / 五雷 / 手感 / Boss 技能）
+
+- **盾刀**：`sword` 显示名改为盾刀；挥砍期间 12% 临时减伤，`sword_guard` 仍提供 15% 常驻减伤。
+- **苗刀**：新增 `miaodao` 武器、大范围 140° 挥砍、五雷正法技能；缺 `hero_with_miaodao.glb` 时回退现有主将模型，缺刀风时回退现有刀光。
+- **苗刀卡**：`miaodao_fold` / `miaodao_temper` / `miaodao_pofeng` 已接入；第 3 击伤害 +25%、范围扩大，泼风斩生成刀气。
+- **五雷正法**：已接 `chain_lightning`，初始 3 连锁，命中削减 Boss 韧性；`thunder_sutra` / `thunder_seal` 增加连锁与冷却/爆裂。
+- **Shift**：短按 0.22s 内松开触发 0.25s 闪避滑步 + 无敌帧，长按保持疾跑；缺 `dash` 动画时用程序化位移/残影兜底。
+- **手感**：攻击缓冲 0.18s、近战前冲、第三击 hitstop/震屏、地面朝向箭头、远程/五雷/火油准星、`attack_1/2/3` 自动接管。
+- **Boss 特征技能**：柳龙光毒瘴、刘香怒海炮轰、何兆龙撼山震地已接代码；缺 `vfx_boss_poison/cannon/slam` 时用现有程序化 AoE 兜底。
+- **Boss 独立模型路径**：`liu_xiang` / `he_zhaolong` 已改为新路径，资产未到位时回退旧模型；Sol 交付后无需再改代码。
+- 状态：**代码完成，Sol 资产待交付并验收**；逻辑 276 / 场景 58 / 战斗 67 全部通过。

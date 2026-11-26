@@ -15,6 +15,13 @@ const VFX_UPGRADE := "res://assets/glb/vfx/vfx_upgrade.glb"
 const VFX_SLASH := "res://assets/glb/vfx/vfx_slash.glb"
 const VFX_SLASH_SPIN := "res://assets/glb/vfx/vfx_slash_spin.glb"
 const VFX_SPEAR_THRUST := "res://assets/glb/vfx/vfx_spear_thrust.glb"
+const VFX_FIVE_THUNDER := "res://assets/glb/vfx/vfx_five_thunder.glb"
+const VFX_MIAODAO_SLASH := "res://assets/glb/vfx/vfx_miaodao_slash.glb"
+const VFX_DASH_AFTERIMAGE := "res://assets/glb/vfx/vfx_dash_afterimage.glb"
+const VFX_HIT_SPARK := "res://assets/glb/vfx/vfx_hit_spark.glb"
+const VFX_BOSS_POISON := "res://assets/glb/vfx/vfx_boss_poison.glb"
+const VFX_BOSS_CANNON := "res://assets/glb/vfx/vfx_boss_cannon.glb"
+const VFX_BOSS_SLAM := "res://assets/glb/vfx/vfx_boss_slam.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -150,7 +157,7 @@ func _ready() -> void:
 	GameClock.set_strategy(false)
 	if not _smoke and not Meta.qa_mode and not Meta.has_flag("tutorial_controls"):
 		hud.show_hint_panel(
-			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 疾跑 ｜ E 技能 ｜ Tab 切换战略模式
+			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 短按闪避 / 长按疾跑 ｜ E 技能 ｜ Tab 切换战略模式
 "
 			+ "守住下方城门：击败敌将，或坚持到决战计时结束。",
 			"知道了",
@@ -797,6 +804,62 @@ func find_bounce_target(point: Vector3, max_dist: float, exclude: Array) -> Comb
 	return best
 
 
+## 五雷正法：从瞄准点开始，沿最近敌人连续跳跃；无资产时用体素折线电弧兜底。
+func chain_lightning(source: Node, start_point: Vector3, damage: float, chains: int) -> void:
+	var used: Array = []
+	var from := start_point
+	var target: CombatUnit = find_nearest_enemy_to(start_point, 18.0)
+	for i in maxi(1, chains):
+		if target == null or not is_instance_valid(target) or not target.alive or used.has(target):
+			break
+		var to := target.global_position + Vector3(0, 1.0, 0)
+		_spawn_lightning_arc(from, to)
+		apply_damage(source, target, damage * (1.0 - 0.12 * float(i)))
+		if Run.grants.has("thunder_chain_plus"):
+			target.apply_slow(0.55, 1.5)
+		if Run.grants.has("thunder_burst") and i > 0:
+			aoe_damage(CombatUnit.Team.ALLY, target.global_position, damage * 0.35, 2.2, source, target)
+		used.append(target)
+		from = to
+		target = find_nearest_enemy_to(from, 8.5, used)
+
+
+func _spawn_lightning_arc(from: Vector3, to: Vector3) -> void:
+	var distance := from.distance_to(to)
+	if distance < 0.1:
+		return
+	if ResourceLoader.exists(VFX_FIVE_THUNDER):
+		var node := _spawn_glb_vfx(VFX_FIVE_THUNDER, from, 1.0, "play", 0.35)
+		if node != null:
+			node.look_at(to, Vector3.UP)
+			node.scale.z = distance / 4.0
+			return
+	var root := Node3D.new()
+	root.position = from
+	add_child(root)
+	var direction := to - from
+	var segments := 7
+	var gold := _fx_material(Color(0.92, 0.78, 0.36), 0.85, false)
+	var cyan := _fx_material(Color(0.34, 0.66, 0.82), 0.65, false)
+	for i in segments:
+		var t := (float(i) + 0.5) / float(segments)
+		var p := direction * t
+		p.x += sin(float(i) * 2.7) * 0.16
+		p.y += cos(float(i) * 3.1) * 0.12
+		var piece := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.07, 0.07, maxf(0.18, distance / float(segments) * 1.15))
+		piece.mesh = box
+		piece.material_override = gold if i % 2 == 0 else cyan
+		piece.position = p
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(piece)
+	var tween := create_tween()
+	tween.tween_property(root, "scale", Vector3(0.2, 0.2, 0.2), 0.18)
+	tween.tween_callback(root.queue_free)
+	add_shake(0.06)
+
+
 func count_burning_enemies() -> int:
 	var count := 0
 	for unit: CombatUnit in enemies:
@@ -957,11 +1020,11 @@ func find_nearest_ally(_from_unit: Node3D, max_dist: float) -> CombatUnit:
 	return best
 
 
-func find_nearest_enemy_to(point: Vector3, max_dist: float) -> CombatUnit:
+func find_nearest_enemy_to(point: Vector3, max_dist: float, exclude: Array = []) -> CombatUnit:
 	var best: CombatUnit = null
 	var best_dist := max_dist
 	for unit: CombatUnit in enemies:
-		if not is_instance_valid(unit) or not unit.alive:
+		if not is_instance_valid(unit) or not unit.alive or exclude.has(unit):
 			continue
 		var dist := point.distance_to(unit.global_position)
 		if dist < best_dist:
@@ -1338,6 +1401,51 @@ func spawn_unit_melee_effect(source: CombatUnit) -> void:
 		spawn_spear_thrust(source.global_position, source.rotation.y, source.attack_range)
 
 
+func spawn_miaodao_slash(origin: Vector3, facing: float, reach: float) -> void:
+	if ResourceLoader.exists(VFX_MIAODAO_SLASH):
+		var node := _spawn_glb_vfx(VFX_MIAODAO_SLASH, origin, 1.0, "play", 0.32)
+		if node != null:
+			node.rotation.y = facing
+			node.scale = Vector3.ONE * clampf(reach / 4.0, 0.8, 1.25)
+			return
+	spawn_slash(origin, facing, reach, Color(0.86, 0.78, 0.56), 7, 145.0)
+
+
+func spawn_dash_afterimage(point: Vector3, direction: Vector3) -> void:
+	if ResourceLoader.exists(VFX_DASH_AFTERIMAGE):
+		var node := _spawn_glb_vfx(VFX_DASH_AFTERIMAGE, point, 1.0, "play", 0.28)
+		if node != null:
+			if direction.length() > 0.01:
+				node.rotation.y = atan2(direction.x, direction.z)
+			return
+	var root := Node3D.new()
+	root.position = point + Vector3(0, 0.55, 0)
+	add_child(root)
+	var mat := _fx_material(Color(0.32, 0.62, 0.70), 0.34, false)
+	for i in 4:
+		var ghost := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.46, 1.05, 0.28)
+		ghost.mesh = box
+		ghost.material_override = mat.duplicate() if mat != null else null
+		ghost.position = -direction.normalized() * float(i) * 0.42 if direction.length() > 0.01 else Vector3(0, 0, -float(i) * 0.42)
+		ghost.scale = Vector3.ONE * (1.0 - 0.16 * float(i))
+		root.add_child(ghost)
+	var tween := create_tween()
+	tween.tween_property(root, "scale", Vector3(0.2, 0.2, 0.2), 0.22)
+	tween.tween_callback(root.queue_free)
+
+
+func spawn_boss_vfx(kind: String, point: Vector3, radius: float = 4.0) -> void:
+	var path := VFX_BOSS_POISON if kind == "poison" else (VFX_BOSS_CANNON if kind == "cannon" else VFX_BOSS_SLAM)
+	if ResourceLoader.exists(path):
+		var node := _spawn_glb_vfx(path, point, clampf(radius / 4.0, 0.8, 1.35), "play", 0.7)
+		if node != null:
+			return
+	var color := Color(0.26, 0.34, 0.18) if kind == "poison" else (Color(0.72, 0.26, 0.16) if kind == "cannon" else Color(0.48, 0.44, 0.38))
+	spawn_aoe_effect(point, radius, color)
+
+
 func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Color, count: int = 5, spread_deg: float = 90.0) -> void:
 	# ART-007：Sol 交正式体素刀光后优先用资产；文件不存在时才用下面的临时扁片。
 	var slash_path := VFX_SLASH_SPIN if spread_deg >= 300.0 else VFX_SLASH
@@ -1384,6 +1492,10 @@ func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Col
 func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> void:
 	if vfx_budget <= 0:
 		return
+	if size >= 0.11 and ResourceLoader.exists(VFX_HIT_SPARK):
+		var spark := _spawn_glb_vfx(VFX_HIT_SPARK, point + Vector3(0, 0.55, 0), 1.0, "play", 0.22)
+		if spark != null:
+			return
 	vfx_budget -= 1
 	# 普通箭矢命中只留很小的尘土，不再叠出遮住单位的大白光斑。
 	if size < 0.22:
@@ -1946,6 +2058,9 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 
 func spawn_boss(cfg: Dictionary) -> void:
 	var scale := float(chapter.get("enemy_scale", 1.0))
+	var model_path := String(cfg.get("model_path", ""))
+	if model_path != "" and not ResourceLoader.exists(model_path):
+		model_path = String(cfg.get("fallback_model_path", model_path))
 	var stats := {
 		"name": String(cfg.get("name", "主将")),
 		"hp": float(cfg.get("hp", 2000.0)) * scale * _enemy_hp_mult,
@@ -1957,7 +2072,7 @@ func spawn_boss(cfg: Dictionary) -> void:
 		"scale": float(cfg.get("scale", 2.2)),
 		"ranged": bool(cfg.get("ranged", false)),
 		"projectile_speed": float(cfg.get("projectile_speed", 26.0)),
-		"model_path": String(cfg.get("model_path", "")),
+		"model_path": model_path,
 	}
 	boss = BossUnit.new()
 	boss.battlefield = self

@@ -202,3 +202,22 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ### 第一章 Boss 细节翻新（同路径）
 - `assets/glb/bosses/boss_warlord_feng.glb` 与 `_lod1.glb` 原地替换；动画名保持 `idle/walk/attack/hit/death/skill_a/skill_b`。
 - 基准高度 3.4–3.8 m，面数 ≤2500（LOD1 ≤400），适配游戏内 300% 放大后的近景。
+
+
+## v1.9 追加（2026-11-26）：主将苗刀/盾刀、五雷正法与 Boss 特征技能 `TASK-ART-011`
+
+| asset_id | 路径 | 动画 | 基准尺寸 | 面数上限 |
+|---|---|---|---|---|
+| hero（盾刀改型） | `assets/glb/units/hero.glb` / `_lod1.glb` | `idle/walk/run/attack/hit/death` | 左手藤牌、右手单手刀；脚底原点、+Z | 1200 |
+| hero_with_miaodao | `assets/glb/units/hero_with_miaodao.glb` / `_lod1.glb` | `idle/walk/run/attack/hit/death` | 双手苗刀 1.8–2.1 m；脚底原点、+Z | 1400 |
+| vfx_miaodao_slash | `assets/glb/vfx/vfx_miaodao_slash.glb` | `play` 0.26 s | 半径 3.8–4.2 m，脚底原点、+Z | 350 |
+| vfx_five_thunder | `assets/glb/vfx/vfx_five_thunder.glb` | `play` 0.32 s | 起点原点、沿 +Z 长 4.0 m | 350 |
+| vfx_dash_afterimage | `assets/glb/vfx/vfx_dash_afterimage.glb` | `play` 0.25 s | 脚底原点 | 200 |
+| vfx_hit_spark | `assets/glb/vfx/vfx_hit_spark.glb` | `play` 0.18 s | 命中点原点 | 150 |
+| vfx_boss_poison | `assets/glb/vfx/vfx_boss_poison.glb` | `play` 0.70 s | 5×2.5×5 m，释放/目标点原点 | 350 |
+| vfx_boss_cannon | `assets/glb/vfx/vfx_boss_cannon.glb` | `play` 0.55 s | 4.5×3×4.5 m，命中点原点 | 350 |
+| vfx_boss_slam | `assets/glb/vfx/vfx_boss_slam.glb` | `play` 0.50 s | 5×2×5 m，Boss 脚底原点 | 350 |
+
+- 闪电链代码按 `(A→B)` 距离缩放 `vfx_five_thunder` 的 Z 轴并拼接；资产未到位时使用程序化电弧兜底。
+- 主将缺 `hero_with_miaodao` 时回退 `hero.glb`；苗刀刀风缺件时回退现有 `vfx_slash`。
+- 所有 VFX 必须以体素几何和现有色板制作，禁止透明平面、粒子贴图、纯白大闪。

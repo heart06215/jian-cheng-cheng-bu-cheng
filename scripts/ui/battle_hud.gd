@@ -93,7 +93,7 @@ func _small(button: Button, size: int = 14) -> Button:
 
 func _weapon_glyph(weapon_id: String) -> String:
 	return {
-		"sword": "刀", "spear": "枪", "bow": "弓", "firelance": "铳",
+		"sword": "盾", "spear": "枪", "bow": "弓", "firelance": "铳", "miaodao": "苗",
 	}.get(weapon_id, "将")
 
 
@@ -321,7 +321,7 @@ func _build() -> void:
 	skill_tile = _ability_tile("技", "E", "武器技能")
 	tiles.add_child(skill_tile)
 	skill_label = skill_tile.get_meta("value_label")
-	sprint_tile = _ability_tile("疾", "Shift", "疾跑（按住）")
+	sprint_tile = _ability_tile("闪", "Shift", "短按闪避 / 长按疾跑")
 	tiles.add_child(sprint_tile)
 	sprint_label = sprint_tile.get_meta("value_label")
 	secondary_tile = _ability_tile("副", "R", "副技能")
@@ -614,7 +614,7 @@ func refresh() -> void:
 		revive_button.visible = false
 	_set_cd(skill_label, hero.skill_cd)
 	skill_tile.set_cd(hero.skill_cd)
-	sprint_label.text = "疾跑中" if hero.is_sprinting() else "按住"
+	sprint_label.text = "疾跑中" if hero.is_sprinting() else "短按闪 / 长按跑"
 	sprint_tile.set_cd(0.0)
 	sprint_tile.modulate = Color(1.0, 0.92, 0.62) if hero.is_sprinting() else Color.WHITE
 	if hero.has_secondary():
@@ -1053,7 +1053,7 @@ func open_info() -> void:
 	# 按键
 	var keys := UIKit.hbox(14)
 	content.add_child(keys)
-	for pair: Array in [["WASD", "移动"], ["左键", "攻击"], ["Shift", "疾跑（按住）"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]:
+	for pair: Array in [["WASD", "移动"], ["左键", "攻击"], ["Shift", "短按闪避 / 长按疾跑"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]:
 		var k := UIKit.hbox(5)
 		k.add_child(UIKit.key_cap(String(pair[0]), 12))
 		k.add_child(UIKit.label(String(pair[1]), 13, UIKit.COL_MUTED))

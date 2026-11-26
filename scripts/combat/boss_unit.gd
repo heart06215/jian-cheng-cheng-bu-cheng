@@ -11,6 +11,8 @@ var charge_cd: float = 4.0
 var summon_cd: float = 8.0
 var volley_cd: float = 6.0
 var slam_cd: float = 6.0
+var poison_cd: float = 7.0
+var cannon_cd: float = 7.0
 var mechanics: Array = []
 var charge_dir: Vector3 = Vector3.ZERO
 var _charge_tick: float = 0.0
@@ -32,6 +34,8 @@ func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void
 	summon_cd = float(cfg.get("summon_interval", 13.0))
 	volley_cd = float(cfg.get("volley_interval", 8.5))
 	slam_cd = float(cfg.get("slam_interval", 8.0))
+	poison_cd = float(cfg.get("poison_interval", 8.0))
+	cannon_cd = float(cfg.get("cannon_interval", 8.0))
 	poise_max = maxf(1.0, float(cfg.get("poise", 120.0)))
 	poise = poise_max
 
@@ -70,6 +74,8 @@ func think(d: float) -> void:
 	summon_cd -= d
 	volley_cd -= d
 	slam_cd -= d
+	poison_cd -= d
+	cannon_cd -= d
 	if state == State.NORMAL:
 		if "charge" in mechanics and charge_cd <= 0.0 and _has_live_target():
 			state = State.TELEGRAPH
@@ -94,6 +100,14 @@ func think(d: float) -> void:
 		if "slam" in mechanics and slam_cd <= 0.0:
 			slam_cd = float(boss_cfg.get("slam_interval", 8.0))
 			_slam()
+			return
+		if "poison" in mechanics and poison_cd <= 0.0:
+			poison_cd = float(boss_cfg.get("poison_interval", 8.0))
+			_poison()
+			return
+		if "cannon" in mechanics and cannon_cd <= 0.0:
+			cannon_cd = float(boss_cfg.get("cannon_interval", 8.0))
+			_cannon()
 			return
 		if "summon" in mechanics and summon_cd <= 0.0:
 			summon_cd = float(boss_cfg.get("summon_interval", 13.0))
@@ -135,8 +149,10 @@ func receive_damage(amount: float, source: Node = null) -> void:
 			battlefield.clear_charge_warning()
 		if battlefield.has_method("spawn_aoe_effect"):
 			battlefield.spawn_aoe_effect(global_position, 3.2, Color(1.0, 0.72, 0.30))
+		battlefield.add_shake(0.22)
 		if battlefield.hud != null:
 			battlefield.hud.show_toast("敌将破防！趁势猛攻！")
+	GameClock.hitstop(0.045)
 
 
 func die() -> void:
@@ -163,8 +179,36 @@ func _volley() -> void:
 func _slam() -> void:
 	if model_instance != null:
 		model_instance.play("skill_a", true)
+	battlefield.spawn_boss_vfx("slam", global_position, float(boss_cfg.get("slam_radius", 5.0)))
 	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)), 0.65, team, self)
 	battlefield.add_shake(0.2)
+
+
+func _poison() -> void:
+	var aim: Node3D = target
+	if aim == null or not is_instance_valid(aim) or not aim.alive:
+		aim = battlefield.find_nearest_ally(self, 40.0)
+	var point := global_position + Vector3(0, 0, -6)
+	if aim != null:
+		point = aim.global_position
+	if model_instance != null:
+		model_instance.play("skill_a", true)
+	battlefield.spawn_boss_vfx("poison", point, float(boss_cfg.get("poison_radius", 4.2)))
+	battlefield.delayed_aoe(point, float(boss_cfg.get("poison_radius", 4.2)), float(boss_cfg.get("poison_damage", 28)), 0.8, team, self)
+
+
+func _cannon() -> void:
+	var aim: Node3D = target
+	if aim == null or not is_instance_valid(aim) or not aim.alive:
+		aim = battlefield.find_nearest_ally(self, 40.0)
+	var point := global_position + Vector3(0, 0, -8)
+	if aim != null:
+		point = aim.global_position
+	if model_instance != null:
+		model_instance.play("skill_a", true)
+	battlefield.spawn_boss_vfx("cannon", point, float(boss_cfg.get("cannon_radius", 4.5)))
+	battlefield.delayed_aoe(point, float(boss_cfg.get("cannon_radius", 4.5)), float(boss_cfg.get("cannon_damage", 60)), 0.85, team, self)
+	battlefield.add_shake(0.18)
 
 
 func _summon() -> void:

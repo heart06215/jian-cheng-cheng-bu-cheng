@@ -39,6 +39,7 @@ func _ready() -> void:
 	_test_sprint_rule()
 	_test_user_economy_and_cutscene()
 	_test_cheat_mode()
+	_test_miaodao_and_boss_skills()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
@@ -616,3 +617,17 @@ func _test_boss_director() -> void:
 	director.tick(1.0, battle)
 	check(battle.spawned == second, "保底时间触发同一主将（每局唯一）")
 	battle.queue_free()
+
+
+func _test_miaodao_and_boss_skills() -> void:
+	var sword: Dictionary = Content.weapon("sword")
+	check(String(sword.get("name", "")) == "盾刀", "腰刀已改名为盾刀")
+	var miaodao: Dictionary = Content.weapon("miaodao")
+	check(not miaodao.is_empty(), "苗刀武器存在")
+	check(String(miaodao.get("skill", {}).get("type", "")) == "chain_lightning", "苗刀技能为五雷正法闪电链")
+	for card_id: String in ["miaodao_fold", "miaodao_temper", "miaodao_pofeng", "thunder_sutra", "thunder_seal"]:
+		check(not Content.upgrade(card_id).is_empty(), "新卡存在：" + card_id)
+	var first_boss: Dictionary = Content.boss("warlord_feng")
+	check("poison" in first_boss.get("mechanics", []), "柳龙光有毒瘴技能")
+	var liu: Dictionary = Content.boss("liu_xiang")
+	check("cannon" in liu.get("mechanics", []), "刘香有火炮技能")

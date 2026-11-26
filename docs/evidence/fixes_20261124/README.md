@@ -8,7 +8,7 @@
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
 - Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
-- SHA256：`7dc1b6b1a1f4cbed75c341fcb39422c941dd8f9c634745dc48be4695c74e1c2f`
+- SHA256：`6997fc1b8a892e10222b0d790aa6c1be0d1e30d797f5dce6a74dcede888e1580`
 
 ## 截图
 

@@ -12,7 +12,8 @@
     "color": "#7d1f1f",
     "mechanics": [
       "charge",
-      "summon"
+      "summon",
+      "poison"
     ],
     "charge_interval": 9.0,
     "charge_damage": 46,
@@ -21,7 +22,10 @@
     "summon_type": "grunt",
     "summon_count": 8,
     "model_path": "res://assets/glb/bosses/boss_warlord_feng.glb",
-    "is_fictional": true
+    "is_fictional": true,
+    "poison_interval": 8.0,
+    "poison_damage": 28.0,
+    "poison_radius": 4.2
   },
   {
     "id": "strategist_liu",
@@ -86,7 +90,8 @@
     "color": "#7d2f2a",
     "mechanics": [
       "charge",
-      "summon"
+      "summon",
+      "cannon"
     ],
     "charge_interval": 9.0,
     "charge_damage": 48,
@@ -94,9 +99,13 @@
     "summon_interval": 12.0,
     "summon_type": "raider",
     "summon_count": 6,
-    "model_path": "res://assets/glb/bosses/boss_warlord_feng.glb",
+    "model_path": "res://assets/glb/bosses/boss_liu_xiang.glb",
     "is_fictional": false,
-    "historical_note": "1632年刘香围攻永昌堡，见《永昌堡十三进士与抗倭纪略》第012页；本配置为游戏化。"
+    "historical_note": "1632年刘香围攻永昌堡，见《永昌堡十三进士与抗倭纪略》第012页；本配置为游戏化。",
+    "cannon_interval": 7.5,
+    "cannon_damage": 60.0,
+    "cannon_radius": 4.5,
+    "fallback_model_path": "res://assets/glb/bosses/boss_warlord_feng.glb"
   },
   {
     "id": "he_zhaolong",
@@ -119,8 +128,9 @@
     "slam_interval": 8.0,
     "slam_damage": 58,
     "slam_radius": 5.2,
-    "model_path": "res://assets/glb/bosses/boss_brute_tieniu.glb",
+    "model_path": "res://assets/glb/bosses/boss_he_zhaolong.glb",
     "is_fictional": false,
-    "historical_note": "1648年何兆龙之乱，永昌堡独守八十余日，见《永昌堡十三进士与抗倭纪略》第012页；本配置为游戏化。"
+    "historical_note": "1648年何兆龙之乱，永昌堡独守八十余日，见《永昌堡十三进士与抗倭纪略》第012页；本配置为游戏化。",
+    "fallback_model_path": "res://assets/glb/bosses/boss_brute_tieniu.glb"
   }
 ]

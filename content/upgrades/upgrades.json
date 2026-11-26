@@ -1,8 +1,8 @@
 [
   {
     "id": "eco_farm",
-    "name": "精耕细作",
-    "desc": "全局产业产出 +18%。",
+    "name": "《农政全书》· 圩田",
+    "desc": "明代徐光启所倡沿海筑堤护田之法，抗涝丰产。全局产业产出 +18%。",
     "phase": "prep",
     "rarity": "rare",
     "category": "经济",
@@ -12,8 +12,8 @@
   },
   {
     "id": "eco_store",
-    "name": "军屯积谷",
-    "desc": "本局各资源可用储量 +8%。",
+    "name": "屯田积谷令",
+    "desc": "明代海防卫所“三分守城、七分屯种”之制，以屯养军。本局各资源可用储量 +8%。",
     "phase": "prep",
     "rarity": "common",
     "category": "经济",
@@ -23,8 +23,8 @@
   },
   {
     "id": "eco_market",
-    "name": "开市通商",
-    "desc": "立刻获得食物 60、黄金 100。",
+    "name": "月港开海通商",
+    "desc": "隆庆开关后东南海商辐辏，茶丝换银。立刻获得食物 60、黄金 100。",
     "phase": "prep",
     "rarity": "common",
     "category": "经济",
@@ -36,8 +36,8 @@
   },
   {
     "id": "eco_recruit",
-    "name": "招募令",
-    "desc": "本局招募费用 -12%。",
+    "name": "募兵安家银例",
+    "desc": "按宗族乡约统一筹发安家粮饷，减少中间盘剥。本局招募费用 -12%。",
     "phase": "prep",
     "rarity": "rare",
     "category": "经济",
@@ -47,8 +47,8 @@
   },
   {
     "id": "eco_tower",
-    "name": "匠户应役",
-    "desc": "本局塔型改造费用 -15%。",
+    "name": "军器局匠户轮班",
+    "desc": "明代工部征调各地木石匠户轮番赴边修械。本局塔型改造费用 -15%。",
     "phase": "prep",
     "rarity": "common",
     "category": "塔防",
@@ -58,8 +58,8 @@
   },
   {
     "id": "eco_ally_hp",
-    "name": "乡勇操练",
-    "desc": "友军最大生命 +15%。",
+    "name": "多层浸油纸甲",
+    "desc": "南方多雨潮湿，明军以坚韧桑皮纸叠压浸油制甲，防矢而不易锈蚀。友军最大生命 +15%。",
     "phase": "prep",
     "rarity": "common",
     "category": "军阵",
@@ -69,8 +69,8 @@
   },
   {
     "id": "eco_ally_dmg",
-    "name": "器械教习",
-    "desc": "友军伤害 +15%。",
+    "name": "《练兵实纪》· 阵法",
+    "desc": "戚继光总结蓟州与浙东实战经验，令行禁止。友军伤害 +15%。",
     "phase": "prep",
     "rarity": "common",
     "category": "军阵",
@@ -80,8 +80,8 @@
   },
   {
     "id": "eco_repair",
-    "name": "修城则例",
-    "desc": "城防修复费用 -20%，单次修复比例 +5%。",
+    "name": "三合土夯筑法",
+    "desc": "黄土、石灰、粗砂按比拌合夯实，坚硬如石。城防修复费用 -20%，单次修复比例 +5%。",
     "phase": "prep",
     "rarity": "rare",
     "category": "城防",
@@ -92,8 +92,8 @@
   },
   {
     "id": "arrow_multishot",
-    "name": "连珠箭",
-    "desc": "弓普攻额外射出 2 支箭，每支 55% 伤害。",
+    "name": "《武备志》· 矢如飞蝗",
+    "desc": "茅元仪《武备志》所载速射连发之术，以箭幕压制冲锋。弓普攻额外射出 2 支箭，每支 55% 伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "弓术",
@@ -106,8 +106,8 @@
   },
   {
     "id": "bow_pierce_1",
-    "name": "贯阵箭 I",
-    "desc": "弓箭普攻可穿透 1 名敌人，对第二名目标造成 65% 伤害。",
+    "name": "棱脊破甲矢",
+    "desc": "箭镞起脊开槽，减小穿刺阻力。弓箭普攻可穿透 1 名敌人，对第二名目标造成 65% 伤害。",
     "phase": "combat",
     "rarity": "common",
     "category": "弓术",
@@ -120,8 +120,8 @@
   },
   {
     "id": "bow_pierce_2",
-    "name": "贯阵箭 II",
-    "desc": "弓箭普攻最多穿透 2 名敌人，对第三名目标造成 45% 伤害。",
+    "name": "《射经》· 透甲贯矢",
+    "desc": "王琚《射经》所传“后手发力、箭过敌背”之术。弓箭普攻最多穿透 2 名敌人，对第三名目标造成 45% 伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "弓术",
@@ -135,8 +135,8 @@
   },
   {
     "id": "bow_heavy",
-    "name": "重矢",
-    "desc": "改用重箭：单发伤害 +38%，箭速略降、拉弓略慢，专注单体穿杀。",
+    "name": "两石硬弓重箭",
+    "desc": "明代边军考验武举所用的两石强弓，非壮士不可挽。单发伤害 +38%，箭速略降、拉弓略慢，专注单体穿杀。",
     "phase": "combat",
     "rarity": "rare",
     "category": "弓术",
@@ -154,8 +154,8 @@
   },
   {
     "id": "arrow_explosive",
-    "name": "爆裂箭",
-    "desc": "箭矢命中后爆开，对 2.2 米内敌人造成 50% 伤害。",
+    "name": "神火飞鸦爆矢",
+    "desc": "箭杆绑缚小型火药药包，中敌即炸。箭矢命中后爆开，对 2.2 米内敌人造成 50% 伤害。",
     "phase": "combat",
     "rarity": "epic",
     "category": "弓术",
@@ -168,8 +168,8 @@
   },
   {
     "id": "arrow_frost",
-    "name": "寒霜箭",
-    "desc": "命中使敌人减速 35%，持续 2.5 秒。",
+    "name": "浙南草乌冷箭",
+    "desc": "浙南山民猎兽所用的草乌毒汁涂抹箭头，中者肢体麻木滞重。命中使敌人减速 35%，持续 2.5 秒。",
     "phase": "combat",
     "rarity": "rare",
     "category": "元素",
@@ -181,8 +181,8 @@
   },
   {
     "id": "arrow_burn",
-    "name": "火油箭",
-    "desc": "命中附加每秒 3 点灼烧，持续 4 秒。",
+    "name": "石脑猛火油箭",
+    "desc": "箭首缠麻蘸取石脑油，点燃后水泼不灭。命中附加每秒 3 点灼烧，持续 4 秒。",
     "phase": "combat",
     "rarity": "rare",
     "category": "元素",
@@ -194,8 +194,8 @@
   },
   {
     "id": "arrow_knockback",
-    "name": "强弓",
-    "desc": "箭矢命中后把敌人推开约 5 米。",
+    "name": "雕翎重箭矢",
+    "desc": "加粗白杨箭杆配大雕翎，动能极猛。箭矢命中后把敌人推开约 5 米。",
     "phase": "combat",
     "rarity": "common",
     "category": "弓术",
@@ -207,8 +207,8 @@
   },
   {
     "id": "combat_lifesteal",
-    "name": "饮血",
-    "desc": "英雄造成伤害时回复其中 8% 的生命。",
+    "name": "《外科正宗》· 敷创",
+    "desc": "明代陈实功《外科正宗》所载军伤救急方，止血极速。主将造成伤害时回复其中 8% 的生命。",
     "phase": "combat",
     "rarity": "rare",
     "category": "生存",
@@ -219,8 +219,8 @@
   },
   {
     "id": "combat_thorns",
-    "name": "荆棘",
-    "desc": "友军受到近战伤害时，反弹 15% 给攻击者。",
+    "name": "铁蒺藜护身甲",
+    "desc": "仿古守城铁蒺藜之形缀于外甲，近身肉搏者必自伤。友军受到近战伤害时，反弹 15% 给攻击者。",
     "phase": "combat",
     "rarity": "rare",
     "category": "生存",
@@ -231,8 +231,8 @@
   },
   {
     "id": "combat_whirlwind",
-    "name": "旋风斩",
-    "desc": "近战每第三次攻击变为 360° 旋风，范围 +35%、伤害 +40%。",
+    "name": "戚家军·旋风刀法",
+    "desc": "乱军之中转身扫平四周敌兵的实战刀法。近战每第三次攻击变为 360° 旋风，范围 +35%、伤害 +40%。",
     "phase": "combat",
     "rarity": "epic",
     "category": "近战",
@@ -244,8 +244,8 @@
   },
   {
     "id": "combat_haste",
-    "name": "军心",
-    "desc": "友军攻击间隔 -18%。",
+    "name": "《司马法》· 鸣鼓进军",
+    "desc": "战鼓密击则士卒步疾气壮，攻势如潮。友军攻击间隔 -18%。",
     "phase": "combat",
     "rarity": "rare",
     "category": "军阵",
@@ -256,8 +256,8 @@
   },
   {
     "id": "combat_armor",
-    "name": "铁壁",
-    "desc": "英雄受到的伤害 -20%。",
+    "name": "明光铠护心镜",
+    "desc": "明代武将胸前所佩打磨锃亮的精铁圆镜，专护心脉要害。主将受到的伤害 -20%。",
     "phase": "combat",
     "rarity": "rare",
     "category": "生存",
@@ -268,8 +268,8 @@
   },
   {
     "id": "support_banner",
-    "name": "战旗·同袍",
-    "desc": "主将周围 9 米内的友军伤害 +12%，常驻军旗光环。",
+    "name": "大明五方认旗",
+    "desc": "明军以各色认旗号令分合，士卒见旗如见主将。主将周围 9 米内的友军伤害 +12%，常驻军旗光环。",
     "phase": "combat",
     "rarity": "rare",
     "category": "辅助",
@@ -278,8 +278,8 @@
   },
   {
     "id": "support_heal",
-    "name": "杏林药囊",
-    "desc": "主将周围 9 米内的友军每秒回复 2 点生命，常驻医护光环。",
+    "name": "《本草纲目》· 随军药囊",
+    "desc": "李时珍《本草纲目》收录诸多金疮止血草药，随军携带应急。主将周围 9 米内友军每秒回复 2 点生命。",
     "phase": "combat",
     "rarity": "rare",
     "category": "辅助",
@@ -288,8 +288,8 @@
   },
   {
     "id": "support_firepot",
-    "name": "火油罐",
-    "desc": "按 R 向瞄准点投掷火油，造成范围伤害。冷却 12 秒。",
+    "name": "《武经总要》· 猛火油柜",
+    "desc": "宋明守城名器，装填石脑猛火油以焚敌攻具。按 R 向瞄准点投掷火油，造成范围伤害，冷却 12 秒。",
     "phase": "combat",
     "rarity": "epic",
     "category": "辅助",
@@ -298,8 +298,8 @@
   },
   {
     "id": "tower_pierce_1",
-    "name": "连贯弩 I",
-    "desc": "所有弩箭塔箭矢可穿透 1 名敌人，对后方目标造成 65% 伤害。",
+    "name": "三弓床子弩制法",
+    "desc": "以三弓合一张弦，箭矢粗如长矛，威力极大。所有弩箭塔箭矢可穿透 1 名敌人，对后方目标造成 65% 伤害。",
     "phase": "combat",
     "rarity": "common",
     "category": "塔防",
@@ -312,8 +312,8 @@
   },
   {
     "id": "tower_pierce_2",
-    "name": "连贯弩 II",
-    "desc": "所有弩箭塔箭矢最多穿透 2 名敌人，对第三名目标造成 45% 伤害。",
+    "name": "宋明神臂弩机括",
+    "desc": "改良望山与铜牙机括，蓄力更足而射穿重盾。所有弩箭塔箭矢最多穿透 2 名敌人，对第三名造成 45% 伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -327,8 +327,8 @@
   },
   {
     "id": "tower_heavy",
-    "name": "重弩矢",
-    "desc": "弩箭塔改用重弩矢：单发伤害 +55%，箭速略降、射速略缓，专注单体杀伤。",
+    "name": "八牛重弩铁矢",
+    "desc": "需数人绞轴上弦的守城重弩，专射攻城巨械。弩箭塔单发伤害 +55%，箭速略降、射速略缓，专注单体杀伤。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -344,8 +344,8 @@
   },
   {
     "id": "tower_frost",
-    "name": "冰霜弩",
-    "desc": "弓弩塔命中使敌人减速 35%，持续 2.5 秒。",
+    "name": "山林草乌淬弩",
+    "desc": "以浙东山野草乌根汁浸泡弩矢，中者步履沉滞。弩箭塔命中使敌人减速 35%，持续 2.5 秒。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -357,8 +357,8 @@
   },
   {
     "id": "tower_burn",
-    "name": "火油弩",
-    "desc": "弓弩塔命中附加每秒 3 点灼烧，持续 4 秒。",
+    "name": "火箭溜筒法",
+    "desc": "明军守城以竹木溜筒连续发射绑火药的弩箭。弩箭塔命中附加每秒 3 点灼烧，持续 4 秒。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -370,8 +370,8 @@
   },
   {
     "id": "cannon_aoe",
-    "name": "爆裂火药",
-    "desc": "火炮塔爆炸半径 +30%。",
+    "name": "红夷炮 · 开花铁弹",
+    "desc": "明末引入的铸铁空心开花弹，内填火药引信，落地炸裂四溅。火炮塔爆炸半径 +30%。",
     "phase": "combat",
     "rarity": "rare",
     "category": "塔防",
@@ -383,8 +383,8 @@
   },
   {
     "id": "tower_repair",
-    "name": "城防补筑",
-    "desc": "城防单次修复比例 +10%。",
+    "name": "敌台砖石补筑法",
+    "desc": "永昌堡设敌台十二座，战隙以条石夯土随缺随补。城防单次修复比例 +10%。",
     "phase": "combat",
     "rarity": "common",
     "category": "城防",
@@ -394,8 +394,8 @@
   },
   {
     "id": "spear_line",
-    "name": "破阵枪",
-    "desc": "长枪普攻额外刺中前方第二个敌人，造成 55% 伤害。",
+    "name": "《武艺要略》· 穿阵枪",
+    "desc": "古兵法云“枪出一条线”，一刺贯敌前后。长枪普攻额外刺中前方第二个敌人，造成 55% 伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "近战",
@@ -407,8 +407,8 @@
   },
   {
     "id": "sword_guard",
-    "name": "刀盾护身",
-    "desc": "持腰刀出战时，主将受到的伤害降低 15%。",
+    "name": "戚氏藤牌护身术",
+    "desc": "福建、浙江以老藤编成圆牌，浸桐油阴干，柔韧能格倭刀。持盾刀出战时，主将所受伤害降低 15%。",
     "phase": "combat",
     "rarity": "rare",
     "category": "近战",
@@ -420,8 +420,8 @@
   },
   {
     "id": "gunner_scatter",
-    "name": "散铳",
-    "desc": "火铳普攻一次射出 3 道短铳，每道 48% 伤害，总夹角 18°。",
+    "name": "大明三眼铳齐射",
+    "desc": "明军制式三管短铳，危急时三铳齐发以铁砂封路。火铳普攻一次射出 3 道短铳，每道 48% 伤害，总夹角 18°。",
     "phase": "combat",
     "rarity": "rare",
     "category": "火器",
@@ -433,11 +433,11 @@
   },
   {
     "id": "sword_quick",
-    "name": "快刀乱麻",
-    "desc": "腰刀挥砍速度提升 20%，刀光更连贯。",
+    "name": "低温回火工艺",
+    "desc": "刀身淬火后再行回火，韧而不脆、挥斩极疾。挥砍速度 +20%。",
     "phase": "combat",
     "rarity": "common",
-    "category": "腰刀",
+    "category": "刀术",
     "requires_weapon": "sword",
     "effects": {},
     "grants": {
@@ -446,11 +446,11 @@
   },
   {
     "id": "sword_sweep",
-    "name": "横扫千军",
-    "desc": "腰刀挥砍弧度 +35°、攻击范围 +20%。",
+    "name": "《武备志》· 横扫千军",
+    "desc": "明代兵书所载军中刀法，横扫成片。盾刀挥砍弧度 +35°、攻击范围 +20%。",
     "phase": "combat",
     "rarity": "rare",
-    "category": "腰刀",
+    "category": "刀术",
     "requires_weapon": "sword",
     "effects": {},
     "grants": {
@@ -460,11 +460,11 @@
   },
   {
     "id": "sword_qi",
-    "name": "破风刀气",
-    "desc": "腰刀每第 2 次挥砍向前劈出刀气，造成 75% 伤害。",
+    "name": "《单刀法选》· 劈风",
+    "desc": "明代程宗猷所传单刀劈斩之术，劲透刃外。每第 2 次挥砍向前劈出刀气，造成 75% 伤害。",
     "phase": "combat",
     "rarity": "rare",
-    "category": "腰刀",
+    "category": "刀术",
     "requires_weapon": "sword",
     "effects": {},
     "grants": {
@@ -473,11 +473,11 @@
   },
   {
     "id": "sword_harvest",
-    "name": "血刃收割",
-    "desc": "腰刀击杀敌人回复 4 点生命，下一次挥砍伤害 +30%。",
+    "name": "《阵纪》· 血战收割",
+    "desc": "何良臣《阵纪》所载临敌必杀之诀，气势如虹。击杀敌人回复 4 点生命，下一次挥砍伤害 +30%。",
     "phase": "combat",
     "rarity": "epic",
-    "category": "腰刀",
+    "category": "刀术",
     "requires_weapon": "sword",
     "effects": {},
     "grants": {
@@ -486,11 +486,11 @@
   },
   {
     "id": "spear_reach",
-    "name": "长驱直入",
-    "desc": "长枪攻击距离 +0.8 米，先手穿刺更从容。",
+    "name": "白蜡长杆制法",
+    "desc": "取北方白蜡木制为长枪，柔韧不断、一寸长一寸强。长枪攻击距离 +0.8 米。",
     "phase": "combat",
     "rarity": "common",
-    "category": "长枪",
+    "category": "枪术",
     "requires_weapon": "spear",
     "effects": {},
     "grants": {
@@ -499,11 +499,11 @@
   },
   {
     "id": "spear_sweep",
-    "name": "横枪扫阵",
-    "desc": "长枪普攻变为前方扇形横扫刺击，并附带轻微击退。",
+    "name": "《纪效新书》· 拦拿扎",
+    "desc": "大枪基本要诀“拦、拿、扎”，挥扫护身兼破阵。长枪普攻变为扇形横扫刺击并轻微击退。",
     "phase": "combat",
     "rarity": "rare",
-    "category": "长枪",
+    "category": "枪术",
     "requires_weapon": "spear",
     "effects": {},
     "grants": {
@@ -512,11 +512,11 @@
   },
   {
     "id": "spear_dragon",
-    "name": "枪出如龙",
-    "desc": "长枪战技冷却 -2.5 秒，突刺路径更容易削韧。",
+    "name": "《手臂录》· 游龙刺",
+    "desc": "明末大枪精义，发力如游龙惊电。长枪战技冷却 -2.5 秒，突刺路径更易削韧。",
     "phase": "combat",
     "rarity": "rare",
-    "category": "长枪",
+    "category": "枪术",
     "requires_weapon": "spear",
     "effects": {},
     "grants": {
@@ -526,11 +526,11 @@
   },
   {
     "id": "spear_pierce",
-    "name": "百战穿甲",
-    "desc": "长枪对高血量敌将与攻城器械伤害 +40%。",
+    "name": "三棱透甲枪尖",
+    "desc": "枪尖锻成三棱锥状，专为刺穿重甲与攻城木盾而造。对敌将与攻城器械伤害 +40%。",
     "phase": "combat",
     "rarity": "epic",
-    "category": "长枪",
+    "category": "枪术",
     "requires_weapon": "spear",
     "effects": {},
     "grants": {
@@ -539,11 +539,11 @@
   },
   {
     "id": "firelance_haste",
-    "name": "连珠快铳",
-    "desc": "火铳装填间隔缩短 20%，火力节奏加快。",
+    "name": "子母铳轮替装填",
+    "desc": "明军以预先装好药弹的子铳轮番填入母铳，大幅提升射速。火铳装填间隔缩短 20%。",
     "phase": "combat",
     "rarity": "common",
-    "category": "火铳",
+    "category": "火器",
     "requires_weapon": "firelance",
     "effects": {},
     "grants": {
@@ -552,11 +552,11 @@
   },
   {
     "id": "firelance_iron",
-    "name": "铁砂破甲",
-    "desc": "火铳弹丸穿透 +1，并对敌将造成额外 25% 韧性伤害。",
+    "name": "铅铁合铸破甲弹",
+    "desc": "铅皮裹铁核铸成重弹，穿甲力远胜纯铅丸。火铳弹丸穿透 +1，对敌将削韧 +25%。",
     "phase": "combat",
     "rarity": "rare",
-    "category": "火铳",
+    "category": "火器",
     "requires_weapon": "firelance",
     "effects": {},
     "grants": {
@@ -565,11 +565,11 @@
   },
   {
     "id": "firelance_burn",
-    "name": "炽焰铳管",
-    "desc": "火铳命中引燃目标，每秒 4 点灼烧，持续 4 秒。",
+    "name": "松脂硫磺引火药",
+    "desc": "弹丸裹以松脂硫磺，击中后即燃不熄。火铳命中引燃目标，每秒 4 点灼烧，持续 4 秒。",
     "phase": "combat",
     "rarity": "rare",
-    "category": "火铳",
+    "category": "火器",
     "requires_weapon": "firelance",
     "effects": {},
     "grants": {
@@ -578,11 +578,11 @@
   },
   {
     "id": "firelance_blast",
-    "name": "震天爆弹",
-    "desc": "火铳弹丸命中时爆裂，对 2.4 米内敌军造成 55% 范围伤害。",
+    "name": "《火龙神器阵法》· 爆弹",
+    "desc": "明代火器专著所载开花爆裂弹丸，落地碎裂伤敌。弹丸命中对 2.4 米内敌军造成 55% 范围伤害。",
     "phase": "combat",
     "rarity": "epic",
-    "category": "火铳",
+    "category": "火器",
     "requires_weapon": "firelance",
     "effects": {},
     "grants": {
@@ -591,8 +591,8 @@
   },
   {
     "id": "burn_wind",
-    "name": "风助火势",
-    "desc": "场上每有 1 名灼烧敌人，主将与防御塔攻速 +3%（上限 +45%）。",
+    "name": "《兵录》· 顺风火攻",
+    "desc": "古兵法云“凡火攻必因风而发”，风助火势则攻势倍增。每有 1 名灼烧敌人，主将与防御塔攻速 +3%（上限 +45%）。",
     "phase": "combat",
     "rarity": "rare",
     "category": "灼烧",
@@ -603,8 +603,8 @@
   },
   {
     "id": "burn_spread",
-    "name": "星火燎原",
-    "desc": "灼烧敌人阵亡时，把灼烧传染给周围 3 米敌军。",
+    "name": "火药飞火星法",
+    "desc": "明军火罐中常混入铁屑、炭末，爆裂后火星四溅引燃邻阵。灼烧敌人阵亡时传染周围 3 米敌军。",
     "phase": "combat",
     "rarity": "rare",
     "category": "灼烧",
@@ -615,8 +615,8 @@
   },
   {
     "id": "martyr_bomb",
-    "name": "死士殉爆",
-    "desc": "友军阵亡时在原地引爆火药，对周围敌军造成范围伤害。",
+    "name": "怀揣火药罐 · 死士营",
+    "desc": "浙东抗倭义士常身怀火药冲阵，以身殉城。友军阵亡时在原地引爆火药，对周围敌军造成范围伤害。",
     "phase": "combat",
     "rarity": "rare",
     "category": "军阵",
@@ -627,8 +627,8 @@
   },
   {
     "id": "martyr_frenzy",
-    "name": "义不独生",
-    "desc": "友军阵亡殉爆后，存活友军与主将获得 +8% 伤害与攻速。",
+    "name": "哀兵必胜 · 血誓",
+    "desc": "“两军相接，哀兵必胜”，见同袍殉国而士气愈盛。友军殉爆后，存活友军与主将获得 +8% 伤害与攻速。",
     "phase": "combat",
     "rarity": "rare",
     "category": "军阵",
@@ -639,8 +639,8 @@
   },
   {
     "id": "opportunist",
-    "name": "趁虚而入",
-    "desc": "攻击减速、击退或破防中的敌人时，伤害 +40%。",
+    "name": "《三十六计》· 趁火打劫",
+    "desc": "敌阵乱而乘之，专攻敌将失衡破绽。攻击减速、击退或破防中的敌人时，伤害 +40%。",
     "phase": "combat",
     "rarity": "common",
     "category": "破韧",
@@ -651,8 +651,8 @@
   },
   {
     "id": "break_shock",
-    "name": "裂甲震荡",
-    "desc": "敌将进入破防时爆发冲击波，震伤周围杂兵。",
+    "name": "大戟破甲震阵",
+    "desc": "击碎敌首重甲气势之际，余威足以震慑群寇。敌将进入破防时爆发冲击波，震伤周围杂兵。",
     "phase": "combat",
     "rarity": "rare",
     "category": "破韧",
@@ -663,8 +663,8 @@
   },
   {
     "id": "strategy_fury",
-    "name": "运筹决胜",
-    "desc": "从战略模式切回英雄模式时，主将获得 4 秒破阵狂热。",
+    "name": "《孙子兵法》· 动如雷震",
+    "desc": "先筹算而后动，动则如雷霆不及掩耳。从战略模式切回英雄模式时，主将获得 4 秒破阵狂热。",
     "phase": "combat",
     "rarity": "rare",
     "category": "破韧",
@@ -675,8 +675,8 @@
   },
   {
     "id": "bounce_shot",
-    "name": "弹射飞矢",
-    "desc": "箭矢/弹丸命中后向附近另一名敌人弹射 1 次。",
+    "name": "《射经》· 跳丸掠阵",
+    "desc": "巧射之法利用箭矢余势斜掠邻敌，专破密集阵型。箭矢/弹丸命中后向附近另一名敌人弹射 1 次。",
     "phase": "combat",
     "rarity": "rare",
     "category": "弓术",
@@ -687,8 +687,8 @@
   },
   {
     "id": "wall_reflect",
-    "name": "城砖反震",
-    "desc": "敌军攻击城墙时受到反震伤害与击退，石墙效果翻倍。",
+    "name": "女墙狼牙钉木",
+    "desc": "明代城堞外常设倒刺狼牙木与蒺藜，攀墙者必受其伤。敌军攻击城墙时受到反震伤害与击退，石墙效果翻倍。",
     "phase": "combat",
     "rarity": "rare",
     "category": "城防",
@@ -699,8 +699,8 @@
   },
   {
     "id": "tower_sacrifice",
-    "name": "兵行险着·弃塔狂攻",
-    "desc": "所有防御塔停止开火，换全军伤害 +45%、攻速 +25%。",
+    "name": "破釜沉舟 · 弃守出击",
+    "desc": "效法巨鹿之战破釜沉舟，尽撤守械而全军死战。所有防御塔停止开火，换全军伤害 +45%、攻速 +25%。",
     "phase": "combat",
     "rarity": "epic",
     "category": "军阵",
@@ -711,8 +711,8 @@
   },
   {
     "id": "skill_pull",
-    "name": "疾风聚怪斩",
-    "desc": "主将释放武器技能时，将周围 4 米敌军向身前牵引。",
+    "name": "戚氏钩镰枪阵法",
+    "desc": "以钩镰刃口顺势回拉，将敌兵拖入斩杀圈。主将释放武器技能时，将周围 4 米敌军向身前牵引。",
     "phase": "combat",
     "rarity": "rare",
     "category": "战技",
@@ -723,8 +723,8 @@
   },
   {
     "id": "kill_cd",
-    "name": "破军连杀",
-    "desc": "主将每击杀 1 名敌人，武器技能与副技能冷却 -0.4 秒。",
+    "name": "一鼓作气 · 乘胜追击",
+    "desc": "战场上斩将夺旗最能振奋气脉，越战越顺。主将每击杀 1 名敌人，武器技能与副技能冷却 -0.4 秒。",
     "phase": "combat",
     "rarity": "rare",
     "category": "战技",
@@ -735,8 +735,8 @@
   },
   {
     "id": "tower_volley",
-    "name": "烽火传令",
-    "desc": "主将释放武器技能时，所有防御塔额外齐射一轮。",
+    "name": "狼烟烽燧号令",
+    "desc": "明代海防以烽火狼烟传讯，一处举火、全城箭台齐发。主将释放武器技能时，所有防御塔额外齐射一轮。",
     "phase": "combat",
     "rarity": "epic",
     "category": "战技",
@@ -747,14 +747,83 @@
   },
   {
     "id": "army_volley",
-    "name": "全军协射",
-    "desc": "主将释放武器技能时，存活弓手与火器手同步补射一轮。",
+    "name": "三叠阵 · 鸣金齐射",
+    "desc": "明军以主将挥旗为号，火铳弓弩轮番齐射压阵。主将释放武器技能时，存活弓手与火器手同步补射一轮。",
     "phase": "combat",
     "rarity": "rare",
     "category": "军阵",
     "effects": {},
     "grants": {
       "army_volley": true
+    }
+  },
+  {
+    "id": "miaodao_fold",
+    "name": "折叠层锻法",
+    "desc": "以高碳钢与熟铁反复折叠锻打，刚柔相济而不易崩口。苗刀挥砍弧度 +25°、攻击范围 +20%。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "苗刀",
+    "requires_weapon": "miaodao",
+    "effects": {},
+    "grants": {
+      "miaodao_arc": 25.0,
+      "miaodao_range": 0.2
+    }
+  },
+  {
+    "id": "miaodao_temper",
+    "name": "低温回火工艺",
+    "desc": "淬火之后再行低温回火，消去刀身脆性而保锋利。苗刀攻速 +20%，连斩更为迅疾。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "苗刀",
+    "requires_weapon": "miaodao",
+    "effects": {},
+    "grants": {
+      "miaodao_haste": 0.2
+    }
+  },
+  {
+    "id": "miaodao_pofeng",
+    "name": "《辛酉刀法》· 泼风斩",
+    "desc": "戚继光《辛酉刀法》所传双手大刀破阵绝技。苗刀第 3 击横扫范围再扩大，并向前劈出破风刀气。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "苗刀",
+    "requires_weapon": "miaodao",
+    "requires_card": "miaodao_fold",
+    "effects": {},
+    "grants": {
+      "miaodao_pofeng": true
+    }
+  },
+  {
+    "id": "thunder_sutra",
+    "name": "研读《九天应元雷声普化天尊玉枢宝经》",
+    "desc": "宋明道教雷法核心经典，历代祈晴祷雨、驱邪镇煞必诵之经。闪电链额外增加 3 名连锁目标，并附带 1.5 秒麻痹减速。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "雷法",
+    "requires_weapon": "miaodao",
+    "effects": {},
+    "grants": {
+      "thunder_chain_plus": 3
+    }
+  },
+  {
+    "id": "thunder_seal",
+    "name": "《道法会元》· 掌心五雷诀",
+    "desc": "明代道藏《道法会元》所辑五雷秘诀，讲究“念动雷生、速如电掣”。五雷正法冷却 -3 秒，每次跳跃有概率引发爆裂电弧。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "雷法",
+    "requires_weapon": "miaodao",
+    "requires_card": "thunder_sutra",
+    "effects": {},
+    "grants": {
+      "thunder_cooldown": 3.0,
+      "thunder_burst": true
     }
   }
 ]

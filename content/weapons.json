@@ -1,8 +1,8 @@
 [
   {
     "id": "sword",
-    "name": "腰刀",
-    "desc": "大明制式腰刀，出刀迅疾、横扫宽阔，适合在敌阵中贴身斩杀。",
+    "name": "盾刀",
+    "desc": "左手藤牌护身、右手腰刀疾斩，攻速极快，出刀时自带小幅减伤，稳守反击两相宜。",
     "type": "melee",
     "damage": 26,
     "range": 2.6,
@@ -75,5 +75,23 @@
       "cooldown": 10.0
     },
     "projectile_radius": 0.1
+  },
+  {
+    "id": "miaodao",
+    "name": "苗刀",
+    "desc": "明代抗倭名将戚继光参酌倭刀与双手长刀改良而成的修长双手刃，兼备长兵之利与横扫之威，专破密集阵型。",
+    "type": "melee",
+    "damage": 31,
+    "range": 3.8,
+    "interval": 0.56,
+    "arc": 140,
+    "skill": {
+      "name": "五雷正法",
+      "type": "chain_lightning",
+      "damage": 42,
+      "radius": 3.0,
+      "cooldown": 11.0,
+      "chains": 3
+    }
   }
 ]

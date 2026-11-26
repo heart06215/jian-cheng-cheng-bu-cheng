@@ -1,74 +1,74 @@
 [
   {
     "id": "frost_fan",
-    "name": "冰霜扇射",
+    "name": "乌头连珠矢",
     "requires": [
       "arrow_frost",
       "arrow_multishot"
     ],
-    "desc": "连珠箭附带寒霜，减速提升至 50%。"
+    "desc": "以草乌毒汁淬箭头配以连珠齐射，中者筋骨麻痹。连珠箭附带寒毒，减速提升至 50%。"
   },
   {
     "id": "flame_pierce",
-    "name": "烈焰贯阵",
+    "name": "神火飞鸦贯阵",
     "requires": [
       "bow_pierce_1",
       "arrow_burn"
     ],
-    "desc": "贯阵箭的灼烧提升至每秒 4.5 点。"
+    "desc": "仿《武备志》神火飞鸦以火箭贯阵焚营。贯阵箭的灼烧提升至每秒 4.5 点。"
   },
   {
     "id": "blood_whirl",
-    "name": "血旋风",
+    "name": "戚家军·旋风血斩",
     "requires": [
       "combat_whirlwind",
       "combat_lifesteal"
     ],
-    "desc": "旋风斩的吸血提升至 25%。"
+    "desc": "战阵搏杀以战养战，愈战愈勇。旋风斩的吸血提升至 25%。"
   },
   {
     "id": "shura_slash",
-    "name": "修罗血斩",
+    "name": "《单刀法选》· 破风绝斩",
     "requires": [
       "sword_sweep",
       "sword_qi"
     ],
-    "desc": "刀气与横扫融为一体，每刀必出大范围血色刀气。"
+    "desc": "明末程宗猷《单刀法选》精义，刀随身转、刃风贯敌。每刀必出大范围血色刀气。"
   },
   {
     "id": "dragon_charge",
-    "name": "游龙破阵",
+    "name": "杨家梨花大枪诀",
     "requires": [
       "spear_line",
       "spear_reach"
     ],
-    "desc": "长枪刺出游龙虚影，贯穿直线上的敌人并震退。"
+    "desc": "明代大枪名家推崇的“枪如游龙”绝艺，一往无前。贯穿直线上的敌人并震退。"
   },
   {
     "id": "thunder_volley",
-    "name": "雷火齐鸣",
+    "name": "《神器谱》· 雷火齐鸣",
     "requires": [
       "gunner_scatter",
       "firelance_blast"
     ],
-    "desc": "散铳弹丸全部附带爆裂火光，近距离齐射清场。"
+    "desc": "明代赵士桢《神器谱》所载火器齐射之术，声震百里。散铳弹丸全部附带爆裂火光，近距离齐射清场。"
   },
   {
     "id": "skyfire",
-    "name": "天火焚城",
+    "name": "猛火油柜 · 天火焚城",
     "requires": [
       "burn_wind",
       "burn_spread"
     ],
-    "desc": "灼烧叠满 5 层或被火油命中时引爆全部层数，造成大范围爆发。"
+    "desc": "《武经总要》猛火油柜焚烧攻城之法。灼烧叠满 5 层或被火油命中时引爆全部层数，造成大范围爆发。"
   },
   {
     "id": "soul_tide",
-    "name": "英魂怒潮",
+    "name": "忠烈血誓 · 英魂怒潮",
     "requires": [
       "martyr_bomb",
       "martyr_frenzy"
     ],
-    "desc": "每累计阵亡 5 名友军，主将下一次攻击化作全屏震荡烈焰斩。"
+    "desc": "永昌堡宗族死守之气节，前赴后继。每累计阵亡 5 名友军，主将下一次攻击化作全屏震荡烈焰斩。"
   }
 ]

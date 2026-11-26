@@ -39,6 +39,14 @@ var combo_last_time: float = -10.0
 var fury_until: float = -1.0
 var fury_cd_until: float = -1.0
 var weapon_model: Node3D
+var guard_until: float = -1.0
+var dash_cd_until: float = -1.0
+var shift_started_at: float = -1.0
+var buffered_attack_until: float = -1.0
+var buffered_skill_until: float = -1.0
+var buffered_secondary_until: float = -1.0
+var aim_indicator: Node3D = null
+var aim_reticle: MeshInstance3D = null
 
 
 func setup_hero(weapon_key: String) -> void:
@@ -68,6 +76,7 @@ func setup_hero(weapon_key: String) -> void:
 	}
 	configure(stats, Team.ALLY)
 	_attach_weapon()
+	_build_aim_indicator()
 	collision_layer = 2
 	collision_mask = 1
 	sprint_speed_mult = float(hero_cfg.get("sprint_speed_mult", 1.6))
@@ -131,6 +140,9 @@ func refresh_modifiers() -> void:
 	var weapon_interval_mult := 1.0 + Run.weapon_modifier(weapon_id, "interval")
 	if weapon_id == "sword":
 		weapon_interval_mult -= float(Run.grants.get("sword_haste", 0.0))
+	elif weapon_id == "miaodao":
+		weapon_interval_mult -= float(Run.grants.get("miaodao_haste", 0.0))
+		attack_range *= 1.0 + float(Run.grants.get("miaodao_range", 0.0))
 	elif weapon_id == "firelance":
 		weapon_interval_mult -= float(Run.grants.get("firelance_haste", 0.0))
 	var sacrifice_haste := 0.25 if Run.grants.has("tower_sacrifice") else 0.0
@@ -181,22 +193,46 @@ func _manual_think() -> void:
 	_desired_dir = camera_relative_dir(mv, basis)
 	if _desired_dir.length() > 1.0:
 		_desired_dir = _desired_dir.normalized()
-	if _desired_dir.length() > 0.1:
+	var now := GameClock.game_seconds
+	# 跑图时朝向移动方向；按住攻击/技能瞬间锁向鼠标，避免倒退跑和侧身。
+	var lock_aim := InputAdapter.attack_held() or InputAdapter.action_pressed("skill") or InputAdapter.action_pressed("secondary")
+	if _desired_dir.length() > 0.1 and not lock_aim:
 		_face_toward(position + _desired_dir)
-	if aim_dir.length() > 0.1:
+	if lock_aim and aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
+	# Shift 短按闪避、长按疾跑；0.22 秒为分界。
+	var shift_held := InputAdapter.action_pressed("sprint")
+	if InputAdapter.action_just_pressed("sprint"):
+		shift_started_at = now
+	if shift_held and shift_started_at >= 0.0 and now - shift_started_at >= 0.22:
+		sprinting = true
+	if InputMap.has_action("sprint") and Input.is_action_just_released("sprint") and shift_started_at >= 0.0:
+		if now - shift_started_at <= 0.22:
+			try_dash()
+		shift_started_at = -1.0
 	var can_act := true
 	if battlefield != null and battlefield.has_method("can_accept_combat_input"):
 		can_act = battlefield.can_accept_combat_input()
 	if not can_act:
 		return
-	if InputAdapter.attack_held():
+	# 0.18 秒预输入：冷却将结束时按下不吞键。
+	if InputAdapter.attack_pressed():
+		buffered_attack_until = now + 0.18
+	if InputAdapter.attack_held() or now < buffered_attack_until:
 		attack_if_ready()
-	sprinting = InputAdapter.action_pressed("sprint")
+		if attack_cd <= 0.0:
+			buffered_attack_until = -1.0
 	if InputAdapter.action_just_pressed("skill"):
+		buffered_skill_until = now + 0.18
+	if now < buffered_skill_until and skill_cd <= 0.0:
 		try_skill()
+		buffered_skill_until = -1.0
 	if InputAdapter.action_just_pressed("secondary"):
+		buffered_secondary_until = now + 0.18
+	if now < buffered_secondary_until and secondary_cd <= 0.0:
 		try_secondary()
+		buffered_secondary_until = -1.0
+	_update_aim_indicator()
 
 
 func _auto_think(d: float) -> void:
@@ -310,9 +346,6 @@ func attack_if_ready() -> void:
 		return
 	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
 		battlefield.soul_tide_strike(position, rotation.y)
-	# 英雄覆盖了 CombatUnit.attack_if_ready，必须自己驱动模型攻击动作。
-	if model_instance != null:
-		model_instance.play("attack", true, 1.45)
 	if String(weapon.get("type", "melee")) == "melee":
 		attack_cd = attack_interval
 		if Run.grants.has("burn_wind") and battlefield != null and battlefield.has_method("count_burning_enemies"):
@@ -325,6 +358,10 @@ func attack_if_ready() -> void:
 		var now := GameClock.game_seconds
 		combo_count = combo_count + 1 if now - combo_last_time <= 1.2 else 1
 		combo_last_time = now
+		var combo_hit := ((combo_count - 1) % 3) + 1
+		if model_instance != null:
+			var combo_anim := "attack_%d" % combo_hit
+			model_instance.play(combo_anim if model_instance.has_animation(combo_anim) else "attack", true, 1.45)
 		var arc := float(weapon.get("arc", 90.0)) + Run.weapon_modifier(weapon_id, "arc")
 		var reach := attack_range
 		var damage_value := attack_damage
@@ -344,6 +381,16 @@ func attack_if_ready() -> void:
 			reach += float(Run.grants.get("spear_reach", 0.0))
 			if Run.grants.has("spear_sweep"):
 				arc = maxf(arc, 120.0)
+		elif weapon_id == "miaodao":
+			arc += float(Run.grants.get("miaodao_arc", 0.0))
+			if combo_hit == 3:
+				arc += 24.0
+				reach += 0.35
+		if weapon_id == "sword":
+			guard_until = now + 0.22
+		if combo_hit == 3:
+			damage_value *= 1.25
+			reach += 0.2
 		if bool(Run.grants.get("whirlwind", false)) and combo_count >= 3:
 			combo_count = 0
 			arc = 360.0
@@ -361,6 +408,8 @@ func attack_if_ready() -> void:
 		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
 		if weapon_id == "spear":
 			battlefield.spawn_spear_thrust(position, rotation.y, reach)
+		elif weapon_id == "miaodao":
+			battlefield.spawn_miaodao_slash(position, rotation.y, reach)
 		else:
 			battlefield.spawn_slash(position, rotation.y, reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
 		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(1.0, 0.62, 0.24), 0.12)
@@ -371,6 +420,16 @@ func attack_if_ready() -> void:
 				attack_damage * 0.75, 32.0, 16.0, 0.32, 1, 0.0,
 				Color(0.86, 0.32, 0.24), 1.1
 			)
+		if weapon_id == "miaodao" and combo_hit == 3 and Run.grants.has("miaodao_pofeng"):
+			var pofeng_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			battlefield.spawn_projectile_ray(
+				self, position + Vector3(0, 0.9, 0) + pofeng_dir * 0.7, pofeng_dir,
+				attack_damage * 0.9, 30.0, 17.0, 0.45, 3, 0.0,
+				Color(0.92, 0.84, 0.62), 1.2
+			)
+		if combo_hit == 3 and hits.size() >= 2:
+			GameClock.hitstop(0.04)
+			battlefield.add_shake(0.07)
 		if weapon_id == "spear" and Run.grants.has("dragon_charge"):
 			var dragon_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			battlefield.spawn_projectile_ray(
@@ -378,10 +437,13 @@ func attack_if_ready() -> void:
 				attack_damage * 1.15, 34.0, 20.0, 0.4, 3, 0.0,
 				Color(0.62, 0.82, 0.95), 1.2
 			)
-		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * 1.2
+		var lunge := 2.2 if weapon_id == "miaodao" else 1.35
+		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * lunge
 		_attack_animation()
 		return
 
+	if model_instance != null:
+		model_instance.play("attack", true, 1.45)
 	var tier := Run.hero_bow_tier
 	var damage_mult := 1.0
 	var speed_mult := 1.0
@@ -492,6 +554,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			if battlefield != null and battlefield.has_method("can_accept_combat_input") and not battlefield.can_accept_combat_input():
 				return
+			buffered_attack_until = GameClock.game_seconds + 0.18
 			attack_if_ready()
 
 
@@ -523,6 +586,87 @@ func try_secondary() -> void:
 		model_instance.play("attack", true)
 
 
+func try_dash() -> void:
+	var now := GameClock.game_seconds
+	if dead or now < dash_cd_until:
+		return
+	var dash_dir := _desired_dir if _desired_dir.length() > 0.1 else aim_dir
+	if dash_dir.length() < 0.1:
+		dash_dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	dash_dir = dash_dir.normalized()
+	dash_cd_until = now + 1.8
+	invuln_until = now + 0.25
+	knockback_velocity = dash_dir * 26.0
+	if model_instance != null and model_instance.has_animation("dash"):
+		model_instance.play("dash", true, 1.4)
+	if battlefield != null:
+		battlefield.spawn_dash_afterimage(global_position, dash_dir)
+		battlefield.add_shake(0.05)
+	AudioManager.play_sfx("skill", -14.0)
+
+
+func _build_aim_indicator() -> void:
+	aim_indicator = Node3D.new()
+	aim_indicator.top_level = true
+	add_child(aim_indicator)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.92, 0.78, 0.36, 0.42)
+	for i in 2:
+		var part := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.06, 0.012, 0.32)
+		part.mesh = box
+		part.material_override = mat
+		part.position = Vector3(0, 0, 0.20 + float(i) * 0.26)
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		aim_indicator.add_child(part)
+	var head := MeshInstance3D.new()
+	var head_mesh := BoxMesh.new()
+	head_mesh.size = Vector3(0.06, 0.012, 0.28)
+	head.mesh = head_mesh
+	head.material_override = mat
+	head.position = Vector3(0.0, 0, 0.68)
+	head.rotation.y = PI * 0.25
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aim_indicator.add_child(head)
+	var head2 := head.duplicate() as MeshInstance3D
+	head2.rotation.y = -PI * 0.25
+	aim_indicator.add_child(head2)
+	aim_reticle = MeshInstance3D.new()
+	aim_reticle.top_level = true
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.26
+	torus.outer_radius = 0.31
+	torus.rings = 8
+	torus.ring_segments = 28
+	aim_reticle.mesh = torus
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.albedo_color = Color(0.42, 0.82, 0.92, 0.58)
+	aim_reticle.material_override = ring_mat
+	aim_reticle.rotation.x = -PI * 0.5
+	aim_reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(aim_reticle)
+
+
+func _update_aim_indicator() -> void:
+	if aim_indicator != null:
+		aim_indicator.global_position = global_position + Vector3(0, 0.035, 0)
+		if aim_dir.length() > 0.1:
+			aim_indicator.rotation.y = atan2(aim_dir.x, aim_dir.z)
+		elif _desired_dir.length() > 0.1:
+			aim_indicator.rotation.y = atan2(_desired_dir.x, _desired_dir.z)
+		else:
+			aim_indicator.rotation.y = rotation.y
+	if aim_reticle != null:
+		aim_reticle.global_position = aim_point + Vector3(0, 0.04, 0)
+		var show_reticle := not auto_mode and (is_ranged or has_secondary() or String(weapon.get("skill", {}).get("type", "")) == "chain_lightning")
+		aim_reticle.visible = show_reticle
+
+
 func _cast_point(max_range: float) -> Vector3:
 	var point := aim_point
 	if auto_mode:
@@ -550,6 +694,8 @@ func try_skill() -> void:
 	skill_cd = float(skill.get("cooldown", 9.0)) * maxf(0.3, 1.0 + Run.modifier("skill_cooldown"))
 	if weapon_id == "spear":
 		skill_cd = maxf(1.0, skill_cd - float(Run.grants.get("spear_skill_cd", 0.0)))
+	elif weapon_id == "miaodao":
+		skill_cd = maxf(1.0, skill_cd - float(Run.grants.get("thunder_cooldown", 0.0)))
 	var power := float(skill.get("damage", 40.0)) * (1.0 + Run.modifier("hero_damage"))
 	var radius := float(skill.get("radius", 4.0))
 	match skill_type:
@@ -564,11 +710,14 @@ func try_skill() -> void:
 			invuln_until = GameClock.game_seconds + 0.2
 		"rain":
 			battlefield.aoe_damage(team, _cast_point(18.0), power, radius, self)
+		"chain_lightning":
+			var chains := int(skill.get("chains", 3)) + int(Run.grants.get("thunder_chain_plus", 0))
+			battlefield.chain_lightning(self, _cast_point(18.0), power, chains)
 		_:
 			var point := _cast_point(18.0) if weapon_id == "firelance" else position
 			battlefield.aoe_damage(team, point, power, radius, self)
 	var effect_point := position
-	if skill_type == "rain" or weapon_id == "firelance":
+	if skill_type == "rain" or weapon_id == "firelance" or skill_type == "chain_lightning":
 		effect_point = _cast_point(18.0)
 	if Run.grants.has("skill_pull") and battlefield.has_method("pull_enemies"):
 		battlefield.pull_enemies(position, 4.0, 1.4)
@@ -591,6 +740,9 @@ func receive_damage(amount: float, source: Node = null) -> void:
 		return
 	if GameClock.game_seconds < invuln_until:
 		return
+	amount *= 1.0 - clampf(damage_reduction, 0.0, 0.9)
+	if weapon_id == "sword" and GameClock.game_seconds < guard_until:
+		amount *= 0.88
 	hp -= amount
 	_hit_flash()
 	hp_changed.emit(hp, max_hp)

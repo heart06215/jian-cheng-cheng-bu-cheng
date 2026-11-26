@@ -1,6 +1,6 @@
 # 体素美术任务书 —— 交给 Sol（原代号 Astra）
 
-> **当前任务：`TASK-ART-009`/`TASK-ART-010`（见第 3A、3B 章）；ART-008 已交付并接入，待补 LOD1/README。**
+> **当前任务：`TASK-ART-009`/`TASK-ART-010`/`TASK-ART-011`（见第 3A、3B、3C 章）；ART-008 已交付并接入，待补 LOD1/README。**
 > **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006 / ART-007。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
 > **执行方说明：** 3D 美术现由 **Sol** 执行（原代号 Astra）。文件名 `astra_voxel_assets.md` 保持不变，方便其他文档引用；文中旧称一律视为 Sol。
 > **配套文件：** `docs/contracts/asset_contract.md`（路径、坐标、预算的冻结契约）、`art_source/asset_manifest.csv`。
@@ -16,7 +16,8 @@
 2. 工作流程：先出概念图，再照图建模
 3. **`TASK-ART-008` 长枪突刺动作与枪风（已交付，待收尾）**
 3A. **`TASK-ART-009` 高难度战斗演出收尾**
-3B. **`TASK-ART-010` 缺失独立 Boss 3D 资产补完**
+3B. **`TASK-ART-010` 缺失独立 Boss 3D 资产补完（含三 Boss 特征技能）**
+3C. **`TASK-ART-011` 主将新武器「苗刀」、盾刀改型与「五雷正法」闪电特效**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -185,6 +186,11 @@
 | `vfx_rolling_logs` | `assets/glb/vfx/vfx_rolling_logs.glb` | `play` 0.7s | 3×24 m，城门脚底原点、+Z 朝外 | 城头滚木 |
 | `vfx_fire_barrel` | `assets/glb/vfx/vfx_fire_barrel.glb` | `play` 0.5s | 5×5 m，目标点原点 | 火油桶爆炸/灼烧 |
 | `vfx_bounce_hit` | `assets/glb/vfx/vfx_bounce_hit.glb` | `play` 0.20s | 0.8×0.8 m，命中点原点 | 弹射飞矢命中提示 |
+| `vfx_five_thunder` | `assets/glb/vfx/vfx_five_thunder.glb` | `play` 0.32s | 起点原点、沿 `+Z` 水平长 4.0 m（1.0×1.0×4.0 m） | 主将技能「五雷正法」闪电链电弧段 |
+| `vfx_miaodao_slash` | `assets/glb/vfx/vfx_miaodao_slash.glb` | `play` 0.26s | 半径 3.8–4.2 m，脚底原点、+Z 朝前 | 主将新武器「苗刀」大范围刀风 |
+| `vfx_boss_poison` | `assets/glb/vfx/vfx_boss_poison.glb` | `play` 0.70s | 5×2.5×5 m，释放点/目标原点 | 第一章 Boss「柳龙光」毒瘴技能 |
+| `vfx_boss_cannon` | `assets/glb/vfx/vfx_boss_cannon.glb` | `play` 0.55s | 4.5×3×4.5 m，命中点原点 | 第二章 Boss「刘香」火炮轰击技能 |
+| `vfx_boss_slam` | `assets/glb/vfx/vfx_boss_slam.glb` | `play` 0.50s | 5×2×5 m，Boss 脚底原点 | 第三章 Boss「何兆龙」撼山震地技能 |
 
 共同要求：
 
@@ -219,20 +225,21 @@
 第一章 Boss 不是没有资产：`assets/glb/bosses/boss_warlord_feng.glb` 已存在，且已接入；但它原本是 602 三角面的旧版主将，现在代码把 Boss 统一放大到 300%，近景会明显粗糙。
 
 - **路径不变**：继续用 `assets/glb/bosses/boss_warlord_feng.glb`，同步更新 `_lod1.glb`；不要改代码/ID。
-- 视觉方向：第一章「倭寇首领·柳龙光」的海寇头目——宽檐/角盔、重甲、长刀或重斧、披风；保留现有 `idle/walk/attack/hit/death/skill_a/skill_b` 动画名。
+- 视觉方向：第一章「倭寇首领·柳龙光」的海寇头目——宽檐/角盔、重甲、长刀或重斧、披风，腰间可配暗绿毒囊/淬毒刀饰以呼应其**用毒特征技能**；保留现有 `idle/walk/attack/hit/death/skill_a/skill_b` 动画名。
 - 基准高度 3.4–3.8 m（代码再乘 300%），不要预先按 10 m 建。
 - 面数提升到 ≤2500，LOD1 ≤400；1 材质；重点做头部、肩甲、武器和披风轮廓，保证放大后不糊。
 - 交付时附 300% 放大近景渲染，证明不是只把旧模型拉大。
 
-### 3B.2 第二章 / 第三章独立 Boss（P0）
+### 3B.2 第二章 / 第三章独立 Boss 与三 Boss 特征技能（P0）
 
-当前 `liu_xiang` 复用 `boss_warlord_feng.glb`，`he_zhaolong` 复用 `boss_brute_tieniu.glb`；Boss 模型统一放大 300% 后，复用会非常明显。
+当前 `liu_xiang` 复用 `boss_warlord_feng.glb`，`he_zhaolong` 复用 `boss_brute_tieniu.glb`；Boss 模型统一放大 300% 后，复用会非常明显。同时，**三个 Boss 必须各自具备清晰可辨的特征技能动作与体素特效**：
 
-| Boss | 路径 | 视觉方向 |
-|---|---|---|
-| 大海盗·刘香 | `assets/glb/bosses/boss_liu_xiang.glb` | 明代海上巨寇：宽檐帽/海风披风/长刀或令旗，体量更大；不要日式武士 |
-| 山寇首领·何兆龙 | `assets/glb/bosses/boss_he_zhaolong.glb` | 山寇枭雄：厚甲、长柄重械/山旗，区别于刘香 |
-| 两者 `_lod1.glb` | `assets/glb/bosses/*_lod1.glb` | 保留头肩剪影和武器 |
+| Boss | 路径 | 视觉方向 | 特征技能与配套 VFX |
+|---|---|---|---|
+| 倭寇首领·柳龙光 | `assets/glb/bosses/boss_warlord_feng.glb` | 宽檐/角盔、重甲、淬毒兵刃、暗绿毒囊 | **「毒瘴袭」**：`skill_a` 为向前挥斩/掷毒姿势，配 `vfx_boss_poison.glb`（暗绿 `#37452A` / 田绿 `#5C6B3C` 体素毒雾与毒刺方块） |
+| 大海盗·刘香 | `assets/glb/bosses/boss_liu_xiang.glb` | 明代海上巨寇：宽檐帽/海风披风/长刀与令旗/火铳，体量更大；不要日式武士 | **「怒海炮轰」**：`skill_a` 为抬铳/挥令旗轰击姿势，配 `vfx_boss_cannon.glb`（旗红 `#A23A2F` / 墨黑 `#24211D` / 金 `#C9A24A` 体素火浪爆裂） |
+| 山寇首领·何兆龙 | `assets/glb/bosses/boss_he_zhaolong.glb` | 山寇枭雄：厚甲、长柄重械/山旗，区别于刘香 | **「撼山震地」**：`skill_a` 为双手高举重械猛砸地面，配 `vfx_boss_slam.glb`（深石 `#7A7468` / 土黄 `#A98A5B` / 石灰 `#B9B3A4` 体素裂地冲击波） |
+| 三者 `_lod1.glb` | `assets/glb/bosses/*_lod1.glb` | 保留头肩剪影和武器 | — |
 
 - 原点脚底，Godot +Z；现有 Boss 动画名 `idle/walk/attack/hit/death/skill_a/skill_b` 必须齐全。
 - 模型本体的基准高度建议 3.4–3.8 m；代码会再统一乘 300%，所以**不要预先按 10 m 建模**。
@@ -245,10 +252,61 @@
 - 如果时间允许，给 `boss_warlord_feng` / `boss_brute_tieniu` 补 300% 放大后的近景细节；不是新建模型。
 
 ### 3B.4 优先级
-1. `boss_warlord_feng` 第一章 Boss 细节翻新 + LOD1
-2. `boss_liu_xiang` + LOD1
-3. `boss_he_zhaolong` + LOD1
+1. `boss_warlord_feng` 第一章 Boss 细节翻新 + LOD1 + `vfx_boss_poison`
+2. `boss_liu_xiang` + LOD1 + `vfx_boss_cannon`
+3. `boss_he_zhaolong` + LOD1 + `vfx_boss_slam`
 4. ART-008 LOD1/README
+
+---
+
+## 3C. `TASK-ART-011` 新武器「苗刀」、盾刀改型与「五雷正法」闪电特效
+
+> 用户最新部署：英雄新增技能「五雷正法」（需要体素闪电资产）；英雄武器新增大范围「苗刀」；原本的「腰刀」改为「盾刀」。
+
+### 3C.1 英雄新技能「五雷正法」体素闪电链电弧：`vfx_five_thunder.glb`
+
+> 技能设定：「五雷正法」不是垂直落雷，而是**从主将或前一个目标跳跃到下一个敌人的“闪电链”雷击技能**，升级后可增加连锁人数。因此需要一段**可按两点距离缩放拼接的水平电弧段**。
+
+| 项目 | 规格 |
+|---|---|
+| 路径 | `assets/glb/vfx/vfx_five_thunder.glb` |
+| 动画 | `play`，0.28–0.35 s，一次 |
+| 原点与朝向 | **电弧起点 `(0,0,0)`，沿 Godot `+Z` 水平向前延伸至 `Z = 4.0 m`**（代码会按相邻目标距离缩放 Z 轴并朝向下一目标连成闪电链） |
+| 尺寸 | 基准 `1.0 × 1.0 × 4.0 m`（横截面约 0.8–1.0 m，长度严格 4.0 m） |
+| 形状 | 水平锯齿折线状跳跃电弧，在 `Z=0` 到 `Z=4.0` 之间左右/上下轻微折返，周围点缀 3–4 粒迸溅电火花；**严格用轴对齐长方体拼接折线**，禁止圆柱/光柱/透明平面 |
+| 颜色 | 金 `#C9A24A` + 水青 `#3E5F6B` 为主，电弧核心可用极小面积布米 `#C9BE9E`；允许核心微弱自发光并在 README 登记；禁止大面积纯白 |
+| 预算 | 三角面 ≤ 350，材质 1 个，文件 ≤ 0.35 MB |
+
+### 3C.2 原本「腰刀」改为「盾刀」：`hero.glb`（同路径更新）
+- 原先主将默认刀剑模型 `assets/glb/units/hero.glb`（及 `_lod1.glb`）对应武器现正式更名为**「盾刀」**。
+- 请在 `hero.glb`（及对应 `_lod1.glb`）左手补上一面体素小盾/藤牌（皮甲 `#8A6A46` / 锈铁 `#6E6A63` 边），右手持单手短刀，保持 `idle/walk/run/attack/hit/death` 动画完整可用。
+
+### 3C.3 新增主将武器「苗刀」：`hero_with_miaodao.glb` + `vfx_miaodao_slash.glb`
+- **视觉定位**：修长双手大刀，**攻击范围显著大于盾刀**（适合大开大合横扫割草）。
+- **主将模型**：`assets/glb/units/hero_with_miaodao.glb`（及 `_lod1.glb`）：
+  - 主将双手握持修长苗刀（刀身长度明显长于盾刀，约 1.8–2.1 m，整体体态参考 `hero_with_spear` 的双手握持思路，但刀身有明显弧度阶梯体素感）。
+  - `attack` 动作：**大开大合的双手宽弧横扫 / 斜劈**（0.40–0.48 s，命中帧约 0.14–0.18 s），脚底稳固不滑步。
+- **苗刀大范围刀风特效**：`assets/glb/vfx/vfx_miaodao_slash.glb`：
+  - 动画 `play` 0.24–0.30 s；原点脚底 `(0,0,0)`，+Z 朝前。
+  - **大范围**：水平弧度宽阔（约 130°–150°），基准半径/前伸 **3.8–4.2 m**（明显大于盾刀刀光），2–3 层阶梯体素刀气，石灰/布米为主、金/旗红点缀锋芒。
+  - 三角面 ≤ 350，材质 1 个，文件 ≤ 0.35 MB。
+
+### 3C.4 操作手感专项：闪避动作、三段连击与受击/残影体素特效（P1）
+
+> **代码侧已接**：`vfx_five_thunder`、`vfx_miaodao_slash`、`vfx_dash_afterimage`、`vfx_hit_spark` 以及 `hero_with_miaodao` 都有回退路径；资产到位后按文件名自动接管。Boss 的 `vfx_boss_poison/cannon/slam` 也已接代码，缺件时用现有程序化 AoE 兜底。
+
+> 为提升动作割草手感，请配合制作以下高难度动作与体素特效资产：
+
+1. **主将闪避滑步动作 `dash`**（为 `hero.glb`、`hero_with_miaodao.glb`、`hero_with_spear.glb`、`hero_with_bow.glb`、`hero_with_firelance.glb` 补充 `dash` 动画）：
+   - 0.22–0.28 s，一次；低重心向前/侧向滑步冲刺动作，不烘焙根位移（位移由代码控制），动作收尾顺滑衔接 `idle`/`run`。
+2. **近战三段连击动作 `attack_1` / `attack_2` / `attack_3`**（优先 `hero.glb` 盾刀与 `hero_with_miaodao.glb` 苗刀）：
+   - `attack_1`：左向右轻快斜劈（0.28–0.32 s）；
+   - `attack_2`：右向左反手横斩（0.28–0.32 s）；
+   - `attack_3`：沉肩蓄力重劈/大横扫（0.38–0.44 s，幅度明显更大），让割草有清晰的轻重拍节奏。
+3. **闪避残影特效 `assets/glb/vfx/vfx_dash_afterimage.glb`**：
+   - `play` 0.25 s；脚底原点；由 3–4 个渐消的水青 `#3E5F6B` / 石灰 `#B9B3A4` 体素残影块组成，表现高速滑步轨迹（三角面 ≤ 200）。
+4. **命中爆裂碎屑特效 `assets/glb/vfx/vfx_hit_spark.glb`**：
+   - `play` 0.18 s；命中点原点；4–6 粒向外迸溅的体素小方块（金 `#C9A24A` / 布米 `#C9BE9E`），强化刀刀到肉的打击反馈（三角面 ≤ 150）。
 
 ## 4. 交付结构、manifest 与 README
 
@@ -335,9 +393,11 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 | 优先级 | 内容 | 截止 | 主开发动作 |
 |---|---|---|---|
-| P0 | `vfx_boss_break` / `vfx_last_stand` / `vfx_skyfire` + ART-008 LOD1/README | 2026-11-27 | 接入破防/背水/天火演出 |
-| P0 | `boss_liu_xiang` / `boss_he_zhaolong` + LOD1 | 2026-11-28 | 替换复用 Boss 模型 |
+| P0 | `vfx_boss_break` / `vfx_last_stand` / `vfx_skyfire` + `vfx_five_thunder`（五雷正法闪电） + ART-008 LOD1/README | 2026-11-27 | 接入破防/背水/天火/五雷正法 |
+| P0 | `boss_warlord_feng`（柳龙光）翻新 + `boss_liu_xiang` / `boss_he_zhaolong` + 各自特征技能 VFX（`vfx_boss_poison` / `vfx_boss_cannon` / `vfx_boss_slam`） | 2026-11-28 | 替换复用 Boss 模型并接入特征技能 |
+| P0 | 英雄武器「苗刀」`hero_with_miaodao` + `vfx_miaodao_slash`，原 `hero.glb` 改为左手持盾「盾刀」 | 2026-11-28 | 接入苗刀与盾刀主将 |
 | P1 | `vfx_rolling_logs` / `vfx_fire_barrel` / `vfx_soul_tide` / `vfx_bounce_hit` | 2026-11-29 | 接入城防机关与怒潮/弹射 |
+| P1 | 主将 `dash` 闪避动作 + 盾刀/苗刀三段连击 `attack_1/2/3` + `vfx_dash_afterimage` / `vfx_hit_spark` | 2026-11-30 | 接入闪避滑步、三段连招与打击碎屑 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
 
 - 开始前回一条“接单确认”：列出 asset_id、预计时间。
@@ -359,26 +419,27 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ## 8. 开场指令（直接粘贴给 Sol）
 
 ```text
-你是本项目的体素美术执行方（Sol）。本轮做 TASK-ART-009：高难度战斗演出收尾，并补 ART-008 缺件。
+你是本项目的体素美术执行方（Sol / GPT）。本轮做 TASK-ART-009 / TASK-ART-010 / TASK-ART-011。
 
 先读：
-- docs/handoff/astra_voxel_assets.md 第 1、3、3A、4、5 章
+- docs/handoff/astra_voxel_assets.md 第 1、3、3A、3B、3C、4、5 章
 - docs/contracts/asset_contract.md 的对应资产行
 
 P0：
-- 第一章 boss_warlord_feng.glb 同路径细节翻新 + LOD1（300% 近景可读，不是新建文件）。
-- vfx_boss_break.glb：Boss 破防冲击波，play 0.45s，4×4m，脚底原点。
-- vfx_last_stand.glb：第三章背水一战，play 1.0s，10×10m，脚底原点。
-- vfx_skyfire.glb：灼烧引爆，play 0.6s，5×5m，命中点原点。
+- 第一章 boss_warlord_feng.glb（柳龙光）同路径细节翻新 + LOD1，体现用毒风格，并制作特征技能特效 vfx_boss_poison.glb（毒瘴）。
+- 第二章 boss_liu_xiang.glb + LOD1，并制作特征技能特效 vfx_boss_cannon.glb（怒海炮轰）。
+- 第三章 boss_he_zhaolong.glb + LOD1，并制作特征技能特效 vfx_boss_slam.glb（撼山震地）。
+- vfx_five_thunder.glb：主将新技能「五雷正法」体素闪电链电弧段（起点原点、沿 +Z 水平长 4.0m，1.0×1.0×4.0m，play 0.32s，代码按目标间距缩放连成闪电链）。
+- 英雄武器调整：原 hero.glb（腰刀）改为「盾刀」（左手加盾牌、右手单手刀）；新增大范围双手武器「苗刀」hero_with_miaodao.glb（+LOD1）及大范围刀风 vfx_miaodao_slash.glb（半径 3.8–4.2 m）。
+- vfx_boss_break.glb / vfx_last_stand.glb / vfx_skyfire.glb。
 - hero_with_spear / militia_spear / soldier_spear / unit_spear 的 _lod1.glb + README/manifest。
 
 P1：
 - vfx_rolling_logs、vfx_fire_barrel、vfx_soul_tide、vfx_bounce_hit。
+- 操作手感专项：主将全武器补充 `dash` 闪避滑步动画（0.25s）；盾刀与苗刀补充三段连击 `attack_1/2/3`；制作 `vfx_dash_afterimage.glb`（闪避残影）与 `vfx_hit_spark.glb`（受击火星碎屑）。
 
-追加 ART-010（P0，优先级高于纯 VFX）：
+追加说明：
 - 首层弓箭塔已复用 `tower_bow` + 现有弓箭手，不再需要新塔模型。
-- boss_liu_xiang + LOD1：不要复用 boss_warlord_feng。
-- boss_he_zhaolong + LOD1：不要复用 boss_brute_tieniu。
 - 新 Boss 模型本体按 3.4–3.8m 建，不要再预先乘 300%，游戏代码会统一放大。
 
 用户要求：这是游戏，优先战斗可读性；用现有体素色板，允许有限穿模，不做透明平面/粒子贴图/纯白大闪。

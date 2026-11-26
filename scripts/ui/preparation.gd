@@ -138,7 +138,7 @@ func _build() -> void:
 	var hint_row := UIKit.hbox(8)
 	hint_box.add_child(hint_row)
 	hint_row.add_child(UIKit.button("一键推荐编成", _recommend_build, 150))
-	hint_row.add_child(UIKit.label("长枪 10（人海）+ 弓手 8（精兵）+ 腰刀", 12, UIKit.COL_MUTED))
+	hint_row.add_child(UIKit.label("长枪 10（人海）+ 弓手 8（精兵）+ 盾刀", 12, UIKit.COL_MUTED))
 	mid_box.add_child(hint_panel)
 	roster_label = UIKit.label("", 14, UIKit.COL_BLUE)
 	mid_box.add_child(roster_label)
