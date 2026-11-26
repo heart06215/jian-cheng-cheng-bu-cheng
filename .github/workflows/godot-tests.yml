@@ -1,0 +1,26 @@
+name: Godot tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  headless-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import project
+        run: godot --headless --editor --quit --path .
+      - name: Logic tests
+        run: godot --headless --path . --quit-after 700 res://tests/test_runner.tscn
+      - name: Scene smoke
+        run: godot --headless --path . --quit-after 2600 res://tests/scene_smoke.tscn
+      - name: Combat rules
+        run: godot --headless --path . --quit-after 4000 res://tests/combat_rules.tscn

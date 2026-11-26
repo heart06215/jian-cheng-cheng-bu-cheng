@@ -7,10 +7,11 @@
    - 来源：https://godotengine.org
    - 用途：游戏引擎运行时。
 
-2. **系统中文字体**
-   - 来源：Windows 系统字体（微软雅黑、等线、宋体、楷体等）
-   - 许可：随 Windows 使用；本项目不重新分发字体文件，仅在运行时引用。
-   - 如发行到非 Windows 平台，需要替换为可再分发的开源字体（如 Noto Sans CJK / Source Han）。
+2. **Noto Sans CJK SC / 思源黑体同源字体**
+   - 文件：`assets/fonts/NotoSansCJKsc-Regular.otf`
+   - 许可：SIL Open Font License 1.1（全文见 `assets/fonts/OFL.txt`）
+   - 来源：https://github.com/notofonts/noto-cjk
+   - 用途：游戏界面统一无衬线字体；已随项目分发，不再依赖 Windows 系统字体。
 
 3. **音效素材（CC0）**
    - Kenney Impact Sounds：CC0 1.0，https://kenney.nl/assets/impact-sounds

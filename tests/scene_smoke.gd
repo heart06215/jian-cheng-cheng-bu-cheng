@@ -21,6 +21,8 @@ func _ready() -> void:
 	await _test_weather()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
+	# 让音频服务器混完最后一帧再退出，避免误报资源泄漏。
+	await get_tree().create_timer(0.15).timeout
 	print("场景冒烟：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -83,6 +85,23 @@ func _test_battle() -> void:
 	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
 	check(battle.far_horde != null and battle.far_horde.count == 320, "远景视觉人群已生成")
+	check(battle.far_horde.update_interval >= 0.24, "远景人群降低更新频率")
+	for i in 60:
+		battle.damage_number_budget = 12
+		battle.spawn_damage_number(Vector3(0, 0, 0), 12.0, Color.WHITE)
+	check(battle._damage_labels.size() <= 48, "伤害数字节点使用固定池")
+	check(battle._damage_labels.size() < 60, "伤害数字不会无限新建节点")
+	# ART-009/010/011 高难度 VFX 已接入：调用一次，确认 GLB 能加载。
+	battle.vfx_budget = 20
+	battle.spawn_boss_break(Vector3(0, 0, 4), 3.2)
+	battle.spawn_last_stand(Vector3(0, 0, 4))
+	battle.spawn_skyfire(Vector3(0, 0, 4), 3.5)
+	battle.spawn_soul_tide(Vector3(0, 0, 4), 0.0)
+	battle.spawn_rolling_logs(Vector3(0, 0, 4))
+	battle.spawn_fire_barrel(Vector3(0, 0, 4), 5.0)
+	battle.spawn_bounce_hit(Vector3(0, 0, 4))
+	await get_tree().process_frame
+	check(battle._effect_scene_cache.size() >= 7, "Sol 高难度战斗 VFX 已加载")
 	check(battle.fort.wall_segments.size() > 0, "城墙段已加载")
 	check(battle.fort.gate_door != null, "城门门扇已生成")
 	battle.fort.set_damage_ratio(0.1)
@@ -114,6 +133,39 @@ func _test_battle() -> void:
 	var hp_before: float = battle.defense.hp
 	check(battle.defense.repair(), "战中可即时修复")
 	check(battle.defense.hp > hp_before, "修复恢复共享耐久")
+
+	# 过场按钮回归：回调必须在按钮创建后仍可用（防止 lambda 捕获空 Callable）。
+	var cutscene_state := {"done": false}
+	battle.hud.show_cutscene([
+		{"speaker": "测试", "text": "第一句", "image": ""},
+	], func() -> void: cutscene_state["done"] = true)
+	await get_tree().process_frame
+	for node: Node in battle.hud.find_children("*", "Button", true, false):
+		if (node as Button).text.contains("跳"):
+			(node as Button).pressed.emit()
+			break
+	await get_tree().process_frame
+	check(bool(cutscene_state["done"]), "过场“跳过”按钮可触发回调")
+
+	var continue_state := {"done": false}
+	battle.hud.show_cutscene([
+		{"speaker": "测试", "text": "第一句", "image": ""},
+		{"speaker": "测试", "text": "第二句", "image": ""},
+	], func() -> void: continue_state["done"] = true)
+	await get_tree().process_frame
+	var continue_button: Button = null
+	for node: Node in battle.hud.find_children("*", "Button", true, false):
+		if (node as Button).text.contains("继"):
+			continue_button = node as Button
+			break
+	check(continue_button != null, "过场“继续”按钮存在")
+	if continue_button != null:
+		continue_button.pressed.emit()
+		await get_tree().process_frame
+		check(not bool(continue_state["done"]), "过场“继续”先进入下一句")
+		continue_button.pressed.emit()
+		await get_tree().process_frame
+		check(bool(continue_state["done"]), "最后一句“继续”结束过场")
 
 	var converted: bool = battle.request_tower_conversion(0, "cannon_tower")
 	check(converted, "战中塔型改造请求成功")
@@ -197,6 +249,24 @@ func _test_weather() -> void:
 	check(rain_found, "雨天章节生成降雨粒子")
 	battle.queue_free()
 	await get_tree().process_frame
+
+	# ch02 水门侧袭：只触发一次，并生成侧翼精锐。
+	Run.start(Content.chapter("ch02"), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Run.roster["spear"] = {"count": 2, "route": "horde"}
+	var ch02_battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(ch02_battle)
+	await get_tree().process_frame
+	var before_flank: int = ch02_battle.enemies.size()
+	ch02_battle.battle_time = 110.0
+	ch02_battle._update_chapter_events()
+	check(ch02_battle._flank_event_done, "ch02 水门侧袭已触发")
+	check(ch02_battle.enemies.size() >= before_flank + 6, "ch02 水门侧袭生成侧翼敌军")
+	ch02_battle._update_chapter_events()
+	check(ch02_battle.enemies.size() >= before_flank + 6, "ch02 水门侧袭不会重复触发")
+	ch02_battle.queue_free()
+	await get_tree().process_frame
+
 	Run.start(Content.chapter("ch01"), 4242)
 	Economy.setup(Run.chapter, 0.0, 0.0)
 

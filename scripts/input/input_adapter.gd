@@ -22,7 +22,13 @@ func _register_actions() -> void:
 	for action: String in ACTIONS.keys():
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
-		for keycode: int in ACTIONS[action]:
+		# 允许设置页覆盖默认键位；重载时先清掉旧键盘事件，保留手柄事件。
+		for event: InputEvent in InputMap.action_get_events(action).duplicate():
+			if event is InputEventKey:
+				InputMap.action_erase_event(action, event)
+		var override := int(Meta.keybinds.get(action, 0))
+		var keycodes: Array = [override] if override != 0 else ACTIONS[action]
+		for keycode: int in keycodes:
 			var event := InputEventKey.new()
 			event.physical_keycode = keycode
 			event.keycode = keycode
@@ -45,6 +51,10 @@ func _register_actions() -> void:
 	_add_joy_button("move_right", JOY_BUTTON_DPAD_RIGHT)
 	_add_joy_button("move_forward", JOY_BUTTON_DPAD_UP)
 	_add_joy_button("move_back", JOY_BUTTON_DPAD_DOWN)
+
+
+func reload_bindings() -> void:
+	_register_actions()
 
 
 func _add_joy_button(action: String, button: int) -> void:

@@ -9,8 +9,8 @@
 
 - 引擎：Godot Engine 4.7.2（MIT 许可），未修改引擎源码。
 - 代码：GDScript；全部业务逻辑、数据配置、测试与文档由 AI 生成后经人工检查、运行与修正。
-- 美术：A 包体素模型（英雄、4 友军、4 敌人、Boss、3 塔、城墙套件、4 武器）由 **DeepSeek 编写 Blender Python 参数化脚本 + 本机 Blender 5.3 生成**，源脚本在 `art_source/blender_scripts/`，清单在 `art_source/asset_manifest.csv`。
-- 美术（后续）：B/C 包与 A 包精修计划交给 GPT-6.2 Astra，按 `docs/handoff/astra_voxel_assets.md` 验收。
+- 美术：A 包体素模型由 **DeepSeek 编写 Blender Python 参数化脚本 + 本机 Blender 5.3 生成**；ART-002~008 的由 **GPT-6.2 Sol** 交付并接入，源脚本/清单在 `art_source/` 与各 `deliver_ART*` 目录。
+- 美术（进行中）：ART-009/010/011 的独立 Boss、苗刀、闪避/连击动画与部分体素特效仍待 Sol 交付，按 `docs/handoff/astra_voxel_assets.md` 验收。
 
 ## 2. AI 使用表（已发生）
 
@@ -21,13 +21,13 @@
 
 说明：模型名称以实际调用记录为准；“DeepSeek”在此指代开发代理，不代表官方产品背书。
 
-## 3. AI 使用表（计划中，未发生）
+## 3. AI 使用表（已发生 / 进行中）
 
 | 模型 / 工具 | 用途 | 状态 | 约束 |
 |---|---|---|---|
-| GPT-6.2 Astra | 体素模型、Blender Python 生成脚本 | 未开工 | 全部资产需登记 manifest；禁止第三方 IP；历史表达受图鉴约束 |
-| Google Antigravity / Flash | 章节开场、事件提示、图鉴文案、UI 短文案 | 未开工 | 只能基于给定来源改写，不得新编史实 |
-| 独立 AI 审查者 | 规则/接口/性能/许可审查 | 未开工 | 审查报告不等于已修复 |
+| GPT-6.2 Sol（原代号 Astra） | 体素模型、骨骼/动画、Blender Python 生成脚本 | ART-002~011 已交付并接入（2026-11-26） | 全部资产登记 manifest；禁止第三方 IP；历史表达受图鉴约束 |
+| Google Antigravity / Gemini（Flash 线程） | 章节开场、事件提示、图鉴文案、UI 短文案 | 已改写 `content/narrative`、`chapters`、`bosses` | 保留 `image/portrait` 等技术字段；不新编史实；DeepSeek 不覆盖其文案 |
+| 独立 AI 审查者 | 规则/接口/性能/许可审查 | 尚未独立开工；DeepSeek 已做部分自查 | 审查报告不等于已修复 |
 
 > “Astra 6.2”为用户对美术工作流的命名，本项目不声称其对应可公开核验的商用型号。
 
@@ -36,13 +36,13 @@
 | 素材 | 来源 | 许可 | 使用位置 |
 |---|---|---|---|
 | Godot Engine 4.7.2 | godotengine.org | MIT | 引擎运行时 |
-| 系统中文字体（微软雅黑 / 等线等） | Windows 系统 | 不随项目分发，仅运行时引用 | UI 文本 |
+| Noto Sans CJK SC | notofonts/noto-cjk | SIL OFL 1.1（`assets/fonts/OFL.txt`） | UI 文本；文件 `assets/fonts/NotoSansCJKsc-Regular.otf` |
 | 项目内所有灰盒几何与体素模型 | 本项目代码/Blender 脚本生成 | 项目自制 | 决战场、界面、角色与建筑 |
 | 战斗/UI 音效 | Kenney Impact Sounds + Freesound 选段 | CC0 1.0 | 命中、闪避、技能、城防、强化、Boss、胜负；见 `assets/audio/SOURCES.md` |
 | 循环音乐 | `scripts_tooling/gen_audio.py` 程序合成 | 项目自制 | 备战/战斗/Boss 音乐 |
-| 章节叙事与辅助卡文案 | DeepSeek 初稿（`content/narrative/narrative.json`） | 项目自制 | 待 Gemini 润色；史实口径受 `docs/history/sources.md` 约束 |
+| 章节叙事与辅助卡文案 | DeepSeek 初稿 + Gemini 改写 + DeepSeek 2026-11-26 二次统一润色（`content/narrative/narrative.json`、`chapters.json`、`bosses.json`） | 项目自制 | 史实口径受 `docs/history/sources.md` 约束；提交前仍需逐条最终签字 |
 
-- 当前已引入 Kenney/Freesound 的 CC0 音效；未引入第三方图片、视频、字体或模型。
+- 当前已引入 Kenney/Freesound 的 CC0 音效、Noto Sans CJK SC 字体（SIL OFL）；未引入第三方图片、视频或商业模型。
 - 后续新增音频/美术必须在此表逐项登记：文件名、来源链接、许可类型、作者、是否需要署名。
 - 音乐/音效若为 AI 生成，需要同时登记生成模型、提示词摘要与人工编辑内容。
 
@@ -64,3 +64,4 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-11-21 | 建立声明；登记灰盒垂直切片的代码/文档生成情况；记录计划中的美术与文案工作流 |
+| 2026-11-26 | 回填 Sol ART-002~008 已接入、ART-009/010/011 进行中；Gemini 已改写文案；补充独立审查仍未开工。最终逐文件许可清单仍待提交前定稿 |

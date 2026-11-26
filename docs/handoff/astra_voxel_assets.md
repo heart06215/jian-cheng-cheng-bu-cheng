@@ -1,6 +1,6 @@
 # 体素美术任务书 —— 交给 Sol（原代号 Astra）
 
-> **当前任务：`TASK-ART-009`/`TASK-ART-010`/`TASK-ART-011`（见第 3A、3B、3C 章）；ART-008 已交付并接入，待补 LOD1/README。**
+> **交付状态（2026-11-26）：`TASK-ART-009`/`010`/`011` 已交付并接入；ART-008 的四个长枪 `_lod1.glb` 随 ART-009 补齐；ART-010 补件铁牛近景/LOD1 也已接入。** 本文保留任务规格，后续只做验收与返修。
 > **已完成并接入：ART-002 / ART-003 / ART-004 / ART-005 / ART-006 / ART-007。** 本文已删除这些批次的完成项，不再要求 Sol 重做；历史交付留在 Git 和交付目录中。
 > **执行方说明：** 3D 美术现由 **Sol** 执行（原代号 Astra）。文件名 `astra_voxel_assets.md` 保持不变，方便其他文档引用；文中旧称一律视为 Sol。
 > **配套文件：** `docs/contracts/asset_contract.md`（路径、坐标、预算的冻结契约）、`art_source/asset_manifest.csv`。
@@ -173,7 +173,7 @@
 
 ### 3A.1 ART-008 收尾（P0）
 - 为 `hero_with_spear`、`militia_spear`、`soldier_spear`、`unit_spear` 补 `_lod1.glb`：保留双手持矛和 attack 动作，远距离不能退回旧单手动作。
-- 补 `README_delivery.md`、manifest 更新、四档 attack 验收渲染。
+- `README_delivery.md`、manifest 与四档 attack 验收渲染已交；本项只剩 LOD1。
 
 ### 3A.2 高难度战斗 VFX
 

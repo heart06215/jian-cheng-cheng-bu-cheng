@@ -24,9 +24,11 @@ func _ready() -> void:
 	_test_tech_tree()
 	_test_tech_applied_to_run()
 	_test_chapters_and_events()
+	_test_copy_structure()
 	_test_boss_pool()
 	_test_audio_assets()
 	_test_save_robustness()
+	_test_save_migration()
 	_test_tier_and_wall_assets()
 	_test_weapon_tech_and_town()
 	_test_tutorial_chapter()
@@ -40,8 +42,12 @@ func _ready() -> void:
 	_test_user_economy_and_cutscene()
 	_test_cheat_mode()
 	_test_miaodao_and_boss_skills()
+	_test_colorblind_colors()
+	_test_keybinds_and_ui_scale()
+	_test_sol_delivery_assets()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
+	await get_tree().create_timer(0.15).timeout
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -71,7 +77,7 @@ func _test_content() -> void:
 	check(Content.upgrades_for_phase("prep").size() >= 3, "战前卡池至少 3 张")
 	check(Content.upgrades_for_phase("combat").size() >= 3, "战中卡池至少 3 张")
 	var codex: Array = Content.list_of("codex")
-	check(codex.size() >= 3, "图鉴至少 3 条")
+	check(codex.size() >= 20, "图鉴扩展到至少 20 条")
 	for entry: Variant in codex:
 		if entry is Dictionary:
 			check(entry.has("claim") and entry.has("is_fictional"), "图鉴条目含 claim/is_fictional")
@@ -283,6 +289,14 @@ func _test_chapters_and_events() -> void:
 		check(not chapter.is_empty(), "章节存在: " + chapter_id)
 		check(not bool(chapter.get("locked", true)), "章节已开放: " + chapter_id)
 	check(Content.list_of("events").size() >= 3, "天灾事件至少 3 种")
+	check(float(Content.chapter("ch02").get("flank_event_at", 0.0)) > 0.0, "ch02 配置水门侧袭事件")
+	check(int(Content.chapter("ch02").get("flank_event_count", 0)) >= 4, "ch02 侧袭有足够敌军")
+	check(float(Content.chapter("ch03").get("last_stand_at", 0.0)) > 0.0, "ch03 配置背水一战事件")
+	check((Content.chapter("ch01").get("enemy_pool", []) as Array).has("grunt"), "ch01 敌潮编成含海寇")
+	check(not (Content.chapter("ch01").get("enemy_pool", []) as Array).has("ram"), "ch01 敌潮不刷攻城槌")
+	check((Content.chapter("ch02").get("enemy_pool", []) as Array).has("raider"), "ch02 敌潮编成含精锐")
+	check((Content.chapter("ch03").get("enemy_pool", []) as Array).has("ram"), "ch03 敌潮编成含攻城槌")
+	check(float(Content.chapter("ch01").get("wall_hp", 0.0)) >= 30000.0, "ch01 城墙血量为旧值 10 倍")
 	for entry: Variant in Content.list_of("events"):
 		if entry is Dictionary:
 			check(entry.get("options", []).size() >= 2, "天灾有至少两个应对选项")
@@ -309,6 +323,31 @@ func _test_chapters_and_events() -> void:
 	var farm_before := float(Economy.season_mult.get("farm", 1.0))
 	Economy.apply_event_option(harvest_accept)
 	almost(float(Economy.season_mult.get("farm", 1.0)), farm_before * 0.85, "歉收降低农耕产出")
+
+
+func _test_copy_structure() -> void:
+	for chapter_id: String in ["ch01", "ch02", "ch03"]:
+		var narrative := Content.chapter_narrative(chapter_id)
+		check(String(narrative.get("intro", "")) != "", "章节有开场文案: " + chapter_id)
+		check(String(narrative.get("victory", "")) != "", "章节有胜利文案: " + chapter_id)
+		check(String(narrative.get("defeat", "")) != "", "章节有失败文案: " + chapter_id)
+		var cutscene: Array = narrative.get("cutscene", [])
+		check(cutscene.size() >= 5, "章节过场至少 5 句: " + chapter_id)
+		var images: Dictionary = {}
+		var portraits: Dictionary = {}
+		for line: Variant in cutscene:
+			if not (line is Dictionary):
+				continue
+			var image := String(line.get("image", ""))
+			check(image != "", "过场保留 image: " + chapter_id)
+			images[image] = true
+			var portrait := String(line.get("portrait", ""))
+			if portrait != "":
+				portraits[portrait] = true
+		check(images.size() >= 4, "过场至少使用 4 张插画: " + chapter_id)
+		if chapter_id == "ch01":
+			check(cutscene.size() == 7, "ch01 过场为 7 句")
+			check(portraits.size() >= 4, "ch01 过场使用 4 个头像")
 
 
 func _test_boss_pool() -> void:
@@ -380,6 +419,7 @@ func _test_opening_enemies() -> void:
 class WaveProbe extends Node:
 	var opening_enemies: int = 8
 	var enemy_alive_cap: int = 0
+	var chapter: Dictionary = {}
 	var battle_duration: float = 100.0
 	var enemies: Array = []
 	var spawned: int = 0
@@ -579,6 +619,132 @@ func _test_save_robustness() -> void:
 	Meta.growth_points = 0
 	Meta.load_meta()
 	check(Meta.growth_points == 11, "主存档缺失时读备份")
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(temp_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path + suffix))
+	Meta.save_path_override = ""
+	Meta.qa_mode = true
+
+
+func _test_colorblind_colors() -> void:
+	var unit := CombatUnit.new()
+	unit.team = CombatUnit.Team.ALLY
+	Meta.colorblind_mode = false
+	var normal_ally := unit.faction_color()
+	unit.team = CombatUnit.Team.ENEMY
+	var normal_enemy := unit.faction_color()
+	Meta.colorblind_mode = true
+	unit.team = CombatUnit.Team.ALLY
+	var cb_ally := unit.faction_color()
+	unit.team = CombatUnit.Team.ENEMY
+	var cb_enemy := unit.faction_color()
+	check(normal_ally != cb_ally, "色盲模式改变我方阵营色")
+	check(normal_enemy != cb_enemy, "色盲模式改变敌方阵营色")
+	check(cb_enemy.r > cb_enemy.b, "色盲模式敌方用暖橙而不是红色")
+	check(cb_ally.b > cb_ally.r, "色盲模式我方用蓝色")
+	Meta.colorblind_mode = false
+	unit.free()
+
+
+func _test_keybinds_and_ui_scale() -> void:
+	var saved_keys := Meta.keybinds.duplicate()
+	Meta.keybinds["skill"] = KEY_Q
+	InputAdapter.reload_bindings()
+	var has_q := false
+	for event: InputEvent in InputMap.action_get_events("skill"):
+		if event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_Q:
+			has_q = true
+	check(has_q, "键位重绑后技能键生效")
+	Meta.keybinds = saved_keys
+	InputAdapter.reload_bindings()
+	var has_e := false
+	for event: InputEvent in InputMap.action_get_events("skill"):
+		if event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_E:
+			has_e = true
+	check(has_e, "恢复默认后技能键回到 E")
+	Meta.ui_scale = 1.15
+	Meta.save_meta()
+	check(is_equal_approx(Meta.ui_scale, 1.15), "界面缩放可保存")
+	Meta.ui_scale = 1.0
+	Meta.save_meta()
+
+
+func _test_sol_delivery_assets() -> void:
+	var paths: Array[String] = [
+		"res://assets/glb/vfx/vfx_boss_break.glb",
+		"res://assets/glb/vfx/vfx_last_stand.glb",
+		"res://assets/glb/vfx/vfx_skyfire.glb",
+		"res://assets/glb/vfx/vfx_soul_tide.glb",
+		"res://assets/glb/vfx/vfx_rolling_logs.glb",
+		"res://assets/glb/vfx/vfx_fire_barrel.glb",
+		"res://assets/glb/vfx/vfx_bounce_hit.glb",
+		"res://assets/glb/vfx/vfx_five_thunder.glb",
+		"res://assets/glb/vfx/vfx_miaodao_slash.glb",
+		"res://assets/glb/vfx/vfx_dash_afterimage.glb",
+		"res://assets/glb/vfx/vfx_hit_spark.glb",
+		"res://assets/glb/vfx/vfx_boss_poison.glb",
+		"res://assets/glb/vfx/vfx_boss_cannon.glb",
+		"res://assets/glb/vfx/vfx_boss_slam.glb",
+		"res://assets/glb/bosses/boss_liu_xiang.glb",
+		"res://assets/glb/bosses/boss_liu_xiang_lod1.glb",
+		"res://assets/glb/bosses/boss_he_zhaolong.glb",
+		"res://assets/glb/bosses/boss_he_zhaolong_lod1.glb",
+		"res://assets/glb/bosses/boss_brute_tieniu.glb",
+		"res://assets/glb/bosses/boss_brute_tieniu_lod1.glb",
+		"res://assets/glb/units/hero_with_miaodao.glb",
+		"res://assets/glb/units/hero_with_miaodao_lod1.glb",
+		"res://assets/glb/units/hero.glb",
+		"res://assets/glb/units/hero_lod1.glb",
+	]
+	for path: String in paths:
+		check(ResourceLoader.exists(path), "Sol 资产已接入: " + path)
+
+
+func _test_save_migration() -> void:
+	Meta.qa_mode = false
+	var temp_path := "user://qa_save_migration.json"
+	Meta.save_path_override = temp_path
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(temp_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path + suffix))
+	var legacy := {
+		"version": 1,
+		"growth_points": 7,
+		"battles_played": 4,
+		"victories": 9,
+		"quality": "ultra",
+		"resolution": "800x600",
+		"carry_stock": {"food": -5, "materials": "12"},
+		"city_progress": {
+			"levels": {"farm": 0},
+			"wall_material": "glass",
+			"tower_attacks": ["stone_tower", "bow_tower"],
+			"tower_defenses": ["wood", "lava"],
+		},
+		"unlocked_tech": ["eco_farm", "eco_farm", ""],
+	}
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(legacy))
+	file.close()
+	Meta.load_meta()
+	check(Meta.growth_points == 7, "旧存档保留发展点数")
+	check(Meta.victories == 4, "旧存档胜场不超过总场次")
+	check(Meta.quality == "high", "非法画质档回退高画质")
+	check(Meta.resolution == "1600x900", "非法分辨率回退默认值")
+	check(int(Meta.carry_stock.get("food", -1)) == 0, "旧存档负补给归零")
+	check(int(Meta.carry_stock.get("materials", -1)) == 12, "旧存档字符串补给转整数")
+	check(int(Meta.city_progress["levels"].get("farm", 0)) == 1, "旧存档建筑等级至少为 1")
+	check(String(Meta.city_progress["wall_material"]) == "earth", "非法城墙材质回退土墙")
+	check(String(Meta.city_progress["tower_attacks"][0]) == "spear_tower", "旧塔型 stone_tower 迁移为弓箭塔")
+	check(Meta.city_progress["tower_attacks"].size() == 4, "塔位数组补齐为 4")
+	check(String(Meta.city_progress["tower_defenses"][1]) == "earth", "非法塔防材质回退土")
+	check(Meta.unlocked_tech == ["eco_farm"], "科技去重并去掉空项")
+	Meta.save_meta()
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(temp_path))
+	check(saved is Dictionary and int(saved.get("version", 0)) == 2, "迁移后的存档写入当前版本")
+	check(saved.is_empty() == false and bool(saved.get("colorblind_mode", true)) == false, "新存档字段带默认色盲模式")
+	Meta.load_meta()
+	check(int(Meta.city_progress["levels"].get("farm", 0)) == 1, "迁移后的存档可再次读取")
 	for suffix: String in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists(temp_path + suffix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path + suffix))

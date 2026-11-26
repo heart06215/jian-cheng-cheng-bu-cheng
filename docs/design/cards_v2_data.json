@@ -1,0 +1,1622 @@
+{
+  "version": "2.4",
+  "note": "2026-11-24 夜 v2.4：卡牌只由开局点主城与关底 Boss 获得，数量稀缺→全部加强；羁绊门槛 2/3/4；复活改为卡牌专属，取消立刻原地再起，改为延迟在城墙后复活。",
+  "tags": [
+    {
+      "id": "hunt",
+      "glyph": "斩",
+      "name": "斩将",
+      "color": "#C8463C",
+      "fantasy": "专打精锐、攻城槌和主将，直指“斩将”胜利。",
+      "locked_by_tech": null
+    },
+    {
+      "id": "control",
+      "glyph": "拒",
+      "name": "拒敌",
+      "color": "#6FB7E0",
+      "fantasy": "铁蒺藜、绊马索、震退。让敌人走不动、打不着，再一起收割。",
+      "locked_by_tech": null
+    },
+    {
+      "id": "formation",
+      "glyph": "阵",
+      "name": "鸳鸯阵",
+      "color": "#5FC48A",
+      "fantasy": "友军越多越强，彼此守护。开战前招多少兵，决定这条线的上限。",
+      "locked_by_tech": null
+    },
+    {
+      "id": "arsenal",
+      "glyph": "器",
+      "name": "神机营",
+      "color": "#D9B45A",
+      "fantasy": "塔与远程齐射、集火、连发。阵地火力流。",
+      "locked_by_tech": null
+    },
+    {
+      "id": "valor",
+      "glyph": "勇",
+      "name": "孤胆",
+      "color": "#E05050",
+      "fantasy": "英雄连杀、闪避、残血爆发。一人当关。",
+      "locked_by_tech": null
+    },
+    {
+      "id": "bastion",
+      "glyph": "城",
+      "name": "坚城",
+      "color": "#9AA7B8",
+      "fantasy": "城墙挨打越多反击越狠。把共享城防变成武器。",
+      "locked_by_tech": null
+    },
+    {
+      "id": "blast",
+      "glyph": "爆",
+      "name": "爆破",
+      "color": "#E0603A",
+      "fantasy": "友军倒下时殉爆、英雄技能炸开、塔打出开花弹。所有爆炸共用火炮塔的爆炸效果。",
+      "locked_by_tech": null
+    }
+  ],
+  "cards": [
+    {
+      "id": "ctl_trip",
+      "name": "绊马索",
+      "tags": [
+        "control"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_hit",
+      "effect": "chance_slow",
+      "levels": [
+        {
+          "chance": 30,
+          "slow": 56,
+          "dur": 3.0
+        },
+        {
+          "chance": 40,
+          "slow": 56,
+          "dur": 3.0
+        },
+        {
+          "chance": 50,
+          "slow": 56,
+          "dur": 3.0
+        }
+      ],
+      "desc": "英雄攻击有 {chance}% 几率使敌人减速 {slow}%，持续 {dur} 秒。",
+      "locked_by_tech": null,
+      "desc_preview": "英雄攻击有 30/40/50% 几率使敌人减速 56%，持续 3.0 秒。"
+    },
+    {
+      "id": "ctl_punish",
+      "name": "迎头痛击",
+      "tags": [
+        "control"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "bonus_vs_slowed",
+      "levels": [
+        {
+          "pct": 24
+        },
+        {
+          "pct": 36
+        },
+        {
+          "pct": 48
+        }
+      ],
+      "desc": "对减速中的敌人，所有伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "desc_preview": "对减速中的敌人，所有伤害 +24/36/48%。"
+    },
+    {
+      "id": "ctl_key",
+      "name": "拒马阵",
+      "tags": [
+        "control",
+        "bastion"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "zone_check",
+      "effect": "wall_zone",
+      "levels": [
+        {
+          "depth": 8,
+          "slow": 48,
+          "pct": 30
+        },
+        {
+          "depth": 8,
+          "slow": 64,
+          "pct": 30
+        },
+        {
+          "depth": 8,
+          "slow": 70,
+          "pct": 30
+        }
+      ],
+      "desc": "【核心】城墙前 {depth} 米内的敌人始终减速 {slow}%，且受到的伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "control": 2
+      },
+      "desc_preview": "【核心】城墙前 8 米内的敌人始终减速 48/64/70%，且受到的伤害 +30%。"
+    },
+    {
+      "id": "frm_rise",
+      "name": "收拢残兵",
+      "tags": [
+        "formation"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "ally_death",
+      "effect": "delayed_revive",
+      "levels": [
+        {
+          "count": 4,
+          "delay": 8,
+          "hp": 60
+        },
+        {
+          "count": 8,
+          "delay": 6,
+          "hp": 80
+        },
+        {
+          "count": 99,
+          "delay": 5,
+          "hp": 100
+        }
+      ],
+      "desc": "友军阵亡后 {delay} 秒，在城墙后集结点以 {hp}% 生命复活（每名友军每场最多 1 次；本场前 {count} 名）。Lv3 不限人数。",
+      "locked_by_tech": null,
+      "desc_preview": "友军阵亡后 8/6/5 秒，在城墙后集结点以 60/80/100% 生命复活（每名友军每场最多 1 次；本场前 4/8/不限 名）。Lv3 不限人数。"
+    },
+    {
+      "id": "frm_medic",
+      "name": "救护",
+      "tags": [
+        "formation"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "interval",
+      "effect": "heal_allies",
+      "levels": [
+        {
+          "every": 6,
+          "pct": 16
+        },
+        {
+          "every": 6,
+          "pct": 24
+        },
+        {
+          "every": 6,
+          "pct": 32
+        }
+      ],
+      "desc": "每 {every} 秒，全体友军回复 {pct}% 生命。",
+      "locked_by_tech": null,
+      "desc_preview": "每 6 秒，全体友军回复 16/24/32% 生命。"
+    },
+    {
+      "id": "frm_grief",
+      "name": "哀兵",
+      "tags": [
+        "formation"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "ally_down",
+      "effect": "global_buff",
+      "levels": [
+        {
+          "stat": "ally_damage",
+          "pct": 30,
+          "dur": 7.5
+        },
+        {
+          "stat": "ally_damage",
+          "pct": 40,
+          "dur": 7.5
+        },
+        {
+          "stat": "ally_damage",
+          "pct": 50,
+          "dur": 7.5
+        }
+      ],
+      "desc": "有友军倒下（含复活前倒地）时，全体友军 {dur} 秒内伤害 +{pct}%（不叠加，刷新持续时间）。",
+      "locked_by_tech": null,
+      "desc_preview": "有友军倒下（含复活前倒地）时，全体友军 7.5 秒内伤害 +30/40/50%（不叠加，刷新持续时间）。"
+    },
+    {
+      "id": "frm_key",
+      "name": "鸳鸯阵",
+      "tags": [
+        "formation"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "ally_death",
+      "effect": "delayed_revive_each",
+      "levels": [
+        {
+          "times": 1,
+          "delay": 4,
+          "hp": 100,
+          "pct": 30,
+          "dur": 8
+        },
+        {
+          "times": 2,
+          "delay": 4,
+          "hp": 100,
+          "pct": 40,
+          "dur": 8
+        },
+        {
+          "times": 2,
+          "delay": 3,
+          "hp": 100,
+          "pct": 60,
+          "dur": 10
+        }
+      ],
+      "desc": "【核心】每名友军每场可复活 {times} 次：阵亡 {delay} 秒后在城墙后集结点满血复活，复活后 {dur} 秒内伤害 +{pct}%。与“收拢残兵”同时持有时先用本卡。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "formation": 2
+      },
+      "desc_preview": "【核心】每名友军每场可复活 1/2/2 次：阵亡 4/4/3 秒后在城墙后集结点满血复活，复活后 8/8/10 秒内伤害 +30/40/60%。与“收拢残兵”同时持有时先用本卡。"
+    },
+    {
+      "id": "ars_range",
+      "name": "远望",
+      "tags": [
+        "arsenal"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "passive",
+      "effect": "stat",
+      "levels": [
+        {
+          "stat": "tower_range",
+          "pct": 20
+        },
+        {
+          "stat": "tower_range",
+          "pct": 30
+        },
+        {
+          "stat": "tower_range",
+          "pct": 40
+        }
+      ],
+      "desc": "所有塔射程 +{pct}%。",
+      "locked_by_tech": null,
+      "desc_preview": "所有塔射程 +20/30/40%。"
+    },
+    {
+      "id": "ars_steady",
+      "name": "稳守",
+      "tags": [
+        "arsenal",
+        "bastion"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "bonus_if_wall_high",
+      "levels": [
+        {
+          "threshold": 60,
+          "pct": 20
+        },
+        {
+          "threshold": 60,
+          "pct": 30
+        },
+        {
+          "threshold": 60,
+          "pct": 40
+        }
+      ],
+      "desc": "城防高于 {threshold}% 时，塔与远程友军伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "desc_preview": "城防高于 60% 时，塔与远程友军伤害 +20/30/40%。"
+    },
+    {
+      "id": "ars_volley",
+      "name": "齐射",
+      "tags": [
+        "arsenal"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_skill",
+      "effect": "tower_cd_reset",
+      "levels": [
+        {
+          "n": 1
+        },
+        {
+          "n": 1
+        },
+        {
+          "n": 1
+        }
+      ],
+      "desc": "英雄释放技能（E）时，所有塔的攻击冷却立即完毕。Lv2/Lv3：远程友军也一起。",
+      "locked_by_tech": null,
+      "level_notes": [
+        "仅塔",
+        "塔 + 弓手",
+        "塔 + 弓手 + 火器手"
+      ],
+      "desc_preview": "英雄释放技能（E）时，所有塔的攻击冷却立即完毕。Lv2/Lv3：远程友军也一起。"
+    },
+    {
+      "id": "ars_key",
+      "name": "万箭齐发",
+      "tags": [
+        "arsenal"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "interval",
+      "effect": "volley_buff",
+      "levels": [
+        {
+          "every": 6,
+          "pct": 100
+        },
+        {
+          "every": 5,
+          "pct": 100
+        },
+        {
+          "every": 5,
+          "pct": 100
+        }
+      ],
+      "desc": "【核心】每 {every} 秒，所有塔与远程友军的攻击冷却立即完毕，接下来 1 秒内伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "arsenal": 2
+      },
+      "desc_preview": "【核心】每 6/5/5 秒，所有塔与远程友军的攻击冷却立即完毕，接下来 1 秒内伤害 +100%。"
+    },
+    {
+      "id": "val_harvest",
+      "name": "斩获",
+      "tags": [
+        "valor"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_kill",
+      "effect": "heal_hero",
+      "levels": [
+        {
+          "hp": 1
+        },
+        {
+          "hp": 2
+        },
+        {
+          "hp": 3
+        }
+      ],
+      "desc": "英雄每击杀一名敌人，回复 {hp} 点生命。",
+      "locked_by_tech": null,
+      "desc_preview": "英雄每击杀一名敌人，回复 1/2/3 点生命。"
+    },
+    {
+      "id": "val_lastditch",
+      "name": "背水",
+      "tags": [
+        "valor"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "bonus_if_hero_low",
+      "levels": [
+        {
+          "threshold": 50,
+          "pct": 40
+        },
+        {
+          "threshold": 50,
+          "pct": 60
+        },
+        {
+          "threshold": 50,
+          "pct": 80
+        }
+      ],
+      "desc": "英雄生命低于 {threshold}% 时，伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "desc_preview": "英雄生命低于 50% 时，伤害 +40/60/80%。"
+    },
+    {
+      "id": "val_undying",
+      "name": "不死",
+      "tags": [
+        "valor"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_lethal",
+      "effect": "cheat_death_hero",
+      "levels": [
+        {
+          "hp": 60,
+          "times": 1
+        },
+        {
+          "hp": 80,
+          "times": 2
+        },
+        {
+          "hp": 100,
+          "times": 2
+        }
+      ],
+      "desc": "英雄倒下时立即以 {hp}% 生命再起，每局 {times} 次（不占用原有的免费/快速复活）。",
+      "locked_by_tech": null,
+      "desc_preview": "英雄倒下时立即以 60/80/100% 生命再起，每局 1/2/2 次（不占用原有的免费/快速复活）。"
+    },
+    {
+      "id": "val_key",
+      "name": "万人敌",
+      "tags": [
+        "valor"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_kill_count",
+      "effect": "skill_reset_buff",
+      "levels": [
+        {
+          "kills": 15,
+          "pct": 100,
+          "dur": 4.5
+        },
+        {
+          "kills": 12,
+          "pct": 100,
+          "dur": 4.5
+        },
+        {
+          "kills": 9,
+          "pct": 100,
+          "dur": 4.5
+        }
+      ],
+      "desc": "【核心】英雄每击杀 {kills} 名敌人，技能（E）冷却立即完毕，且 {dur} 秒内英雄伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "valor": 2
+      },
+      "desc_preview": "【核心】英雄每击杀 15/12/9 名敌人，技能（E）冷却立即完毕，且 4.5 秒内英雄伤害 +100%。"
+    },
+    {
+      "id": "bas_solid",
+      "name": "金汤",
+      "tags": [
+        "bastion"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "wall_taken_cut",
+      "levels": [
+        {
+          "pct": 16
+        },
+        {
+          "pct": 24
+        },
+        {
+          "pct": 32
+        }
+      ],
+      "desc": "城防受到的伤害 -{pct}%（攻城槌除外）。",
+      "locked_by_tech": null,
+      "desc_preview": "城防受到的伤害 -16/24/32%（攻城槌除外）。"
+    },
+    {
+      "id": "bas_desperate",
+      "name": "夯土加筑",
+      "tags": [
+        "bastion",
+        "arsenal"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "tower_bonus_per_wall_loss",
+      "levels": [
+        {
+          "per": 4
+        },
+        {
+          "per": 6
+        },
+        {
+          "per": 8
+        }
+      ],
+      "desc": "城防每损失 10%，所有塔伤害 +{per}%。",
+      "locked_by_tech": null,
+      "desc_preview": "城防每损失 10%，所有塔伤害 +4/6/8%。"
+    },
+    {
+      "id": "bas_logs",
+      "name": "滚木礌石",
+      "tags": [
+        "bastion"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "interval",
+      "effect": "wall_drop",
+      "levels": [
+        {
+          "every": 5,
+          "dmg": 60,
+          "depth": 4
+        },
+        {
+          "every": 4,
+          "dmg": 60,
+          "depth": 4
+        },
+        {
+          "every": 4,
+          "dmg": 60,
+          "depth": 4
+        }
+      ],
+      "desc": "每 {every} 秒，若城墙前 {depth} 米内有敌人，城头落下滚木，对这片区域造成 {dmg} 伤害。",
+      "locked_by_tech": null,
+      "desc_preview": "每 5/4/4 秒，若城墙前 4 米内有敌人，城头落下滚木，对这片区域造成 60 伤害。"
+    },
+    {
+      "id": "bas_key",
+      "name": "以城为刃",
+      "tags": [
+        "bastion"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "wall_threshold",
+      "effect": "wall_blast",
+      "levels": [
+        {
+          "step": 20,
+          "dmg": 120,
+          "depth": 10,
+          "push": 7.5
+        },
+        {
+          "step": 15,
+          "dmg": 180,
+          "depth": 10,
+          "push": 7.5
+        },
+        {
+          "step": 10,
+          "dmg": 200,
+          "depth": 10,
+          "push": 7.5
+        }
+      ],
+      "desc": "【核心】城防每损失 {step}%，城门放出冲击：城墙前 {depth} 米内敌人受到 {dmg} 伤害并被击退 {push} 米。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "bastion": 2
+      },
+      "desc_preview": "【核心】城防每损失 20/15/10%，城门放出冲击：城墙前 10 米内敌人受到 120/180/200 伤害并被击退 7.5 米。"
+    },
+    {
+      "id": "blast_martyr",
+      "name": "殉爆",
+      "tags": [
+        "blast",
+        "formation"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "ally_death",
+      "effect": "aoe",
+      "levels": [
+        {
+          "radius": 3.2,
+          "dmg": 30
+        },
+        {
+          "radius": 3.2,
+          "dmg": 44
+        },
+        {
+          "radius": 3.9,
+          "dmg": 60
+        }
+      ],
+      "desc": "友军阵亡时原地爆炸：{radius} 米内敌人受到 {dmg} 伤害。（每次阵亡都会爆，包括之后会被复活的友军。）",
+      "locked_by_tech": null,
+      "desc_preview": "友军阵亡时原地爆炸：3.2/3.2/3.9 米内敌人受到 30/44/60 伤害。（每次阵亡都会爆，包括之后会被复活的友军。）"
+    },
+    {
+      "id": "blast_powder",
+      "name": "精炼火药",
+      "tags": [
+        "blast"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "passive",
+      "effect": "stat",
+      "levels": [
+        {
+          "stat": "blast_damage",
+          "pct": 30
+        },
+        {
+          "stat": "blast_damage",
+          "pct": 44
+        },
+        {
+          "stat": "blast_damage",
+          "pct": 60
+        }
+      ],
+      "desc": "所有爆炸伤害 +{pct}%（含火炮塔、爆裂箭、火油罐）。",
+      "locked_by_tech": null,
+      "desc_preview": "所有爆炸伤害 +30/44/60%（含火炮塔、爆裂箭、火油罐）。"
+    },
+    {
+      "id": "blast_hero",
+      "name": "震天雷",
+      "tags": [
+        "blast",
+        "valor"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_skill",
+      "effect": "aoe",
+      "levels": [
+        {
+          "radius": 3.9,
+          "dmg": 80
+        },
+        {
+          "radius": 3.9,
+          "dmg": 120
+        },
+        {
+          "radius": 4.5,
+          "dmg": 160
+        }
+      ],
+      "desc": "英雄释放技能（E）时，在命中处爆炸：{radius} 米内造成 {dmg} 伤害。",
+      "locked_by_tech": null,
+      "desc_preview": "英雄释放技能（E）时，在命中处爆炸：3.9/3.9/4.5 米内造成 80/120/160 伤害。"
+    },
+    {
+      "id": "blast_key",
+      "name": "连环炮",
+      "tags": [
+        "blast"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "blast_kill",
+      "effect": "aoe_chain_once",
+      "levels": [
+        {
+          "pct": 100,
+          "radius": 3.2
+        },
+        {
+          "pct": 130,
+          "radius": 3.2
+        },
+        {
+          "pct": 160,
+          "radius": 3.9
+        }
+      ],
+      "desc": "【核心】被爆炸击杀的敌人原地再爆一次（{radius} 米，伤害为原爆炸的 {pct}%）。再爆造成的击杀不再连锁。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "blast": 2
+      },
+      "desc_preview": "【核心】被爆炸击杀的敌人原地再爆一次（3.2/3.2/3.9 米，伤害为原爆炸的 100/130/160%）。再爆造成的击杀不再连锁。"
+    },
+    {
+      "id": "ctl_daze",
+      "name": "震慑",
+      "tags": [
+        "control"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "hero_skill",
+      "effect": "aoe",
+      "levels": [
+        {
+          "slow": 48,
+          "dur": 4.5,
+          "push": 3.0
+        },
+        {
+          "slow": 64,
+          "dur": 4.5,
+          "push": 3.0
+        },
+        {
+          "slow": 70,
+          "dur": 4.5,
+          "push": 4.5
+        }
+      ],
+      "desc": "英雄技能（E）命中的敌人被击退 {push} 米，并减速 {slow}% 持续 {dur} 秒。",
+      "locked_by_tech": null,
+      "desc_preview": "英雄技能（E）命中的敌人被击退 3.0/3.0/4.5 米，并减速 48/64/70% 持续 4.5 秒。"
+    },
+    {
+      "id": "blast_gunfire",
+      "name": "霹雳火",
+      "tags": [
+        "blast",
+        "arsenal"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "enemy_death",
+      "effect": "aoe",
+      "levels": [
+        {
+          "chance": 40,
+          "radius": 2.6,
+          "dmg": 30
+        },
+        {
+          "chance": 60,
+          "radius": 2.6,
+          "dmg": 40
+        },
+        {
+          "chance": 75,
+          "radius": 3.2,
+          "dmg": 50
+        }
+      ],
+      "desc": "弓手、火器手击杀敌人时，有 {chance}% 几率让其原地爆炸：{radius} 米内造成 {dmg} 伤害。",
+      "locked_by_tech": null,
+      "desc_preview": "弓手、火器手击杀敌人时，有 40/60/75% 几率让其原地爆炸：2.6/2.6/3.2 米内造成 30/40/50 伤害。"
+    },
+    {
+      "id": "hunt_mark",
+      "name": "擒贼擒王",
+      "tags": [
+        "hunt"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "bonus_vs_class",
+      "levels": [
+        {
+          "pct": 30,
+          "classes": "raider,ram,boss"
+        },
+        {
+          "pct": 44,
+          "classes": "raider,ram,boss"
+        },
+        {
+          "pct": 60,
+          "classes": "raider,ram,boss"
+        }
+      ],
+      "desc": "所有来源对精锐倭刀手、攻城槌、主将的伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "desc_preview": "所有来源对精锐倭刀手、攻城槌、主将的伤害 +30/44/60%。"
+    },
+    {
+      "id": "hunt_rally",
+      "name": "迎敌",
+      "tags": [
+        "hunt"
+      ],
+      "rarity": "common",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "boss_spawn",
+      "effect": "global_buff",
+      "levels": [
+        {
+          "stat": "all_damage",
+          "pct": 40,
+          "dur": 12.0
+        },
+        {
+          "stat": "all_damage",
+          "pct": 60,
+          "dur": 12.0
+        },
+        {
+          "stat": "all_damage",
+          "pct": 80,
+          "dur": 12.0
+        }
+      ],
+      "desc": "主将登场时，英雄、友军与塔 {dur} 秒内伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "desc_preview": "主将登场时，英雄、友军与塔 12.0 秒内伤害 +40/60/80%。"
+    },
+    {
+      "id": "hunt_spoils",
+      "name": "斩获首级",
+      "tags": [
+        "hunt",
+        "formation"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "enemy_death",
+      "effect": "heal_allies",
+      "levels": [
+        {
+          "pct": 20,
+          "classes": "raider,ram"
+        },
+        {
+          "pct": 30,
+          "classes": "raider,ram"
+        },
+        {
+          "pct": 40,
+          "classes": "raider,ram"
+        }
+      ],
+      "desc": "精锐倭刀手、攻城槌被击杀时，全体友军回复 {pct}% 生命。",
+      "locked_by_tech": null,
+      "desc_preview": "精锐倭刀手、攻城槌被击杀时，全体友军回复 20/30/40% 生命。"
+    },
+    {
+      "id": "hunt_ram",
+      "name": "拒槌",
+      "tags": [
+        "hunt",
+        "bastion"
+      ],
+      "rarity": "rare",
+      "keystone": false,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "wall_taken_from_class",
+      "levels": [
+        {
+          "pct": 40,
+          "classes": "ram"
+        },
+        {
+          "pct": 60,
+          "classes": "ram"
+        },
+        {
+          "pct": 80,
+          "classes": "ram"
+        }
+      ],
+      "desc": "攻城槌对城防造成的伤害 -{pct}%。（与“金汤”互补：金汤不减攻城槌。）",
+      "locked_by_tech": null,
+      "desc_preview": "攻城槌对城防造成的伤害 -40/60/80%。（与“金汤”互补：金汤不减攻城槌。）"
+    },
+    {
+      "id": "hunt_key",
+      "name": "斩将夺旗",
+      "tags": [
+        "hunt"
+      ],
+      "rarity": "epic",
+      "keystone": true,
+      "phase": "combat",
+      "max_level": 3,
+      "trigger": "damage_check",
+      "effect": "bonus_vs_boss_low",
+      "levels": [
+        {
+          "threshold": 50,
+          "pct": 60
+        },
+        {
+          "threshold": 50,
+          "pct": 80
+        },
+        {
+          "threshold": 50,
+          "pct": 100
+        }
+      ],
+      "desc": "【核心】主将生命低于 {threshold}% 后，所有来源对主将的伤害 +{pct}%。",
+      "locked_by_tech": null,
+      "requires_tags": {
+        "hunt": 2
+      },
+      "desc_preview": "【核心】主将生命低于 50% 后，所有来源对主将的伤害 +60/80/100%。"
+    }
+  ],
+  "legacy_cards_keep": [
+    {
+      "id": "arrow_multishot",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "bow_pierce_1",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "bow_pierce_2",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "bow_heavy",
+      "tags": [
+        "valor"
+      ]
+    },
+    {
+      "id": "arrow_explosive",
+      "tags": [
+        "blast"
+      ]
+    },
+    {
+      "id": "arrow_frost",
+      "tags": [
+        "control"
+      ]
+    },
+    {
+      "id": "arrow_knockback",
+      "tags": [
+        "control"
+      ]
+    },
+    {
+      "id": "combat_lifesteal",
+      "tags": [
+        "valor"
+      ]
+    },
+    {
+      "id": "combat_thorns",
+      "tags": [
+        "formation"
+      ]
+    },
+    {
+      "id": "combat_whirlwind",
+      "tags": [
+        "valor"
+      ]
+    },
+    {
+      "id": "support_banner",
+      "tags": [
+        "formation"
+      ]
+    },
+    {
+      "id": "support_heal",
+      "tags": [
+        "formation"
+      ]
+    },
+    {
+      "id": "support_firepot",
+      "tags": [
+        "blast"
+      ]
+    },
+    {
+      "id": "tower_pierce_1",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "tower_pierce_2",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "tower_heavy",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "tower_frost",
+      "tags": [
+        "control",
+        "arsenal"
+      ]
+    },
+    {
+      "id": "cannon_aoe",
+      "tags": [
+        "blast",
+        "arsenal"
+      ]
+    },
+    {
+      "id": "spear_line",
+      "tags": [
+        "valor"
+      ]
+    },
+    {
+      "id": "gunner_scatter",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "arrow_burn",
+      "tags": [
+        "arsenal"
+      ]
+    },
+    {
+      "id": "tower_burn",
+      "tags": [
+        "arsenal"
+      ]
+    }
+  ],
+  "legacy_cards_remove": [
+    {
+      "id": "eco_farm",
+      "reason": "与科技“通商贾”重复（产出%）"
+    },
+    {
+      "id": "eco_store",
+      "reason": "与科技“广积粮/劝农桑”重复（储量%）"
+    },
+    {
+      "id": "eco_market",
+      "reason": "直接给资源，与有限资源规则冲突感强"
+    },
+    {
+      "id": "eco_recruit",
+      "reason": "纯折扣数值，无流派"
+    },
+    {
+      "id": "eco_tower",
+      "reason": "纯折扣数值，无流派"
+    },
+    {
+      "id": "eco_ally_hp",
+      "reason": "与科技“甲胄规制”重复"
+    },
+    {
+      "id": "eco_ally_dmg",
+      "reason": "与科技“乡勇操练”重复"
+    },
+    {
+      "id": "eco_repair",
+      "reason": "与科技“修城则例”重复"
+    },
+    {
+      "id": "combat_haste",
+      "reason": "纯数值，改为阵羁绊奖励"
+    },
+    {
+      "id": "combat_armor",
+      "reason": "纯数值，改为勇羁绊/万夫莫开"
+    },
+    {
+      "id": "tower_repair",
+      "reason": "纯数值，与科技重复"
+    },
+    {
+      "id": "sword_guard",
+      "reason": "纯数值，并入勇流派"
+    }
+  ],
+  "synergies": [
+    {
+      "tag": "hunt",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "对精锐倭刀手与攻城槌伤害 +20%。",
+          "mods": {
+            "elite_damage": 0.2
+          }
+        },
+        {
+          "count": 3,
+          "desc": "主将登场时最大生命 -20%。",
+          "mods": {
+            "boss_max_hp": -0.2
+          }
+        },
+        {
+          "count": 4,
+          "desc": "对主将伤害 +40%。",
+          "mods": {
+            "boss_damage": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "tag": "control",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "减速持续时间 +1 秒。",
+          "mods": {
+            "slow_duration": 2
+          }
+        },
+        {
+          "count": 3,
+          "desc": "减速效果 +20%（绝对值）。",
+          "mods": {
+            "slow_ratio": 0.2
+          }
+        },
+        {
+          "count": 4,
+          "desc": "减速中的敌人受到的伤害 +30%。",
+          "mods": {
+            "slowed_taken": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "tag": "formation",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "友军最大生命 +20%。",
+          "mods": {
+            "ally_hp": 0.2
+          }
+        },
+        {
+          "count": 3,
+          "desc": "友军伤害 +20%。",
+          "mods": {
+            "ally_damage": 0.2
+          }
+        },
+        {
+          "count": 4,
+          "desc": "所有复活的生命比例 +40%。",
+          "mods": {
+            "revive_hp": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "tag": "arsenal",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "塔攻速 +20%。",
+          "mods": {
+            "tower_haste": 0.2
+          }
+        },
+        {
+          "count": 3,
+          "desc": "塔伤害 +30%。",
+          "mods": {
+            "tower_damage": 0.3
+          }
+        },
+        {
+          "count": 4,
+          "desc": "远程友军伤害 +40%。",
+          "mods": {
+            "ranged_ally_damage": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "tag": "valor",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "英雄最大生命 +30%。",
+          "mods": {
+            "hero_max_hp": 0.3
+          }
+        },
+        {
+          "count": 3,
+          "desc": "英雄伤害 +30%。",
+          "mods": {
+            "hero_damage": 0.3
+          }
+        },
+        {
+          "count": 4,
+          "desc": "技能（E）冷却 -50%。",
+          "mods": {
+            "hero_skill_cd": -0.5
+          }
+        }
+      ]
+    },
+    {
+      "tag": "bastion",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "本局城防最大耐久 +16%。",
+          "mods": {
+            "wall_max_hp": 0.16
+          }
+        },
+        {
+          "count": 3,
+          "desc": "城防受到的伤害 -20%。",
+          "mods": {
+            "wall_taken": -0.2
+          }
+        },
+        {
+          "count": 4,
+          "desc": "塔伤害 +30%。",
+          "mods": {
+            "tower_damage": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "tag": "blast",
+      "tiers": [
+        {
+          "count": 2,
+          "desc": "所有爆炸半径 +30%。",
+          "mods": {
+            "blast_radius": 0.3
+          }
+        },
+        {
+          "count": 3,
+          "desc": "所有爆炸伤害 +40%。",
+          "mods": {
+            "blast_damage": 0.4
+          }
+        },
+        {
+          "count": 4,
+          "desc": "所有爆炸附带 2 米击退。",
+          "mods": {
+            "blast_push": 4
+          }
+        }
+      ]
+    }
+  ],
+  "evolutions": [
+    {
+      "id": "evo_urn_city",
+      "name": "瓮城",
+      "requires": [
+        "ctl_key",
+        "bas_key"
+      ],
+      "desc": "“以城为刃”的冲击同时让命中的敌人减速 60%，持续 3 秒。",
+      "note": ""
+    },
+    {
+      "id": "evo_relentless",
+      "name": "前赴后继",
+      "requires": [
+        "frm_rise",
+        "frm_grief"
+      ],
+      "desc": "“哀兵”的持续时间翻倍，并且复活的友军也会触发一次“哀兵”。",
+      "note": ""
+    },
+    {
+      "id": "evo_last_stand",
+      "name": "背水一战",
+      "requires": [
+        "val_lastditch",
+        "val_undying"
+      ],
+      "desc": "“不死”再起后 6 秒内，英雄伤害 +50%。",
+      "note": ""
+    },
+    {
+      "id": "evo_last_charge",
+      "name": "置之死地",
+      "requires": [
+        "blast_martyr",
+        "frm_rise"
+      ],
+      "desc": "“殉爆”伤害 +50%；友军复活时，集结点周围 4 米内的敌人被击退。",
+      "note": ""
+    },
+    {
+      "id": "evo_thunder_head",
+      "name": "雷霆擒王",
+      "requires": [
+        "blast_hero",
+        "hunt_mark"
+      ],
+      "desc": "“震天雷”对精锐、攻城槌、主将的伤害翻倍。",
+      "note": ""
+    },
+    {
+      "id": "evo_hero_hunt",
+      "name": "万军取首",
+      "requires": [
+        "val_key",
+        "hunt_rally"
+      ],
+      "desc": "主将登场时，“万人敌”立即触发一次。",
+      "note": ""
+    }
+  ],
+  "starters": [
+    "hunt_mark",
+    "ctl_trip",
+    "frm_rise",
+    "ars_range",
+    "val_harvest",
+    "bas_solid",
+    "blast_martyr"
+  ],
+  "draft": {
+    "offer_size": 3,
+    "first_offer_kills": 8,
+    "kills_step": 3,
+    "kills_cap": 30,
+    "slot_rules": [
+      "槽 1 · 主线：70% 从你持有数量最多的两个流派里出（含已持有卡的升级）；没有任何流派时随机。",
+      "槽 2 · 自由：所有可选卡按稀有度权重随机。",
+      "槽 3 · 新方向：优先出一个你还没有的流派的普通卡；7 个流派都有了，改为出一张已持有卡的升级。"
+    ],
+    "rarity_weight": {
+      "common": 60,
+      "rare": 32,
+      "epic": 8
+    },
+    "epic_pity_per_offer": 2,
+    "keystone_rule": "核心卡：该流派持有 ≥1 张即可出现；≥2 张时下一次三选一保底出现。",
+    "level_rule": "已持有的卡会以“升级 Lv2/Lv3”的形式出现；满 3 级后不再出现。升级不增加羁绊计数。",
+    "reroll": "沿用黄金费用（balance.battle.reroll_cost）。",
+    "max_distinct_cards": "不设上限；预计一局 15–18 次三选一。",
+    "source": "prep_city_hall + chapter_boss_kill"
+  },
+  "tech_additions": [
+    {
+      "id": "tac_opening",
+      "branch": "tactics",
+      "name": "兵法·起手",
+      "cost": 3,
+      "requires": [],
+      "desc": "整军议事的起手选项 3 → 4 个。",
+      "effects": {
+        "starter_choices": 1
+      }
+    },
+    {
+      "id": "tac_qizheng",
+      "branch": "tactics",
+      "name": "兵法·奇正",
+      "cost": 5,
+      "requires": [
+        "tac_opening"
+      ],
+      "desc": "每局第一次“换一批”免费。",
+      "effects": {
+        "free_rerolls": 1
+      }
+    }
+  ],
+  "engine": {
+    "hooks": [
+      [
+        "on_hero_hit(target)",
+        "英雄攻击结算伤害后",
+        "绊马索"
+      ],
+      [
+        "on_hero_kill(enemy)",
+        "英雄击杀时",
+        "斩获、万人敌"
+      ],
+      [
+        "on_enemy_death(enemy)",
+        "任意敌人死亡（已有击杀计数处）",
+        "连环炮（需知道击杀来源是否为爆炸）、霹雳火（需知道击杀者兵种）、斩获首级"
+      ],
+      [
+        "on_hero_skill()",
+        "英雄技能 E 释放后",
+        "齐射、震天雷、震慑"
+      ],
+      [
+        "lethal_check(unit) -> bool",
+        "`CombatUnit.receive_damage` 里 hp ≤ 0、调用 `die()` 之前",
+        "再起、鸳鸯阵、不死"
+      ],
+      [
+        "on_ally_death(ally)",
+        "友军真正阵亡（`die()` 内，“再起”成功时不调用）",
+        "殉爆"
+      ],
+      [
+        "on_ally_down()",
+        "友军倒下或再起时",
+        "哀兵"
+      ],
+      [
+        "on_wall_ratio(ratio)",
+        "`DefenseService` 扣血后",
+        "以城为刃"
+      ],
+      [
+        "on_boss_spawn(boss)",
+        "主将生成后",
+        "迎敌、万军取首、斩将 4 羁绊"
+      ],
+      [
+        "tick(delta)",
+        "`battle_root._process`，用 GameClock 的 game_delta",
+        "救护、万箭齐发、滚木礌石、临时增益到期"
+      ],
+      [
+        "damage_mult(attacker, target) / taken_mult(target, attacker)",
+        "统一伤害入口，`receive_damage` 之前",
+        "所有“伤害 ±X%”条件卡与羁绊（减速中、精锐/主将、主将低血、城防高低、英雄低血、城墙前区域）"
+      ]
+    ],
+    "effects": [
+      [
+        "apply_slow / apply_knockback",
+        "已有（CombatUnit）"
+      ],
+      [
+        "aoe(pos, radius, dmg, burn?, slow?, push?)",
+        "**直接复用火炮塔的爆炸函数与特效**（`spawn_aoe_effect` + 火炮伤害结算）；爆炸卡、火炮塔、爆裂箭、火油罐共用一套，羁绊的半径/伤害加成在这里统一乘上"
+      ],
+      [
+        "heal(unit, amount)",
+        "已有"
+      ],
+      [
+        "global_buff(stat, pct, dur)",
+        "**新增**：`Run.temp_mods = {stat: [value, 剩余秒]}`，`Run.modifier()` 读取时把未到期的加进去；同一 stat 刷新时间、不叠加"
+      ],
+      [
+        "reset_cooldowns(scope)",
+        "已有冷却变量，直接设为 0"
+      ],
+      [
+        "delayed_revive(unit, delay, hp_ratio)",
+        "新写：单位阵亡时不 queue_free，隐藏并移出战斗列表，delay 秒后在城墙后集结点以 hp_ratio 复活（同一单位，不新建）"
+      ]
+    ],
+    "not_used": [
+      "地面持续区域（火海、蒺藜阵）",
+      "定身状态",
+      "层数计数（连杀层、集火层）",
+      "无限连锁爆炸（连环炮只连一次）",
+      "每单位独立增益",
+      "城防免费回复",
+      "地面残留物体（铁蒺藜、铁簇等需要额外模型的东西）",
+      "花黄金换战力（与黄金招兵重复）",
+      "闪避系统",
+      "灼烧状态（新卡不用；旧专精卡火油箭/火油弩照旧使用）",
+      "与火炮塔重复的塔爆炸弹"
+    ]
+  },
+  "decisions_20261124": {
+    "remove_legacy_12": "同意删除 12 张旧卡（用户确认）",
+    "simplify": "大部分卡做成“小兵倒下半血再起”这类简单效果，降低开发难度（用户要求）",
+    "remove_coffers": "取消“军资”流派：黄金本来就用来招兵，花黄金换战力重复（用户要求）；“赏格”随之删除",
+    "blast_instead": "新增“爆破”流派替代；士兵死后不留铁簇等需建模的物体，改为死后爆炸，与火炮塔共用爆炸效果（用户要求）",
+    "no_dodge_no_burn": "卡牌不依赖闪避与灼烧（用户：没有闪避系统也不打算做；灼烧系统没做）；火攻流派取消，改为斩将流派",
+    "remove_blast_shell": "开花弹与火炮塔重复，换成霹雳火（远程友军击杀时让敌人爆炸）",
+    "keep_burn_legacy": "保留已实现的灼烧状态，以及依赖它的旧专精卡“火油箭”“火油弩”和共鸣“烈焰贯阵”（用户确认）；新卡仍不依赖灼烧",
+    "v24": "用户：友军基础复活删除、改为卡牌效果；立刻复活的卡鸡肋；卡牌稀缺所以效果都要强"
+  }
+}

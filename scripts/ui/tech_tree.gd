@@ -371,9 +371,9 @@ func _build_canvas() -> void:
 	for chain: Array in chains:
 		cols = maxi(cols, chain.size())
 	var multi := rows > 1
-	var node_w := 210.0 if multi else 220.0
-	var node_h := 104.0 if multi else 156.0
-	var row_gap := 22.0
+	var node_w := 216.0 if multi else 236.0
+	var node_h := 96.0 if multi else 164.0
+	var row_gap := 18.0 if multi else 22.0
 	var label_w := 70.0 if multi else 0.0
 	var total_w := label_w + cols * node_w + (cols - 1) * COL_GAP
 	var total_h := rows * node_h + (rows - 1) * row_gap
@@ -452,15 +452,21 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 			border = Color(0.32, 0.28, 0.22, 0.7)
 			name_color = Color(0.517, 0.524, 0.532)
 			desc_color = Color(0.426, 0.432, 0.439)
-	var st := UIKit.style(bg, border, 2 if selected else 1, 5, 14, 10)
+	# 武库节点用带铜角/铆钉的框体，和全局古风边框一致；文字超出时省略，不再压到下一行。
+	var st := UIKit.frame_style(bg, border, 2 if selected else 1, 14, 10, true)
+	st.corner_color = UIKit.COL_GOLD if state != "locked" else Color(0.58, 0.50, 0.34)
+	st.depth = 0.10
+	st.brushed = false
 	if selected:
-		st.shadow_color = Color(c.r, c.g, c.b, 0.40)
-		st.shadow_size = 14
-		st.border_color = Color(1.0, 0.92, 0.66)
-	var hover: StyleBoxFlat = st.duplicate()
-	hover.bg_color = bg.lightened(0.06)
+		st.glow = Color(c.r, c.g, c.b, 0.40)
+		st.shadow = 8.0
+		st.border = Color(1.0, 0.92, 0.66)
+	var hover: StyleBox = st.duplicate(true)
+	hover.set("bg_a", bg.lightened(0.06))
+	hover.set("bg_b", bg.lightened(0.03))
 
 	var card := Button.new()
+	card.clip_contents = true
 	card.focus_mode = Control.FOCUS_NONE
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.add_theme_stylebox_override("normal", st)
@@ -496,17 +502,38 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(g)
 	var full_name := String(node.get("name", tech_id))
-	var shown_name := full_name.split("·")[1] if compact and full_name.contains("·") else full_name
-	row.add_child(UIKit.title(shown_name, 20 if compact else 24, name_color))
-	row.add_child(UIKit.hspacer())
+	# 节点卡空间有限：书名/长名前缀放到右侧详情，卡片只显示短名；避免截成“《齐”。
+	var shown_name := full_name.split("·")[1].strip_edges() if full_name.contains("·") else full_name
+	var name_label := UIKit.title(shown_name, 19 if compact else 20, name_color)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(name_label)
 	var cost_text := "已得" if state == "unlocked" else "%d 点" % cost
 	var cost_color: Color = UIKit.COL_GOLD if (state == "unlocked" or (state == "available" and _affordable(node))) else Color(0.503, 0.506, 0.513)
 	var cost_label := UIKit.label(cost_text, 13, cost_color)
+	cost_label.custom_minimum_size = Vector2(44, 0)
+	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	cost_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(cost_label)
-	var desc := UIKit.label(String(node.get("desc", "")), 13 if compact else 15, desc_color)
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(node_size.x - 30, 0)
+	var desc_text := String(node.get("desc", ""))
+	if compact and desc_text.length() > 16:
+		desc_text = desc_text.substr(0, 16) + "…"
+	var desc := UIKit.label(desc_text, 12 if compact else 15, desc_color)
+	if compact:
+		desc.autowrap_mode = TextServer.AUTOWRAP_OFF
+		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		desc.custom_minimum_size = Vector2(node_size.x - 28, 18)
+		desc.max_lines_visible = 1
+		desc.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	else:
+		desc.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		desc.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		desc.max_lines_visible = 3
+		desc.custom_minimum_size = Vector2(node_size.x - 28, 58)
+		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		desc.clip_text = false
+	desc.clip_text = true if compact else desc.clip_text
 	box.add_child(desc)
 	if not compact and state == "available":
 		var fill := Control.new()
@@ -644,8 +671,12 @@ func _process(delta: float) -> void:
 			continue
 		var c: Color = p["color"]
 		var col := Color(c.r, c.g, c.b, wave)
-		(p["style"] as StyleBoxFlat).border_color = col
-		(p["hover"] as StyleBoxFlat).border_color = col
+		for key: String in ["style", "hover"]:
+			var sb: StyleBox = p[key]
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).border_color = col
+			else:
+				sb.set("border", col)
 
 
 func _unhandled_input(event: InputEvent) -> void:

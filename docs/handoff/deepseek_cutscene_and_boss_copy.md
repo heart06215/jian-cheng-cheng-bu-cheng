@@ -1,5 +1,7 @@
 # 文案与过场动画部署文档（交接给 DeepSeek 执行）
 
+> **执行状态（2026-11-26）：** 文案、Boss/章节描述、过场读取、ch03 背水一战、Boss 韧性、武库、专属卡、趣味流派、兵营校场、手感代码均已接入。**仍待 Sol：** `hero_with_miaodao.glb`、`dash`/`attack_1/2/3` 动画、`vfx_five_thunder`/`vfx_miaodao_slash`/`vfx_dash_afterimage`/`vfx_hit_spark`、独立 Boss 模型与 `vfx_boss_poison/cannon/slam`。代码已有回退路径。
+>
 > 本文档为玩家向文案与过场动画的最终定稿，请直接按以下清单更新对应配置文件与过场逻辑。
 
 ---

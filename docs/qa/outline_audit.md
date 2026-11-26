@@ -7,6 +7,8 @@
 >
 > 结论先说：**仍没有全部完成**。按“是否存在代码/配置”计 68/70；但 2026-11-22 复核发现“历史章节/事件叙事”只是章节壳（3 章共用一图、固定 toast、无事件链），不能按完成算。按质量口径修正为 65 项完成、5 项部分（10 历史关卡、11 时长、27 章节独有规则、56 事件系统、66 手机 UI）。专项见 [`history_level_audit.md`](history_level_audit.md)。
 > 图例：✅ 已实现并可复现；⚠️ 部分实现或未实机验收；❌ 未实现。
+>
+> **2026-11-26 状态更新：** 科技树已是 5 分支 26 节点；卡池 65 张 + 8 进化；3 章均有开场过场与章节事件（ch01 剧情杀、ch02 水门侧袭、ch03 背水一战）；图鉴 24 条；自动画质/色盲友好/存档迁移已完成。下表保留 2026-11-21 的逐条判断，其中“12 节点、无过场、历史锚点未接”等描述已过时；当前结论以文末“2026-11-26 修正”为准。
 
 ---
 
@@ -170,7 +172,7 @@
 
 ---
 
-## 5. 仍未完成（需要下轮或外部）
+## 5. 当时仍未完成（2026-11-21 快照；当前状态见 §6）
 
 1. **演示视频**（比赛必交，≤5 分钟，B 站）——需要录屏与剪辑。
 2. **AtomGit 仓库与固定 commit**、报名/互评——需要你的账号与决策。
@@ -185,12 +187,27 @@
 
 ---
 
-## 6. 复现命令
+## 6. 2026-11-26 修正
+
+- 01–09、12–26、28–55、57–65、67–69：维持 ✅。
+- 10 历史章节：**⚠️** 3 个史料锚点已接入，但 3 章仍共用同一战场，不是 3 张独立地图。
+- 11 5–8 分钟：**⚠️** 仍未做真实总时长实测。
+- 27 章节独有规则：**⚠️** ch01 教程剧情杀、ch02 水门侧袭、ch03 背水一战已可玩，但仍不是完整分支事件链。
+- 56 事件叙事：**⚠️** 有过场与单点事件，仍缺选择/后果链。
+- 66 手机操作：**❌** 只有输入抽象，未做触屏/锁敌。
+- 70 Android：**⚠️** Windows 包可导出；Android 未打包（大纲允许赛后）。
+
+**当前统计：约 67/70 有实现；10、11、27、56、66 仍为部分/未实现。**
+
+---
+
+## 7. 复现命令
 
 ```powershell
 & $Godot --version
-& $Godot --headless --path . --quit-after 400 res://tests/test_runner.tscn     # 263 通过
-& $Godot --headless --path . --quit-after 1800 res://tests/scene_smoke.tscn    # 48 通过
+& $Godot --headless --path . --quit-after 700 res://tests/test_runner.tscn     # 381 通过
+& $Godot --headless --path . --quit-after 2600 res://tests/scene_smoke.tscn    # 69 通过
+& $Godot --headless --path . --quit-after 4000 res://tests/combat_rules.tscn   # 72 通过
 & $Godot --headless --path . --quit-after 6000 res://scenes/battle/battle.tscn --smoke
 & $Godot --headless --path . --quit-after 40000 res://scenes/battle/battle.tscn --smoke --long --fullarmy
 & $Godot --path . --resolution 1600x900 res://tests/visual_check.tscn

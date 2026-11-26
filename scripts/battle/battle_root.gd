@@ -22,6 +22,13 @@ const VFX_HIT_SPARK := "res://assets/glb/vfx/vfx_hit_spark.glb"
 const VFX_BOSS_POISON := "res://assets/glb/vfx/vfx_boss_poison.glb"
 const VFX_BOSS_CANNON := "res://assets/glb/vfx/vfx_boss_cannon.glb"
 const VFX_BOSS_SLAM := "res://assets/glb/vfx/vfx_boss_slam.glb"
+const VFX_BOSS_BREAK := "res://assets/glb/vfx/vfx_boss_break.glb"
+const VFX_LAST_STAND := "res://assets/glb/vfx/vfx_last_stand.glb"
+const VFX_SKYFIRE := "res://assets/glb/vfx/vfx_skyfire.glb"
+const VFX_SOUL_TIDE := "res://assets/glb/vfx/vfx_soul_tide.glb"
+const VFX_ROLLING_LOGS := "res://assets/glb/vfx/vfx_rolling_logs.glb"
+const VFX_FIRE_BARREL := "res://assets/glb/vfx/vfx_fire_barrel.glb"
+const VFX_BOUNCE_HIT := "res://assets/glb/vfx/vfx_bounce_hit.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -69,6 +76,7 @@ var _timeout_end: bool = false
 var _scripted_defeat_end: bool = false
 var _opening_cutscene_played: bool = false
 var _last_stand_done: bool = false
+var _flank_event_done: bool = false
 var _last_stand_active: bool = false
 var _last_clock_mode: int = GameClock.Mode.HERO
 var _ally_deaths: int = 0
@@ -104,11 +112,22 @@ var _fx_sphere_mesh: SphereMesh
 var _fx_arc_cache: Dictionary = {}
 var _effect_scene_cache: Dictionary = {}
 var damage_number_budget: int = 12
+var _damage_labels: Array[Label3D] = []
+var _damage_label_cursor: int = 0
+const DAMAGE_LABEL_POOL := 48
 var waves_enabled: bool = true
 const SEPARATION_CELL := 2.4
 var _sep_cells: Dictionary = {}
 var _sep_grid_timer: float = 0.0
 var _env: Environment = null
+var _sun: DirectionalLight3D = null
+var _rain: CPUParticles3D = null
+var _quality_low: bool = false
+var _quality_auto: bool = false
+var _quality_probe_time: float = 0.0
+var _quality_probe_frames: int = 0
+var _auto_low_streak: int = 0
+var _auto_high_streak: int = 0
 var _base_fog_density: float = 0.0022
 var _base_fog_color: Color = Color(0.10, 0.14, 0.18)
 var _base_ambient: float = 1.05
@@ -135,6 +154,8 @@ func _ready() -> void:
 			boss_deadline = 12.0
 			boss_kill_threshold = 400
 			Engine.time_scale = 2.0
+	_quality_auto = Meta.quality == "auto"
+	_quality_low = Meta.quality == "low"
 	_setup_environment()
 	_setup_world()
 	_setup_far_horde()
@@ -215,7 +236,7 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = 1.05
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.2
-	env.ssao_enabled = Meta.quality != "low"
+	env.ssao_enabled = not _quality_low
 	env.ssao_radius = 2.2
 	env.ssao_intensity = 1.6
 	env.ssao_power = 1.4
@@ -225,12 +246,12 @@ func _setup_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.14
 	env.adjustment_contrast = 1.05
-	env.glow_enabled = Meta.quality != "low"
+	env.glow_enabled = not _quality_low
 	env.glow_intensity = 0.38
 	env.glow_strength = 0.85
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = 1.35
-	if Meta.quality == "low":
+	if _quality_low:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
 	add_child(world_env)
@@ -239,9 +260,10 @@ func _setup_environment() -> void:
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_color = Color(0.92, 0.87, 0.77)
 	sun.light_energy = 1.18
-	sun.shadow_enabled = Meta.quality != "low"
+	sun.shadow_enabled = not _quality_low
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
+	_sun = sun
 	var cool_fill := DirectionalLight3D.new()
 	cool_fill.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
 	cool_fill.light_color = Color(0.46, 0.60, 0.88)
@@ -263,6 +285,49 @@ func _setup_environment() -> void:
 	_base_ambient = env.ambient_light_energy
 
 
+## 自动画质：每 2 秒采样一次真实帧率；低于 50 帧立即降档，连续 6 秒高于 72 帧再恢复。
+func _update_auto_quality(delta: float) -> void:
+	if not _quality_auto:
+		return
+	_quality_probe_time += delta
+	_quality_probe_frames += 1
+	if _quality_probe_time < 2.0:
+		return
+	var fps := float(_quality_probe_frames) / _quality_probe_time
+	_quality_probe_time = 0.0
+	_quality_probe_frames = 0
+	if not _quality_low and fps < 50.0:
+		_auto_low_streak += 1
+		_auto_high_streak = 0
+	elif _quality_low and fps > 72.0:
+		_auto_high_streak += 1
+		_auto_low_streak = 0
+	else:
+		_auto_low_streak = 0
+		_auto_high_streak = 0
+	if not _quality_low and _auto_low_streak >= 1:
+		_set_runtime_quality(true)
+	elif _quality_low and _auto_high_streak >= 3:
+		_set_runtime_quality(false)
+
+
+func _set_runtime_quality(low: bool) -> void:
+	_quality_low = low
+	_auto_low_streak = 0
+	_auto_high_streak = 0
+	if _env != null:
+		_env.glow_enabled = not low
+		_env.ssao_enabled = not low
+	if _sun != null:
+		_sun.shadow_enabled = not low
+	if _rain != null:
+		_rain.amount = 120 if low else 360
+	if far_horde != null:
+		far_horde.visible = not low
+		far_horde.update_interval = 0.36 if low else 0.24
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+
+
 func _setup_world() -> void:
 	fort = FortBuilder.new()
 	fort.name = "Fort"
@@ -278,7 +343,7 @@ func _setup_weather(env: Environment) -> void:
 	var weather := String(chapter.get("weather", "clear"))
 	if weather == "rain":
 		var rain := CPUParticles3D.new()
-		rain.amount = 120 if Meta.quality == "low" else 360
+		rain.amount = 120 if _quality_low else 360
 		rain.lifetime = 1.6
 		rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		rain.emission_box_extents = Vector3(45.0, 2.0, 45.0)
@@ -298,6 +363,7 @@ func _setup_weather(env: Environment) -> void:
 		drop.material = drop_material
 		rain.mesh = drop
 		add_child(rain)
+		_rain = rain
 		env.fog_density = 0.0045
 		env.fog_light_color = Color(0.52, 0.58, 0.64)
 	elif weather == "wind":
@@ -311,7 +377,7 @@ func _setup_far_horde() -> void:
 	far_horde.name = "FarHorde"
 	add_child(far_horde)
 	far_horde.setup(320, Run.seed_value)
-	far_horde.visible = Meta.quality != "low"
+	far_horde.visible = not _quality_low
 
 
 func _setup_roots() -> void:
@@ -329,7 +395,7 @@ func _setup_roots() -> void:
 func _setup_defense() -> void:
 	var wall_cfg: Dictionary = Content.balance.get("wall", {})
 	defense = DefenseService.new()
-	var wall_max := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 4200.0))) * (1.0 + Run.modifier("wall_max_hp"))
+	var wall_max := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0))) * (1.0 + Run.modifier("wall_max_hp"))
 	defense.setup(wall_max, float(wall_cfg.get("repair_ratio", 0.25)), wall_cfg.get("repair_cost", {"materials": 140, "gold": 45}))
 	defense.set_spend_callback(Economy.try_spend)
 	defense.repair_ratio_bonus = Run.modifier("repair_ratio")
@@ -466,6 +532,7 @@ func _process(delta: float) -> void:
 	_update_cursor()
 	if ended:
 		return
+	_update_auto_quality(delta)
 	vfx_budget = 10
 	damage_number_budget = 12
 	_sep_grid_timer -= delta
@@ -496,6 +563,7 @@ func _process(delta: float) -> void:
 		return
 	battle_time += d
 	_update_last_stand_event()
+	_update_chapter_events()
 	_update_narrative_milestones()
 	_apply_support_auras(d)
 	Economy.production_tick(d)
@@ -536,6 +604,7 @@ func use_rolling_logs() -> bool:
 		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 9.0:
 			unit.apply_knockback(Vector3(0, 0, -1), 1.1)
 	spawn_aoe_effect(point, 8.0, Color(0.72, 0.52, 0.25))
+	spawn_rolling_logs(Vector3(0, 0, FortBuilder.WALL_Z + 0.2))
 	add_shake(0.2)
 	if hud != null:
 		hud.show_toast("城头滚木轰然压下，敌阵人仰马翻！")
@@ -560,11 +629,28 @@ func use_fire_barrel() -> bool:
 		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 5.0:
 			unit.apply_burn(8.0, 4.0)
 	spawn_aoe_effect(point, 5.0, Color(1.0, 0.42, 0.12))
+	spawn_fire_barrel(point, 5.0)
 	spawn_scorch_effect(point, 5.0)
 	add_shake(0.24)
 	if hud != null:
 		hud.show_toast("火油桶凌空炸裂，城门前化作一片火海！")
 	return true
+
+
+## 章节专属事件：ch02 的水门侧袭。只触发一次，强度按当前战斗进度成长。
+func _update_chapter_events() -> void:
+	var at := float(chapter.get("flank_event_at", 0.0))
+	if at <= 0.0 or _flank_event_done or battle_time < at:
+		return
+	_flank_event_done = true
+	var count := maxi(1, int(chapter.get("flank_event_count", 6)))
+	var progress := clampf(battle_time / maxf(battle_duration, 1.0), 0.0, 1.0)
+	for i in count:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var offset := float(i / 2) * 2.0
+		spawn_enemy_at("raider", Vector3(side * (24.0 + offset), 0.0, -13.0), progress)
+	if hud != null:
+		hud.show_toast(String(chapter.get("flank_event_text", "水门告急！")))
 
 
 func _update_last_stand_event() -> void:
@@ -592,6 +678,8 @@ func _activate_last_stand() -> void:
 	if _last_stand_active:
 		return
 	_last_stand_active = true
+	var stand_point := hero_unit.global_position if hero_unit != null and is_instance_valid(hero_unit) else Vector3(0, 0, -10)
+	spawn_last_stand(stand_point)
 	_enemy_hp_mult = 1.3
 	for unit: CombatUnit in enemies:
 		if is_instance_valid(unit) and unit.alive:
@@ -610,7 +698,8 @@ func _update_cursor() -> void:
 		var hovered := get_viewport().gui_get_hovered_control()
 		if hovered != null and hovered != hud:
 			show_cursor = true
-	var want := Input.MOUSE_MODE_VISIBLE if show_cursor else Input.MOUSE_MODE_HIDDEN
+	# 英雄模式隐藏指针但把鼠标锁在窗口内；否则指针移出窗口后瞄准方向会失效。
+	var want := Input.MOUSE_MODE_VISIBLE if show_cursor else Input.MOUSE_MODE_CONFINED_HIDDEN
 	if Input.get_mouse_mode() != want:
 		Input.set_mouse_mode(want)
 
@@ -775,6 +864,7 @@ func soul_tide_strike(origin: Vector3, facing: float) -> void:
 	if Run.grants.has("soul_tide"):
 		aoe_damage(CombatUnit.Team.ALLY, origin, 240.0, 12.0, hero_unit)
 		spawn_aoe_effect(origin, 12.0, Color(1.0, 0.42, 0.18))
+		spawn_soul_tide(origin, facing)
 		spawn_slash(origin, facing, 8.0, Color(1.0, 0.45, 0.20), 10, 360.0)
 		add_shake(0.3)
 		if hud != null:
@@ -877,6 +967,7 @@ func burn_detonate(target: CombatUnit) -> void:
 	target.burn_until = -1.0
 	aoe_damage(CombatUnit.Team.ALLY, point, 120.0, 3.5, self)
 	spawn_aoe_effect(point, 3.5, Color(1.0, 0.42, 0.12))
+	spawn_skyfire(point, 3.5)
 	if hud != null:
 		hud.show_toast("天火焚城：灼烧层数引爆！")
 
@@ -1054,7 +1145,8 @@ func enemies_in_arc(origin: Vector3, reach: float, facing: float, arc_degrees: f
 		var offset: Vector3 = unit.global_position - origin
 		offset.y = 0.0
 		var dist := offset.length()
-		if dist > reach + unit.body_radius or dist < 0.01:
+		# 近战弧范围与刀光/枪风的实际半径一致，不再额外加体型半径。
+		if dist > reach or dist < 0.01:
 			continue
 		var angle := forward.angle_to(offset.normalized())
 		if angle <= half_arc:
@@ -1288,27 +1380,47 @@ func clear_charge_warning() -> void:
 	charge_warning_material = null
 
 
+## 伤害数字使用固定池，避免密集战斗反复 new/queue_free Label3D 造成分配尖峰。
+func _take_damage_label() -> Label3D:
+	if _damage_labels.size() < DAMAGE_LABEL_POOL:
+		var created := Label3D.new()
+		created.pixel_size = 0.012
+		created.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		created.no_depth_test = true
+		created.outline_size = 10
+		created.outline_modulate = Color(0.08, 0.05, 0.03, 0.95)
+		add_child(created)
+		_damage_labels.append(created)
+		return created
+	var reused := _damage_labels[_damage_label_cursor]
+	_damage_label_cursor = (_damage_label_cursor + 1) % _damage_labels.size()
+	return reused
+
+
 func spawn_damage_number(point: Vector3, amount: float, effect_color: Color) -> void:
 	if Meta.reduced_vfx or damage_number_budget <= 0:
 		return
 	damage_number_budget -= 1
-	var label := Label3D.new()
+	var label := _take_damage_label()
+	if label.has_meta("tween"):
+		var old_tween: Variant = label.get_meta("tween")
+		if old_tween is Tween and old_tween.is_valid():
+			old_tween.kill()
+	label.visible = true
 	label.text = str(int(round(amount))) if amount >= 1.0 else "%.1f" % amount
 	label.font_size = 56 if amount >= 20.0 else 44
-	label.pixel_size = 0.012
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.outline_size = 10
-	label.outline_modulate = Color(0.08, 0.05, 0.03, 0.95)
 	label.modulate = effect_color
 	label.position = point + Vector3(randf_range(-0.35, 0.35), 1.7, randf_range(-0.35, 0.35))
 	label.scale = Vector3(0.72, 0.72, 0.72)
-	add_child(label)
 	var tween := create_tween()
+	label.set_meta("tween", tween)
 	tween.tween_property(label, "position:y", label.position.y + 1.05, 0.7)
 	tween.parallel().tween_property(label, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.32).set_delay(0.34)
-	tween.tween_callback(label.queue_free)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(label):
+			label.visible = false
+	)
 
 
 func _fx_box() -> BoxMesh:
@@ -1370,7 +1482,7 @@ func spawn_spear_thrust(origin: Vector3, facing: float, reach: float) -> void:
 		if thrust_node != null:
 			thrust_node.position = origin
 			thrust_node.rotation.y = facing
-			var thrust_scale := clampf(reach / 2.4, 0.65, 1.5)
+			var thrust_scale := clampf(reach / 2.4, 0.65, 2.4)
 			thrust_node.scale = Vector3(thrust_scale, thrust_scale, thrust_scale)
 			return
 	if Meta.reduced_vfx or vfx_budget <= 0:
@@ -1406,7 +1518,7 @@ func spawn_miaodao_slash(origin: Vector3, facing: float, reach: float) -> void:
 		var node := _spawn_glb_vfx(VFX_MIAODAO_SLASH, origin, 1.0, "play", 0.32)
 		if node != null:
 			node.rotation.y = facing
-			node.scale = Vector3.ONE * clampf(reach / 4.0, 0.8, 1.25)
+			node.scale = Vector3.ONE * clampf(reach / 4.0, 0.8, 1.6)
 			return
 	spawn_slash(origin, facing, reach, Color(0.86, 0.78, 0.56), 7, 145.0)
 
@@ -1436,6 +1548,36 @@ func spawn_dash_afterimage(point: Vector3, direction: Vector3) -> void:
 	tween.tween_callback(root.queue_free)
 
 
+func spawn_boss_break(point: Vector3, radius: float = 3.2) -> void:
+	_spawn_glb_vfx(VFX_BOSS_BREAK, point, clampf(radius / 4.0, 0.55, 1.4), "play", 0.5)
+
+
+func spawn_last_stand(point: Vector3) -> void:
+	_spawn_glb_vfx(VFX_LAST_STAND, point, 1.0, "play", 1.1)
+
+
+func spawn_skyfire(point: Vector3, radius: float = 3.5) -> void:
+	_spawn_glb_vfx(VFX_SKYFIRE, point, clampf(radius / 5.0, 0.5, 1.3), "play", 0.7)
+
+
+func spawn_soul_tide(point: Vector3, facing: float) -> void:
+	var node := _spawn_glb_vfx(VFX_SOUL_TIDE, point, 1.0, "play", 0.9)
+	if node != null:
+		node.rotation.y = facing
+
+
+func spawn_rolling_logs(point: Vector3) -> void:
+	_spawn_glb_vfx(VFX_ROLLING_LOGS, point, 1.0, "play", 0.8)
+
+
+func spawn_fire_barrel(point: Vector3, radius: float = 5.0) -> void:
+	_spawn_glb_vfx(VFX_FIRE_BARREL, point, clampf(radius / 5.0, 0.5, 1.3), "play", 0.6)
+
+
+func spawn_bounce_hit(point: Vector3) -> void:
+	_spawn_glb_vfx(VFX_BOUNCE_HIT, point, 1.0, "play", 0.24)
+
+
 func spawn_boss_vfx(kind: String, point: Vector3, radius: float = 4.0) -> void:
 	var path := VFX_BOSS_POISON if kind == "poison" else (VFX_BOSS_CANNON if kind == "cannon" else VFX_BOSS_SLAM)
 	if ResourceLoader.exists(path):
@@ -1457,7 +1599,7 @@ func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Col
 				slash_node.rotation = Vector3(-0.34, facing, 0.0)
 			else:
 				slash_node.rotation.y = facing
-			var slash_scale := clampf(reach / 2.2, 0.7, 1.6)
+			var slash_scale := clampf(reach / 2.2, 0.7, 2.4)
 			slash_node.scale = Vector3(slash_scale, slash_scale, slash_scale)
 			return
 	var holder := Node3D.new()
@@ -1480,9 +1622,10 @@ func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Col
 		inner.mesh = _arc_mesh(reach, arc, 0.72, 0.89)
 		inner.material_override = inner_material
 		holder.add_child(inner)
-	holder.scale = Vector3(0.82, 1.0, 0.82)
+	# 临时扇形也按 reach 收敛，最终半径与命中判定一致；不使用会超出判定的放大。
+	holder.scale = Vector3(0.94, 1.0, 0.94)
 	var tween := create_tween()
-	tween.tween_property(holder, "scale", Vector3(1.1, 1.0, 1.1), 0.2)
+	tween.tween_property(holder, "scale", Vector3.ONE, 0.16)
 	tween.parallel().tween_property(outer_material, "albedo_color:a", 0.0, 0.26)
 	if inner != null:
 		tween.parallel().tween_property(inner.material_override, "albedo_color:a", 0.0, 0.2)
@@ -1868,7 +2011,17 @@ func damage_wall(amount: float, source: Node = null) -> void:
 
 
 func notify_hero_attack() -> void:
-	hero_aggro_until = GameClock.game_seconds + 6.0
+	hero_aggro_until = GameClock.game_seconds + 8.0
+
+
+## 是否还有任何己方单位（友军或未倒地的英雄）存活。
+func has_living_defenders() -> bool:
+	if hero_unit != null and is_instance_valid(hero_unit) and hero_unit.alive and not hero_unit.is_dead:
+		return true
+	for ally: CombatUnit in allies:
+		if is_instance_valid(ally) and ally.alive and not ally.is_dead:
+			return true
+	return false
 
 
 func _handle_kill(unit: CombatUnit) -> void:

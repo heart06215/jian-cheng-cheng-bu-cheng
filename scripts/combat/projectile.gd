@@ -244,6 +244,8 @@ func _physics_process(delta: float) -> void:
 			hit_count += 1
 			if bounces_left > 0 and aoe_radius <= 0.0 and battlefield != null:
 				bounces_left -= 1
+				if battlefield.has_method("spawn_bounce_hit"):
+					battlefield.spawn_bounce_hit(point)
 				var next_target: CombatUnit = battlefield.find_bounce_target(point, 6.0, [unit, source_node])
 				if next_target != null:
 					var bounce_dir := next_target.global_position + Vector3(0, 0.9, 0) - point

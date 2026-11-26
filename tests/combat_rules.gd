@@ -36,12 +36,14 @@ func _ready() -> void:
 	await _test_cap()
 	await _test_hero_death()
 	await _test_same_frame_order()
+	await _test_zero_ally_and_resources()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if failed > 0 else 0)
 
 
@@ -374,6 +376,39 @@ func _test_same_frame_order() -> void:
 	check(battle.ended, "同帧破城与击杀后立即结束")
 	check(not battle.upgrade_open, "终局帧不会先弹出强化")
 	check(battle._wall_broken_end, "同帧裁决记录城防归零")
+
+
+func _test_zero_ally_and_resources() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle._end_resolved = false
+	battle._wall_broken_end = false
+	battle._boss_killed_end = false
+	battle._timeout_end = false
+	battle.upgrade_open = false
+	GameClock.set_modal_pause(false)
+	battle.defense.max_hp = 200.0
+	battle.defense.hp = 100.0
+	battle.defense.broken = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.waves_enabled = false
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 12), 0.0)
+	var enemy: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	enemy.move_speed = 0.0
+	battle.hero_unit.global_position = Vector3(0, 0, -120)
+	enemy.acquire_target()
+	check(enemy.target == battle.hero_unit, "零友军时敌人先追存活的英雄")
+	battle.hero_unit.alive = false
+	battle.hero_unit.is_dead = true
+	enemy.acquire_target()
+	check(enemy.target == null, "英雄倒地且无友军后敌人才放弃单位目标")
+	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	check(not battle.try_repair_wall(), "零资源时修复被拒绝")
+	check(absf(battle.defense.hp - 100.0) < 0.01, "零资源修复失败不扣城防")
+	battle.damage_wall(999.0)
+	await get_tree().process_frame
+	check(battle._wall_broken_end, "零友军时城防仍可被击破并进入结算")
 
 
 func _test_hero_death() -> void:

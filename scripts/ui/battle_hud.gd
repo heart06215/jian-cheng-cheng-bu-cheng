@@ -820,37 +820,41 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	var hint := UIKit.label("点击继续 · Esc 跳过", 13, UIKit.COL_FAINT)
 	action_row.add_child(hint)
 	action_row.add_child(UIKit.hspacer())
-	var index := 0
-	var finished := false
-	var finish: Callable
-	var advance: Callable
-	var skip := UIKit.button("跳 过", func() -> void: finish.call(), 100)
+	# 用字典持有回调，避免 lambda 在 finish/advance 赋值前捕获到空 Callable；
+	# 这是“继续/跳过点了没反应”的根因。
+	var state := {"index": 0, "finished": false}
+	var calls := {"finish": Callable(), "advance": Callable()}
+	var skip := UIKit.button("跳 过", func() -> void: calls["finish"].call(), 100)
 	action_row.add_child(skip)
-	var next := UIKit.primary_button("继 续", func() -> void: advance.call(), 140, 16)
+	var next := UIKit.primary_button("继 续", func() -> void: calls["advance"].call(), 140, 16)
 	action_row.add_child(next)
 
-	finish = func() -> void:
-		if finished:
+	calls["finish"] = func() -> void:
+		if bool(state["finished"]):
 			return
-		finished = true
+		state["finished"] = true
 		_cutscene_skip = Callable()
+		# 断开闭包对 calls 字典的自引用，避免退出时残留脚本/音频资源。
+		calls["finish"] = Callable()
+		calls["advance"] = Callable()
 		overlay.queue_free()
 		on_done.call()
-	_cutscene_skip = finish
-	advance = func() -> void:
-		if finished:
+	_cutscene_skip = calls["finish"]
+	calls["advance"] = func() -> void:
+		if bool(state["finished"]):
 			return
-		index += 1
+		state["index"] = int(state["index"]) + 1
+		var index := int(state["index"])
 		if index >= lines.size():
-			finish.call()
+			calls["finish"].call()
 			return
 		_apply_cutscene_frame(lines, index, image_view, portrait, portrait_fallback, speaker, text, progress)
-		_schedule_cutscene_timer(overlay, advance, _cutscene_hold_seconds(lines, index))
+		_schedule_cutscene_timer(overlay, calls["advance"], _cutscene_hold_seconds(lines, index))
 	if lines.is_empty():
-		finish.call()
+		calls["finish"].call()
 		return
 	_apply_cutscene_frame(lines, 0, image_view, portrait, portrait_fallback, speaker, text, progress)
-	_schedule_cutscene_timer(overlay, advance, _cutscene_hold_seconds(lines, 0))
+	_schedule_cutscene_timer(overlay, calls["advance"], _cutscene_hold_seconds(lines, 0))
 	next.grab_focus.call_deferred()
 
 

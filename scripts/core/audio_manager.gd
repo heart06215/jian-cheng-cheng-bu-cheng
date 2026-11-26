@@ -95,6 +95,8 @@ func play_music(track: String) -> void:
 	if stream == null:
 		return
 	current_music = track
+	music_player.stop()
+	music_player.stream = null
 	music_player.stream = stream
 	music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001)) - 6.0
 	music_player.play()
@@ -127,8 +129,14 @@ func _exit_tree() -> void:
 func shutdown() -> void:
 	stream_cache.clear()
 	for player: AudioStreamPlayer in sfx_players:
-		player.stop()
-		player.stream = null
-	if music_player != null:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+			player.free()
+	sfx_players.clear()
+	if music_player != null and is_instance_valid(music_player):
 		music_player.stop()
 		music_player.stream = null
+		music_player.free()
+	music_player = null
+	current_music = ""

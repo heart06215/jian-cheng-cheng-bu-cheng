@@ -6,8 +6,8 @@ extends RefCounted
 signal hp_changed(hp: float, max_hp: float)
 signal broke
 
-var max_hp: float = 4200.0
-var hp: float = 4200.0
+var max_hp: float = 42000.0
+var hp: float = 42000.0
 var repair_ratio: float = 0.25
 var repair_ratio_bonus: float = 0.0
 var repair_discount: float = 0.0

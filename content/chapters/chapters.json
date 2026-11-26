@@ -2,7 +2,7 @@
   {
     "id": "ch01",
     "name": "王沛王德抗倭",
-    "era": "嘉靖三十七年（1558）· 苍山血战",
+    "era": "嘉靖三十七年（1558）· 筑堡之前",
     "season_note": "嘉靖三十七年（1558），王沛、王德叔侄在抗倭战斗中壮烈牺牲；次年（1559），王氏族人方才筑成永昌堡。本关呈现的是筑堡前夕的临时营寨守御战。",
     "desc": "嘉靖三十七年，倭寇大举犯境。永昌堡尚未建成，王沛、王德叔侄率乡勇据险立寨，以血肉之躯阻敌于村外，为族中老幼争得一线生机。",
     "is_fictional": true,
@@ -12,7 +12,7 @@
     "boss_kill_threshold": 9999,
     "boss_deadline": 9999.0,
     "kill_reference": 620,
-    "wall_hp": 3000.0,
+    "wall_hp": 30000.0,
     "start": {
       "food": 380,
       "materials": 400,
@@ -29,7 +29,7 @@
       "logging": 1.0,
       "trade": 1.0
     },
-    "objective": "在援军抵达前死守营寨，掩护族人撤离。",
+    "objective": "死守营寨，拖住敌军，掩护族人撤入后山。",
     "weather": "rain",
     "history_status": "嘉靖抗倭",
     "source": "温州博物馆《国家重点文物保护单位·永昌堡》",
@@ -64,7 +64,8 @@
     ],
     "scripted_defeat_at": 150.0,
     "scripted_defeat_reason": "王沛、王德力战殉国，族人已趁夜退入后山",
-    "opening_enemies": 8
+    "opening_enemies": 8,
+    "enemy_pool": ["grunt", "raider", "bowman"]
   },
   {
     "id": "ch02",
@@ -79,7 +80,7 @@
     "boss_kill_threshold": 260,
     "boss_deadline": 170.0,
     "kill_reference": 560,
-    "wall_hp": 4600.0,
+    "wall_hp": 46000.0,
     "start": {
       "food": 520,
       "materials": 440,
@@ -102,12 +103,16 @@
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
     "boss_id": "liu_xiang",
     "opening_enemies": 4,
-    "enemy_alive_cap": 112
+    "enemy_alive_cap": 112,
+    "enemy_pool": ["grunt", "raider", "bowman"],
+    "flank_event_at": 110.0,
+    "flank_event_count": 6,
+    "flank_event_text": "水门告急！海盗从侧翼水门摸上来了，回防！"
   },
   {
     "id": "ch03",
-    "name": "何兆龙之乱·独守八十余日",
-    "era": "顺治五年（1648）· 八十日孤守",
+    "name": "何兆龙之乱",
+    "era": "顺治五年（1648）· 孤城八十余日",
     "season_note": "据《永昌堡十三进士与抗倭纪略》载，顺治五年山寇何兆龙引海盗船千余来犯，永兴堡、宁村所相继被攻破，唯独永昌堡严防八十余日屹立不倒。",
     "desc": "顺治五年，明末清初山寇首领何兆龙引海盗船千余来犯，周边永兴堡、宁村所相继陷落，永昌堡独自苦撑八十余日。粮料更紧、敌潮更重，你必须在漫长的围困中死守城门。",
     "is_fictional": true,
@@ -117,7 +122,7 @@
     "boss_kill_threshold": 360,
     "boss_deadline": 180.0,
     "kill_reference": 820,
-    "wall_hp": 5200.0,
+    "wall_hp": 52000.0,
     "start": {
       "food": 500,
       "materials": 400,
@@ -140,6 +145,7 @@
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
     "boss_id": "he_zhaolong",
     "opening_enemies": 4,
+    "enemy_pool": ["grunt", "raider", "bowman", "ram"],
     "last_stand_at": 95.0,
     "last_stand_title": "粮尽孤守 · 背水一战",
     "last_stand_text": "围困日久，城外余粮反被敌军抢占！贼寇饱食之后气焰更盛，守军唯有破釜沉舟、背水死战，方有一线生机！"

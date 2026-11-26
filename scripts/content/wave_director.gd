@@ -38,6 +38,14 @@ func tick(d: float, bf: Node) -> void:
 
 func _spawn(bf: Node, progress: float) -> void:
 	var pool: Array = Content.available_enemies(progress)
+	var allowed: Array = bf.chapter.get("enemy_pool", [])
+	if not allowed.is_empty():
+		var filtered: Array = []
+		for entry: Variant in pool:
+			if entry is Dictionary and allowed.has(String(entry.get("id", ""))):
+				filtered.append(entry)
+		if not filtered.is_empty():
+			pool = filtered
 	if pool.is_empty():
 		return
 	var total_weight := 0.0

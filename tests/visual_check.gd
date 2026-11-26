@@ -17,6 +17,7 @@ func _ready() -> void:
 	if "--prep-only" in OS.get_cmdline_args():
 		await _shot_prep()
 		AudioManager.shutdown()
+		await get_tree().create_timer(0.15).timeout
 		print("[截图] 完成")
 		get_tree().quit(0)
 		return
@@ -28,6 +29,7 @@ func _ready() -> void:
 	await _shot_arrow()
 	await _shot_results()
 	AudioManager.shutdown()
+	await get_tree().create_timer(0.15).timeout
 	print("[截图] 完成")
 	get_tree().quit(0)
 
@@ -69,6 +71,12 @@ func _shot_tech() -> void:
 	add_child(tech)
 	await _frames(12)
 	await _capture("02b_tech_tree.png")
+	if tech.has_method("_refresh"):
+		tech.current_branch = "weapon"
+		tech.selected_id = tech.call("_default_selection", "weapon")
+		tech.call("_refresh")
+		await _frames(8)
+		await _capture("02c_tech_weapon.png")
 	tech.queue_free()
 	Meta.growth_points = 0
 	await _frames(2)

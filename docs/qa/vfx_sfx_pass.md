@@ -1,5 +1,7 @@
 # 战斗特效与音效密度调整（2026-11-22）
 
+> **历史快照：** ART-007/008 刀光/枪风已接入，Boss/苗刀/五雷等 VFX 仍待 Sol；测试退出资源泄漏已清零。当前状态见 `docs/qa/test_matrix.md`。
+
 > 范围：战斗 VFX、音效触发策略、Astra 建模交接。
 > 模型交给 Astra；音效已换 Kenney Impact Sounds + Freesound CC0（见 `assets/audio/SOURCES.md`）。
 

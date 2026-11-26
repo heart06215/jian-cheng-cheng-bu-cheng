@@ -29,34 +29,34 @@ const COL_GOLD_BRIGHT := Color(1.0, 0.88, 0.60)
 const COL_ROYAL := Color(0.16, 0.38, 0.70)
 const COL_ROYAL_DEEP := Color(0.08, 0.20, 0.42)
 
+const FONT_PATH := "res://assets/fonts/NotoSansCJKsc-Regular.otf"
+
 static var _font: Font
 static var _title_font: Font
 static var _theme: Theme
 
 
+## 统一使用 SIL OFL 授权的 Noto Sans CJK SC（思源黑体同源）。
+## 字体文件与许可证在 assets/fonts/；不再依赖 Windows 系统字体。
 static func font() -> Font:
 	if _font == null:
-		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray([
-			"Microsoft YaHei UI", "Microsoft YaHei", "SimSun",
-			"Songti SC", "Noto Serif CJK SC", "Arial",
-		])
-		_font = sf
+		if ResourceLoader.exists(FONT_PATH):
+			_font = load(FONT_PATH)
+		else:
+			var sf := SystemFont.new()
+			sf.font_names = PackedStringArray([
+				"Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", "Arial",
+			])
+			_font = sf
 	return _font
 
 
 static func title_font() -> Font:
 	if _title_font == null:
-		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray([
-			"Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC",
-			"STZhongsong", "STSong", "SimSun", "Songti SC",
-			"Microsoft YaHei UI", "Microsoft YaHei",
-		])
 		var fv := FontVariation.new()
-		fv.base_font = sf
-		fv.spacing_glyph = 2
-		fv.variation_embolden = 0.45
+		fv.base_font = font()
+		fv.spacing_glyph = 1
+		fv.variation_embolden = 0.28
 		_title_font = fv
 	return _title_font
 
@@ -945,12 +945,12 @@ class AoeFrame extends StyleBox:
 				_outline(ci, rect.grow(1.0), Color(0, 0, 0, 0.55 * border.a))
 				var hi := border.lightened(0.28)
 				var lo := border.darkened(0.38)
-				RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(s.x, 1)), hi)
-				RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(1, s.y)), hi)
-				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(0, s.y - 1), Vector2(s.x, 1)), lo)
-				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(s.x - 1, 0), Vector2(1, s.y)), lo)
-				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(1, 1), Vector2(s.x - 2, 1)), Color(border.r, border.g, border.b, border.a * 0.55))
-				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(1, s.y - 2), Vector2(s.x - 2, 1)), Color(0, 0, 0, 0.35))
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(s.x, 2)), hi)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(2, s.y)), hi)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(0, s.y - 2), Vector2(s.x, 2)), lo)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(s.x - 2, 0), Vector2(2, s.y)), lo)
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(2, 2), Vector2(s.x - 4, 1)), Color(border.r, border.g, border.b, border.a * 0.55))
+				RenderingServer.canvas_item_add_rect(ci, Rect2(p + Vector2(2, s.y - 3), Vector2(s.x - 4, 1)), Color(0, 0, 0, 0.35))
 			else:
 				_outline(ci, rect, border)
 		if bottom_line.a > 0.0:
@@ -971,18 +971,32 @@ class AoeFrame extends StyleBox:
 				_corner(ci, c, sx, sy)
 
 	func _corner(ci: RID, c: Vector2, sx: float, sy: float) -> void:
-		var arm := 16.0
+		var arm := 24.0
+		var t := 3.0
 		var cc := corner_color
-		# L 形金属角条
-		RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2(c.x if sx > 0 else c.x - arm, c.y if sy > 0 else c.y - 2.0), Vector2(arm, 2)), cc)
-		RenderingServer.canvas_item_add_rect(ci, Rect2(Vector2(c.x if sx > 0 else c.x - 2.0, c.y if sy > 0 else c.y - arm), Vector2(2, arm)), cc)
-		# 方形角片 + 铆钉
-		var pl := Rect2(Vector2(c.x - 3.0 if sx > 0 else c.x - 7.0, c.y - 3.0 if sy > 0 else c.y - 7.0), Vector2(10, 10))
-		RenderingServer.canvas_item_add_rect(ci, pl.grow(1.0), Color(0, 0, 0, 0.6))
-		RenderingServer.canvas_item_add_rect(ci, pl, cc.darkened(0.35))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position, Vector2(10, 1)), cc.lightened(0.25))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position, Vector2(1, 10)), cc.lightened(0.25))
-		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(4, 4), Vector2(2, 2)), cc.lightened(0.45))
+		# 双层 L 形金属角条：外深线 + 主体亮线 + 内高光，古建铜包角的感觉。
+		var outer_x := Vector2(c.x if sx > 0 else c.x - arm - 2.0, c.y if sy > 0 else c.y - t - 2.0)
+		var outer_y := Vector2(c.x if sx > 0 else c.x - t - 2.0, c.y if sy > 0 else c.y - arm - 2.0)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(outer_x, Vector2(arm + 2.0, t + 2.0)), Color(0, 0, 0, 0.55))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(outer_y, Vector2(t + 2.0, arm + 2.0)), Color(0, 0, 0, 0.55))
+		var lx := Vector2(c.x if sx > 0 else c.x - arm, c.y if sy > 0 else c.y - t)
+		var ly := Vector2(c.x if sx > 0 else c.x - t, c.y if sy > 0 else c.y - arm)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(lx, Vector2(arm, t)), cc)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(ly, Vector2(t, arm)), cc)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(lx + Vector2(0, 1), Vector2(arm - 2.0, 1)), cc.lightened(0.35))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(ly + Vector2(1, 0), Vector2(1, arm - 2.0)), cc.lightened(0.35))
+		# 方形角片：黑边、铜面、上左高光、中心铆钉。
+		var pl := Rect2(Vector2(c.x - 4.0 if sx > 0 else c.x - 12.0, c.y - 4.0 if sy > 0 else c.y - 12.0), Vector2(16, 16))
+		RenderingServer.canvas_item_add_rect(ci, pl.grow(2.0), Color(0, 0, 0, 0.72))
+		RenderingServer.canvas_item_add_rect(ci, pl, cc.darkened(0.42))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 1), Vector2(14, 1)), cc.lightened(0.30))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 1), Vector2(1, 14)), cc.lightened(0.30))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(1, 13), Vector2(14, 1)), cc.darkened(0.55))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(pl.position + Vector2(13, 1), Vector2(1, 14)), cc.darkened(0.55))
+		var rivet := Rect2(pl.position + Vector2(6, 6), Vector2(4, 4))
+		RenderingServer.canvas_item_add_rect(ci, rivet.grow(1.0), Color(0, 0, 0, 0.75))
+		RenderingServer.canvas_item_add_rect(ci, rivet, cc.lightened(0.50))
+		RenderingServer.canvas_item_add_rect(ci, Rect2(rivet.position, Vector2(1, 1)), Color(1, 1, 1, 0.55))
 
 	func _grad(ci: RID, r: Rect2, a: Color, b: Color, horiz: bool) -> void:
 		var q := PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.position + r.size, r.position + Vector2(0, r.size.y)])

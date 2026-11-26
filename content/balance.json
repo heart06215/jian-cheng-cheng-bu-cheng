@@ -3,7 +3,7 @@
   "ally_capacity": 36,
   "enemy_alive_cap": 150,
   "wall": {
-    "max_hp": 4200,
+    "max_hp": 42000,
     "repair_ratio": 0.25,
     "repair_cost": {
       "materials": 140,

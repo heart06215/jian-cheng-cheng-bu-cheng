@@ -10,10 +10,13 @@ var speeds: Array[float] = []
 var count: int = 0
 var rng := RandomNumberGenerator.new()
 var update_accum: float = 0.0
+## 远景人群只做视觉，更新频率按画质分档；低画质整层隐藏时直接跳过。
+var update_interval: float = 0.24
 
 
 func setup(instance_count: int, seed_value: int) -> void:
 	count = instance_count
+	update_interval = 0.24 if Meta.quality != "low" else 0.36
 	rng.seed = hash(str(seed_value) + "|far_horde")
 	var mesh := _build_mesh()
 	var material := StandardMaterial3D.new()
@@ -72,16 +75,19 @@ func _add_box(surface: SurfaceTool, center: Vector3, size: Vector3, color_value:
 
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
 	var d := GameClock.game_delta(delta)
 	if d <= 0.0 or multimesh == null:
 		return
 	update_accum += d
-	if update_accum < 0.12:
+	if update_accum < update_interval:
 		return
+	var step := update_accum
 	update_accum = 0.0
 	for i in count:
 		var position: Vector3 = positions[i]
-		position.z -= speeds[i] * 0.12
+		position.z -= speeds[i] * step
 		if position.z < 46.0:
 			position.z = rng.randf_range(70.0, 84.0)
 			position.x = rng.randf_range(-36.0, 36.0)

@@ -21,6 +21,8 @@ MAIN_MENU → CHAPTER_SELECT → PREPARATION → COMBAT → RESULTS → META(主
 
 - 切场景统一走 `Flow`；`Run` 保存单局上下文（章节、seed、阵容、塔型、武器、局内倍率）。
 - `Economy` 是跨准备/战斗的同一个账本；战前采尽的储量不会在战中重新出现。
+- 启动默认无边框窗口铺满当前屏幕（`Meta.borderless`）；英雄模式鼠标使用 `MOUSE_MODE_CONFINED_HIDDEN`，避免移出窗口后瞄准失效。
+- UI 统一使用 `assets/fonts/NotoSansCJKsc-Regular.otf`（SIL OFL 1.1），不再依赖系统字体。
 
 ## 2. 时间系统（硬约束）
 
@@ -44,11 +46,12 @@ MAIN_MENU → CHAPTER_SELECT → PREPARATION → COMBAT → RESULTS → META(主
 - `Economy.try_spend()` 是唯一扣资源入口；失败返回 `false` 且不扣。
 - 战利品只来自 `enemies.json` 标 `special` 的单位，自动入库，与击杀者无关。
 - 产业升级成本：`base_cost × (1 + 0.7 × 当前等级)`，上限 5 级。
-- 局外发展点数按比例提高起始资源与储量（占位平衡，上限 60 点计入）。
+- 局外发展点数按比例提高起始资源与储量（上限 60 点计入）。
 
 ## 4. 城防与塔
 
 - `DefenseService`：`max_hp / hp / repair_ratio / repair_cost / regen_per_sec / damage_multiplier`。
+- 城墙血量按旧值 ×10：ch01 30000、ch02 46000、ch03 52000；`balance.wall.max_hp` 同步为 42000。
 - 城墙与城门共用一条 HP（视觉局部受损不产生第二条生命值）。
 - 修复：无冷却、固定比例（默认 25%）、固定高昂成本；不递增、不递减。
 - 被动回血：默认 0；只有解锁科技后 `set_regen()` 才会生效；25% 模式下同步变慢；HP 归零后不能复活。
@@ -65,7 +68,7 @@ CharacterBody3D
      ├─ AllyUnit        自动寻敌，不区分敌人类型
      ├─ EnemyUnit       优先友军 → 城防；英雄近身/攻击后吸引附近仇恨
      │   └─ BossUnit    冲锋 + 召唤
-     └─ HeroUnit        手动输入 / 战略模式规则 AI / 闪避 / 技能 / 复活
+     └─ HeroUnit        手动输入 / 战略模式规则 AI / 短按闪避 / 长按疾跑 / 技能 / 复活
 ```
 
 伤害唯一入口 `Battlefield.apply_damage(source, target, amount)`：
@@ -77,12 +80,14 @@ CharacterBody3D
 
 AOE 伤害使用快照遍历，避免边遍历边删除。
 
+近战命中距离严格等于武器标称距离，和刀光/枪风/苗刀刀风的实际半径一致；不再额外按体型半径外扩。鼠标坐标先夹到视口内再投影，配合无边框窗口与 `CONFINED_HIDDEN` 指针，保证攻击方向稳定。
+
 ### 仇恨规则
 
 - 敌人每 0.35–0.6 秒重选目标。
-- 英雄在 7 m 内 → 附近敌人可转火英雄；英雄攻击后 6 秒内，12 m 内敌人可转火。
-- 不满足条件时：普通敌人选 42 m 内最近友军；无友军则走向城墙并在墙前攻击。
-- 攻城槌：优先攻击 3.2 m 内友军，否则直取城墙。
+- 英雄在 8.5 m 内 → 附近敌人可转火英雄；英雄攻击后 8 秒内，14 m 内敌人可转火。
+- 只要还有友军或未倒地英雄存活，敌人只追单位，不拆城墙；全部单位清空后才走向城墙。
+- 攻城槌同样先攻击存活单位；不再越过单位直取城墙。
 
 ### 友军
 
@@ -115,7 +120,13 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
 - 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
-- 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗。
+- 卡牌与图鉴：`content/upgrades/upgrades.json` 当前 65 张、`content/evolutions/evolutions.json` 8 条；`content/historical_codex/codex.json` 24 条（史实条目带来源，玩法条目标 `is_fictional`）。
+- 章节事件：ch02 `flank_event_at` 触发水门侧袭；ch03 `last_stand_at` 触发背水一战；ch01 `scripted_defeat_at` 触发剧情杀过场。
+- 章节敌潮：`chapters.json` 的 `enemy_pool` 限定每章可刷敌人；ch01 不刷攻城槌，ch02 含精锐，ch03 含攻城槌。
+- 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗；更新频率按画质 0.24/0.36 秒分档。
+- 伤害数字：固定 48 个 `Label3D` 池循环复用，避免密集命中反复分配节点。
+- 过场对话：`show_cutscene` 用字典持有 finish/advance 回调，避免 lambda 捕获空 Callable；继续/跳过/自动播放在同一入口收尾。
+- 界面字体：`UIKit.font()`/`title_font()` 读取 Noto Sans CJK SC，`project.godot` 的 `gui/theme/custom_font` 同步设置；边框角片与铆钉在 `AoeFrame._corner()` 统一绘制。
 - 性能基准：`tests/benchmark.tscn` + `docs/qa/performance_results.md`。
 - 完整规范：`docs/contracts/asset_contract.md`。
 
@@ -123,23 +134,30 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 正式体素美术 | A 包已接入 | Blender 5.3 参数化生成；`art_source/asset_manifest.csv`；B/C 包待做 |
-| 音效/音乐 | 已实现 | `scripts_tooling/gen_audio.py` 生成；`AudioManager` 接入 UI/战斗/主将与胜负 |
-| 第二/三章内容 | 已开放 | 共用地图，季节/资源/难度/目标不同，全部标注虚构模拟 |
+| 正式体素美术 | ART-002~008 已接入 | Blender 5.3 参数化生成；ART-009/010/011 的独立 Boss、苗刀、闪避/连击与部分特效待 Sol 交付 |
+| 音效/音乐 | 已实现 | `scripts_tooling/gen_audio.py` 生成；`AudioManager` 接入 UI/战斗/主将与胜负；测试退出已显式释放播放器 |
+| 第二/三章内容 | 已开放 | 共用地图，季节/资源/难度/事件不同；ch02 水门侧袭、ch03 背水一战 |
 | 天灾预警与抉择 | 已实现 | `content/events/events.json` + 备战期预警弹窗；防灾/硬扛影响库存、储量、产业倍率 |
-| 局外科技树界面 | 已实现 | `content/tech/tech.json` + `scripts/ui/tech_tree.gd`；开局由 `Flow.apply_run_bonuses()` 应用 |
-| 被动回血科技 | 逻辑已具备 | `DefenseService.set_regen()` 可用，未接科技购买入口 |
+| 局外科技树界面 | 已实现 | `content/tech/tech.json` 26 节点 + `scripts/ui/tech_tree.gd`；开局由 `Flow.apply_run_bonuses()` 应用 |
+| 被动回血科技 | 已接入 | `def_regen` 科技 → `Run.regen_unlocked` → `DefenseService.set_regen()` |
+| 存档迁移 | 已实现 | `Meta.SAVE_VERSION=2`；旧档自动补齐城池/补给/塔型并回退非法画质/分辨率 |
+| 自动画质 | 已实现 | 设置可选“自动”；每 2 秒采样，低于 50 帧降档，连续 6 秒高于 72 帧恢复 |
+| 色盲友好 | 已实现 | 我方蓝、敌方橙，可在设置切换 |
+| 界面缩放/键位重绑 | 已实现 | `Meta.ui_scale` 100/115/130%；`Meta.keybinds` 覆盖移动/技能/副技能/战略键，`InputAdapter.reload_bindings()` 即时生效 |
 | Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（109 MB，内嵌 pck，已验证启动） |
-| 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作 |
+| 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作；Android 导出需另配 SDK/模板 |
 
 ## 10. 测试
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 300 res://tests/test_runner.tscn` | 60 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、Boss 触发 |
-| `--headless --path . --quit-after 900 res://tests/scene_smoke.tscn` | 26 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、结算 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 381 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 69 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
+| `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |
 | `--path . res://tests/visual_check.tscn` | 六个界面截图，供人工检查布局 |
+
+本地一键回归：`powershell -ExecutionPolicy Bypass -File scripts_tooling/run_tests.ps1`。
 
 修改规则/数值后必须同时更新测试断言。
 
@@ -151,7 +169,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 - 友军/敌人只与静态层碰撞（`mask=1`），同队之间用轻量分离力避免卡死；分离力上限 1.35 m/s，低于移动速度，防止人堆互相顶住。
 - 城垛使用 `MultiMeshInstance3D`；其余灰盒为共享材质。
-- 目标：150 个真实敌人 + 4 塔 + 36 友军稳定 60 FPS；实测数据待正式美术接入后压测登记到 `docs/qa/test_matrix.md`。
+- 伤害数字固定池、远景人群降频、`projectile_limit` 并发上限、自动画质降档。
+- 目标：150 个真实敌人 + 4 塔 + 36 友军稳定 60 FPS；历史实测见 `docs/qa/performance_results.md`。本轮新增结构优化未重跑基准，提交前需在窗口环境复测。
 
 ## 12. 规则不变式清单（代码审查用）
 

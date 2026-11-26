@@ -25,9 +25,10 @@ func _build() -> void:
 	var quality := OptionButton.new()
 	quality.add_item("高画质（光影与远景全开）", 0)
 	quality.add_item("流畅画质（精简光影，帧率优先）", 1)
-	quality.selected = 0 if Meta.quality == "high" else 1
+	quality.add_item("自动（低于 50 帧自动降档）", 2)
+	quality.selected = int({"high": 0, "low": 1, "auto": 2}.get(Meta.quality, 0))
 	quality.item_selected.connect(func(index: int) -> void:
-		Meta.quality = "high" if index == 0 else "low"
+		Meta.quality = ["high", "low", "auto"][index]
 		Meta.save_meta()
 	)
 	content.add_child(_field_row("画质档", "下局战场生效", quality))
@@ -46,10 +47,32 @@ func _build() -> void:
 	)
 	content.add_child(_field_row("窗口分辨率", "", resolution))
 
+	var ui_scale := OptionButton.new()
+	var scales := [1.0, 1.15, 1.3]
+	for value: float in scales:
+		ui_scale.add_item("%d%%" % int(round(value * 100.0)))
+	ui_scale.selected = clampi(scales.find(Meta.ui_scale), 0, scales.size() - 1)
+	ui_scale.item_selected.connect(func(index: int) -> void:
+		Meta.ui_scale = scales[index]
+		Meta.save_meta()
+		if get_window() != null:
+			get_window().content_scale_factor = Meta.ui_scale
+	)
+	content.add_child(_field_row("界面缩放", "放大文字与控件", ui_scale))
+
 	var fullscreen := CheckButton.new()
 	fullscreen.button_pressed = Meta.fullscreen
 	fullscreen.toggled.connect(func(pressed: bool) -> void: _set_fullscreen(pressed))
 	content.add_child(_field_row("全屏显示", "", fullscreen))
+
+	var borderless := CheckButton.new()
+	borderless.button_pressed = Meta.borderless
+	borderless.toggled.connect(func(pressed: bool) -> void:
+		Meta.borderless = pressed
+		Meta.save_meta()
+		Meta.apply_window_mode()
+	)
+	content.add_child(_field_row("无边框窗口", "铺满屏幕，避免鼠标移出窗口", borderless))
 
 	content.add_child(UIKit.spacer(2))
 	content.add_child(UIKit.section("体 验"))
@@ -69,6 +92,14 @@ func _build() -> void:
 	)
 	content.add_child(_field_row("低特效", "减少碎片、伤害数字与刀光", reduced))
 
+	var colorblind := CheckButton.new()
+	colorblind.button_pressed = Meta.colorblind_mode
+	colorblind.toggled.connect(func(pressed: bool) -> void:
+		Meta.colorblind_mode = pressed
+		Meta.save_meta()
+	)
+	content.add_child(_field_row("色盲友好", "我方改为蓝、敌方改为橙", colorblind))
+
 	var cheat := CheckButton.new()
 	cheat.button_pressed = Meta.cheat_mode
 	cheat.toggled.connect(func(pressed: bool) -> void:
@@ -76,6 +107,30 @@ func _build() -> void:
 		Meta.save_meta()
 	)
 	content.add_child(_field_row("演武模式", "无限粮材金与功勋，畅快试阵（不计入最佳战绩）", cheat))
+
+	content.add_child(UIKit.spacer(2))
+	content.add_child(UIKit.section("键 位"))
+	var keys := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT,
+		KEY_E, KEY_R, KEY_Q, KEY_F, KEY_SHIFT, KEY_SPACE, KEY_TAB, KEY_1, KEY_2]
+	var bindings := [
+		["move_forward", "前进"], ["move_back", "后退"],
+		["move_left", "左移"], ["move_right", "右移"],
+		["sprint", "疾跑 / 闪避"], ["skill", "武器技能"],
+		["secondary", "副技能"], ["toggle_strategy", "战略模式"],
+	]
+	for entry: Array in bindings:
+		var action := String(entry[0])
+		var option := OptionButton.new()
+		for keycode: int in keys:
+			option.add_item(OS.get_keycode_string(keycode))
+		var current := int(Meta.keybinds.get(action, InputAdapter.ACTIONS[action][0]))
+		option.selected = maxi(0, keys.find(current))
+		option.item_selected.connect(func(index: int) -> void:
+			Meta.keybinds[action] = keys[index]
+			Meta.save_meta()
+			InputAdapter.reload_bindings()
+		)
+		content.add_child(_field_row(String(entry[1]), "", option))
 
 	content.add_child(UIKit.spacer(6))
 	var foot := UIKit.hbox(10)
@@ -142,8 +197,4 @@ func _slider_row(title: String, value: float, on_change: Callable) -> PanelConta
 func _set_fullscreen(pressed: bool) -> void:
 	Meta.fullscreen = pressed
 	Meta.save_meta()
-	if DisplayServer.get_name() == "headless":
-		return
-	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_FULLSCREEN if pressed else DisplayServer.WINDOW_MODE_WINDOWED
-	)
+	Meta.apply_window_mode()

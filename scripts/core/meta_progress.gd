@@ -5,7 +5,7 @@ extends Node
 signal changed
 
 const SAVE_PATH := "user://meta_progress.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var growth_points: int = 0
 var total_growth: int = 0
@@ -27,20 +27,42 @@ var fullscreen: bool = false
 var quality: String = "high"
 var screen_shake: bool = true
 var reduced_vfx: bool = false
+var colorblind_mode: bool = false
+var ui_scale: float = 1.0
+var keybinds: Dictionary = {}
+var borderless: bool = true
 var resolution: String = "1600x900"
 var save_path_override: String = ""
 
 
 func _ready() -> void:
 	load_meta()
-	if DisplayServer.get_name() != "headless":
-		var has_cli_resolution := "--resolution" in OS.get_cmdline_args()
-		if fullscreen:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		elif resolution != "" and not has_cli_resolution:
-			var parts := resolution.split("x")
-			if parts.size() == 2:
-				DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
+	if get_window() != null:
+		get_window().content_scale_factor = ui_scale
+	apply_window_mode()
+
+
+## 启动即无边框窗口（铺满当前屏幕），避免鼠标移出窗口后丢失攻击方向。
+func apply_window_mode() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var has_cli_resolution := "--resolution" in OS.get_cmdline_args()
+	if fullscreen:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, borderless)
+	if has_cli_resolution:
+		return
+	if borderless:
+		var screen := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+		DisplayServer.window_set_size(screen)
+		DisplayServer.window_set_position(Vector2i.ZERO)
+	elif resolution != "":
+		var parts := resolution.split("x")
+		if parts.size() == 2:
+			DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
 
 
 func _default_city_progress() -> Dictionary:
@@ -67,7 +89,7 @@ func load_meta() -> void:
 		if text != "":
 			push_warning("局外存档损坏，使用默认值")
 		return
-	var save: Dictionary = parsed
+	var save: Dictionary = _migrate_save(parsed)
 	growth_points = int(save.get("growth_points", 0))
 	total_growth = int(save.get("total_growth", 0))
 	best_score = float(save.get("best_score", 0.0))
@@ -80,7 +102,12 @@ func load_meta() -> void:
 	cheat_mode = bool(save.get("cheat_mode", false))
 	screen_shake = bool(save.get("screen_shake", true))
 	reduced_vfx = bool(save.get("reduced_vfx", false))
+	colorblind_mode = bool(save.get("colorblind_mode", false))
+	borderless = bool(save.get("borderless", true))
+	ui_scale = clampf(float(save.get("ui_scale", 1.0)), 1.0, 1.3)
 	resolution = String(save.get("resolution", "1600x900"))
+	var stored_keys: Variant = save.get("keybinds", {})
+	keybinds = stored_keys.duplicate() if stored_keys is Dictionary else {}
 	var stored_flags: Variant = save.get("flags", {})
 	if stored_flags is Dictionary:
 		flags = stored_flags.duplicate()
@@ -117,6 +144,78 @@ func load_meta() -> void:
 			unlocked_tech.append(String(item))
 
 
+## 把旧版存档补齐到当前结构。只做安全归一化，不凭空增加玩家进度。
+func _migrate_save(raw: Dictionary) -> Dictionary:
+	var save := raw.duplicate(true)
+	var version := int(save.get("version", 0))
+	if version < 2:
+		# v0/v1：缺少年级字段时给安全默认值；旧塔型 stone_tower 迁移到 spear_tower。
+		if not (save.get("carry_stock", null) is Dictionary):
+			save["carry_stock"] = {"food": 0, "materials": 0, "gold": 0}
+		if not (save.get("city_progress", null) is Dictionary):
+			save["city_progress"] = _default_city_progress()
+		if not (save.get("flags", null) is Dictionary):
+			save["flags"] = {}
+	var quality := String(save.get("quality", "high"))
+	if not ["high", "low", "auto"].has(quality):
+		save["quality"] = "high"
+	var resolution := String(save.get("resolution", "1600x900"))
+	if not ["1280x720", "1600x900", "1920x1080"].has(resolution):
+		save["resolution"] = "1600x900"
+	save["music_volume"] = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
+	save["sfx_volume"] = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
+	save["ui_scale"] = clampf(float(save.get("ui_scale", 1.0)), 1.0, 1.3)
+	save["borderless"] = bool(save.get("borderless", true))
+	if not (save.get("keybinds", null) is Dictionary):
+		save["keybinds"] = {}
+	save["growth_points"] = maxi(0, int(save.get("growth_points", 0)))
+	save["total_growth"] = maxi(0, int(save.get("total_growth", 0)))
+	save["battles_played"] = maxi(0, int(save.get("battles_played", 0)))
+	save["victories"] = mini(maxi(0, int(save.get("victories", 0))), int(save["battles_played"]))
+	var carry_variant: Variant = save.get("carry_stock", {})
+	var carry: Dictionary = carry_variant if carry_variant is Dictionary else {}
+	for key: String in ["food", "materials", "gold"]:
+		carry[key] = maxi(0, int(carry.get(key, 0)))
+	save["carry_stock"] = carry
+	var city_variant: Variant = save.get("city_progress", {})
+	var city: Dictionary = city_variant if city_variant is Dictionary else {}
+	var levels_variant: Variant = city.get("levels", {})
+	var levels: Dictionary = levels_variant if levels_variant is Dictionary else {}
+	for key: String in ["farm", "logging", "trade"]:
+		levels[key] = maxi(1, int(levels.get(key, 1)))
+	city["levels"] = levels
+	var wall := String(city.get("wall_material", "earth"))
+	city["wall_material"] = wall if ["earth", "wood", "stone"].has(wall) else "earth"
+	var attacks_variant: Variant = city.get("tower_attacks", [])
+	var defenses_variant: Variant = city.get("tower_defenses", [])
+	var attacks: Array = attacks_variant if attacks_variant is Array else []
+	var defenses: Array = defenses_variant if defenses_variant is Array else []
+	var normalized_attacks: Array[String] = ["", "", "", ""]
+	var normalized_defenses: Array[String] = ["earth", "earth", "earth", "earth"]
+	for i in 4:
+		if i < attacks.size():
+			var attack := String(attacks[i])
+			normalized_attacks[i] = "spear_tower" if attack == "stone_tower" else attack
+		if i < defenses.size():
+			var defense := String(defenses[i])
+			normalized_defenses[i] = defense if ["earth", "wood", "stone"].has(defense) else "earth"
+	city["tower_attacks"] = normalized_attacks
+	city["tower_defenses"] = normalized_defenses
+	save["city_progress"] = city
+	var tech: Variant = save.get("unlocked_tech", [])
+	if not (tech is Array):
+		save["unlocked_tech"] = []
+	else:
+		var cleaned: Array[String] = []
+		for item: Variant in tech:
+			var tech_id := String(item)
+			if tech_id != "" and not cleaned.has(tech_id):
+				cleaned.append(tech_id)
+		save["unlocked_tech"] = cleaned
+	save["version"] = SAVE_VERSION
+	return save
+
+
 func _parse_save(text: String) -> Variant:
 	if text == "":
 		return null
@@ -147,6 +246,10 @@ func save_meta() -> void:
 		"cheat_mode": cheat_mode,
 		"screen_shake": screen_shake,
 		"reduced_vfx": reduced_vfx,
+		"colorblind_mode": colorblind_mode,
+		"borderless": borderless,
+		"ui_scale": ui_scale,
+		"keybinds": keybinds,
 		"resolution": resolution,
 	}
 	var path := save_path_override if save_path_override != "" else SAVE_PATH

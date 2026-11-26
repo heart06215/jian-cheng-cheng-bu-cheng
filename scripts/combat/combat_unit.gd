@@ -206,6 +206,9 @@ func _build_body(stats: Dictionary) -> void:
 
 
 func faction_color() -> Color:
+	if Meta.colorblind_mode:
+		# 蓝/橙对比：避免红绿难辨，同时保留阵营明度差。
+		return Color(0.25, 0.68, 1.0) if team == Team.ALLY else Color(1.0, 0.58, 0.12)
 	return Color(0.34, 0.63, 0.96) if team == Team.ALLY else Color(0.92, 0.28, 0.20)
 
 
@@ -333,7 +336,8 @@ func think(_d: float) -> void:
 	if not _has_live_target():
 		_desired_dir = Vector3.ZERO
 		return
-	var dist := _flat_distance_to(target.position) - target.body_radius
+	# 攻击判定与刀光/枪风半径严格一致：按中心到中心距离停步，不再额外加体型半径。
+	var dist := _flat_distance_to(target.position)
 	if dist <= attack_range:
 		_desired_dir = Vector3.ZERO
 		attack_if_ready()

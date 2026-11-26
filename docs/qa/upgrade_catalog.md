@@ -1,6 +1,6 @@
-# 强化卡目录（当前版本）
+# 强化卡目录（历史版本）
 
-> 数据源：`content/upgrades/upgrades.json`；数值与文案同源。
+> **历史快照：** 本文只列旧版约 31 张卡。当前 `content/upgrades/upgrades.json` 已有 65 张、`evolutions.json` 8 条；完整卡池以 JSON 与游戏内三选一为准。
 
 ## 战前（经济/军阵）
 

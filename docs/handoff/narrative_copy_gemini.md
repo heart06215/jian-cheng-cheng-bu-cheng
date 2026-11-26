@@ -1,6 +1,6 @@
 # Gemini 文案交接（2026-11-25）
 
-> **状态：** Gemini 已接手章节叙事、章节短文案与 Boss 文案。**这是游戏文案，不按史料审查；不要为了“虚构/史实”标签牺牲可读性和游戏感。** 当前正在改工作区里的：
+> **状态（2026-11-26 收尾）：** 章节叙事、章节短文案、Boss 文案已完成第二轮统一润色并接入。ch01 过场恢复为 **7 条台词 / 4 张插画 / 4 个头像**；ch02/ch03 各 5 条台词，均使用现有 4 张插画与头像回退。**这是游戏文案，不按史料审查；不要为了“虚构/史实”标签牺牲可读性和游戏感。** 相关文件：
 > - `content/narrative/narrative.json`
 > - `content/chapters/chapters.json`
 > - `content/bosses/bosses.json`
@@ -23,7 +23,7 @@
 
 ## 2. 过场接入约束（P1-19 / ART-006）
 
-`narrative.ch01.cutscene` 目前是 **7 条台词、4 张插画、4 个头像**：
+`narrative.ch01.cutscene` 现在是 **7 条台词、4 张插画、4 个头像**：
 
 | 台词条 | 插画 | 头像 |
 |---|---|---|
@@ -33,6 +33,8 @@
 | 6–7 | `ch01_04.png` | 无（旁白） |
 
 **必须保留每条台词的 `image` / `portrait` 字段。** 只改 `speaker` / `text` 时不要删除这两个键；如果确实要改段落结构，先和主开发说，不要单独删图。
+
+> 2026-11-26 复核：ch01 已用满 4 张插画（ch01_01/02/03/04）与 4 个头像（乡勇/王沛/王德/族中老人）；ch02/ch03 复用同一套插画，但各自保留独立台词与旁白。无 `portrait` 的旁白行按代码回退显示，不黑屏。
 
 ---
 
@@ -62,5 +64,17 @@
    ```
 3. 确认 ch01 过场仍能显示 4 张图与头像，不黑屏。
 4. 在提交说明里写：改了哪些文件、是否动了史实口径、是否保留 `image/portrait` 与 `is_fictional`。
+
+---
+
+## 6. 2026-11-26 交付记录
+
+- 修改：`content/narrative/narrative.json`、`content/chapters/chapters.json`、`content/bosses/bosses.json`。
+- ch01 过场：7 条台词，使用 `ch01_01/02/03/04` 四张插画与乡勇/王沛/王德/族中老人四个头像。
+- ch02/ch03：各 5 条台词，复用现有插画并保留独立旁白；无头像的旁白行走代码回退。
+- 章节目标改为与当前玩法一致（ch01 不再写“援军抵达”，改为“拖住敌军、掩护撤离”）；ch02 里程碑改为“水门告急”，对应实际水门侧袭事件。
+- 未改 `id`、经济/战斗数值、`boss_id`、`scripted_defeat_at`、`opening_enemies`、`model_path`、`image`/`portrait` 结构；`is_fictional`/`historical_note` 保留。
+- 三章 `disclaimer` 均补“游戏化演绎”说明；史实年份、人物与战果仍以 `docs/history/sources.md` 为准；逐条文案依据见 `docs/history/copy_sources.md`。
+- 回归：逻辑 381 / 场景 69 全通过；`scene_smoke` 确认过场可构建、不黑屏。
 
 ---

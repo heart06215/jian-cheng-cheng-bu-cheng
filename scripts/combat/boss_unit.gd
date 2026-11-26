@@ -147,7 +147,9 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	if battlefield != null:
 		if battlefield.has_method("clear_charge_warning"):
 			battlefield.clear_charge_warning()
-		if battlefield.has_method("spawn_aoe_effect"):
+		if battlefield.has_method("spawn_boss_break"):
+			battlefield.spawn_boss_break(global_position, 3.2)
+		elif battlefield.has_method("spawn_aoe_effect"):
 			battlefield.spawn_aoe_effect(global_position, 3.2, Color(1.0, 0.72, 0.30))
 		battlefield.add_shake(0.22)
 		if battlefield.hud != null:

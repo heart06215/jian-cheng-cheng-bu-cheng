@@ -327,6 +327,12 @@ func _accept_mouse_motion(mouse: Vector2) -> bool:
 func _aim_at_screen(mouse: Vector2) -> void:
 	if camera == null:
 		return
+	# 无边框窗口/多屏时鼠标坐标可能落到视口外；夹到视口内，避免射线朝屏幕外导致攻击方向异常。
+	var view := get_viewport().get_visible_rect()
+	mouse = Vector2(
+		clampf(mouse.x, view.position.x, view.end.x),
+		clampf(mouse.y, view.position.y, view.end.y)
+	)
 	var origin := camera.project_ray_origin(mouse)
 	var normal := camera.project_ray_normal(mouse)
 	if absf(normal.y) < 0.0001:

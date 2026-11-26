@@ -17,11 +17,10 @@
 | `01_main_menu.png` | ART-005 Sol 首页背景 + 菜单可读性 |
 | `02_chapters.png` | P2-03 战局编号输入框完整可见 |
 | `02b_tech_tree.png` | P2-01 科技树深蓝背景 |
-| `03_preparation.png` | P0-05 城池镜头、P0-06 匾额、P1-01 点位；Sol ART-003 城池模型 |
+| `03_preparation.png` | P0-05 城池镜头、P0-06 匾额、P1-01 点位；Sol ART-003 城池模型；兵营旁专属校场方阵 |
 | `03d_collected.png` | P1-02 三座产能建筑收取后顶栏显示 `+N` |
 | `03b_barracks.png` | P1-37 点将卡、属性预览、军阵双色条、+1/募5 |
-| `03_preparation.png` | P1-37 兵营旁专属校场方阵 |
-| `03g_tower.png` | 投矛塔改为弓箭塔；空塔基只能先建弓箭塔 |
+| `03g_tower.png` | 投矛塔改为弓箭塔；空塔基只能先建弓箭塔；防御塔双路线 |
 | `13_cutscene.png` | P1-19 / P1-28 三章开场过场（ch01 5 句） |
 | `15_art005_upgrade.png` | ART-005 `vfx_upgrade` 木架/金块/彩纸升级特效（测试位） |
 | `03a_hover.png` | 建筑轮廓悬停微光；名称标签常态显示 |
@@ -34,8 +33,7 @@
 | `09_fx_showcase.png` | ART-007 `vfx_slash` 前向刀光 |
 | `06_upgrade_picker.png` | 卡牌宽度 300、描述最多 4 行；趣味卡三选一 |
 | `17_soul_echo.png` | 透明白色武魂残影 |
-|  | Boss 模型统一 300%，HUD 血条 600→900、厚度 12→18 |
-| `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾；P1-29 镜头拉近 |
+| `05_battle_strategy.png` | P0-02/P2-05 战略模式阵营区分、降雾；P1-29 镜头拉近；Boss 300% 体型与 HUD 血条 |
 | `06_upgrade_picker.png` | P2-06 “换一批”次级样式 |
 | `07_results.png` | P0-04 坚守时长、隐藏 seed 0、P2-06 累计点 |
 | `08_info_panel.png` | P0-03 暂停面板显示“战略 ×0.25” |
@@ -70,8 +68,14 @@
 - `vfx_upgrade`、`proj_bullet`、`vfx_muzzle_smoke`、`vfx_gun_hit` 已接入建筑升级、火器手/火铳主将/三眼火铳塔。
 - 近战刀光仍是临时扁平扇形，已把 `TASK-ART-007` 写入 Sol 文档；新 `vfx_slash.glb` 到位后代码自动优先加载。
 
+## 2026-11-26 收尾批次
+
+- 逻辑 **381** / 场景 **69** / 战斗规则 **72** 全通过；三套测试退出无音频资源泄漏。
+- 新增：存档 v2 迁移、伤害数字固定池、远景人群降频、自动画质、色盲友好、ch02 水门侧袭、图鉴 24 条。
+- 本次没有新增截图；上述功能以自动测试与代码路径为证据。
+
 ## 未完成/保留
 
 - P1-06 单位动画 10 秒视频未生成：代码侧补了 `AnimationPlayer.playback_default_blend_time = 0.1`，攻击/受击/死亡逻辑已有；录屏验收仍需人工操作。
 - P2-04 全量手写 `Color(...)` 换 token：本轮 WONTFIX，避免大范围样式回归。
-- P3 交付项（AtomGit、视频、报名、互评等）仍由用户/后续专项执行。
+- P3 交付项（AtomGit、视频、报名、互评等）仍由用户/后续专项执行；ART-009/010/011 仍待 Sol。

@@ -1,0 +1,30 @@
+# 统一文本换行，避免 Windows/Linux 协作时整文件 diff。
+* text=auto eol=lf
+
+# 二进制资产不做换行转换。
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.glb binary
+*.blend binary
+*.exe binary
+*.pck binary
+*.zip binary
+*.ttf binary
+*.otf binary
+
+# Godot 资源与脚本按 LF 提交。
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.cfg text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.csv text eol=lf
