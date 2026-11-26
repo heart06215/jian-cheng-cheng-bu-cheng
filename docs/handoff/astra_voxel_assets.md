@@ -214,6 +214,16 @@
 - 首层攻击塔改为**弓箭塔**：直接复用 `tower_bow.glb` / `tower_bow_{earth,wood,stone}.glb`，塔顶放现有弓箭手模型。
 - 因此本任务不需要新塔模型；后续只验收入口和弓箭手站位/比例。
 
+### 3B.2a 第一章 Boss 细节翻新（P0，同路径替换）
+
+第一章 Boss 不是没有资产：`assets/glb/bosses/boss_warlord_feng.glb` 已存在，且已接入；但它原本是 602 三角面的旧版主将，现在代码把 Boss 统一放大到 300%，近景会明显粗糙。
+
+- **路径不变**：继续用 `assets/glb/bosses/boss_warlord_feng.glb`，同步更新 `_lod1.glb`；不要改代码/ID。
+- 视觉方向：第一章「倭寇首领·柳龙光」的海寇头目——宽檐/角盔、重甲、长刀或重斧、披风；保留现有 `idle/walk/attack/hit/death/skill_a/skill_b` 动画名。
+- 基准高度 3.4–3.8 m（代码再乘 300%），不要预先按 10 m 建。
+- 面数提升到 ≤2500，LOD1 ≤400；1 材质；重点做头部、肩甲、武器和披风轮廓，保证放大后不糊。
+- 交付时附 300% 放大近景渲染，证明不是只把旧模型拉大。
+
 ### 3B.2 第二章 / 第三章独立 Boss（P0）
 
 当前 `liu_xiang` 复用 `boss_warlord_feng.glb`，`he_zhaolong` 复用 `boss_brute_tieniu.glb`；Boss 模型统一放大 300% 后，复用会非常明显。
@@ -235,9 +245,10 @@
 - 如果时间允许，给 `boss_warlord_feng` / `boss_brute_tieniu` 补 300% 放大后的近景细节；不是新建模型。
 
 ### 3B.4 优先级
-1. `boss_liu_xiang` + LOD1
-2. `boss_he_zhaolong` + LOD1
-3. ART-008 LOD1/README
+1. `boss_warlord_feng` 第一章 Boss 细节翻新 + LOD1
+2. `boss_liu_xiang` + LOD1
+3. `boss_he_zhaolong` + LOD1
+4. ART-008 LOD1/README
 
 ## 4. 交付结构、manifest 与 README
 
@@ -355,6 +366,7 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 - docs/contracts/asset_contract.md 的对应资产行
 
 P0：
+- 第一章 boss_warlord_feng.glb 同路径细节翻新 + LOD1（300% 近景可读，不是新建文件）。
 - vfx_boss_break.glb：Boss 破防冲击波，play 0.45s，4×4m，脚底原点。
 - vfx_last_stand.glb：第三章背水一战，play 1.0s，10×10m，脚底原点。
 - vfx_skyfire.glb：灼烧引爆，play 0.6s，5×5m，命中点原点。

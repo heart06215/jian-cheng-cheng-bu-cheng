@@ -198,3 +198,7 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 - 每个资产需 LOD1；Boss 本体不要再乘 300%，游戏代码统一放大。
 - 首层攻击塔已改为弓箭塔，复用 `tower_bow` + 现有弓箭手；不再新建投矛塔资产。
+
+### 第一章 Boss 细节翻新（同路径）
+- `assets/glb/bosses/boss_warlord_feng.glb` 与 `_lod1.glb` 原地替换；动画名保持 `idle/walk/attack/hit/death/skill_a/skill_b`。
+- 基准高度 3.4–3.8 m，面数 ≤2500（LOD1 ≤400），适配游戏内 300% 放大后的近景。
