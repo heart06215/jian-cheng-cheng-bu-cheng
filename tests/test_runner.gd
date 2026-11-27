@@ -46,6 +46,7 @@ func _ready() -> void:
 	_test_keybinds_and_ui_scale()
 	_test_sol_delivery_assets()
 	_test_art013_assets()
+	_test_prep_combat_cards()
 	_test_short_session_polish()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
@@ -767,6 +768,34 @@ func _test_art013_assets() -> void:
 		check(ResourceLoader.exists(path), "ART-013 游戏图标已接入: " + path)
 	for path: String in ["res://docs/press/cover_1920x1080.png", "res://docs/press/cover_square_1080.png", "res://docs/press/banner_1200x400.png"]:
 		check(ResourceLoader.exists(path), "ART-013 宣传图已接入: " + path)
+
+
+func _test_prep_combat_cards() -> void:
+	var cards: Array = Content.prep_combat_cards("bow", true)
+	check(cards.size() >= 20, "宗祠战法卡池充足")
+	var all_combat := true
+	var has_generic := false
+	var has_bow := false
+	for entry: Variant in cards:
+		if not (entry is Dictionary):
+			continue
+		var card: Dictionary = entry
+		var effects: Dictionary = card.get("effects", {})
+		var id := String(card.get("id", ""))
+		if id == "combat_lifesteal":
+			has_generic = true
+		if String(card.get("requires_weapon", "")) == "bow":
+			has_bow = true
+		if id in ["eco_farm", "eco_store", "eco_market", "eco_recruit", "eco_tower"]:
+			all_combat = false
+		for key: String in ["economy_yield", "reserve_bonus", "recruit_discount", "tower_discount"]:
+			if effects.has(key):
+				all_combat = false
+		if card.has("stock_gain") or String(card.get("requires_card", "")) != "":
+			all_combat = false
+	check(all_combat, "宗祠战法卡池不含生产/库存/进化卡")
+	check(has_generic, "宗祠战法包含通用战斗卡")
+	check(has_bow, "宗祠战法按当前主武器过滤")
 
 
 func _test_short_session_polish() -> void:

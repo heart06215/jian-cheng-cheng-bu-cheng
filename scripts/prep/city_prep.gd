@@ -58,6 +58,8 @@ var cam_yaw: float = 0.0
 var cam_yaw_target: float = 0.0
 var cam_yaw_home: float = 0.0
 var cam_pitch: float = 0.0
+var cam_pitch_target: float = 0.0
+var cam_pitch_home: float = 0.0
 var cam_dist: float = 60.0
 var cam_dist_target: float = 60.0
 var pivot: Vector3 = PIVOT
@@ -152,6 +154,8 @@ func _setup_camera() -> void:
 	cam_dist = offset.length()
 	cam_dist_target = cam_dist
 	cam_pitch = asin(offset.y / cam_dist)
+	cam_pitch_target = cam_pitch
+	cam_pitch_home = cam_pitch
 	cam_yaw = atan2(offset.x, offset.z)
 	cam_yaw_target = cam_yaw
 	cam_yaw_home = cam_yaw
@@ -679,7 +683,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_focus_on(picked)
 				elif picked != "":
 					AudioManager.play_sfx("ui_click", -18.0)
-					_open_context(picked)
+					if picked.begins_with("tower_"):
+						_focus_on(picked)
+					else:
+						_open_context(picked)
 				elif _context_open():
 					_close_context()
 		return
@@ -723,13 +730,25 @@ func _open_context(prep_id: String) -> void:
 	context_panel = PanelContainer.new()
 	context_panel.add_theme_stylebox_override("panel", panel_style)
 	context_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	context_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	context_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	context_panel.offset_left = -470
-	context_panel.offset_right = -20
-	context_panel.offset_top = 104
-	context_panel.offset_bottom = 104
-	context_panel.custom_minimum_size = Vector2(450, 0)
+	if prep_id in ["farm", "logging", "trade"]:
+		# 产能建筑：卷宗贴底横排，避免挡住城里被点击的建筑本体。
+		context_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		context_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		context_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		var panel_w := minf(1040.0, get_viewport_rect().size.x - 96.0)
+		context_panel.offset_left = -panel_w * 0.5
+		context_panel.offset_right = panel_w * 0.5
+		context_panel.offset_top = -22
+		context_panel.offset_bottom = -22
+		context_panel.custom_minimum_size = Vector2(panel_w, 0)
+	else:
+		context_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		context_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		context_panel.offset_left = -470
+		context_panel.offset_right = -20
+		context_panel.offset_top = 104
+		context_panel.offset_bottom = 104
+		context_panel.custom_minimum_size = Vector2(450, 0)
 	ui_root.add_child(context_panel)
 	context_box = UIKit.vbox(8)
 	context_panel.add_child(context_box)
@@ -785,16 +804,29 @@ func _make_industry_context(industry_id: String) -> void:
 	var level := int(Economy.levels.get(industry_id, 0))
 	var cost := Economy.industry_cost(industry_id)
 	var res_key := String(industry.get("resource", ""))
-	var stats := UIKit.hbox(30)
-	context_box.add_child(stats)
-	stats.add_child(UIKit.stat_block("Lv.%d" % level, "当前等级", UIKit.COL_PAPER, 28))
 	var is_collected := Economy.is_collected(industry_id)
-	var output_text := "已收取" if is_collected else "本关一次"
-	stats.add_child(UIKit.stat_block(output_text, "本关资源 · " + String(Economy.RES_NAMES.get(res_key, res_key)), UIKit.res_color(res_key), 28))
 	var is_policy := Economy.policy == industry_id
-	stats.add_child(UIKit.stat_block("主攻" if is_policy else "—", "经营方案", UIKit.COL_JADE if is_policy else UIKit.COL_FAINT, 28))
-	context_box.add_child(_note(String(industry.get("desc", ""))))
-	context_box.add_child(UIKit.spacer(4))
+
+	var body := UIKit.hbox(26)
+	context_box.add_child(body)
+	var info_col := UIKit.vbox(5)
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(info_col)
+	var stats := UIKit.hbox(26)
+	info_col.add_child(stats)
+	stats.add_child(UIKit.stat_block("Lv.%d" % level, "当前等级", UIKit.COL_PAPER, 26))
+	var output_text := "已收取" if is_collected else "本关一次"
+	stats.add_child(UIKit.stat_block(output_text, "本关资源 · " + String(Economy.RES_NAMES.get(res_key, res_key)), UIKit.res_color(res_key), 26))
+	stats.add_child(UIKit.stat_block("主攻" if is_policy else "—", "经营方案", UIKit.COL_JADE if is_policy else UIKit.COL_FAINT, 26))
+	var desc := _note(String(industry.get("desc", "")))
+	desc.custom_minimum_size = Vector2(0, 0)
+	info_col.add_child(desc)
+	info_col.add_child(UIKit.label("当前重点：%s ｜ 每处产业本局仅可征收一次" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
+	info_col.add_child(UIKit.label("Lv.1 基础产出 · Lv.2/Lv.3 逐级提高；聚落总等级 6 / 12 / 18 时全局产出 +8% / +16% / +24%。", 12, UIKit.COL_MUTED))
+
+	var actions := UIKit.vbox(7)
+	actions.custom_minimum_size = Vector2(330, 0)
+	body.add_child(actions)
 	var upgrade := UIKit.primary_button("升级  ·  %s" % UIKit.cost_text(cost), func() -> void:
 		if Economy.upgrade_industry(industry_id):
 			_rebuild_city()
@@ -805,7 +837,7 @@ func _make_industry_context(industry_id: String) -> void:
 			_toast_fail("资源不足或已达上限")
 	, 0, 18)
 	upgrade.disabled = not Economy.can_afford(cost)
-	context_box.add_child(upgrade)
+	actions.add_child(upgrade)
 	var policy := UIKit.button("✓ 当前主攻方案" if is_policy else "设为主攻方案", func() -> void:
 		Economy.set_policy(industry_id)
 		_apply_town_ui()
@@ -814,10 +846,7 @@ func _make_industry_context(industry_id: String) -> void:
 		_open_context(industry_id)
 	, 0)
 	policy.disabled = is_policy
-	context_box.add_child(policy)
-	context_box.add_child(UIKit.label("当前重点：%s" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
-	context_box.add_child(UIKit.label("每处产业本局仅可征收一次；先行扩建再行征收，收益更丰。", 13, UIKit.COL_MUTED))
-	context_box.add_child(UIKit.label("Lv.1 基础产出 · Lv.2/Lv.3 逐级提高；聚落总等级 6 / 12 / 18 时全局产出 +8% / +16% / +24%。", 12, UIKit.COL_MUTED))
+	actions.add_child(policy)
 	var amount := int(round(Economy.pending_collection_amount(industry_id)))
 	var collect_text := "已收取本关资源"
 	if amount <= 0:
@@ -828,7 +857,7 @@ func _make_industry_context(industry_id: String) -> void:
 		collect_text = "收取本关资源  +%d %s" % [amount, String(Economy.RES_NAMES.get(res_key, res_key))]
 	var collect := UIKit.primary_button(collect_text, func() -> void: _collect_industry(industry_id), 0, 18)
 	collect.disabled = amount <= 0
-	context_box.add_child(collect)
+	actions.add_child(collect)
 
 
 func _collect_industry(industry_id: String) -> void:
@@ -1089,8 +1118,8 @@ func _make_armory_context() -> void:
 
 func _make_city_hall_context() -> void:
 	var left := maxi(0, Run.prep_card_limit - prep_cards_taken)
-	context_box.add_child(_note("每局开战前可在宗祠议事中择定战法。交锋后唯击退敌将方能再领悟新法。"))
-	var b := UIKit.primary_button("开局选卡（余 %d）" % left, _open_prep_cards, 0, 18)
+	context_box.add_child(_note("每局开战前可在宗祠议事中择定战斗战法；此处只出战斗向卡牌，不再混入生产、库存与招募折扣。交锋后唯击退敌将方能再领悟新法。"))
+	var b := UIKit.primary_button("择定战法（余 %d）" % left, _open_prep_cards, 0, 18)
 	b.disabled = left <= 0 or modal_open
 	context_box.add_child(b)
 	context_box.add_child(UIKit.label("已选 %d / %d 张" % [prep_cards_taken, Run.prep_card_limit], 13, UIKit.COL_MUTED))
@@ -1320,6 +1349,7 @@ func _process(delta: float) -> void:
 			cam_yaw_target = clampf(cam_yaw_target + spin * delta * 1.1, cam_yaw_home - CAM_YAW_RANGE, cam_yaw_home + CAM_YAW_RANGE)
 	var k := 1.0 - exp(-delta * 7.0)
 	cam_yaw = lerpf(cam_yaw, cam_yaw_target, k)
+	cam_pitch = lerpf(cam_pitch, cam_pitch_target, k)
 	cam_dist = lerpf(cam_dist, cam_dist_target, k)
 	pivot = pivot.lerp(pivot_target, k)
 	_apply_camera()
@@ -1410,8 +1440,17 @@ func _focus_on(prep_id: String) -> void:
 	var area := _marker(prep_id)
 	if area == null:
 		return
-	pivot_target = PIVOT.lerp(area.position + Vector3(0, 2, 0), 0.65)
-	cam_dist_target = CAM_DIST_MIN + 4.0
+	if prep_id.begins_with("tower_"):
+		# 塔位贴城墙：把镜头转到城外正面，避免塔身被墙体挡住。
+		pivot_target = area.position + Vector3(0, 3.2, 0)
+		cam_yaw_target = 0.0
+		cam_pitch_target = 0.34
+		cam_dist_target = 38.0
+	else:
+		pivot_target = PIVOT.lerp(area.position + Vector3(0, 2, 0), 0.65)
+		cam_dist_target = CAM_DIST_MIN + 4.0
+		cam_yaw_target = cam_yaw_home
+		cam_pitch_target = cam_pitch_home
 	_open_context(prep_id)
 
 
@@ -1419,6 +1458,7 @@ func _reset_view() -> void:
 	pivot_target = PIVOT
 	cam_dist_target = 60.0
 	cam_yaw_target = cam_yaw_home
+	cam_pitch_target = cam_pitch_home
 
 
 func _unlit_add(color: Color) -> StandardMaterial3D:
@@ -1577,7 +1617,8 @@ func _spawn_upgrade_asset(parent: Node3D, prep_id: String) -> void:
 func _open_prep_cards() -> void:
 	if prep_cards_taken >= Run.prep_card_limit or modal_open:
 		return
-	var pool: Array = Content.upgrades_for_phase("prep")
+	var hero_ranged := String(Content.weapon(Run.hero_weapon).get("type", "melee")) == "ranged"
+	var pool: Array = Content.prep_combat_cards(Run.hero_weapon, hero_ranged)
 	if pool.is_empty():
 		return
 	var rng := Run.rng_tag("prep_%d" % prep_cards_taken)
@@ -1634,8 +1675,12 @@ func _show_weapon_picker() -> void:
 	panel.add_child(box)
 	box.add_child(UIKit.title("择定主战兵器", 34, UIKit.COL_GOLD))
 	box.add_child(UIKit.label("选一把趁手的兵器；备战期间仍可在铁匠铺更换。", 14, UIKit.COL_MUTED))
-	var row := UIKit.hbox(10)
-	box.add_child(row)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(grid)
 	var roles := {"sword": "稳守反击", "spear": "长距穿刺", "bow": "游走点杀", "firelance": "近距爆发", "miaodao": "阔面横扫"}
 	for entry: Variant in Content.list_of("weapons"):
 		if not (entry is Dictionary):
@@ -1643,11 +1688,15 @@ func _show_weapon_picker() -> void:
 		var w: Dictionary = entry
 		var wid := String(w.get("id", ""))
 		var card := UIKit.styled_panel(Color(0.16, 0.14, 0.115, 0.98), Color(0.58, 0.45, 0.28, 0.65), 1, 4, 12, 10)
+		card.custom_minimum_size = Vector2(190, 0)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(card)
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		grid.add_child(card)
 		var cb := UIKit.vbox(5)
+		cb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.add_child(cb)
 		var name_row := UIKit.hbox(4)
+		name_row.custom_minimum_size = Vector2(0, 28)
 		cb.add_child(name_row)
 		name_row.add_child(UIKit.title(String(w.get("name", wid)), 21, UIKit.COL_GOLD))
 		if wid in ["sword", "bow"]:
@@ -1659,8 +1708,14 @@ func _show_weapon_picker() -> void:
 		cb.add_child(UIKit.label("E · " + String(skill.get("name", "技能")), 12, UIKit.COL_GOLD))
 		var desc := UIKit.label(String(w.get("desc", "")), 11, UIKit.COL_MUTED)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.custom_minimum_size = Vector2(160, 52)
+		desc.custom_minimum_size = Vector2(160, 64)
+		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		cb.add_child(desc)
+		var fill := Control.new()
+		fill.custom_minimum_size = Vector2(0, 4)
+		fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cb.add_child(fill)
 		var pick := UIKit.button("择定", func() -> void:
 			Run.hero_weapon = wid
 			Run.weapon_picked = true
@@ -1669,6 +1724,7 @@ func _show_weapon_picker() -> void:
 			_refresh()
 			_toast("主战兵器：" + String(w.get("name", wid)))
 		, 0)
+		pick.custom_minimum_size = Vector2(0, 34)
 		cb.add_child(pick)
 	var skip := UIKit.ghost_button("沿用盾刀", func() -> void:
 		Run.hero_weapon = "sword"

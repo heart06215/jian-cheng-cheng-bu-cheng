@@ -127,9 +127,14 @@ func _shot_prep() -> void:
 		prep.call("_upgrade_wall")
 		await _frames(8)
 		await _capture("03f_wall_upgraded.png")
-		prep.call("_open_context", "tower_0")
-		await _frames(5)
+		prep.call("_focus_on", "tower_0")
+		await get_tree().create_timer(0.9).timeout
 		await _capture("03g_tower.png")
+	if prep.has_method("_show_weapon_picker"):
+		Run.weapon_picked = false
+		prep.call("_show_weapon_picker")
+		await _frames(10)
+		await _capture("03h_weapon.png")
 	prep.queue_free()
 	await _frames(2)
 

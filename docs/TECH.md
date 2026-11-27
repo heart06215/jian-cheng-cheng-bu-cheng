@@ -137,8 +137,9 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 正式体素美术 | ART-002~008 已接入 | Blender 5.3 参数化生成；ART-009/010/011 的独立 Boss、苗刀、闪避/连击与部分特效待 Sol 交付 |
-| 音效/音乐 | 已实现 | `scripts_tooling/gen_audio.py` 生成；`AudioManager` 接入 UI/战斗/主将与胜负；测试退出已显式释放播放器 |
+| 正式体素美术 | ART-002~013 已接入 | Blender/Sol 交付；独立 Boss、苗刀、闪避/连击、高难度 VFX、战场地面、ch01 营寨与界面/叙事插画均已完成 |
+| 音效/音乐 | 已实现 | 11 个 CC0 音效 + 10 首 ACE-Step 1.5 音乐；`AudioManager` 按界面/关卡切曲并淡入淡出；测试退出已显式释放播放器 |
+| 备战/章节 UI | 已实现 | 章节选择一屏显示；主武器五列对齐；塔位单击切正面镜头；产能建筑卷宗贴底；宗祠只出战斗卡 |
 | 第二/三章内容 | 已开放 | 共用地图，季节/资源/难度/事件不同；ch02 水门侧袭、ch03 背水一战 |
 | 天灾预警与抉择 | 已实现 | `content/events/events.json` + 备战期预警弹窗；防灾/硬扛影响库存、储量、产业倍率 |
 | 局外科技树界面 | 已实现 | `content/tech/tech.json` 26 节点 + `scripts/ui/tech_tree.gd`；开局由 `Flow.apply_run_bonuses()` 应用 |
@@ -154,7 +155,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 498 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 502 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
 | `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 77 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
 | `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |

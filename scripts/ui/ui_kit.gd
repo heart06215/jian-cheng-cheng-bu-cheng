@@ -302,7 +302,7 @@ static func rich(text: String, size: int = 17, color: Color = COL_TEXT) -> RichT
 	return r
 
 
-static func button(text: String, on_pressed: Callable = Callable(), min_width: float = 0.0) -> Button:
+static func button(text: String, on_pressed: Callable = Callable(), min_width: float = 0.0, decorated: bool = true) -> Button:
 	var b := Button.new()
 	b.text = text
 	if min_width > 0.0:
@@ -310,7 +310,34 @@ static func button(text: String, on_pressed: Callable = Callable(), min_width: f
 	if on_pressed.is_valid():
 		b.pressed.connect(on_pressed)
 	b.pressed.connect(func() -> void: AudioManager.play_sfx("ui_click", -20.0))
+	if decorated:
+		_decorate_button(b)
 	return b
+
+
+## 统一的按钮表面：顶部高光、底部内阴影、细金内框；覆盖在木漆贴图之上，不拦截鼠标。
+static func _decorate_button(b: Button) -> void:
+	var gloss := ButtonGloss.new()
+	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(gloss)
+	full_rect(gloss)
+	b.mouse_entered.connect(func() -> void:
+		gloss.hovered = true
+		gloss.queue_redraw()
+	)
+	b.mouse_exited.connect(func() -> void:
+		gloss.hovered = false
+		gloss.queue_redraw()
+	)
+	b.button_down.connect(func() -> void:
+		gloss.pressed = true
+		gloss.queue_redraw()
+	)
+	b.button_up.connect(func() -> void:
+		gloss.pressed = false
+		gloss.queue_redraw()
+	)
+	b.resized.connect(func() -> void: gloss.queue_redraw())
 
 
 ## 主行动按钮：王旗蓝渐变 + 金色描边 + 角标。每个页面只放一个，告诉玩家“下一步点这里”。
@@ -361,7 +388,7 @@ static func press_feedback(b: Control) -> void:
 
 ## 次级菜单项：无底色；悬停时出现自左向右渐隐的蓝色光带 + 左侧金色标记（帝国时代式菜单项）。
 static func ghost_button(text: String, on_pressed: Callable = Callable(), min_width: float = 0.0, font_size: int = 19) -> Button:
-	var b := button(text, on_pressed, min_width)
+	var b := button(text, on_pressed, min_width, false)
 	var normal := StyleBoxEmpty.new()
 	normal.content_margin_left = 18
 	normal.content_margin_right = 18
@@ -1220,3 +1247,28 @@ class StateMark extends Control:
 				draw_line(o + Vector2(s * 0.72, s * 0.42), o + Vector2(s * 0.72, s * 0.50), c, maxf(1.5, s * 0.11))
 				draw_rect(Rect2(o + Vector2(s * 0.18, s * 0.48), Vector2(s * 0.64, s * 0.42)), c)
 
+
+
+## 按钮表面的微高光/内阴影：木漆贴图之上再叠一层薄薄的立体感，不改变布局。
+class ButtonGloss extends Control:
+	var hovered: bool = false
+	var pressed: bool = false
+
+	func _draw() -> void:
+		if size.x < 16.0 or size.y < 12.0:
+			return
+		var lift := 0.22 if hovered else 0.14
+		if pressed:
+			lift *= 0.45
+		var w := size.x - 4.0
+		draw_rect(Rect2(2, 2, w, 1), Color(1, 1, 1, lift), true)
+		draw_rect(Rect2(2, size.y - 4, w, 2), Color(0, 0, 0, 0.34 if not pressed else 0.46), true)
+		draw_rect(Rect2(2, 3, w, maxf(1.0, size.y * 0.16)), Color(1, 1, 1, lift * 0.32), true)
+		draw_rect(Rect2(2, 2, w, size.y - 4), Color(0.86, 0.70, 0.40, 0.28 if hovered else 0.15), false, 1.0)
+		var tick := 5.0
+		var gold := Color(0.90, 0.76, 0.46, 0.65 if hovered else 0.38)
+		for corner: Vector2 in [Vector2(4, 4), Vector2(size.x - 4, 4), Vector2(4, size.y - 4), Vector2(size.x - 4, size.y - 4)]:
+			var dx := 1.0 if corner.x < size.x * 0.5 else -1.0
+			var dy := 1.0 if corner.y < size.y * 0.5 else -1.0
+			draw_line(corner, corner + Vector2(dx * tick, 0), gold, 1.0)
+			draw_line(corner, corner + Vector2(0, dy * tick), gold, 1.0)
