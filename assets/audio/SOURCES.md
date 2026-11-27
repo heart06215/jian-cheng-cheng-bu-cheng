@@ -1,8 +1,8 @@
-# 音效来源与许可
+# 音频来源与许可
 
-> 本轮起，战斗/UI 音效改用 Kenney 与 Freesound 的 CC0 素材；旧的项目自制程序化音效已移除。
-> 音乐仍为项目自制（见 `docs/AI_USAGE_AND_ASSET_LICENSES.md`）。
-> 原始下载文件保存在 `_source/`，游戏实际加载的是 `sfx/*.ogg`。
+> 战斗/UI 音效用 Kenney 与 Freesound 的 CC0 素材；背景音乐用 **ACE-Step 1.5** 本地生成。
+> 音乐生成参数、seed、循环区间与客观检测见 `docs/handoff/music_acestep.md`、`deliver_MUSIC_20261127/README_music.md`。
+> 原始下载音效保存在 `_source/`，游戏实际加载的是 `sfx/*.ogg`。
 
 ## 1. Kenney Impact Sounds
 
@@ -46,7 +46,31 @@
 - https://freesound.org/people/kerozenne/sounds/803159/
 - https://freesound.org/people/Qvantor/sounds/879271/
 
-## 3. 使用原则
+## 3. 背景音乐（ACE-Step 1.5 生成）
+
+- 生成工具：**ACE-Step 1.5** 官方仓库 `ace-step/ACE-Step-1.5`（代码 MIT）。
+- 模型：`acestep-v15-turbo`（2B DiT，int8 weight-only，8 步），**未开 LM**；文本编码器 Qwen3-Embedding-0.6B，官方 VAE。
+- 生成日期：2026-11-27；生成硬件：RTX 4050 Laptop 6 GB。
+- 模型许可：Hugging Face `ACE-Step/Ace-Step1.5` 标注 **MIT**；模型卡写明生成音乐可用于商业用途，要求使用者自行确认原创性并说明使用了 AI。许可原文与页面截图：`assets/audio/licenses/`、`docs/evidence/audio/ace_step_model_page_20261127.png`。
+- 生成方式：纯文本提示词生成，**未使用参考音频**，未喂任何现成音乐；每首的 Caption/Lyrics/参数/seed 见 `deliver_MUSIC_20261127/prompts_music.md`。
+- 人工修改：只做循环区间剪切、40 ms 预卷交叉淡化、提示音 0.5 s 尾部淡出、约 −16 LUFS 响度统一、48 kHz 立体声 OGG Vorbis q6 转码；**没有改写旋律或重新编曲**。
+
+| 游戏文件 | 用途 | 源版本 / seed | 采用区间 | 处理 |
+|---|---|---|---|---|
+| `bgm/bgm_menu.ogg` | 主菜单、章节选择、永昌武库 | v6 / 5461306 | 0:04.76–2:14.64 | 循环，预卷交叉淡化 |
+| `bgm/bgm_prep.ogg` | 城池备战 | v7 / 1939807 | 0:11.37–2:30.30 | 循环，预卷交叉淡化 |
+| `bgm/bgm_battle_ch01.ogg` | 第一关战斗 | v8 / 8901908 | 0:14.51–2:22.36 | 循环，预卷交叉淡化 |
+| `bgm/bgm_battle_ch02.ogg` | 第二关战斗 | v8 / 8259308 | 0:13.98–2:19.42 | 循环，预卷交叉淡化 |
+| `bgm/bgm_battle_ch03.ogg` | 第三关战斗 | v7 / 5570307 | 0:03.35–2:14.05 | 循环，预卷交叉淡化 |
+| `bgm/bgm_boss.ogg` | Boss 登场后 | v5 / 4460405 | 0:20.48–2:03.09 | 循环，预卷交叉淡化 |
+| `bgm/bgm_cutscene_ch01.ogg` | 第一关开场过场 | v13 / 1688513 | 完整 1:47.5 | 不循环，尾部淡出 |
+| `bgm/bgm_results.ogg` | 结算页 | v6 / 4129506 | 0:13.50–1:49.50 | 循环，预卷交叉淡化 |
+| `bgm/sting_victory.ogg` | 胜利提示音 | v3 / 3756603 | 0:00–0:08.9 | 单次，尾部 0.5 s 淡出 |
+| `bgm/sting_defeat.ogg` | 失败提示音 | v4 / 8154804 | 0:00–0:09.3 | 单次，尾部 0.5 s 淡出 |
+
+> 音频由 AI 生成，未经过人耳试听验收；如试听后需要换曲或重剪，替换同名 OGG 即可，代码路径不变。
+
+## 4. 使用原则
 
 - 当前只保留低频关键反馈：英雄命中、技能、闪避、城防、塔发射（0.32 s 节流）、强化/Boss/胜负、UI 点击（0.08 s 节流）。
 - **小兵近战不播放音效**；塔发射/UI 点击音量也压到最低一档。

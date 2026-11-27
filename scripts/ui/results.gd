@@ -8,6 +8,7 @@ var _growth_label: Label
 
 func _ready() -> void:
 	UIKit.apply(self)
+	AudioManager.play_music("results")
 	print("[结算] victory=%s kills=%d score=%.2f growth=%d" % [
 		str(Flow.results.get("victory", false)),
 		int(Flow.results.get("kills", 0)),

@@ -369,7 +369,16 @@ func _test_audio_assets() -> void:
 		check(ResourceLoader.exists(path), "音效存在: " + path)
 	for path: String in AudioManager.MUSIC_PATHS.values():
 		check(ResourceLoader.exists(path), "音乐存在: " + path)
+	for path: String in AudioManager.STING_PATHS.values():
+		check(ResourceLoader.exists(path), "胜负提示音存在: " + path)
+	for track: String in ["menu", "prep", "battle_ch01", "battle_ch02", "battle_ch03", "boss", "results"]:
+		var stream: AudioStream = load(String(AudioManager.MUSIC_PATHS[track]))
+		check(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop, "循环曲导入开启 loop: " + track)
+	var cutscene_stream: AudioStream = load(String(AudioManager.MUSIC_PATHS["cutscene_ch01"]))
+	check(cutscene_stream is AudioStreamOggVorbis and not (cutscene_stream as AudioStreamOggVorbis).loop, "过场曲不循环")
 	check(AudioManager.sfx_players.size() == 8, "音效播放器池已建立")
+	check(AudioManager.battle_music_track("ch02") == "battle_ch02", "战斗曲按章节选择")
+	check(AudioManager.battle_music_track("ch99") == "battle_ch01", "未知章节回退到第一关战斗曲")
 
 
 func _test_start_collection() -> void:

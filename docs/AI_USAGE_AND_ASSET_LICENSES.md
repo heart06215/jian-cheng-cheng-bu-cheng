@@ -9,8 +9,8 @@
 
 - 引擎：Godot Engine 4.7.2（MIT 许可），未修改引擎源码。
 - 代码：GDScript；全部业务逻辑、数据配置、测试与文档由 AI 生成后经人工检查、运行与修正。
-- 美术：A 包体素模型由 **DeepSeek 编写 Blender Python 参数化脚本 + 本机 Blender 5.3 生成**；ART-002~008 的由 **GPT-6.2 Sol** 交付并接入，源脚本/清单在 `art_source/` 与各 `deliver_ART*` 目录。
-- 美术（进行中）：ART-009/010/011 的独立 Boss、苗刀、闪避/连击动画与部分体素特效仍待 Sol 交付，按 `docs/handoff/astra_voxel_assets.md` 验收。
+- 美术：A 包体素模型由 **DeepSeek 编写 Blender Python 参数化脚本 + 本机 Blender 5.3 生成**；ART-002~013 的由 **GPT-6.2 Sol** 交付并接入，源脚本/清单在 `art_source/` 与各 `deliver_ART*` 目录。
+- 音乐：**ACE-Step 1.5** 本地生成 10 首纯器乐；生成参数、seed、循环区间与客观检测见 `assets/audio/SOURCES.md` 与 `deliver_MUSIC_20261127/README_music.md`。
 
 ## 2. AI 使用表（已发生）
 
@@ -25,7 +25,8 @@
 
 | 模型 / 工具 | 用途 | 状态 | 约束 |
 |---|---|---|---|
-| GPT-6.2 Sol（原代号 Astra） | 体素模型、骨骼/动画、Blender Python 生成脚本 | ART-002~011 已交付并接入（2026-11-26） | 全部资产登记 manifest；禁止第三方 IP；历史表达受图鉴约束 |
+| GPT-6.2 Sol（原代号 Astra） | 体素模型、骨骼/动画、Blender Python 生成脚本、界面/叙事插画 | ART-002~013 已交付并接入（2026-11-27） | 全部资产登记 manifest；禁止第三方 IP；历史表达受图鉴约束 |
+| ACE-Step 1.5（`acestep-v15-turbo`，LM 关闭） | 纯器乐背景音乐生成 | 10 首已生成并接入（2026-11-27）；未经人耳验收 | 无参考音频、无歌词；仅剪切/交叉淡化/响度统一/转码；授权与参数见 `assets/audio/SOURCES.md` |
 | Google Antigravity / Gemini（Flash 线程） | 章节开场、事件提示、图鉴文案、UI 短文案 | 已改写 `content/narrative`、`chapters`、`bosses` | 保留 `image/portrait` 等技术字段；不新编史实；DeepSeek 不覆盖其文案 |
 | 独立 AI 审查者 | 规则/接口/性能/许可审查 | 尚未独立开工；DeepSeek 已做部分自查 | 审查报告不等于已修复 |
 
@@ -40,12 +41,12 @@
 | 霞鹜文楷 LXGW WenKai | lxgw/LxgwWenKai | SIL OFL 1.1（`assets/fonts/OFL-LXGW.txt`） | 剧情台词、史料风味文字；`LXGWWenKai-Medium.ttf` |
 | 项目内所有灰盒几何与体素模型 | 本项目代码/Blender 脚本生成 | 项目自制 | 决战场、界面、角色与建筑 |
 | 战斗/UI 音效 | Kenney Impact Sounds + Freesound 选段 | CC0 1.0 | 命中、闪避、技能、城防、强化、Boss、胜负；见 `assets/audio/SOURCES.md` |
-| 循环音乐 | `scripts_tooling/gen_audio.py` 程序合成 | 项目自制 | 备战/战斗/Boss 音乐 |
+| 背景音乐 10 首 | ACE-Step 1.5 本地生成（未开 LM，无参考音频） | 模型与代码 MIT；生成内容按模型卡可用于商业用途 | 主菜单/备战/三关战斗/Boss/ch01 过场/结算/胜负提示音；见 `assets/audio/SOURCES.md` |
 | 章节叙事与辅助卡文案 | DeepSeek 初稿 + Gemini 改写 + DeepSeek 2026-11-26 二次统一润色（`content/narrative/narrative.json`、`chapters.json`、`bosses.json`） | 项目自制 | 史实口径受 `docs/history/sources.md` 约束；提交前仍需逐条最终签字 |
 
-- 当前已引入 Kenney/Freesound 的 CC0 音效、Noto Sans/Serif CJK SC 与 LXGW WenKai 字体（SIL OFL）；未引入第三方图片、视频或商业模型。
+- 当前已引入 Kenney/Freesound 的 CC0 音效、Noto Sans/Serif CJK SC 与 LXGW WenKai 字体（SIL OFL），以及 ACE-Step 1.5（MIT）生成的背景音乐；未引入第三方图片、视频或其他商业模型。
 - 后续新增音频/美术必须在此表逐项登记：文件名、来源链接、许可类型、作者、是否需要署名。
-- 音乐/音效若为 AI 生成，需要同时登记生成模型、提示词摘要与人工编辑内容。
+- 背景音乐已在 `assets/audio/SOURCES.md` 登记生成模型、每首 seed、采用区间、人工处理与许可证位置；提交材料中必须保留“背景音乐由 ACE-Step 1.5 生成”的说明。
 
 ## 5. 历史表达
 
@@ -66,3 +67,4 @@
 |---|---|
 | 2026-11-21 | 建立声明；登记灰盒垂直切片的代码/文档生成情况；记录计划中的美术与文案工作流 |
 | 2026-11-26 | 回填 Sol ART-002~008 已接入、ART-009/010/011 进行中；Gemini 已改写文案；补充独立审查仍未开工。最终逐文件许可清单仍待提交前定稿 |
+| 2026-11-27 | ART-009~013 全部接入；ACE-Step 1.5 生成 10 首背景音乐并登记模型、seed、许可证与人工处理；待用户试听验收 |

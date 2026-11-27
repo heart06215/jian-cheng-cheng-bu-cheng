@@ -30,7 +30,7 @@
 - 🌳 **永昌武库**：5 分支 26 节点，发展点数永久解锁；城防被动回血必须走科技。
 - 🌪️ **天灾预警**：3 种天灾在备战期预警，花资源防灾或硬扛损失，影响库存/储量/产业倍率。
 - 👹 **三名章节主将**：倭寇首领柳龙光（毒瘴）、大海盗刘香（怒海炮轰）、山寇何兆龙（撼山震地）；每关固定 Boss 与特征技能。
-- 🔊 **CC0 音效 + 自制音乐**：Kenney Impact Sounds 与 Freesound CC0 音效（11 个 OGG），3 段项目自制循环音乐；来源见 `assets/audio/SOURCES.md`。
+- 🔊 **CC0 音效 + ACE-Step 音乐**：Kenney Impact Sounds 与 Freesound CC0 音效（11 个 OGG），ACE-Step 1.5 生成的 8 首循环 BGM + 2 首胜负提示音；生成参数、seed 与许可见 `assets/audio/SOURCES.md`。
 - 📖 **章节纪事**：三章均有开场过场与战斗中里程碑；文案由 Gemini 接手改写，技术字段保持可回退。
 - 📜 **3 个史料锚点章节**：1558 王沛王德抗倭、1632 刘香围攻、1648 何兆龙之乱；战斗为游戏化模拟，章节内标注史实/虚构边界。ch02 有水门侧袭，ch03 有背水一战。
 - ⛏️ **开局一次性收取**：食物/建材/黄金都不随时间上涨；开局前在每座产能建筑各收取一次，战斗结束后再获得下一局补给。
@@ -151,7 +151,7 @@ graph TD
    ```
    期望输出：
    ```text
-   测试结果：481 通过，0 失败
+   测试结果：498 通过，0 失败
    ```
 2. 场景冒烟（准备界面、决战场、结算界面实例化与关键交互）：
    ```bash
@@ -190,7 +190,7 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
    ```
-4. 已验证输出：`builds/windows/yongchang.exe`（约 202 MB，单文件）。
+4. 已验证输出：`builds/windows/yongchang.exe`（约 226 MB，单文件）。
 5. 冒烟：`yongchang.exe --headless --quit-after 200` 返回 0；双击可进入主菜单并完成一局。
 
 ## Terminology
@@ -207,11 +207,19 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
 
 ## Current Status
 
-已完成：完整单局循环（章节 → 备战 → 决战 → 结算 → 局外成长）、双模式时间系统、共享城防、经济与有限储量、兵种三档、塔位建造/双路线改造、章节主将、战前/战中三选一、65 卡 + 8 进化、26 节点武库、24 条图鉴、自动画质/色盲友好、存档迁移、逻辑/场景/战斗规则测试（481 / 77 / 72）。
+已完成：完整单局循环（章节 → 备战 → 决战 → 结算 → 局外成长）、双模式时间系统、共享城防、经济与有限储量、兵种三档、塔位建造/双路线改造、章节主将、战前/战中三选一、65 卡 + 8 进化、26 节点武库、24 条图鉴、自动画质/色盲友好、存档迁移、逻辑/场景/战斗规则测试（498 / 77 / 72）。
 
-已完成（2026-11-27）：Windows 单文件发行包可导出并启动（`builds/windows/yongchang.exe`，202 MB）。
+已完成（2026-11-27）：Windows 单文件发行包可导出并启动（`builds/windows/yongchang.exe`，226 MB）。
 
 已完成：ART-002~013 体素与界面资产（角色、敌人、Boss、塔、城墙、城门、场景道具、刀光、长枪、火枪特效、主将苗刀/闪避/连击、高难度 VFX、战场地面/海滩、ch01 木栅营寨、章节/结算/过场插画、塔图标、Boss 头像、永昌志配图、图标与宣传图）由 Blender 与 Sol 交付并自动接入；动作三段式与动画速度同步；主将冲锋预警、命中碎块、死亡烟尘、技能范围圈、震屏与命中停顿；局外科技树与战况暂停面板。
 
-已完成：3 章全开放、3 名章节主将、天灾预警、CC0 音效与自制音乐、设置页（画质/自动画质/色盲友好/低特效/震动）、26 节点科技树、战况面板、存档 v2 迁移。
-未完成：演示视频、AtomGit 推送、真人首局试玩、5–8 分钟真实时长验证、Android 打包与手机 UI；ART-009/010/011 的独立 Boss/苗刀/连击动画仍待 Sol 交付。**逐项缺口与当前复核见 [`docs/qa/gap_register.md`](docs/qa/gap_register.md)**；当前状态见 `docs/RELEASE_NOTES.md`、`docs/qa/test_matrix.md`；性能见 `docs/qa/performance_results.md`。
+已完成：3 章全开放、3 名章节主将、天灾预警、CC0 音效与 ACE-Step 背景音乐、设置页（画质/自动画质/色盲友好/低特效/震动）、26 节点科技树、战况面板、存档 v2 迁移。
+未完成：演示视频、AtomGit 推送、真人首局试玩、5–8 分钟真实时长验证、Android 打包与手机 UI；ACE-Step 音乐尚未经用户人耳试听。**逐项缺口与当前复核见 [`docs/qa/gap_register.md`](docs/qa/gap_register.md)**；当前状态见 `docs/RELEASE_NOTES.md`、`docs/qa/test_matrix.md`；性能见 `docs/qa/performance_results.md`。
+
+## Licenses
+
+- 代码、体素模型、文案：项目自制；当前“保留所有权利”，如需开源自替换 `LICENSE`。
+- 音效：Kenney Impact Sounds、Freesound 选段，CC0 1.0；作者/ID/链接见 `assets/audio/SOURCES.md`。
+- 背景音乐：**ACE-Step 1.5** 生成（模型与代码 MIT，生成内容按模型卡可用于商业用途）；每首 seed、采用区间与人工处理见 `assets/audio/SOURCES.md`，许可证副本在 `assets/audio/licenses/`。
+- 字体：Noto Sans / Noto Serif CJK SC、霞鹜文楷，SIL OFL 1.1。
+- 第三方许可汇总：`NOTICE.md`；AI 使用登记：`docs/AI_USAGE_AND_ASSET_LICENSES.md`。

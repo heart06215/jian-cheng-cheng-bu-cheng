@@ -163,7 +163,7 @@
 - **3 章全开放**：ch01/ch02/ch03，各有季节倍率、资源、难度与目标，全部标注虚构模拟。
 - **3 名主将、3 套模型**：冯三（冲锋/召唤）、柳七（齐射/召唤）、铁牛（冲锋/震地）；齐射与震地有 0.65–0.85 秒延迟 + 地面预警。
 - **天灾系统**：3 种事件，备战期“预警 → 防灾/硬扛 → 结果生效”，影响库存、储量、产业倍率；测试覆盖扣费失败零变化。
-- **音频**：11 个程序化音效 + 3 段循环音乐（项目自制），接入战斗/UI/主将/胜负；设置页可调音量。
+- **音频**：11 个 CC0 音效 + 10 首 ACE-Step 1.5 音乐；按界面/关卡切曲，接入战斗/UI/主将/胜负；设置页可调音量。
 - **设置页**：音乐/音效音量、全屏，写入存档。
 - **科技树**：4 分支 12 节点，含回血解锁、兵力上限、开局赠兵。
 - **战况面板**：Esc 暂停查看目标/种子/时间/击杀/城防/强化清单。
@@ -205,7 +205,7 @@
 
 ```powershell
 & $Godot --version
-& $Godot --headless --path . --quit-after 700 res://tests/test_runner.tscn     # 481 通过
+& $Godot --headless --path . --quit-after 700 res://tests/test_runner.tscn     # 498 通过
 & $Godot --headless --path . --quit-after 2600 res://tests/scene_smoke.tscn    # 75 通过
 & $Godot --headless --path . --quit-after 4000 res://tests/combat_rules.tscn   # 72 通过
 & $Godot --headless --path . --quit-after 6000 res://scenes/battle/battle.tscn --smoke

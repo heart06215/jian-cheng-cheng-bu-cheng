@@ -7,7 +7,7 @@ const NUMERALS := ["壹", "贰", "叁", "肆", "伍", "陆"]
 
 func _ready() -> void:
 	UIKit.apply(self)
-	AudioManager.play_music("prep")
+	AudioManager.play_music("menu")
 	_build()
 
 

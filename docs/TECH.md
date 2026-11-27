@@ -147,14 +147,14 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 自动画质 | 已实现 | 设置可选“自动”；每 2 秒采样，低于 50 帧降档，连续 6 秒高于 72 帧恢复 |
 | 色盲友好 | 已实现 | 我方蓝、敌方橙，可在设置切换 |
 | 界面缩放/键位重绑 | 已实现 | `Meta.ui_scale` 100/115/130%；`Meta.keybinds` 覆盖移动/技能/副技能/战略键，`InputAdapter.reload_bindings()` 即时生效 |
-| Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（202 MB，内嵌 pck，已验证启动） |
+| Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（226 MB，内嵌 pck，已验证启动） |
 | 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作；Android 导出需另配 SDK/模板 |
 
 ## 10. 测试
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 481 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 498 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
 | `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 77 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
 | `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |

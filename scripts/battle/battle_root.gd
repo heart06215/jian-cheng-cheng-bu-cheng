@@ -176,7 +176,7 @@ func _ready() -> void:
 	boss_director.setup(Run.seed_value, String(chapter.get("boss_id", "")))
 	boss_name = String(boss_director.boss_cfg.get("name", ""))
 	rng.seed = hash(str(Run.seed_value) + "|battle")
-	AudioManager.play_music("battle")
+	AudioManager.play_battle_music(Run.chapter_id)
 	GameClock.reset()
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
@@ -2525,12 +2525,16 @@ func _play_opening_cutscene() -> void:
 		_maybe_start_opening_cards()
 		return
 	_opening_cutscene_played = true
+	var cutscene_track := "cutscene_" + Run.chapter_id
+	if AudioManager.MUSIC_PATHS.has(cutscene_track):
+		AudioManager.play_music(cutscene_track)
 	GameClock.set_modal_pause(true)
 	hud.show_cutscene(cutscene, func() -> void:
 		if ended:
 			return
 		if hero_unit != null and is_instance_valid(hero_unit):
 			hero_unit.reset_default_facing()
+		AudioManager.play_battle_music(Run.chapter_id)
 		GameClock.set_modal_pause(false)
 		_maybe_start_opening_cards()
 	)
@@ -2691,6 +2695,7 @@ func on_boss_killed(unit: Node) -> void:
 		if hud != null:
 			hud.show_toast("击退柳龙光！继续护送最后一批族人撤离！")
 		AudioManager.play_sfx("boss_enter", -10.0)
+		AudioManager.play_battle_music(Run.chapter_id)
 		return
 	_boss_killed_end = true
 	if _smoke or Meta.qa_mode:
@@ -2743,7 +2748,7 @@ func end_battle(victory: bool, reason: String) -> void:
 		"hero_deaths": hero_deaths,
 	}
 	AudioManager.stop_music()
-	AudioManager.play_sfx("victory" if victory else "defeat", -8.0)
+	AudioManager.play_sting("victory" if victory else "defeat")
 	if hud != null:
 		hud.show_end_notice(victory, reason)
 	await get_tree().create_timer(1.4).timeout

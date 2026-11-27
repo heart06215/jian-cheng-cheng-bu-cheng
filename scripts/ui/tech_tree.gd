@@ -31,7 +31,7 @@ var _time: float = 0.0
 
 func _ready() -> void:
 	UIKit.apply(self)
-	AudioManager.play_music("prep")
+	AudioManager.play_music("menu")
 	_build()
 
 

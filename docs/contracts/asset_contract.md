@@ -260,4 +260,4 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 ## 音乐（ACE-Step 1.5，2026-11-27）
 
-`assets/audio/bgm/{bgm_menu,bgm_prep,bgm_battle_ch01,bgm_battle_ch02,bgm_battle_ch03,bgm_boss,bgm_cutscene_ch01,bgm_results,sting_victory,sting_defeat}.ogg`，规格见 `docs/handoff/music_acestep.md`。
+`assets/audio/bgm/{bgm_menu,bgm_prep,bgm_battle_ch01,bgm_battle_ch02,bgm_battle_ch03,bgm_boss,bgm_cutscene_ch01,bgm_results,sting_victory,sting_defeat}.ogg`，48 kHz 立体声 OGG Vorbis q6、约 −16 LUFS；循环曲导入 `loop=true`，过场与提示音单次播放。规格与 seed 见 `docs/handoff/music_acestep.md`、`assets/audio/SOURCES.md`；ACE-Step 1.5 模型/代码 MIT。
