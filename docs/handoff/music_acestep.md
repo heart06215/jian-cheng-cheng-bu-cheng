@@ -394,7 +394,7 @@ deliver_MUSIC_<YYYYMMDD>/
 3. `audio_manager.gd` 的 `MUSIC_PATHS` 改为：`menu / prep / battle_ch01 / battle_ch02 / battle_ch03 / boss / cutscene_ch01 / results`；战斗按关卡选曲；`victory / defeat` 改为播提示音。OGG 循环在导入设置里打开 loop（不再用 WAV 的循环写法）。
 4. 主菜单和章节选择播 `menu`，城池播 `prep`，战斗按关卡播 `battle_chXX`，Boss 登场切 `boss`，第一关过场切 `cutscene_ch01`，结算播 `results`；切换做 0.5–1 秒淡入淡出。
 5. 在 `assets/audio/SOURCES.md` 和 `docs/AI_USAGE_AND_ASSET_LICENSES.md` 登记：ACE-Step 1.5 生成、模型版本、生成日期、每首的 seed 与参数、许可证截图位置。
-6. 新文件到齐并验收前，保留旧的 `bgm_*.wav` 作回退。
+6. 旧程序生成 `bgm_*.wav` 已在 2026-11-27 精简时移除；需要回退时从 Git 历史或 `deliver_MUSIC_20261127/raw/` 取源 WAV。
 
 ---
 

@@ -46,6 +46,7 @@ func _ready() -> void:
 	_test_keybinds_and_ui_scale()
 	_test_sol_delivery_assets()
 	_test_art013_assets()
+	_test_art014_assets()
 	_test_prep_combat_cards()
 	_test_short_session_polish()
 	AudioManager.shutdown()
@@ -774,6 +775,26 @@ func _test_art013_assets() -> void:
 		check(ResourceLoader.exists(path), "ART-013 游戏图标已接入: " + path)
 	for path: String in ["res://docs/press/cover_1920x1080.png", "res://docs/press/cover_square_1080.png", "res://docs/press/banner_1200x400.png"]:
 		check(ResourceLoader.exists(path), "ART-013 宣传图已接入: " + path)
+
+
+func _test_art014_assets() -> void:
+	for path: String in [
+		"res://assets/glb/units/hero_with_miaodao.glb",
+		"res://assets/glb/units/hero_with_miaodao_lod1.glb",
+		"res://assets/glb/vfx/vfx_enemy_telegraph_melee.glb",
+		"res://assets/glb/vfx/vfx_enemy_telegraph_ranged.glb",
+	]:
+		check(ResourceLoader.exists(path), "ART-014 资产已接入: " + path)
+	var packed: Resource = load("res://assets/glb/units/hero_with_miaodao.glb")
+	if packed is PackedScene:
+		var model := (packed as PackedScene).instantiate()
+		var tallest_z := 0.0
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			tallest_z = maxf(tallest_z, (node as MeshInstance3D).get_aabb().size.z)
+		check(tallest_z <= 1.80, "苗刀包围盒不再是骑枪长度（z=%.2f）" % tallest_z)
+		model.free()
+	else:
+		check(false, "苗刀模型可实例化")
 
 
 func _test_prep_combat_cards() -> void:

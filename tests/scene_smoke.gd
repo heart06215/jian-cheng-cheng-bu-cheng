@@ -262,6 +262,13 @@ func _test_battle() -> void:
 	battle.spawn_enemy_at("grunt", Vector3(0, 0, 12), 0.0)
 	await get_tree().process_frame
 	check(not battle.enemies.is_empty(), "敌人可生成")
+	var telegraph_enemy: CombatUnit = battle.enemies.back()
+	telegraph_enemy.target = battle.hero_unit
+	battle.spawn_enemy_telegraph(telegraph_enemy)
+	check(
+		battle._effect_scene_cache.has("res://assets/glb/vfx/vfx_enemy_telegraph_melee.glb"),
+		"敌方近战范围提示可生成"
+	)
 
 	GameClock.set_strategy(true)
 	await get_tree().process_frame

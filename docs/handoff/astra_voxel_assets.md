@@ -438,7 +438,7 @@ negative: no text, no letters, no blue, no purple, no glow, no background scene,
 
 ## 3E. `TASK-ART-013` 完善全游戏美术（2026-11-27 新增）
 
-> **接入状态（2026-11-27）：已并入 `assets/`。** 36 个 GLB、57 张 PNG 全部导入并接代码：战场地面 v2/海滩/散件、ch01 木栅营寨与草棚、换树；章节选择与战役纪事横幅、结算插画、ch02/ch03 过场、Boss 头像、塔图标、24 条永昌志配图、游戏图标、`docs/press/` 宣传图。`test_runner` 增加存在性断言（逻辑测试 503 项）。
+> **接入状态（2026-11-27）：已并入 `assets/`。** 36 个 GLB、57 张 PNG 全部导入并接代码：战场地面 v2/海滩/散件、ch01 木栅营寨与草棚、换树；章节选择与战役纪事横幅、结算插画、ch02/ch03 过场、Boss 头像、塔图标、24 条永昌志配图、游戏图标、`docs/press/` 宣传图。`test_runner` 增加存在性断言（逻辑测试 508 项）。
 >
 > **来源**：用户问“还需要什么美术资产来完善游戏”，Opus 对照 11-26 截图列出 10 项，用户要求**全部交给 Sol**。
 > **两种做法，不要混**：
@@ -764,10 +764,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 ## 3F. `TASK-ART-014` 苗刀模型重做 + 敌方攻击范围提示 VFX
 
-> **执行单：`docs/handoff/sol_art014_miaodao_and_enemy_telegraph.md`。** 本批只交 4 个 GLB：
-> - `assets/glb/units/hero_with_miaodao.glb` / `_lod1.glb`：修正 2.9 m 骑枪感，苗刀总长收短到 1.35–1.55 m；
-> - `assets/glb/vfx/vfx_enemy_telegraph_melee.glb` / `vfx_enemy_telegraph_ranged.glb`：地面扇形/直线攻击提示，`play` 动画，按攻击距离缩放。
-> 路径、原点、动画名和验收标准以执行单为准；Sol 不改代码。
+> **执行单：`docs/handoff/sol_art014_miaodao_and_enemy_telegraph.md`。**
+> **2026-11-27 已交付并接入：** 4 个 GLB 已并入 `assets/glb/`；苗刀主模型包围盒 1.68 m，旧顶点压短补丁已删除；近战扇形/远程直线提示由 `BattleRoot.spawn_enemy_telegraph()` 在交战附近播放。
 
 ---
 

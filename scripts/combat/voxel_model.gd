@@ -13,6 +13,9 @@ var current_state: String = ""
 var lock_until: float = -1.0
 var locked_state: String = ""
 var playback_mult: float = 1.0
+var _lod_near: bool = true
+var _lod_cd: float = 0.0
+var _last_speed: float = -999.0
 
 
 func setup(model_path: String, lod1_path: String = "") -> bool:
@@ -43,25 +46,48 @@ func setup(model_path: String, lod1_path: String = "") -> bool:
 	return true
 
 
-func _process(_delta: float) -> void:
-	if animation_player != null:
-		animation_player.speed_scale = GameClock.time_scale() * playback_mult
-	if lod1_player != null:
-		lod1_player.speed_scale = GameClock.time_scale() * playback_mult
-	_update_lod()
+func _process(delta: float) -> void:
+	# 只驱动当前可见模型；隐藏 LOD 的 AnimationPlayer 停住，节省 300 人时的动画开销。
+	var speed := GameClock.time_scale() * playback_mult
+	if not is_equal_approx(speed, _last_speed):
+		_last_speed = speed
+		var player := _active_player()
+		if player != null:
+			player.speed_scale = speed
+	_lod_cd -= delta
+	if _lod_cd <= 0.0:
+		_lod_cd = 0.25
+		_update_lod()
+
+
+func _active_player() -> AnimationPlayer:
+	if not _lod_near and lod1_player != null:
+		return lod1_player
+	return animation_player
 
 
 func _update_lod() -> void:
 	if full_model == null or lod1_model == null:
 		return
 	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		full_model.visible = true
-		lod1_model.visible = false
+	var near := true
+	if cam != null:
+		near = cam.global_position.distance_to(global_position) <= lod_switch_distance
+	if near == _lod_near and full_model.visible == near:
 		return
-	var near := cam.global_position.distance_to(global_position) <= lod_switch_distance
+	var previous := _active_player()
+	_lod_near = near
 	full_model.visible = near
 	lod1_model.visible = not near
+	var current := _active_player()
+	if current != null and current != previous:
+		var pos := previous.current_animation_position if previous != null else 0.0
+		if current_state != "" and current.has_animation(current_state):
+			current.play(current_state)
+			current.seek(pos, true)
+			current.speed_scale = GameClock.time_scale() * playback_mult
+		if previous != null:
+			previous.stop()
 
 
 func has_animation(state: String) -> bool:
@@ -79,16 +105,17 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 		return
 	if not animation_player.has_animation(state):
 		return
-	if restart and animation_player.current_animation == state:
-		animation_player.stop()
+	var player := _active_player()
+	if player == null:
+		return
+	if restart and player.current_animation == state:
+		player.stop()
 	playback_mult = speed_mult
-	animation_player.speed_scale = GameClock.time_scale() * playback_mult
-	animation_player.play(state)
-	if lod1_player != null and lod1_player.has_animation(state):
-		lod1_player.speed_scale = GameClock.time_scale() * playback_mult
-		lod1_player.play(state)
+	_last_speed = GameClock.time_scale() * playback_mult
+	player.speed_scale = _last_speed
+	player.play(state)
 	current_state = state
-	var length := animation_player.get_animation(state).length
+	var length := player.get_animation(state).length
 	if state == "death":
 		lock_until = 1e20
 		locked_state = state

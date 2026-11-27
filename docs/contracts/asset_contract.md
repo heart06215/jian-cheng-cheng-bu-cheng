@@ -133,7 +133,7 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 | asset_id | 路径 | 动画 | 面数上限 |
 |---|---|---|---|
-| menu_backdrop | `assets/ui/menu_backdrop.png`（2560×1440）、`menu_backdrop_1080.png`、`menu_backdrop_bg_only.png` | — | — |
+| menu_backdrop | `assets/ui/menu_backdrop.png`（2560×1440）、`menu_backdrop_1080.png` | — | — |
 | vfx_upgrade | `assets/glb/vfx/vfx_upgrade.glb`（占地 4×4 m 建模） | `play` 1.2 s | 250 |
 | proj_bullet | `assets/glb/props/proj_bullet.glb` | 无 | 30 |
 | vfx_muzzle_smoke | `assets/glb/vfx/vfx_muzzle_smoke.glb` | `play` 0.5 s | 80 |

@@ -63,6 +63,9 @@ var _scale_tween: Tween
 const BURN_VFX_PATH := "res://assets/glb/vfx/vfx_burn.glb"
 var _flash_materials: Array[StandardMaterial3D] = []
 var _flash_tween: Tween
+var _last_bar_ratio: float = -1.0
+var _last_bar_visible: bool = false
+var _last_strategy_marker: int = -1
 
 
 func configure(stats: Dictionary, team_value: int) -> void:
@@ -141,6 +144,10 @@ func scale_body(multiplier: float) -> void:
 		visual.scale *= multiplier
 		base_visual_scale = visual.scale
 	body_radius *= multiplier
+	if faction_ring != null and faction_ring.mesh is CylinderMesh:
+		var ring_mesh := faction_ring.mesh as CylinderMesh
+		ring_mesh.top_radius *= multiplier
+		ring_mesh.bottom_radius *= multiplier
 	if collision_shape != null and collision_shape.shape is CapsuleShape3D:
 		var capsule := collision_shape.shape as CapsuleShape3D
 		capsule.radius *= multiplier
@@ -241,8 +248,9 @@ func _build_faction_marker() -> void:
 	var color := faction_color()
 	faction_ring = MeshInstance3D.new()
 	var ring_mesh := CylinderMesh.new()
-	ring_mesh.top_radius = body_radius * 1.5
-	ring_mesh.bottom_radius = body_radius * 1.5
+	# 2026-11-27：单位脚底光圈缩小一半，避免密集时连成一片。
+	ring_mesh.top_radius = body_radius * 0.75
+	ring_mesh.bottom_radius = body_radius * 0.75
 	ring_mesh.height = 0.018
 	ring_mesh.radial_segments = 20
 	faction_ring.mesh = ring_mesh
@@ -311,11 +319,15 @@ func _update_health_bar() -> void:
 	if hp_bar_bg == null or hp_bar_fill == null:
 		return
 	var show := _health_bar_visible()
+	var ratio := clampf(hp_ratio(), 0.001, 1.0)
+	if show == _last_bar_visible and absf(ratio - _last_bar_ratio) < 0.0005:
+		return
+	_last_bar_visible = show
+	_last_bar_ratio = ratio
 	hp_bar_bg.visible = show
 	hp_bar_fill.visible = show
 	if not show:
 		return
-	var ratio := clampf(hp_ratio(), 0.001, 1.0)
 	var base_width := 0.78
 	hp_bar_fill.scale = Vector3(ratio, 1.0, 1.0)
 	hp_bar_fill.position.x = -base_width * (1.0 - ratio) * 0.5
@@ -324,10 +336,12 @@ func _update_health_bar() -> void:
 func _update_faction_marker() -> void:
 	if faction_ring == null:
 		return
-	var strategy := GameClock.is_strategy()
-	var s := 1.35 if strategy else 1.0
-	faction_ring.scale = Vector3(s, 1.0, s)
-	if faction_marker != null:
+	var strategy := 1 if GameClock.is_strategy() else 0
+	if strategy != _last_strategy_marker:
+		_last_strategy_marker = strategy
+		var s := 1.35 if strategy == 1 else 1.0
+		faction_ring.scale = Vector3(s, 1.0, s)
+	if faction_marker != null and faction_marker.visible:
 		faction_marker.visible = false
 	_update_health_bar()
 
@@ -405,7 +419,9 @@ func _physics_process(delta: float) -> void:
 		burn_until = -1.0
 	_update_status_ring()
 	_update_faction_marker()
-	move_and_slide()
+	# 静止单位不必每帧走物理移动；只在有速度/推挤/击退时调用，降低 300 人固定负荷开销。
+	if velocity.x * velocity.x + velocity.z * velocity.z > 0.0004:
+		move_and_slide()
 	if _desired_dir.length() > 0.05:
 		_face_toward(position + _desired_dir)
 	_animate_walk(d)
@@ -530,6 +546,8 @@ func attack_if_ready() -> void:
 	attack_cd = attack_interval / maxf(0.2, attack_speed_mult)
 	if target == null or not is_instance_valid(target):
 		return
+	if team == Team.ENEMY and battlefield != null and battlefield.has_method("spawn_enemy_telegraph"):
+		battlefield.spawn_enemy_telegraph(self)
 	if model_instance != null:
 		model_instance.play("attack", true)
 	var final_damage := attack_damage * (1.0 + aura_damage_bonus)

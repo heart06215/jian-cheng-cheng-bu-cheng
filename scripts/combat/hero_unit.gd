@@ -78,8 +78,6 @@ func setup_hero(weapon_key: String) -> void:
 	# 主将体型 +25%：模型加载后 _build_body 会把 visual.scale 重置为 1，必须在此显式放大。
 	scale_body(1.25)
 	_attach_weapon()
-	if weapon_id == "miaodao":
-		_fix_miaodao_shape()
 	_build_aim_indicator()
 	collision_layer = 2
 	collision_mask = 1
@@ -114,38 +112,6 @@ func _attach_weapon() -> void:
 	# 武器源文件的长轴朝 Godot +Z；握持时转为向上，贴合手臂。
 	weapon_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	VoxelModel.apply_vertex_colors(weapon_model)
-
-
-## ART-011 的苗刀模型长轴达到约 2.9m，视觉上像骑枪。把超过握把的刀身沿局部 Z 轴收短，
-## 保留刀刃厚度与动作权重；如果后续交付修正模型（包围盒 < 2.2m），这里会自动跳过。
-func _fix_miaodao_shape() -> void:
-	if model_instance == null:
-		return
-	_shorten_miaodao_mesh(model_instance.full_model)
-	_shorten_miaodao_mesh(model_instance.lod1_model)
-
-
-func _shorten_miaodao_mesh(root: Node3D) -> void:
-	if root == null:
-		return
-	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := node as MeshInstance3D
-		if mesh_instance.mesh == null or mesh_instance.get_aabb().size.z < 2.2:
-			continue
-		var source := mesh_instance.mesh
-		var shortened := ArrayMesh.new()
-		for surface: int in source.get_surface_count():
-			var arrays := source.surface_get_arrays(surface)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for i: int in verts.size():
-				var p := verts[i]
-				if p.z > 0.42:
-					p.z = 0.42 + (p.z - 0.42) * 0.45
-				verts[i] = p
-			arrays[Mesh.ARRAY_VERTEX] = verts
-			shortened.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			shortened.surface_set_material(shortened.get_surface_count() - 1, source.surface_get_material(surface))
-		mesh_instance.mesh = shortened
 
 
 func apply_strategy_fury() -> void:

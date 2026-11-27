@@ -31,6 +31,8 @@ const VFX_SOUL_TIDE := "res://assets/glb/vfx/vfx_soul_tide.glb"
 const VFX_ROLLING_LOGS := "res://assets/glb/vfx/vfx_rolling_logs.glb"
 const VFX_FIRE_BARREL := "res://assets/glb/vfx/vfx_fire_barrel.glb"
 const VFX_BOUNCE_HIT := "res://assets/glb/vfx/vfx_bounce_hit.glb"
+const VFX_ENEMY_TELEGRAPH_MELEE := "res://assets/glb/vfx/vfx_enemy_telegraph_melee.glb"
+const VFX_ENEMY_TELEGRAPH_RANGED := "res://assets/glb/vfx/vfx_enemy_telegraph_ranged.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -103,6 +105,7 @@ var shown_milestones: Array[int] = []
 var rng := RandomNumberGenerator.new()
 var projectile_limit: int = 220
 var _projectile_cleanup: float = 0.0
+var _hud_refresh_cd: float = 0.0
 var _upgrade_due: bool = false
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
@@ -172,6 +175,7 @@ func _ready() -> void:
 	_setup_allies()
 	_setup_towers()
 	_setup_hud()
+	_preload_telegraph_assets()
 	wave_director = WaveDirector.new()
 	wave_director.setup(Run.seed_value)
 	boss_director = BossDirector.new()
@@ -535,6 +539,12 @@ func _setup_hud() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
+func _preload_telegraph_assets() -> void:
+	for path: String in [VFX_ENEMY_TELEGRAPH_MELEE, VFX_ENEMY_TELEGRAPH_RANGED]:
+		if ResourceLoader.exists(path):
+			_effect_scene_cache[path] = load(path)
+
+
 func _process(delta: float) -> void:
 	_update_cursor()
 	if ended:
@@ -583,8 +593,12 @@ func _process(delta: float) -> void:
 	boss_director.tick(d, self)
 	hero_unit.tick_revive(d)
 	fort.set_damage_ratio(defense.hp_ratio())
-	if hud != null:
-		hud.refresh()
+	# HUD 数字/按钮不需要 60–144 Hz 重排；12–15 Hz 足够，能显著减少 300 人时的 UI 更新开销。
+	_hud_refresh_cd -= delta
+	if _hud_refresh_cd <= 0.0:
+		_hud_refresh_cd = 0.08
+		if hud != null:
+			hud.refresh()
 	var scripted_at := float(chapter.get("scripted_defeat_at", 0.0))
 	if scripted_at > 0.0 and battle_time >= scripted_at and not _scripted_defeat_end:
 		_scripted_defeat_end = true
@@ -1884,6 +1898,37 @@ func spawn_scorch_effect(point: Vector3, radius: float) -> void:
 		"",
 		8.0,
 	)
+
+
+var _telegraph_material: StandardMaterial3D = null
+
+
+## 敌方攻击范围提示：近战扇形按攻击距离缩放，远程直线只拉长 +Z。
+## 只给镜头附近的交战单位显示，避免 300 人时每刀都新建节点。
+func spawn_enemy_telegraph(source: CombatUnit) -> void:
+	if source == null or not is_instance_valid(source) or source.target == null or not is_instance_valid(source.target):
+		return
+	if hero_unit != null and source.global_position.distance_to(hero_unit.global_position) > 28.0:
+		return
+	var delta := source.target.global_position - source.global_position
+	delta.y = 0.0
+	if delta.length() < 0.05:
+		return
+	var path := VFX_ENEMY_TELEGRAPH_RANGED if source.is_ranged else VFX_ENEMY_TELEGRAPH_MELEE
+	var node := _spawn_glb_vfx(path, source.global_position + Vector3(0, 0.02, 0), 1.0, "play", 0.9)
+	if node == null:
+		return
+	node.rotation.y = atan2(delta.x, delta.z)
+	if source.is_ranged:
+		node.scale = Vector3(1.0, 1.0, clampf(source.attack_range, 2.0, 20.0))
+	else:
+		var r := clampf(source.attack_range, 0.8, 4.0)
+		node.scale = Vector3(r, 1.0, r)
+	if _telegraph_material == null:
+		_telegraph_material = _fx_material(Color(0.92, 0.26, 0.16), 0.58, false)
+		_telegraph_material.vertex_color_use_as_albedo = true
+	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
+		(child as MeshInstance3D).material_override = _telegraph_material
 
 
 func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
