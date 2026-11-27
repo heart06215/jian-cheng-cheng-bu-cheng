@@ -6,7 +6,6 @@ extends CharacterBody3D
 enum Team { ALLY = 1, ENEMY = 2 }
 
 static var _material_cache: Dictionary = {}
-static var _bar_material_cache: Dictionary = {}
 
 var battlefield: Node = null
 var team: int = Team.ALLY
@@ -53,16 +52,12 @@ var pending_melee: Array = []
 var _beat_phase: float = 0.0
 var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
-var hp_bar_bg: MeshInstance3D
-var hp_bar_fill: MeshInstance3D
 var burn_vfx: Node3D = null
 var base_visual_scale: Vector3 = Vector3.ONE
 var _scale_tween: Tween
 const BURN_VFX_PATH := "res://assets/glb/vfx/vfx_burn.glb"
 var _flash_materials: Array[StandardMaterial3D] = []
 var _flash_tween: Tween
-var _last_bar_ratio: float = -1.0
-var _last_bar_visible: bool = false
 
 
 func configure(stats: Dictionary, team_value: int) -> void:
@@ -205,7 +200,6 @@ func _build_body(stats: Dictionary) -> void:
 			# _collect_flash_materials(model)
 			visual.scale = Vector3.ONE
 			base_visual_scale = visual.scale
-			_build_faction_marker()
 			return
 		model.queue_free()
 	var color := Color(String(stats.get("color", "#c8c8c8")))
@@ -227,7 +221,6 @@ func _build_body(stats: Dictionary) -> void:
 	head.position.y = 1.32
 	head.material_override = _material(color.lightened(0.18))
 	visual.add_child(head)
-	_build_faction_marker()
 
 
 func faction_color() -> Color:
@@ -237,73 +230,18 @@ func faction_color() -> Color:
 	return Color(0.34, 0.63, 0.96) if team == Team.ALLY else Color(0.92, 0.28, 0.20)
 
 
-func _build_faction_marker() -> void:
-	# 脚底光圈统一由 BattleRoot 的 MultiMesh 绘制，单位本身只保留头顶血条。
-	var color := faction_color()
-	hp_bar_bg = _make_hp_bar(Color(0.03, 0.025, 0.02, 0.82), 0.78, 0.075, 2.18)
-	hp_bar_fill = _make_hp_bar(color, 0.74, 0.052, 2.18)
-	hp_bar_bg.visible = false
-	hp_bar_fill.visible = false
-
-
-func _make_hp_bar(bar_color: Color, width: float, height: float, y: float) -> MeshInstance3D:
-	var bar := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(width, height)
-	bar.mesh = quad
-	var key := bar_color.to_html(true)
-	if not _bar_material_cache.has(key):
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = bar_color
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.no_depth_test = true
-		_bar_material_cache[key] = mat
-	bar.material_override = _bar_material_cache[key]
-	bar.position.y = y
-	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(bar)
-	return bar
-
-
-func _health_bar_visible() -> bool:
-	if not alive or is_dead:
+## 头顶血条统一由 BattleRoot 的 MultiMesh 绘制；这里只提供可见性规则。
+func should_show_health_bar() -> bool:
+	if not alive or is_dead or self is BossUnit:
 		return false
-	if self is BossUnit:
-		return false
-	var ratio := hp_ratio()
 	var elite: bool = get("special") == true or get("siege") == true
 	if team == Team.ENEMY and elite:
 		return true
-	return ratio < 0.999
-
-
-func _update_health_bar() -> void:
-	if hp_bar_bg == null or hp_bar_fill == null:
-		return
-	var show := _health_bar_visible()
-	var ratio := clampf(hp_ratio(), 0.001, 1.0)
-	if show == _last_bar_visible and absf(ratio - _last_bar_ratio) < 0.0005:
-		return
-	_last_bar_visible = show
-	_last_bar_ratio = ratio
-	hp_bar_bg.visible = show
-	hp_bar_fill.visible = show
-	if not show:
-		return
-	var base_width := 0.78
-	hp_bar_fill.scale = Vector3(ratio, 1.0, 1.0)
-	hp_bar_fill.position.x = -base_width * (1.0 - ratio) * 0.5
-
-
-func _update_faction_marker() -> void:
-	_update_health_bar()
+	return hp_ratio() < 0.999
 
 
 static func clear_material_cache() -> void:
 	_material_cache.clear()
-	_bar_material_cache.clear()
 
 
 static func _material(color: Color) -> StandardMaterial3D:
@@ -373,7 +311,6 @@ func _physics_process(delta: float) -> void:
 		burn_stacks = 0
 		burn_until = -1.0
 	_update_status_ring()
-	_update_faction_marker()
 	# 静止单位不必每帧走物理移动；只在有速度/推挤/击退时调用，降低 300 人固定负荷开销。
 	if velocity.x * velocity.x + velocity.z * velocity.z > 0.0004:
 		move_and_slide()
@@ -572,10 +509,6 @@ func die() -> void:
 		return
 	if status_ring != null:
 		status_ring.visible = false
-	if hp_bar_bg != null:
-		hp_bar_bg.visible = false
-	if hp_bar_fill != null:
-		hp_bar_fill.visible = false
 	if burn_vfx != null and is_instance_valid(burn_vfx):
 		burn_vfx.queue_free()
 		burn_vfx = null

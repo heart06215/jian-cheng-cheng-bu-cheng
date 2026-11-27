@@ -109,7 +109,15 @@ var _hud_refresh_cd: float = 0.0
 var unit_rings: MultiMeshInstance3D
 var unit_rings_mm: MultiMesh
 var _unit_rings_cd: float = 0.0
+var unit_hp_bg: MultiMeshInstance3D
+var unit_hp_fill_ally: MultiMeshInstance3D
+var unit_hp_fill_enemy: MultiMeshInstance3D
+var unit_hp_bg_mm: MultiMesh
+var unit_hp_fill_ally_mm: MultiMesh
+var unit_hp_fill_enemy_mm: MultiMesh
+var _unit_bars_cd: float = 0.0
 const UNIT_RING_MAX := 512
+const UNIT_BAR_MAX := 512
 var _upgrade_due: bool = false
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
@@ -405,6 +413,7 @@ func _setup_roots() -> void:
 	projectiles_root.name = "Projectiles"
 	add_child(projectiles_root)
 	_setup_unit_rings()
+	_setup_unit_bars()
 
 
 func _setup_unit_rings() -> void:
@@ -458,6 +467,92 @@ func _write_unit_ring(index: int, unit: CombatUnit, strategy_scale: float) -> in
 	unit_rings_mm.set_instance_transform(index, Transform3D(basis, unit.global_position + Vector3(0, 0.055, 0)))
 	unit_rings_mm.set_instance_color(index, unit.faction_color())
 	return index + 1
+
+
+func _setup_unit_bars() -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	var bg_material := StandardMaterial3D.new()
+	bg_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bg_material.albedo_color = Color(0.03, 0.025, 0.02, 0.82)
+	bg_material.no_depth_test = true
+	bg_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	unit_hp_bg = MultiMeshInstance3D.new()
+	unit_hp_bg.name = "UnitHealthBarsBg"
+	unit_hp_bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	unit_hp_bg.material_override = bg_material
+	unit_hp_bg.custom_aabb = AABB(Vector3(-80, -10, -80), Vector3(160, 40, 160))
+	unit_hp_bg_mm = MultiMesh.new()
+	unit_hp_bg_mm.transform_format = MultiMesh.TRANSFORM_3D
+	unit_hp_bg_mm.mesh = quad
+	unit_hp_bg_mm.instance_count = UNIT_BAR_MAX
+	unit_hp_bg_mm.visible_instance_count = 0
+	unit_hp_bg.multimesh = unit_hp_bg_mm
+	add_child(unit_hp_bg)
+
+	unit_hp_fill_ally = _make_unit_hp_fill("UnitHealthBarsAlly", quad, Color(0.34, 0.63, 0.96, 1.0))
+	unit_hp_fill_ally_mm = unit_hp_fill_ally.multimesh
+	unit_hp_fill_enemy = _make_unit_hp_fill("UnitHealthBarsEnemy", quad, Color(0.92, 0.28, 0.20, 1.0))
+	unit_hp_fill_enemy_mm = unit_hp_fill_enemy.multimesh
+
+
+func _make_unit_hp_fill(node_name: String, quad: QuadMesh, color: Color) -> MultiMeshInstance3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	material.no_depth_test = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.material_override = material
+	instance.custom_aabb = AABB(Vector3(-80, -10, -80), Vector3(160, 40, 160))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = UNIT_BAR_MAX
+	mm.visible_instance_count = 0
+	instance.multimesh = mm
+	add_child(instance)
+	return instance
+
+
+func _update_unit_health_bars() -> void:
+	if unit_hp_bg_mm == null or unit_hp_fill_ally_mm == null or unit_hp_fill_enemy_mm == null:
+		return
+	var bg_index := 0
+	var ally_index := 0
+	var enemy_index := 0
+	var camera_basis := Basis.IDENTITY
+	if camera != null:
+		camera_basis = camera.global_transform.basis.orthonormalized()
+	for unit: CombatUnit in allies:
+		if unit != null and is_instance_valid(unit) and unit.should_show_health_bar() and bg_index < UNIT_BAR_MAX:
+			_write_unit_health_bar(unit, camera_basis, bg_index, ally_index, unit_hp_fill_ally_mm)
+			bg_index += 1
+			ally_index += 1
+	for unit: CombatUnit in enemies:
+		if unit != null and is_instance_valid(unit) and unit.should_show_health_bar() and bg_index < UNIT_BAR_MAX:
+			_write_unit_health_bar(unit, camera_basis, bg_index, enemy_index, unit_hp_fill_enemy_mm)
+			bg_index += 1
+			enemy_index += 1
+	if hero_unit != null and hero_unit.should_show_health_bar() and bg_index < UNIT_BAR_MAX:
+		_write_unit_health_bar(hero_unit, camera_basis, bg_index, ally_index, unit_hp_fill_ally_mm)
+		bg_index += 1
+		ally_index += 1
+	unit_hp_bg_mm.visible_instance_count = bg_index
+	unit_hp_fill_ally_mm.visible_instance_count = ally_index
+	unit_hp_fill_enemy_mm.visible_instance_count = enemy_index
+
+
+func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int, fill_index: int, fill_mm: MultiMesh) -> void:
+	var ratio := clampf(unit.hp / maxf(1.0, unit.max_hp), 0.001, 1.0)
+	var origin := unit.global_position + Vector3(0, 2.18, 0)
+	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(camera_basis.scaled(Vector3(0.78, 0.075, 1.0)), origin))
+	var fill_origin := origin + camera_basis.x.normalized() * (-0.39 * (1.0 - ratio))
+	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(0.74 * ratio, 0.052, 1.0)), fill_origin))
 
 
 func _setup_defense() -> void:
@@ -618,6 +713,10 @@ func _process(delta: float) -> void:
 	if _unit_rings_cd <= 0.0:
 		_unit_rings_cd = 0.05
 		_update_unit_rings()
+	_unit_bars_cd -= delta
+	if _unit_bars_cd <= 0.0:
+		_unit_bars_cd = 0.05
+		_update_unit_health_bars()
 	var d := GameClock.game_delta(delta)
 	_projectile_cleanup -= delta
 	if _projectile_cleanup <= 0.0:

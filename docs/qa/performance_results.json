@@ -1710,5 +1710,25 @@
 		"timestamp": 1795780948.0,
 		"vsync": 0.0,
 		"worst_frame_ms": 22.97
+	},
+	{
+		"avg_fps": 78.3,
+		"avg_frame_ms": 12.78,
+		"cpu": "13th Gen Intel(R) Core(TM) i5-13500H",
+		"enemy_avg": 148.8,
+		"enemy_max": 150,
+		"enemy_min": 145,
+		"enemy_target": 150,
+		"frames": 470,
+		"gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+		"mode": "practical",
+		"p95_frame_ms": 23.81,
+		"projectile_peak": 18,
+		"quality": "high",
+		"resolution": "1600x900",
+		"seconds": 6.0,
+		"timestamp": 1795789151,
+		"vsync": 0,
+		"worst_frame_ms": 41.72
 	}
 ]

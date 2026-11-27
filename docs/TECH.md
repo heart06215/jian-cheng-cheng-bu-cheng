@@ -130,7 +130,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 界面字体：`UIKit.font()` / `title_font()` / `flavor_font()` 分别读取 Noto Sans、Noto Serif Bold、霞鹜文楷；`project.godot` 的 `gui/theme/custom_font` 设正文字体。
 - 界面皮肤：`UIKit.skin_or()` / `icon_texture()` 优先读取 `assets/ui/skin/*.png` 与 `assets/ui/icons/**`（ART-012），缺失时回退 `AoeFrame` 程序绘制。
 - 场景/叙事美术：`FortBuilder` 按章节切换 ch01 木栅营寨（`palisade`/`camp_gate`/`straw_hut`）与石堡；`battlefield_ground_v2` + `landing_shore` 替换旧地面。章节选择、战役纪事、结算、过场、永昌志分别在 `assets/ui/chapters|results|cutscene|codex/` 按 id 自动取图，文件缺失时回退旧程序绘制。
-- 单位光圈：所有友军/敌军/英雄脚底光圈由 `BattleRoot` 的单个 `MultiMeshInstance3D` 绘制，按单位体型/战略模式缩放、按阵营 instance color 染色，避免每个单位一个透明 MeshInstance 的绘制调用。
+- 单位光圈/血条：友军/敌军/英雄脚底光圈由 `BattleRoot` 的单个 `MultiMeshInstance3D` 绘制；头顶血条底槽与友/敌填充各一个 MultiMesh，按相机朝向逐实例定位。单位自身不再创建脚圈和血条 MeshInstance。
 - 性能基准：`tests/benchmark.tscn` + `docs/qa/performance_results.md`。
 - 完整规范：`docs/contracts/asset_contract.md`。
 
