@@ -41,7 +41,7 @@
 
 | # | 验收项 | 状态 | 说明 |
 |---|---|---|---|
-| 1 | Windows 无需开发环境可启动退出 | 已完成 | `builds/windows/yongchang.exe`（约 109 MB 单文件），`--headless --quit-after 200` 返回 0 |
+| 1 | Windows 无需开发环境可启动退出 | 已完成 | `builds/windows/yongchang.exe`（约 202 MB 单文件），`--headless --quit-after 200` 返回 0 |
 | 2 | 无致命错误/重复结算 | 已实现+自动测试 | 三套测试 0 失败；结算只调用一次 |
 | 3 | FPS/帧时间记录；100/200/300 敌人逐档测试 | 已实现 | 固定/实战负荷 × 100/150/200/300 × 高/低画质，见 `docs/qa/performance_results.md`；本轮结构优化未重跑基准 |
 | 4 | 暂停/减速前后计时一致 | 已实现+自动测试 | 时钟统一入口 + 断言 |

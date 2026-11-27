@@ -147,7 +147,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 自动画质 | 已实现 | 设置可选“自动”；每 2 秒采样，低于 50 帧降档，连续 6 秒高于 72 帧恢复 |
 | 色盲友好 | 已实现 | 我方蓝、敌方橙，可在设置切换 |
 | 界面缩放/键位重绑 | 已实现 | `Meta.ui_scale` 100/115/130%；`Meta.keybinds` 覆盖移动/技能/副技能/战略键，`InputAdapter.reload_bindings()` 即时生效 |
-| Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（109 MB，内嵌 pck，已验证启动） |
+| Windows 发行包 | 已完成初版 | `builds/windows/yongchang.exe`（202 MB，内嵌 pck，已验证启动） |
 | 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作；Android 导出需另配 SDK/模板 |
 
 ## 10. 测试

@@ -190,7 +190,7 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
    ```
-4. 已验证输出：`builds/windows/yongchang.exe`（约 109 MB，单文件）。
+4. 已验证输出：`builds/windows/yongchang.exe`（约 202 MB，单文件）。
 5. 冒烟：`yongchang.exe --headless --quit-after 200` 返回 0；双击可进入主菜单并完成一局。
 
 ## Terminology
@@ -209,7 +209,7 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
 
 已完成：完整单局循环（章节 → 备战 → 决战 → 结算 → 局外成长）、双模式时间系统、共享城防、经济与有限储量、兵种三档、塔位建造/双路线改造、章节主将、战前/战中三选一、65 卡 + 8 进化、26 节点武库、24 条图鉴、自动画质/色盲友好、存档迁移、逻辑/场景/战斗规则测试（481 / 77 / 72）。
 
-已完成（2026-11-21）：Windows 单文件发行包可导出并启动（`builds/windows/yongchang.exe`，109 MB）。
+已完成（2026-11-27）：Windows 单文件发行包可导出并启动（`builds/windows/yongchang.exe`，202 MB）。
 
 已完成：ART-002~013 体素与界面资产（角色、敌人、Boss、塔、城墙、城门、场景道具、刀光、长枪、火枪特效、主将苗刀/闪避/连击、高难度 VFX、战场地面/海滩、ch01 木栅营寨、章节/结算/过场插画、塔图标、Boss 头像、永昌志配图、图标与宣传图）由 Blender 与 Sol 交付并自动接入；动作三段式与动画速度同步；主将冲锋预警、命中碎块、死亡烟尘、技能范围圈、震屏与命中停顿；局外科技树与战况暂停面板。
 
