@@ -20,6 +20,7 @@
 3C. **`TASK-ART-011` 主将新武器「苗刀」、盾刀改型与「五雷正法」闪电特效**
 3D. **`TASK-ART-012` 界面贴图与图标（生图，2026-11-26 新增）**
 3E. **`TASK-ART-013` 完善全游戏美术：战场地面、第一关营寨、换树、章节 / 结算 / 开场插画、塔图标、Boss 头像、游戏图标、封面、永昌志配图（2026-11-27 新增）**
+3F. **`TASK-ART-014` 苗刀模型重做 + 敌方攻击范围提示 VFX（2026-11-27 新增，执行单独立文档）**
 4. 交付结构、manifest 与 README
 5. 验收清单
 6. 优先级与时间
@@ -216,6 +217,7 @@
 ## 3B. `TASK-ART-010` 缺失独立 Boss 3D 资产补完
 
 > 这些不是“再加一点细节”，而是当前游戏里仍在用占位/复用模型的正式资产。优先级高于纯装饰。
+> **已过时：** 3B 中“代码统一放大 300%”已被 2026-11-27 用户要求覆盖；现在 Boss 按模型实际高度归一到普通倭兵 **1.5 倍（约 2.7 m）**。
 
 ### 3B.1 投矛塔已取消（2026-11-25 用户决定）
 - 不再制作 `tower_spear_*.glb`。
@@ -436,7 +438,7 @@ negative: no text, no letters, no blue, no purple, no glow, no background scene,
 
 ## 3E. `TASK-ART-013` 完善全游戏美术（2026-11-27 新增）
 
-> **接入状态（2026-11-27）：已并入 `assets/`。** 36 个 GLB、57 张 PNG 全部导入并接代码：战场地面 v2/海滩/散件、ch01 木栅营寨与草棚、换树；章节选择与战役纪事横幅、结算插画、ch02/ch03 过场、Boss 头像、塔图标、24 条永昌志配图、游戏图标、`docs/press/` 宣传图。`test_runner` 增加存在性断言（逻辑测试 502 项）。
+> **接入状态（2026-11-27）：已并入 `assets/`。** 36 个 GLB、57 张 PNG 全部导入并接代码：战场地面 v2/海滩/散件、ch01 木栅营寨与草棚、换树；章节选择与战役纪事横幅、结算插画、ch02/ch03 过场、Boss 头像、塔图标、24 条永昌志配图、游戏图标、`docs/press/` 宣传图。`test_runner` 增加存在性断言（逻辑测试 503 项）。
 >
 > **来源**：用户问“还需要什么美术资产来完善游戏”，Opus 对照 11-26 截图列出 10 项，用户要求**全部交给 Sol**。
 > **两种做法，不要混**：
@@ -760,6 +762,15 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 
 ---
 
+## 3F. `TASK-ART-014` 苗刀模型重做 + 敌方攻击范围提示 VFX
+
+> **执行单：`docs/handoff/sol_art014_miaodao_and_enemy_telegraph.md`。** 本批只交 4 个 GLB：
+> - `assets/glb/units/hero_with_miaodao.glb` / `_lod1.glb`：修正 2.9 m 骑枪感，苗刀总长收短到 1.35–1.55 m；
+> - `assets/glb/vfx/vfx_enemy_telegraph_melee.glb` / `vfx_enemy_telegraph_ranged.glb`：地面扇形/直线攻击提示，`play` 动画，按攻击距离缩放。
+> 路径、原点、动画名和验收标准以执行单为准；Sol 不改代码。
+
+---
+
 ## 6. 优先级与时间
 
 | 优先级 | 内容 | 截止 | 主开发动作 |
@@ -774,6 +785,8 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | **P0** | **ART-013**：战场地面 v2 + 散件 + 海滩 + 倭船；第一关营寨；换树 | **2026-11-29** | 替换战场地面、第一关换营寨 |
 | P1 | ART-013：章节插画、塔图标、Boss 头像、结算插画、第二三关开场图 | 2026-11-30 | 接入页面 |
 | P2 | ART-013：游戏图标、封面、永昌志配图 | 2026-12-02 | 提交材料 |
+| **P0** | **ART-014**：`hero_with_miaodao` 重做 + `vfx_enemy_telegraph_melee` | **2026-11-28** | 删除苗刀临时压短补丁，接入近战提示 |
+| P1 | ART-014：`vfx_enemy_telegraph_ranged` | 2026-11-29 | 接入远程敌人开火提示 |
 | 冻结 | 只修阻断性 bug | 2026-12-04 | 打包、提交 |
 
 - 开始前回一条“接单确认”：列出 asset_id、预计时间。

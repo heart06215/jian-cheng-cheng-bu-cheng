@@ -319,6 +319,8 @@ func _test_weather() -> void:
 	ch02_battle.hud.refresh()
 	check(ch02_battle.hud.boss_panel.visible, "Boss 登场面板显示")
 	check(ch02_battle.hud.boss_portrait.texture != null, "Boss 头像已接入 HUD")
+	check(ch02_battle.boss.is_ranged, "刘香按火枪远程 Boss 处理")
+	check(absf(ch02_battle.boss.visual_height() * ch02_battle.boss.visual.scale.y - 2.7) < 0.08, "Boss 身高归一为普通小兵 1.5 倍")
 	ch02_battle.queue_free()
 	await get_tree().process_frame
 

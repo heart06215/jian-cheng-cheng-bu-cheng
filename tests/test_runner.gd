@@ -579,6 +579,12 @@ func _test_weapon_tech_and_town() -> void:
 
 
 func _test_tier_and_wall_assets() -> void:
+	var tiers: Dictionary = Content.balance.get("tiers", {})
+	check(
+		absf(float(tiers.get("militia", {}).get("visual_scale", 0.0)) - 0.965) < 0.001
+		and absf(float(tiers.get("elite", {}).get("visual_scale", 0.0)) - 1.035) < 0.001,
+		"兵种档次按固定 10% 体型阶梯"
+	)
 	for entry: Variant in Content.list_of("units"):
 		if not (entry is Dictionary):
 			continue

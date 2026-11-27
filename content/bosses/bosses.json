@@ -83,10 +83,12 @@
     "desc": "横行东南海面的巨寇刘香。崇祯五年率船队围攻永昌堡，惯以炮火轰城、驱火船逼门。",
     "hp": 12000,
     "damage": 34,
-    "range": 3.4,
+    "range": 11.0,
     "interval": 1.1,
     "speed": 3.3,
     "scale": 2.3,
+    "ranged": true,
+    "projectile_speed": 30.0,
     "color": "#7d2f2a",
     "mechanics": [
       "charge",

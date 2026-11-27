@@ -6,6 +6,8 @@ const ARENA_Z_MIN := -17.0
 const ARENA_Z_MAX := 34.0
 const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
 const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
+## 普通倭兵模型约 1.8 m；Boss 统一归一到 1.5 倍身高（2.7 m）。
+const BOSS_TARGET_HEIGHT := 2.7
 const VFX_EXPLOSION := "res://assets/glb/vfx/vfx_explosion.glb"
 const VFX_REVIVE := "res://assets/glb/vfx/vfx_revive.glb"
 const VFX_BLAST_SCORCH := "res://assets/glb/vfx/vfx_blast_scorch.glb"
@@ -503,7 +505,8 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
 	if ally.visual != null:
-		ally.visual.scale = Vector3.ONE * tier_visual * rng.randf_range(0.97, 1.03)
+		# 档次体型固定：民兵/士兵/精英按 10% 阶梯放大，不再随机抖动。
+		ally.visual.scale = Vector3.ONE * tier_visual
 		ally.base_visual_scale = ally.visual.scale
 	ally.position = GATE_SPAWN + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-1.0, 1.5))
 	allies_root.add_child(ally)
@@ -2224,8 +2227,9 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.wall_point = fort.wall_attack_point(world_pos.x)
 	enemy.speed_mult = rng.randf_range(0.94, 1.06)
 	enemy.combat_offset = Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
+	# 精英（劫掠者）模型本身比普通倭兵高约 9.5%，接近 10%；不再叠加随机体型抖动。
 	if enemy.visual != null:
-		enemy.visual.scale *= rng.randf_range(0.95, 1.05)
+		enemy.base_visual_scale = enemy.visual.scale
 	enemies_root.add_child(enemy)
 	enemy.global_position = world_pos
 	enemies.append(enemy)
@@ -2245,7 +2249,8 @@ func spawn_boss(cfg: Dictionary) -> void:
 		"interval": float(cfg.get("interval", 1.1)),
 		"speed": float(cfg.get("speed", 3.2)),
 		"color": String(cfg.get("color", "#7d1f1f")),
-		"scale": float(cfg.get("scale", 2.2)),
+		"scale": 1.0,
+		"radius": 0.9,
 		"ranged": bool(cfg.get("ranged", false)),
 		"projectile_speed": float(cfg.get("projectile_speed", 26.0)),
 		"model_path": model_path,
@@ -2253,8 +2258,10 @@ func spawn_boss(cfg: Dictionary) -> void:
 	boss = BossUnit.new()
 	boss.battlefield = self
 	boss.configure_boss(cfg, CombatUnit.Team.ENEMY, stats)
-	# 用户 2026-11-25：每关最终 Boss 模型为原来的 300%，碰撞体/血条一起放大。
-	boss.scale_body(3.0)
+	# 用户要求：Boss 身高只到普通小兵的 1.5 倍；按模型实际高度归一，不再固定 300%。
+	var boss_scale := BOSS_TARGET_HEIGHT / maxf(0.1, boss.visual_height())
+	boss.scale_body(clampf(boss_scale, 0.35, 1.2))
+	boss.set_collision_size(0.55, 2.4)
 	boss.wall_point = fort.wall_attack_point(0.0)
 	enemies_root.add_child(boss)
 	boss.global_position = Vector3(0, 0, 26)

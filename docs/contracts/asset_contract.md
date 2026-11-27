@@ -258,6 +258,14 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | 封面 | `docs/press/{cover_1920x1080,cover_1920x1080_title,cover_square_1080,banner_1200x400}.png` | 见文件名 |
 | 永昌志配图 | `assets/ui/codex/<id>.png` | 640×360 |
 
+## ART-014（2026-11-27，执行单 `docs/handoff/sol_art014_miaodao_and_enemy_telegraph.md`）
+
+| 类型 | 路径 | 规格 |
+|---|---|---|
+| 苗刀主将 | `assets/glb/units/hero_with_miaodao.glb`、`_lod1.glb` | 身高 1.85–1.95 m；苗刀总长 1.35–1.55 m；包围盒 z ≤1.70 m；保留 `weapon_r` 与全部动作名 |
+| 近战范围提示 | `assets/glb/vfx/vfx_enemy_telegraph_melee.glb` | 1 m 半径 90° 地面扇形；`play` ≈0.55 s；根节点地面 +Z 朝前；≤600 面 |
+| 远程范围提示 | `assets/glb/vfx/vfx_enemy_telegraph_ranged.glb` | 1 m 长 ×0.35 m 宽地面长条+箭头；`play` ≈0.70 s；根节点地面 +Z 朝前；≤600 面 |
+
 ## 音乐（ACE-Step 1.5，2026-11-27）
 
 `assets/audio/bgm/{bgm_menu,bgm_prep,bgm_battle_ch01,bgm_battle_ch02,bgm_battle_ch03,bgm_boss,bgm_cutscene_ch01,bgm_results,sting_victory,sting_defeat}.ogg`，48 kHz 立体声 OGG Vorbis q6、约 −16 LUFS；循环曲导入 `loop=true`，过场与提示音单次播放。规格与 seed 见 `docs/handoff/music_acestep.md`、`assets/audio/SOURCES.md`；ACE-Step 1.5 模型/代码 MIT。

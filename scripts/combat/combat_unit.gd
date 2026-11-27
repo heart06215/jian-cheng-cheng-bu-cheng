@@ -148,6 +148,28 @@ func scale_body(multiplier: float) -> void:
 		collision_shape.position.y *= multiplier
 
 
+## 模型原始高度（未乘 visual.scale）；用于把 Boss 归一到固定身高，而不是拍脑袋放大。
+func visual_height() -> float:
+	if model_instance != null:
+		var tallest := 0.0
+		for node: Node in model_instance.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh != null:
+				tallest = maxf(tallest, mi.get_aabb().size.y)
+		if tallest > 0.0:
+			return tallest
+	return 1.8
+
+
+func set_collision_size(radius: float, height: float) -> void:
+	body_radius = radius
+	if collision_shape != null and collision_shape.shape is CapsuleShape3D:
+		var capsule := collision_shape.shape as CapsuleShape3D
+		capsule.radius = radius
+		capsule.height = height
+		collision_shape.position.y = height * 0.5
+
+
 func apply_slow(factor: float, duration: float) -> void:
 	slow_factor = minf(slow_factor, clampf(factor, 0.1, 1.0))
 	slow_until = maxf(slow_until, GameClock.game_seconds + duration)

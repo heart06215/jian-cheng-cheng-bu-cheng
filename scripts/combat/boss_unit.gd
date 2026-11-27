@@ -89,9 +89,12 @@ func think(d: float) -> void:
 			charge_length = warning_length
 			if model_instance != null:
 				model_instance.play("skill_a", true)
-			visual.scale = visual.scale * 1.18
-			var t := create_tween()
-			t.tween_property(visual, "scale", visual.scale, 0.8)
+			if visual != null:
+				# 冲锋前摇只做一次性鼓胀，必须回到归一后的基准体型，不能逐次叠加。
+				var base := base_visual_scale
+				visual.scale = base * 1.18
+				var t := create_tween()
+				t.tween_property(visual, "scale", base, 0.8)
 			return
 		if "volley" in mechanics and volley_cd <= 0.0:
 			volley_cd = float(boss_cfg.get("volley_interval", 8.5))
