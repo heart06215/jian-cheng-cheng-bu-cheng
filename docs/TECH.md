@@ -122,7 +122,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
 - 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
 - 卡牌与图鉴：`content/upgrades/upgrades.json` 当前 65 张、`content/evolutions/evolutions.json` 8 条；`content/historical_codex/codex.json` 24 条（史实条目带来源，玩法条目标 `is_fictional`）。
-- 章节事件：ch02 `flank_event_at` 触发水门侧袭；ch03 `last_stand_at` 触发背水一战；ch01 `scripted_defeat_at` 触发剧情杀过场。
+- 章节事件：ch01 使用 `opening_card_batch` / `mid_card_batch` 做 3+2 抽卡，`boss_kill_no_end` 让柳龙光可击杀但不提前结束，撑到 180 秒撤离即胜利；ch02 `flank_event_at` 触发水门侧袭；ch03 `last_stand_at` 触发背水一战。
 - 章节敌潮：`chapters.json` 的 `enemy_pool` 限定每章可刷敌人；ch01 不刷攻城槌，ch02 含精锐，ch03 含攻城槌。
 - 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗；更新频率按画质 0.24/0.36 秒分档。
 - 伤害数字：固定 48 个 `Label3D` 池循环复用，避免密集命中反复分配节点。

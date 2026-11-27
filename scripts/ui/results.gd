@@ -26,6 +26,9 @@ func _build() -> void:
 	if reason.begins_with("斩将"):
 		title = "斩将成功"
 		seal_text = "大捷"
+	elif reason.contains("护送"):
+		title = "护撤成功"
+		seal_text = "撤离"
 	elif reason.begins_with("坚守"):
 		title = "守城成功"
 		seal_text = "城存"
