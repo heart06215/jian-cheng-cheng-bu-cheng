@@ -631,6 +631,15 @@ func _show_chapter_intro(mark_seen: bool = false) -> void:
 	center.add_child(panel)
 	var box := UIKit.vbox(10)
 	panel.add_child(box)
+	var wide_path := "res://assets/ui/chapters/%s_wide.png" % Run.chapter_id
+	if ResourceLoader.exists(wide_path):
+		var wide := TextureRect.new()
+		wide.texture = load(wide_path) as Texture2D
+		wide.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		wide.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		wide.custom_minimum_size = Vector2(0, 232)
+		wide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(wide)
 	box.add_child(UIKit.label("战役纪事 · " + String(narrative.get("title", "")), 26, UIKit.COL_GOLD))
 	var intro := UIKit.label(String(narrative.get("intro", "")), 17)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

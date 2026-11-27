@@ -172,6 +172,16 @@ func _show_detail(i: int) -> void:
 	detail_box.add_child(UIKit.label("传奇演绎 · 堡城艺象" if fic else "史料实录 · 典籍有载", 13, tag_color))
 	detail_box.add_child(UIKit.ornament(560.0, Color(0.55, 0.42, 0.22, 0.8), true))
 
+	var art_path := "res://assets/ui/codex/%s.png" % String(e.get("id", ""))
+	if ResourceLoader.exists(art_path):
+		var art := TextureRect.new()
+		art.texture = load(art_path) as Texture2D
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.custom_minimum_size = Vector2(0, 238)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		detail_box.add_child(art)
+
 	var claim := UIKit.label(String(e.get("claim", "")), 17, UIKit.COL_INK)
 	claim.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail_box.add_child(claim)

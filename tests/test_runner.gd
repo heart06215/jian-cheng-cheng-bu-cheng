@@ -45,6 +45,7 @@ func _ready() -> void:
 	_test_colorblind_colors()
 	_test_keybinds_and_ui_scale()
 	_test_sol_delivery_assets()
+	_test_art013_assets()
 	_test_short_session_polish()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
@@ -345,7 +346,10 @@ func _test_copy_structure() -> void:
 			var portrait := String(line.get("portrait", ""))
 			if portrait != "":
 				portraits[portrait] = true
-		check(images.size() >= 4, "过场至少使用 4 张插画: " + chapter_id)
+		var min_images := 4 if chapter_id == "ch01" else 2
+		check(images.size() >= min_images, "过场插画数量达标: " + chapter_id)
+		for image_path: String in images.keys():
+			check(ResourceLoader.exists(image_path), "过场插画存在: " + image_path)
 		if chapter_id == "ch01":
 			check(cutscene.size() == 7, "ch01 过场为 7 句")
 			check(portraits.size() >= 4, "ch01 过场使用 4 个头像")
@@ -710,6 +714,50 @@ func _test_sol_delivery_assets() -> void:
 		"res://assets/ui/icons/buildings/farm.png",
 	]:
 		check(ResourceLoader.exists(path), "ART-012 界面资源已接入: " + path)
+
+
+func _test_art013_assets() -> void:
+	for path: String in [
+		"res://assets/glb/fort/battlefield_ground_v2.glb",
+		"res://assets/glb/fort/landing_shore.glb",
+		"res://assets/glb/fort/palisade.glb",
+		"res://assets/glb/fort/palisade_damaged.glb",
+		"res://assets/glb/fort/camp_gate.glb",
+		"res://assets/glb/fort/camp_gate_damaged.glb",
+		"res://assets/glb/fort/straw_hut.glb",
+		"res://assets/glb/fort/camp_fire.glb",
+		"res://assets/glb/props/wokou_ship.glb",
+		"res://assets/glb/props/stump_a.glb",
+		"res://assets/glb/props/cart_broken.glb",
+		"res://assets/glb/props/rock_cluster.glb",
+		"res://assets/glb/props/grass_tuft.glb",
+		"res://assets/glb/props/banner_fallen.glb",
+		"res://assets/glb/props/spike_barrier.glb",
+		"res://assets/glb/props/tree_c.glb",
+	]:
+		check(ResourceLoader.exists(path), "ART-013 模型已接入: " + path)
+	for chapter_id: String in ["ch01", "ch02", "ch03"]:
+		check(ResourceLoader.exists("res://assets/ui/chapters/%s.png" % chapter_id), "ART-013 章节横幅已接入: " + chapter_id)
+		check(ResourceLoader.exists("res://assets/ui/chapters/%s_wide.png" % chapter_id), "ART-013 宽幅章节图已接入: " + chapter_id)
+	for art_id: String in ["victory", "defeat", "ch01_sacrifice"]:
+		check(ResourceLoader.exists("res://assets/ui/results/%s.png" % art_id), "ART-013 结算插画已接入: " + art_id)
+	for cutscene_id: String in ["ch02_01", "ch02_02", "ch03_01", "ch03_02"]:
+		check(ResourceLoader.exists("res://assets/ui/cutscene/%s.png" % cutscene_id), "ART-013 过场插画已接入: " + cutscene_id)
+	for boss_id: String in ["warlord_feng", "strategist_liu", "brute_tieniu", "liu_xiang", "he_zhaolong"]:
+		check(ResourceLoader.exists("res://assets/ui/portraits/bosses/%s.png" % boss_id), "ART-013 敌将头像已接入: " + boss_id)
+	for tower_id: String in ["attack_spear", "attack_bow", "attack_cannon", "attack_firelance"]:
+		check(ResourceLoader.exists("res://assets/ui/icons/towers/%s.png" % tower_id), "ART-013 塔图标已接入: " + tower_id)
+	var codex_art := 0
+	for entry: Variant in Content.list_of("codex"):
+		if entry is Dictionary:
+			var path := "res://assets/ui/codex/%s.png" % String(entry.get("id", ""))
+			check(ResourceLoader.exists(path), "ART-013 永昌志配图已接入: " + path)
+			codex_art += 1
+	check(codex_art >= 24, "永昌志 24 条均有配图")
+	for path: String in ["res://assets/icon.png", "res://assets/icon_256.png", "res://assets/icon_128.png", "res://assets/icon_64.png", "res://assets/icon_32.png"]:
+		check(ResourceLoader.exists(path), "ART-013 游戏图标已接入: " + path)
+	for path: String in ["res://docs/press/cover_1920x1080.png", "res://docs/press/cover_square_1080.png", "res://docs/press/banner_1200x400.png"]:
+		check(ResourceLoader.exists(path), "ART-013 宣传图已接入: " + path)
 
 
 func _test_short_session_polish() -> void:

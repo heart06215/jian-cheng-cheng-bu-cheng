@@ -21,6 +21,7 @@ var boss_bar: ProgressBar
 var boss_poise_bar: ProgressBar
 var boss_poise_label: Label
 var boss_label: Label
+var boss_portrait: TextureRect
 var hero_bar: ProgressBar
 var hero_label: Label
 var skill_label: Label
@@ -255,6 +256,13 @@ func _build() -> void:
 	boss_panel.add_child(boss_box)
 	var boss_row := UIKit.hbox(10)
 	boss_box.add_child(boss_row)
+	boss_portrait = TextureRect.new()
+	boss_portrait.custom_minimum_size = Vector2(46, 46)
+	boss_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	boss_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	boss_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_portrait.visible = false
+	boss_row.add_child(boss_portrait)
 	boss_row.add_child(UIKit.chip("敌将", Color(0.98, 0.46, 0.36), 12))
 	boss_label = UIKit.title("主将", 24, Color(0.99, 0.90, 0.84))
 	boss_row.add_child(boss_label)
@@ -385,6 +393,19 @@ func _build() -> void:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_override("font", UIKit.title_font())
 			b.add_theme_font_size_override("font_size", 15)
+			var tower_icon_key: String = {
+				"spear_tower": "attack_spear",
+				"bow_tower": "attack_bow",
+				"cannon_tower": "attack_cannon",
+				"firelance_tower": "attack_firelance",
+			}.get(type_id, type_id)
+			var tower_icon := UIKit.icon_texture("res://assets/ui/icons/towers/%s.png" % tower_icon_key)
+			if tower_icon != null:
+				b.text = ""
+				b.icon = tower_icon
+				b.expand_icon = true
+				b.add_theme_constant_override("icon_max_width", 24)
+				b.tooltip_text = _tower_short_name(type_id)
 			b.set_meta("type_id", type_id)
 			b.pressed.connect(func() -> void: _convert_tower(i, type_id))
 			row.add_child(b)
@@ -599,6 +620,10 @@ func refresh() -> void:
 	if boss_unit != null and is_instance_valid(boss_unit) and boss_unit.alive:
 		boss_panel.visible = true
 		boss_label.text = String(boss_unit.display_name)
+		var boss_id := String(battle.boss_director.boss_cfg.get("id", ""))
+		var boss_art := "res://assets/ui/portraits/bosses/%s.png" % boss_id
+		boss_portrait.texture = UIKit.icon_texture(boss_art)
+		boss_portrait.visible = boss_portrait.texture != null
 		boss_hp_label.text = "%d / %d" % [int(boss_unit.hp), int(boss_unit.max_hp)]
 		boss_bar.max_value = boss_unit.max_hp
 		boss_bar.value = boss_unit.hp

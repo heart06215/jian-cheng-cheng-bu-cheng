@@ -103,7 +103,10 @@ func _test_battle() -> void:
 	await get_tree().process_frame
 	check(battle._effect_scene_cache.size() >= 7, "Sol 高难度战斗 VFX 已加载")
 	check(battle.fort.wall_segments.size() > 0, "城墙段已加载")
-	check(battle.fort.gate_door != null, "城门门扇已生成")
+	if String(Run.chapter_id) == "ch01":
+		check(battle.fort.gate_door == null, "第一关营寨门不生成城门门扇")
+	else:
+		check(battle.fort.gate_door != null, "城门门扇已生成")
 	battle.fort.set_damage_ratio(0.1)
 	var hidden := 0
 	for flag: bool in battle.fort.segment_hidden:
@@ -294,6 +297,12 @@ func _test_weather() -> void:
 	check(ch02_battle.enemies.size() >= before_flank + 6, "ch02 水门侧袭生成侧翼敌军")
 	ch02_battle._update_chapter_events()
 	check(ch02_battle.enemies.size() >= before_flank + 6, "ch02 水门侧袭不会重复触发")
+	# ART-013：Boss 登场面板读取敌将头像。
+	ch02_battle.spawn_boss(Content.boss("liu_xiang"))
+	await get_tree().process_frame
+	ch02_battle.hud.refresh()
+	check(ch02_battle.hud.boss_panel.visible, "Boss 登场面板显示")
+	check(ch02_battle.hud.boss_portrait.texture != null, "Boss 头像已接入 HUD")
 	ch02_battle.queue_free()
 	await get_tree().process_frame
 

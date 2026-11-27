@@ -93,30 +93,30 @@
         {
           "speaker": "哨兵",
           "text": "海面上全是贼船，旗号打着“刘”字！",
-          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "image": "res://assets/ui/cutscene/ch02_01.png",
           "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "乡勇",
           "text": "是刘香！那个横行东南海面的刘香！",
-          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "image": "res://assets/ui/cutscene/ch02_01.png",
           "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "王至彪",
           "text": "慌什么！堡墙石砌，巡检司官兵已到，随我登城。",
-          "image": "res://assets/ui/cutscene/ch01_02.png"
+          "image": "res://assets/ui/cutscene/ch02_01.png"
         },
         {
           "speaker": "哨兵",
           "text": "水门那边也有动静！",
-          "image": "res://assets/ui/cutscene/ch01_03.png",
+          "image": "res://assets/ui/cutscene/ch02_02.png",
           "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "旁白",
           "text": "崇祯五年，刘香围攻永昌堡。义师与官兵并肩登城，誓保城池。",
-          "image": "res://assets/ui/cutscene/ch01_04.png"
+          "image": "res://assets/ui/cutscene/ch02_02.png"
         }
       ]
     },
@@ -147,30 +147,30 @@
         {
           "speaker": "哨兵",
           "text": "永兴堡、宁村所的烽烟都断了……周边只剩咱们永昌堡！",
-          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "image": "res://assets/ui/cutscene/ch03_01.png",
           "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "乡勇",
           "text": "何兆龙的船队遮天蔽日，少说上千艘！",
-          "image": "res://assets/ui/cutscene/ch01_01.png",
+          "image": "res://assets/ui/cutscene/ch03_01.png",
           "portrait": "res://assets/ui/portraits/xiangyong.png"
         },
         {
           "speaker": "守城将领",
           "text": "四门紧闭，水门下闸。就算守到最后一兵一卒，也不放贼寇进城。",
-          "image": "res://assets/ui/cutscene/ch01_02.png"
+          "image": "res://assets/ui/cutscene/ch03_01.png"
         },
         {
           "speaker": "族中老人",
           "text": "粮还够，水还够。孩子们，守住。",
-          "image": "res://assets/ui/cutscene/ch01_03.png",
+          "image": "res://assets/ui/cutscene/ch03_02.png",
           "portrait": "res://assets/ui/portraits/elder.png"
         },
         {
           "speaker": "旁白",
           "text": "顺治五年，何兆龙引千余海盗船围攻永昌堡。全堡军民同心，独守八十余日不破。",
-          "image": "res://assets/ui/cutscene/ch01_04.png"
+          "image": "res://assets/ui/cutscene/ch03_02.png"
         }
       ]
     }

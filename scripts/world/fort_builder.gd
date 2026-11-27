@@ -22,6 +22,12 @@ const WALL_DAMAGED_MODELS := {
 }
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
 const GATE_DAMAGED_MODEL := "res://assets/glb/fort/gate_damaged.glb"
+const GROUND_V2 := "res://assets/glb/fort/battlefield_ground_v2.glb"
+const LANDING_SHORE := "res://assets/glb/fort/landing_shore.glb"
+const PALISADE := "res://assets/glb/fort/palisade.glb"
+const PALISADE_DAMAGED := "res://assets/glb/fort/palisade_damaged.glb"
+const CAMP_GATE := "res://assets/glb/fort/camp_gate.glb"
+const CAMP_GATE_DAMAGED := "res://assets/glb/fort/camp_gate_damaged.glb"
 const BASTION_MODEL := "res://assets/glb/fort/bastion.glb"
 const CITY_HALL := "res://assets/glb/fort/city_hall.glb"
 const SMITHY := "res://assets/glb/fort/smithy.glb"
@@ -35,7 +41,7 @@ const LOGGING_CAMP := "res://assets/glb/fort/logging_camp.glb"
 const FARM_FISHERY := "res://assets/glb/fort/farm_fishery.glb"  # 农田与渔港合并为一个大院
 const RIVERBANK := "res://assets/glb/fort/riverbank.glb"
 const BRIDGE := "res://assets/glb/fort/bridge.glb"
-const TREE_MODELS := ["res://assets/glb/props/tree_a.glb", "res://assets/glb/props/tree_b.glb"]
+const TREE_MODELS := ["res://assets/glb/props/tree_a.glb", "res://assets/glb/props/tree_b.glb", "res://assets/glb/props/tree_c.glb"]
 const PROP_MODELS := [
 	"res://assets/glb/props/rock_a.glb",
 	"res://assets/glb/props/barricade.glb",
@@ -169,6 +175,31 @@ func _spawn_model(relative_path: String, pos: Vector3, rotation_y: float = 0.0, 
 
 
 func _build_ground() -> void:
+	if _spawn_model(GROUND_V2, Vector3(0, 0, 8)) != null:
+		# 大地基底：新战场只覆盖官道与滩头，外围田野仍需一块远景地面承接树木和沙盘边缘。
+		_box(Vector3(220, 0.2, 220), Vector3(0, -0.12, 0), Color(0.20, 0.28, 0.18), self,
+			_ground_material(Color(0.19, 0.27, 0.17), Color(0.28, 0.36, 0.21), 0.10))
+		_spawn_model(LANDING_SHORE, Vector3(0, 0, 36))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 260127
+		var prop_paths := [
+			"res://assets/glb/props/stump_a.glb",
+			"res://assets/glb/props/cart_broken.glb",
+			"res://assets/glb/props/rock_cluster.glb",
+			"res://assets/glb/props/grass_tuft.glb",
+			"res://assets/glb/props/banner_fallen.glb",
+			"res://assets/glb/props/spike_barrier.glb",
+		]
+		for i in 18:
+			var path: String = prop_paths[i % prop_paths.size()]
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var pos := Vector3(side * rng.randf_range(15.0, 18.5), 0, rng.randf_range(-12.0, 30.0))
+			_spawn_model(path, pos, rng.randf_range(-PI, PI), rng.randf_range(0.8, 1.2))
+		if Run.chapter_id == "ch01":
+			_spawn_model("res://assets/glb/fort/straw_hut.glb", Vector3(-14, 0, -8), 0.0, 1.0)
+			_spawn_model("res://assets/glb/fort/camp_fire.glb", Vector3(-9, 0, -6), 0.0, 1.0)
+		_spawn_model(WATERFALL, Vector3(-28.5, 0, -15.5))
+		return
 	_box(Vector3(220, 0.2, 220), Vector3(0, -0.1, 0), Color(0.24, 0.31, 0.21), self,
 		_ground_material(Color(0.22, 0.30, 0.19), Color(0.31, 0.38, 0.23), 0.10))
 	_box(Vector3(38, 0.04, 60), Vector3(0, 0.02, 8), Color(0.44, 0.41, 0.33), self,
@@ -293,6 +324,18 @@ func _build_ground() -> void:
 	add_child(ground_body)
 
 
+func _current_wall_model() -> String:
+	if Run.chapter_id == "ch01" and String(Run.wall_material) == "earth":
+		return PALISADE
+	return String(WALL_MODELS.get(String(Run.wall_material), WALL_KIT))
+
+
+func _current_damaged_wall_model() -> String:
+	if Run.chapter_id == "ch01" and String(Run.wall_material) == "earth":
+		return PALISADE_DAMAGED
+	return String(WALL_DAMAGED_MODELS.get(String(Run.wall_material), ""))
+
+
 func _build_wall() -> void:
 	# 碰撞：无论用模型还是灰盒，城墙都是一整条实体
 	var wall_body := StaticBody3D.new()
@@ -305,7 +348,7 @@ func _build_wall() -> void:
 	add_child(wall_body)
 
 	var loaded := 0
-	var wall_path: String = WALL_MODELS.get(String(Run.wall_material), WALL_KIT)
+	var wall_path := _current_wall_model()
 	for i in 8:
 		if i == 3 or i == 4:
 			# 中央留给城门模型，避免墙段与门楼互相穿插
@@ -332,7 +375,7 @@ func _build_wall() -> void:
 
 
 func _build_side_walls() -> void:
-	var wall_path: String = WALL_MODELS.get(String(Run.wall_material), WALL_KIT)
+	var wall_path := _current_wall_model()
 	for side: float in [-1.0, 1.0]:
 		for z: int in [-24, -32, -40, -48]:
 			var pos := Vector3(side * WALL_HALF_WIDTH, 0, z)
@@ -381,11 +424,13 @@ func _build_wall_boxes() -> void:
 
 
 func _build_gate() -> void:
-	gate_node = _spawn_model(GATE_MODEL, Vector3(0, 0, WALL_Z))
+	var camp := Run.chapter_id == "ch01"
+	gate_node = _spawn_model(CAMP_GATE if camp else GATE_MODEL, Vector3(0, 0, WALL_Z))
 	if gate_node != null:
 		occlusion_nodes.append(gate_node)
-		_add_gate_board(9.25)
-		_build_gate_door()
+		_add_gate_board(6.1 if camp else 9.25, "乡勇营寨" if camp else "永昌堡")
+		if not camp:
+			_build_gate_door()
 		return
 	gate_material = StandardMaterial3D.new()
 	gate_material.albedo_color = _gate_base
@@ -408,13 +453,14 @@ func _build_gate() -> void:
 	for i in 4:
 		_box(Vector3(0.28, 4.4, 0.3), Vector3(-2.4 + i * 1.6, 2.2, WALL_Z - 1.5), Color(0.24, 0.18, 0.13))
 	_box(Vector3(8.2, 0.4, 0.35), Vector3(0, 4.55, WALL_Z - 1.5), Color(0.30, 0.23, 0.17))
-	_add_gate_board(8.05)
-	_build_gate_door()
+	_add_gate_board(8.05, "乡勇营寨" if Run.chapter_id == "ch01" else "永昌堡")
+	if Run.chapter_id != "ch01":
+		_build_gate_door()
 
 
-func _add_gate_board(height: float) -> void:
+func _add_gate_board(height: float, text: String = "永昌堡") -> void:
 	var board := Label3D.new()
-	board.text = "永昌堡"
+	board.text = text
 	board.font_size = 64
 	board.pixel_size = 0.004
 	board.position = Vector3(0, height, WALL_Z - 1.55)
@@ -1006,7 +1052,7 @@ func set_damage_ratio(ratio: float) -> void:
 	if ratio < 0.3 and gate_node != null and is_instance_valid(gate_node) and not gate_damaged_spawned:
 		gate_damaged_spawned = true
 		gate_node.visible = false
-		_spawn_model(GATE_DAMAGED_MODEL, Vector3(0, 0, WALL_Z))
+		_spawn_model(CAMP_GATE_DAMAGED if Run.chapter_id == "ch01" else GATE_DAMAGED_MODEL, Vector3(0, 0, WALL_Z))
 	if wall_segments.is_empty():
 		return
 	var hide_count := 0
@@ -1027,7 +1073,7 @@ func set_damage_ratio(ratio: float) -> void:
 		var segment: Node3D = wall_segments[segment_index]
 		segment.visible = false
 		var position: Vector3 = wall_segment_positions[segment_index]
-		var damaged_path: String = WALL_DAMAGED_MODELS.get(String(Run.wall_material), "")
+		var damaged_path := _current_damaged_wall_model()
 		if damaged_path != "":
 			_spawn_model(damaged_path, position)
 		for piece in 4:

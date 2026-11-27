@@ -33,13 +33,31 @@ func _build() -> void:
 		title = "守城成功"
 		seal_text = "城存"
 	var accent: Color = UIKit.COL_GOLD if victory else Color(0.86, 0.30, 0.22)
+	var chapter_id := String(result.get("chapter_id", ""))
 
 	UIKit.background(self, UIKit.COL_BG)
-	var backdrop := ResultBackdrop.new()
-	backdrop.victory = victory
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(backdrop)
-	UIKit.full_rect(backdrop)
+	var art_id := "victory" if victory else "defeat"
+	if victory and chapter_id == "ch01":
+		art_id = "ch01_sacrifice"
+	var art_path := "res://assets/ui/results/%s.png" % art_id
+	if ResourceLoader.exists(art_path):
+		var art := TextureRect.new()
+		art.texture = load(art_path) as Texture2D
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(art)
+		UIKit.full_rect(art)
+		var shade := ResultShade.new()
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(shade)
+		UIKit.full_rect(shade)
+	else:
+		var backdrop := ResultBackdrop.new()
+		backdrop.victory = victory
+		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(backdrop)
+		UIKit.full_rect(backdrop)
 	UIKit.frame(self, 20)
 
 	var margin := UIKit.margin(68)
@@ -53,7 +71,6 @@ func _build() -> void:
 	left.custom_minimum_size = Vector2(600, 0)
 	root.add_child(left)
 	left.add_child(UIKit.spacer(18))
-	var chapter_id := String(result.get("chapter_id", ""))
 	var chapter_name := ""
 	if chapter_id != "":
 		chapter_name = String(Content.chapter(chapter_id).get("name", ""))
@@ -306,6 +323,19 @@ func _advice(result: Dictionary) -> String:
 	if kills < int(kill_reference * 0.55):
 		return "击杀偏少：试试精兵远程 + 火铳塔，把火力集中在敌军进入塔射程的入口。"
 	return "守得很稳：可以尝试更激进的开局筹措，用功勋强化永昌武库，稳步壮大后再战强敌。"
+
+
+class ResultShade extends Control:
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var steps := 96
+		for i in steps:
+			var t := float(i) / float(steps)
+			var alpha := lerpf(0.78, 0.0, t)
+			var x := w * 0.72 * t
+			draw_rect(Rect2(x, 0, w * 0.72 / float(steps), h), Color(0.035, 0.032, 0.026, alpha))
+		draw_rect(Rect2(0, h * 0.80, w, h * 0.20), Color(0.035, 0.032, 0.026, 0.30))
 
 
 class ResultBackdrop extends Control:

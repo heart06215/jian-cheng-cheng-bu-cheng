@@ -129,6 +129,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 过场对话：`show_cutscene` 用字典持有 finish/advance 回调，避免 lambda 捕获空 Callable；继续/跳过/自动播放在同一入口收尾。
 - 界面字体：`UIKit.font()` / `title_font()` / `flavor_font()` 分别读取 Noto Sans、Noto Serif Bold、霞鹜文楷；`project.godot` 的 `gui/theme/custom_font` 设正文字体。
 - 界面皮肤：`UIKit.skin_or()` / `icon_texture()` 优先读取 `assets/ui/skin/*.png` 与 `assets/ui/icons/**`（ART-012），缺失时回退 `AoeFrame` 程序绘制。
+- 场景/叙事美术：`FortBuilder` 按章节切换 ch01 木栅营寨（`palisade`/`camp_gate`/`straw_hut`）与石堡；`battlefield_ground_v2` + `landing_shore` 替换旧地面。章节选择、战役纪事、结算、过场、永昌志分别在 `assets/ui/chapters|results|cutscene|codex/` 按 id 自动取图，文件缺失时回退旧程序绘制。
 - 性能基准：`tests/benchmark.tscn` + `docs/qa/performance_results.md`。
 - 完整规范：`docs/contracts/asset_contract.md`。
 
@@ -153,8 +154,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 402 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
-| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 75 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 481 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 77 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
 | `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |
 | `--path . res://tests/visual_check.tscn` | 六个界面截图，供人工检查布局 |

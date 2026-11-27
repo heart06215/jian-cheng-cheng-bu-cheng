@@ -80,6 +80,17 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var box := UIKit.vbox(10)
 	card.add_child(box)
 
+	var chapter_id := String(chapter.get("id", ""))
+	var banner_path := "res://assets/ui/chapters/%s.png" % chapter_id
+	if ResourceLoader.exists(banner_path):
+		var banner := TextureRect.new()
+		banner.texture = load(banner_path) as Texture2D
+		banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		banner.custom_minimum_size = Vector2(0, 142)
+		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(banner)
+
 	# 章序 + 年代
 	var head := UIKit.hbox(14)
 	box.add_child(head)
@@ -186,7 +197,6 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	seed_edit.editable = not locked
 	seed_edit.tooltip_text = "留空则随机生成战局；输入相同编号可重温同一场战局"
 	action.add_child(seed_edit)
-	var chapter_id := String(chapter.get("id", ""))
 	var start_btn := UIKit.primary_button("未开放" if locked else "进入备战", Callable(), 0, 19)
 	start_btn.custom_minimum_size = Vector2(0, 44)
 	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL

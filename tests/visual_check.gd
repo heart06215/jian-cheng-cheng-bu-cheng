@@ -23,6 +23,7 @@ func _ready() -> void:
 		return
 	await _shot_menu()
 	await _shot_chapters()
+	await _shot_codex()
 	await _shot_tech()
 	await _shot_prep()
 	await _shot_battle()
@@ -62,6 +63,17 @@ func _shot_chapters() -> void:
 	await _frames(12)
 	await _capture("02_chapters.png")
 	chapters.queue_free()
+	await _frames(2)
+
+
+func _shot_codex() -> void:
+	var menu: Control = load("res://scenes/menus/main_menu.tscn").instantiate()
+	add_child(menu)
+	await _frames(4)
+	menu.call("_on_codex")
+	await _frames(12)
+	await _capture("02d_codex.png")
+	menu.queue_free()
 	await _frames(2)
 
 

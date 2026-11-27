@@ -258,6 +258,6 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | 封面 | `docs/press/{cover_1920x1080,cover_1920x1080_title,cover_square_1080,banner_1200x400}.png` | 见文件名 |
 | 永昌志配图 | `assets/ui/codex/<id>.png` | 640×360 |
 
-## 音乐（Suno，2026-11-27）
+## 音乐（ACE-Step 1.5，2026-11-27）
 
-`assets/audio/bgm/{bgm_menu,bgm_prep,bgm_battle_ch01,bgm_battle_ch02,bgm_battle_ch03,bgm_boss,bgm_cutscene_ch01,bgm_results,sting_victory,sting_defeat}.ogg`，规格见 `docs/handoff/suno_music.md`。
+`assets/audio/bgm/{bgm_menu,bgm_prep,bgm_battle_ch01,bgm_battle_ch02,bgm_battle_ch03,bgm_boss,bgm_cutscene_ch01,bgm_results,sting_victory,sting_defeat}.ogg`，规格见 `docs/handoff/music_acestep.md`。

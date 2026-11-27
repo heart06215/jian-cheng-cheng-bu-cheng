@@ -132,7 +132,7 @@
 | 兵种等级体型区分（精英更大） | DeepSeek | P1-16 |
 | UI 精致度向帝国时代 4 靠拢、去掉“Opus 味” | Opus | `opus55_aesthetic_ui_report.md` |
 | 计划与文档 | Opus | 本文件、上述文档 |
-| 音乐 | Grokbot 调用 Suno | `docs/handoff/suno_music.md` |
+| 音乐 | 用户本机 ACE-Step 1.5（Suno 方案作废） | `docs/handoff/music_acestep.md` |
 
 ### 2.13 2026-11-24 夜调整（用户原话第 35 条，覆盖 2.12 中冲突的部分）
 | 事项 | 结论 | 负责 | 写在哪 |
@@ -265,6 +265,12 @@
 
 38. > 好，都塞进给sol的文档里，我让sol干，再额外写一个suno音乐文档，我会让grokbot调用suno干（美术见 astra_voxel_assets.md 第 3E 章 ART-013；音乐见 docs/handoff/suno_music.md；接入见问题清单 P1-23、P1-24）
 
+39. > 换方案，我发现我的grokbot还没有被接入suno
+
+40. > 我去找开源模型做音乐了
+
+41. > 我在下 ACE-Step 1.5（音乐文档改为 docs/handoff/music_acestep.md）
+
 ---
 
 ## 4. 早期已确认指令摘要（11/21–11/22）
@@ -315,7 +321,7 @@
 - 经济：单位食物+黄金（食物>黄金，不含建材）；建筑升级建材为主，石墙/石防/大炮追加黄金
 - 主将：空格闪避已删除；Shift 短按闪避 / 长按疾跑；ART-003/004 Sol 模型已导入
 - 起始敌人：ch01 8 / ch02 6 / ch03 4（`opening_enemies`）
-- 当前测试基线：逻辑 402 / 场景 75 / 战斗规则 72（2026-11-26）
+- 当前测试基线：逻辑 481 / 场景 77 / 战斗规则 72（2026-11-27）
 - Astra 负责模型/动画；Opus 负责 UI/美学；主开发负责代码与集成
 
 ---
