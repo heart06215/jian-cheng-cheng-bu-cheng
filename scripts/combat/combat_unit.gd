@@ -7,7 +7,6 @@ enum Team { ALLY = 1, ENEMY = 2 }
 
 static var _material_cache: Dictionary = {}
 static var _bar_material_cache: Dictionary = {}
-static var _ring_material_cache: Dictionary = {}
 
 var battlefield: Node = null
 var team: int = Team.ALLY
@@ -54,7 +53,6 @@ var pending_melee: Array = []
 var _beat_phase: float = 0.0
 var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
-var faction_ring: MeshInstance3D
 var hp_bar_bg: MeshInstance3D
 var hp_bar_fill: MeshInstance3D
 var burn_vfx: Node3D = null
@@ -65,7 +63,6 @@ var _flash_materials: Array[StandardMaterial3D] = []
 var _flash_tween: Tween
 var _last_bar_ratio: float = -1.0
 var _last_bar_visible: bool = false
-var _last_strategy_marker: int = -1
 
 
 func configure(stats: Dictionary, team_value: int) -> void:
@@ -144,10 +141,6 @@ func scale_body(multiplier: float) -> void:
 		visual.scale *= multiplier
 		base_visual_scale = visual.scale
 	body_radius *= multiplier
-	if faction_ring != null and faction_ring.mesh is CylinderMesh:
-		var ring_mesh := faction_ring.mesh as CylinderMesh
-		ring_mesh.top_radius *= multiplier
-		ring_mesh.bottom_radius *= multiplier
 	if collision_shape != null and collision_shape.shape is CapsuleShape3D:
 		var capsule := collision_shape.shape as CapsuleShape3D
 		capsule.radius *= multiplier
@@ -245,28 +238,8 @@ func faction_color() -> Color:
 
 
 func _build_faction_marker() -> void:
+	# 脚底光圈统一由 BattleRoot 的 MultiMesh 绘制，单位本身只保留头顶血条。
 	var color := faction_color()
-	faction_ring = MeshInstance3D.new()
-	var ring_mesh := CylinderMesh.new()
-	# 2026-11-27：单位脚底光圈缩小一半，避免密集时连成一片。
-	ring_mesh.top_radius = body_radius * 0.75
-	ring_mesh.bottom_radius = body_radius * 0.75
-	ring_mesh.height = 0.018
-	ring_mesh.radial_segments = 20
-	faction_ring.mesh = ring_mesh
-	var ring_key := color.to_html(true)
-	if not _ring_material_cache.has(ring_key):
-		var ring_material := StandardMaterial3D.new()
-		ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ring_material.albedo_color = Color(color.r, color.g, color.b, 0.56)
-		_ring_material_cache[ring_key] = ring_material
-	faction_ring.material_override = _ring_material_cache[ring_key]
-	faction_ring.position.y = 0.055
-	faction_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(faction_ring)
-
-	# 头顶血条：底槽 + 填充。普通小兵受伤才显示，精英/攻城单位常驻。
 	hp_bar_bg = _make_hp_bar(Color(0.03, 0.025, 0.02, 0.82), 0.78, 0.075, 2.18)
 	hp_bar_fill = _make_hp_bar(color, 0.74, 0.052, 2.18)
 	hp_bar_bg.visible = false
@@ -325,20 +298,12 @@ func _update_health_bar() -> void:
 
 
 func _update_faction_marker() -> void:
-	if faction_ring == null:
-		return
-	var strategy := 1 if GameClock.is_strategy() else 0
-	if strategy != _last_strategy_marker:
-		_last_strategy_marker = strategy
-		var s := 1.35 if strategy == 1 else 1.0
-		faction_ring.scale = Vector3(s, 1.0, s)
 	_update_health_bar()
 
 
 static func clear_material_cache() -> void:
 	_material_cache.clear()
 	_bar_material_cache.clear()
-	_ring_material_cache.clear()
 
 
 static func _material(color: Color) -> StandardMaterial3D:
@@ -607,8 +572,6 @@ func die() -> void:
 		return
 	if status_ring != null:
 		status_ring.visible = false
-	if faction_ring != null:
-		faction_ring.visible = false
 	if hp_bar_bg != null:
 		hp_bar_bg.visible = false
 	if hp_bar_fill != null:

@@ -262,6 +262,7 @@ func _test_battle() -> void:
 	battle.spawn_enemy_at("grunt", Vector3(0, 0, 12), 0.0)
 	await get_tree().process_frame
 	check(not battle.enemies.is_empty(), "敌人可生成")
+	check(battle.unit_rings_mm != null and battle.unit_rings_mm.visible_instance_count > 0, "单位脚圈 MultiMesh 已合批")
 	var telegraph_enemy: CombatUnit = battle.enemies.back()
 	telegraph_enemy.target = battle.hero_unit
 	battle.spawn_enemy_telegraph(telegraph_enemy)

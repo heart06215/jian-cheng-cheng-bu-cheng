@@ -106,6 +106,10 @@ var rng := RandomNumberGenerator.new()
 var projectile_limit: int = 220
 var _projectile_cleanup: float = 0.0
 var _hud_refresh_cd: float = 0.0
+var unit_rings: MultiMeshInstance3D
+var unit_rings_mm: MultiMesh
+var _unit_rings_cd: float = 0.0
+const UNIT_RING_MAX := 512
 var _upgrade_due: bool = false
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
@@ -400,6 +404,60 @@ func _setup_roots() -> void:
 	projectiles_root = Node3D.new()
 	projectiles_root.name = "Projectiles"
 	add_child(projectiles_root)
+	_setup_unit_rings()
+
+
+func _setup_unit_rings() -> void:
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = 1.0
+	ring_mesh.bottom_radius = 1.0
+	ring_mesh.height = 0.018
+	ring_mesh.radial_segments = 20
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(1.0, 1.0, 1.0, 0.56)
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	unit_rings = MultiMeshInstance3D.new()
+	unit_rings.name = "UnitRings"
+	unit_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	unit_rings.material_override = material
+	unit_rings.custom_aabb = AABB(Vector3(-80, -10, -80), Vector3(160, 40, 160))
+	unit_rings_mm = MultiMesh.new()
+	unit_rings_mm.transform_format = MultiMesh.TRANSFORM_3D
+	unit_rings_mm.use_colors = true
+	unit_rings_mm.mesh = ring_mesh
+	unit_rings_mm.instance_count = UNIT_RING_MAX
+	unit_rings_mm.visible_instance_count = 0
+	unit_rings.multimesh = unit_rings_mm
+	add_child(unit_rings)
+
+
+func _update_unit_rings() -> void:
+	if unit_rings_mm == null:
+		return
+	var index := 0
+	var strategy_scale := 1.35 if GameClock.is_strategy() else 1.0
+	for unit: CombatUnit in allies:
+		index = _write_unit_ring(index, unit, strategy_scale)
+	for unit: CombatUnit in enemies:
+		index = _write_unit_ring(index, unit, strategy_scale)
+	if hero_unit != null:
+		index = _write_unit_ring(index, hero_unit, strategy_scale)
+	unit_rings_mm.visible_instance_count = index
+
+
+func _write_unit_ring(index: int, unit: CombatUnit, strategy_scale: float) -> int:
+	if index >= UNIT_RING_MAX:
+		return index
+	if unit == null or not is_instance_valid(unit) or unit.is_dead or not unit.alive:
+		return index
+	var radius := maxf(0.05, unit.body_radius * 0.75 * strategy_scale)
+	var basis := Basis().scaled(Vector3(radius, 1.0, radius))
+	unit_rings_mm.set_instance_transform(index, Transform3D(basis, unit.global_position + Vector3(0, 0.055, 0)))
+	unit_rings_mm.set_instance_color(index, unit.faction_color())
+	return index + 1
 
 
 func _setup_defense() -> void:
@@ -556,6 +614,10 @@ func _process(delta: float) -> void:
 	if _sep_grid_timer <= 0.0:
 		_sep_grid_timer = 0.12
 		_rebuild_separation_grid()
+	_unit_rings_cd -= delta
+	if _unit_rings_cd <= 0.0:
+		_unit_rings_cd = 0.05
+		_update_unit_rings()
 	var d := GameClock.game_delta(delta)
 	_projectile_cleanup -= delta
 	if _projectile_cleanup <= 0.0:

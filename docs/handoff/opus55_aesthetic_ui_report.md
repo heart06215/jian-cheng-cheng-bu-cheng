@@ -66,7 +66,7 @@ Godot --path . res://tests/scene_smoke.tscn
 ```
 如有解析错误，大概率是个别 API 名或类型推断的小问题，把报错贴回来即可快速修。
 
-> **主开发复核（2026-11-26）：** 已用 Godot 4.7.2 跑通三项测试（508 / 83 / 72）与 `visual_check`；此前 0 字节的 UI 文件已恢复，设置/图鉴/整军议事可正常构建。未验证项已转为自动测试或列入 `docs/qa/test_matrix.md`。
+> **主开发复核（2026-11-26）：** 已用 Godot 4.7.2 跑通三项测试（508 / 84 / 72）与 `visual_check`；此前 0 字节的 UI 文件已恢复，设置/图鉴/整军议事可正常构建。未验证项已转为自动测试或列入 `docs/qa/test_matrix.md`。
 
 ---
 
@@ -224,4 +224,4 @@ Godot --path . res://tests/scene_smoke.tscn
 ## 第九轮（2026-11-26 晚）：去 AI 味第二轮
 
 诊断与改动清单见 `docs/qa/ui_ai_flavor_audit_20261126.md` 第 6 节；Sol 任务见 `astra_voxel_assets.md` 第 3D 章（ART-012）；字体见问题清单 P1-22。
-> **DeepSeek 复核（2026-11-26 晚）：** 已下载并接入思源宋体 Bold、霞鹜文楷 Medium（OFL）；Sol ART-012 的 10 张九宫格贴图与 47 个图标已复制到 `assets/ui/` 并导入；三项测试 508 / 83 / 72 通过，`visual_check` 已重拍。英雄连击动画补上 action-lock（`attack_1/2/3`、`dash`），修复“只有特效没有动作”。
+> **DeepSeek 复核（2026-11-26 晚）：** 已下载并接入思源宋体 Bold、霞鹜文楷 Medium（OFL）；Sol ART-012 的 10 张九宫格贴图与 47 个图标已复制到 `assets/ui/` 并导入；三项测试 508 / 84 / 72 通过，`visual_check` 已重拍。英雄连击动画补上 action-lock（`attack_1/2/3`、`dash`），修复“只有特效没有动作”。
