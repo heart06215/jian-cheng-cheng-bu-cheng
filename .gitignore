@@ -10,6 +10,8 @@ builds/
 .screenshots/
 _tools/
 *.log
+# 文档证据图由 Godot 扫描生成，不需要入库
+docs/evidence/**/*.import
 .DS_Store
 Thumbs.db
 
