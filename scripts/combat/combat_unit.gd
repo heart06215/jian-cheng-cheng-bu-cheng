@@ -7,6 +7,7 @@ enum Team { ALLY = 1, ENEMY = 2 }
 
 static var _material_cache: Dictionary = {}
 static var _bar_material_cache: Dictionary = {}
+static var _ring_material_cache: Dictionary = {}
 
 var battlefield: Node = null
 var team: int = Team.ALLY
@@ -54,7 +55,6 @@ var _beat_phase: float = 0.0
 var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
 var faction_ring: MeshInstance3D
-var faction_marker: MeshInstance3D
 var hp_bar_bg: MeshInstance3D
 var hp_bar_fill: MeshInstance3D
 var burn_vfx: Node3D = null
@@ -254,26 +254,17 @@ func _build_faction_marker() -> void:
 	ring_mesh.height = 0.018
 	ring_mesh.radial_segments = 20
 	faction_ring.mesh = ring_mesh
-	var ring_material := StandardMaterial3D.new()
-	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_material.albedo_color = Color(color.r, color.g, color.b, 0.56)
-	faction_ring.material_override = ring_material
+	var ring_key := color.to_html(true)
+	if not _ring_material_cache.has(ring_key):
+		var ring_material := StandardMaterial3D.new()
+		ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring_material.albedo_color = Color(color.r, color.g, color.b, 0.56)
+		_ring_material_cache[ring_key] = ring_material
+	faction_ring.material_override = _ring_material_cache[ring_key]
 	faction_ring.position.y = 0.055
 	faction_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(faction_ring)
-
-	faction_marker = MeshInstance3D.new()
-	var marker_mesh := BoxMesh.new()
-	marker_mesh.size = Vector3(0.46, 0.09, 0.12)
-	faction_marker.mesh = marker_mesh
-	var marker_material := StandardMaterial3D.new()
-	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	marker_material.albedo_color = color
-	faction_marker.material_override = marker_material
-	faction_marker.position.y = 2.05
-	faction_marker.visible = false
-	add_child(faction_marker)
 
 	# 头顶血条：底槽 + 填充。普通小兵受伤才显示，精英/攻城单位常驻。
 	hp_bar_bg = _make_hp_bar(Color(0.03, 0.025, 0.02, 0.82), 0.78, 0.075, 2.18)
@@ -341,14 +332,13 @@ func _update_faction_marker() -> void:
 		_last_strategy_marker = strategy
 		var s := 1.35 if strategy == 1 else 1.0
 		faction_ring.scale = Vector3(s, 1.0, s)
-	if faction_marker != null and faction_marker.visible:
-		faction_marker.visible = false
 	_update_health_bar()
 
 
 static func clear_material_cache() -> void:
 	_material_cache.clear()
 	_bar_material_cache.clear()
+	_ring_material_cache.clear()
 
 
 static func _material(color: Color) -> StandardMaterial3D:
@@ -619,8 +609,6 @@ func die() -> void:
 		status_ring.visible = false
 	if faction_ring != null:
 		faction_ring.visible = false
-	if faction_marker != null:
-		faction_marker.visible = false
 	if hp_bar_bg != null:
 		hp_bar_bg.visible = false
 	if hp_bar_fill != null:

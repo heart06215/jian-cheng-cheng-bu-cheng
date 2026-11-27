@@ -765,7 +765,7 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 ## 3F. `TASK-ART-014` 苗刀模型重做 + 敌方攻击范围提示 VFX
 
 > **执行单：`docs/handoff/sol_art014_miaodao_and_enemy_telegraph.md`。**
-> **2026-11-27 已交付并接入：** 4 个 GLB 已并入 `assets/glb/`；苗刀主模型包围盒 1.68 m，旧顶点压短补丁已删除；近战扇形/远程直线提示由 `BattleRoot.spawn_enemy_telegraph()` 在交战附近播放。
+> **2026-11-27 已交付并接入：** 4 个 GLB 已并入 `assets/glb/`；苗刀主模型包围盒 1.70 m，旧顶点压短补丁已删除；近战扇形/远程直线提示由 `BattleRoot.spawn_enemy_telegraph()` 在交战附近播放。
 
 ---
 

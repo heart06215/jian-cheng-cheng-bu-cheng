@@ -1,7 +1,7 @@
 # TASK-ART-014：苗刀模型重做 + 敌方攻击范围提示 VFX
 
 > 版本：2026-11-27 ｜ 执行：Sol ｜ 接入：主开发（DeepSeek）
-> **接入状态（2026-11-27）：已收到 `deliver_ART014_20261127/` 并接入。** 苗刀包围盒 1.68 m，旧的顶点压短补丁已删除；两个攻击范围提示 GLB 已放入 `assets/glb/vfx/` 并由 `BattleRoot.spawn_enemy_telegraph()` 使用。
+> **接入状态（2026-11-27）：已收到 `deliver_ART014_20261127/` 并接入。** 苗刀包围盒 1.70 m，旧的顶点压短补丁已删除；两个攻击范围提示 GLB 已放入 `assets/glb/vfx/` 并由 `BattleRoot.spawn_enemy_telegraph()` 使用。
 > **交付 = GLB + Blender 源文件 + manifest + README + 预览图。只交计划或文字说明不算完成。**
 > 本任务只做两件事：把苗刀从“骑枪感”改成正确的明代长刀；补一套敌人攻击前摇/攻击范围提示的体素 VFX。**不改代码。**
 
