@@ -62,6 +62,8 @@ var tower_expanded: bool = false
 var toast_panel: PanelContainer
 var end_panel: PanelContainer
 var danger_edge: DangerEdge
+var danger_hint: Label
+var danger_left: float = 0.0
 var skill_tile: AbilityTile
 var sprint_tile: AbilityTile
 var secondary_tile: AbilityTile
@@ -121,6 +123,12 @@ func _build() -> void:
 	danger_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(danger_edge)
 	UIKit.full_rect(danger_edge)
+	danger_hint = UIKit.label("", 17, Color(1.0, 0.62, 0.46))
+	danger_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	danger_hint.offset_top = 150
+	danger_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	danger_hint.visible = false
+	add_child(danger_hint)
 
 	# ---------- 左上：资源条 ----------
 	var res_panel := UIKit.frame_panel(Color(0.112, 0.102, 0.085, 0.90), Color(0.062, 0.056, 0.047, 0.90), UIKit.COL_LINE, 14, 7, false)
@@ -521,7 +529,7 @@ func _tower_short_name(type_id: String) -> String:
 func _tower_glyph(type_id: String) -> String:
 	match type_id:
 		"spear_tower":
-			return "石"
+			return "弓"
 		"bow_tower":
 			return "弩"
 		"cannon_tower":
@@ -1146,6 +1154,23 @@ func show_toast(text: String) -> void:
 	toast_left = 2.6
 
 
+func flash_danger(text: String, seconds: float = 2.2) -> void:
+	if danger_hint == null:
+		return
+	danger_hint.text = "⚠ " + text
+	danger_hint.visible = true
+	danger_left = maxf(danger_left, seconds)
+	if danger_edge != null:
+		danger_edge.pulse(seconds)
+
+
+func _process(delta: float) -> void:
+	if danger_left > 0.0:
+		danger_left -= delta
+		if danger_left <= 0.0 and danger_hint != null:
+			danger_hint.visible = false
+
+
 func show_upgrade(cards: Array, callback: Callable, reroll_callback: Callable = Callable(), reroll_text: String = "", can_afford: bool = true) -> void:
 	_upgrade_callback = callback
 	_reroll_callback = reroll_callback
@@ -1249,19 +1274,26 @@ func _convert_tower(index: int, type_id: String) -> void:
 ## 城防危急时的屏幕边缘红晕（纯绘制，不拦截鼠标）。
 class DangerEdge extends Control:
 	var intensity: float = 0.0
+	var manual_left: float = 0.0
 	var _t: float = 0.0
+
+	func pulse(seconds: float) -> void:
+		manual_left = maxf(manual_left, seconds)
+		queue_redraw()
 
 	func _process(delta: float) -> void:
 		_t += delta
+		manual_left = maxf(0.0, manual_left - delta)
 		queue_redraw()
 
 	func _draw() -> void:
-		if intensity <= 0.01:
+		var level := maxf(intensity, 0.85 if manual_left > 0.0 else 0.0)
+		if level <= 0.01:
 			return
 		var w := size.x
 		var h := size.y
 		var d := 110.0
-		var a := intensity * (0.26 + 0.12 * sin(_t * 5.0))
+		var a := level * (0.26 + 0.12 * sin(_t * 5.0))
 		var red := Color(0.78, 0.07, 0.04, a)
 		var clear := Color(0.78, 0.07, 0.04, 0.0)
 		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, d), Vector2(0, d)]), PackedColorArray([red, red, clear, clear]))

@@ -133,12 +133,44 @@ func _build() -> void:
 	var buttons := UIKit.hbox(12)
 	left.add_child(buttons)
 	var seed_value := int(result.get("seed", 0))
-	var next_btn := UIKit.primary_button("再战一章", func() -> void: Flow.to_chapter_select(), 220, 20)
-	next_btn.custom_minimum_size = Vector2(220, 52)
-	buttons.add_child(next_btn)
+	var order := ["ch01", "ch02", "ch03"]
+	var next_id := ""
+	var idx := order.find(chapter_id)
+	if idx >= 0 and idx + 1 < order.size():
+		var candidate: String = order[idx + 1]
+		if not bool(Content.chapter(candidate).get("locked", false)):
+			next_id = candidate
+	var can_tech := false
+	for node: Variant in Content.list_of("tech"):
+		if not (node is Dictionary):
+			continue
+		var tech_id := String(node.get("id", ""))
+		if Meta.has_tech(tech_id) or Meta.growth_points < int(node.get("cost", 0)):
+			continue
+		var ok := true
+		for req: Variant in node.get("requires", []):
+			if not Meta.has_tech(String(req)):
+				ok = false
+				break
+		if ok:
+			can_tech = true
+			break
+	var focus_btn: Button
+	if next_id != "":
+		var next_chapter := Content.chapter(next_id)
+		focus_btn = UIKit.primary_button("下一关：%s" % String(next_chapter.get("name", next_id)), func() -> void: Flow.start_chapter(next_id), 240, 19)
+	else:
+		focus_btn = UIKit.primary_button("再战一章", func() -> void: Flow.to_chapter_select(), 220, 20)
+	focus_btn.custom_minimum_size = Vector2(240, 52)
+	buttons.add_child(focus_btn)
+	var tech_btn := UIKit.button(("永昌武库 · 可升级" if can_tech else "永昌武库"), func() -> void: Flow.to_tech_tree(), 0)
+	tech_btn.custom_minimum_size = Vector2(170, 52)
+	if can_tech:
+		tech_btn.add_theme_color_override("font_color", UIKit.COL_GOLD_BRIGHT)
+	buttons.add_child(tech_btn)
 	if seed_value != 0 and chapter_id != "":
-		var same := UIKit.button("再战同局", func() -> void: Flow.start_chapter(chapter_id, seed_value), 150)
-		same.custom_minimum_size = Vector2(150, 52)
+		var same := UIKit.button("再战同局", func() -> void: Flow.start_chapter(chapter_id, seed_value), 120)
+		same.custom_minimum_size = Vector2(120, 52)
 		buttons.add_child(same)
 	var menu_btn := UIKit.ghost_button("返回主菜单", func() -> void: Flow.to_menu(), 0, 18)
 	menu_btn.custom_minimum_size = Vector2(0, 52)
@@ -222,7 +254,7 @@ func _build() -> void:
 		_count_up(_score_label, score, 0.35, 1.1, "%d")
 		_count_up(_growth_label, growth, 0.85, 0.9, "+%d")
 		AudioManager.play_sfx("ui_click", -14.0)
-	next_btn.grab_focus.call_deferred()
+	focus_btn.grab_focus.call_deferred()
 
 
 func _tile(value: String, caption: String, color: Color) -> PanelContainer:

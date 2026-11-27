@@ -45,6 +45,7 @@ func _ready() -> void:
 	_test_colorblind_colors()
 	_test_keybinds_and_ui_scale()
 	_test_sol_delivery_assets()
+	_test_short_session_polish()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	await get_tree().create_timer(0.15).timeout
@@ -528,7 +529,9 @@ func _test_cheat_mode() -> void:
 func _test_tutorial_chapter() -> void:
 	var tutorial: Dictionary = Content.chapter("ch01")
 	check(bool(tutorial.get("tutorial", false)), "ch01 是教程关")
-	check(float(tutorial.get("scripted_defeat_at", 0.0)) > 0.0, "教程关有剧情杀时间")
+	check(not tutorial.has("scripted_defeat_at"), "教程关已移除强制剧情杀")
+	check(bool(tutorial.get("boss_kill_no_end", false)), "ch01 击退 Boss 不提前结束")
+	check(float(tutorial.get("battle_seconds", 0.0)) >= 150.0, "ch01 撤离倒计时足够短时体验")
 	check((tutorial.get("tutorial_techs", []) as Array).size() >= 20, "教程关临时开放大量科技")
 	var old_tech: Array[String] = Meta.unlocked_tech.duplicate()
 	Meta.unlocked_tech.clear()
@@ -707,6 +710,42 @@ func _test_sol_delivery_assets() -> void:
 		"res://assets/ui/icons/buildings/farm.png",
 	]:
 		check(ResourceLoader.exists(path), "ART-012 界面资源已接入: " + path)
+
+
+func _test_short_session_polish() -> void:
+	var ch01 := Content.chapter("ch01")
+	check(float(ch01.get("battle_seconds", 0.0)) == 180.0, "ch01 撤离倒计时 180 秒")
+	check(bool(ch01.get("boss_kill_no_end", false)), "ch01 击退 Boss 不提前结束")
+	check(int(ch01.get("opening_card_batch", 0)) == 3, "ch01 开局 3 连抽")
+	check(int(ch01.get("mid_card_batch", 0)) == 2, "ch01 半程 2 连抽")
+	check(not ch01.has("scripted_defeat_at"), "ch01 取消强制败北")
+
+	Run.start(ch01, 4242)
+	Economy.setup(ch01, 0.0, 0.0)
+	Economy.levels["farm"] = 1
+	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	Economy.reserves = {"food": 1000.0, "materials": 1000.0, "gold": 1000.0}
+	var first := Economy.collect_industry("farm")
+	var first_gain := float(first.get("gained", 0.0))
+	check(first_gain > 0.0, "产业首次收取成功")
+	Economy.levels["farm"] = 2
+	var pending := Economy.pending_collection_amount("farm")
+	check(pending > 0.0, "升级后可补收差额")
+	var second := Economy.collect_industry("farm")
+	check(float(second.get("gained", 0.0)) > 0.0, "补收差额成功")
+	check(Economy.pending_collection_amount("farm") <= 0.0, "补收后差额归零")
+
+	Run.start(ch01, 4242)
+	Economy.setup(ch01, 0.0, 0.0)
+	Run.event_queue = ["wind"]
+	Economy.season_mult["farm"] = 1.0
+	Economy.apply_auto_event()
+	check(Economy.season_mult["farm"] < 1.0, "天灾自动减产生效")
+	check(Run.event_queue.is_empty(), "天灾不再排队弹窗")
+	check(Economy.active_event_text != "", "天灾减产徽标文案存在")
+
+	Run.start(ch01, 4242)
+	check(not Run.weapon_picked, "新局武器选择未完成")
 
 
 func _test_save_migration() -> void:

@@ -335,10 +335,21 @@ func _test_results() -> void:
 		"growth_points": 45,
 		"elapsed": 180.0,
 		"boss_name": "测试主将",
+		"chapter_id": "ch01",
 	}
 	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
 	add_child(results)
 	await get_tree().process_frame
 	check(results.get_child_count() > 0, "结算界面构建完成")
+	var has_tech := false
+	var has_next := false
+	for node: Node in results.find_children("*", "Button", true, false):
+		var text := (node as Button).text
+		if text.contains("永昌武库"):
+			has_tech = true
+		if text.contains("下一关"):
+			has_next = true
+	check(has_tech, "结算页可直接进入永昌武库")
+	check(has_next, "结算页可直接进入下一关")
 	results.queue_free()
 	await get_tree().process_frame

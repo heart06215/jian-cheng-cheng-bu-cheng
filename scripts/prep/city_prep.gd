@@ -50,6 +50,9 @@ var troop_label: Label
 var prep_button: Button
 var speed_buttons: Array[Button] = []
 var _time: float = 0.0
+var guide_panel: PanelContainer = null
+var guide_labels: Array[Label] = []
+var _confirming_start: bool = false
 
 var cam_yaw: float = 0.0
 var cam_yaw_target: float = 0.0
@@ -66,6 +69,8 @@ func _ready() -> void:
 		Flow.to_chapter_select.call_deferred()
 		return
 	AudioManager.play_music("prep")
+	if not Meta.qa_mode:
+		Economy.apply_auto_event()
 	_setup_environment()
 	_setup_city()
 	_setup_camera()
@@ -74,6 +79,8 @@ func _ready() -> void:
 	_refresh()
 	if not Meta.qa_mode and not Meta.has_flag("chapter_intro_" + Run.chapter_id):
 		_show_intro(true)
+	elif not Meta.qa_mode and not Run.weapon_picked:
+		_show_weapon_picker()
 
 
 func _exit_tree() -> void:
@@ -236,6 +243,36 @@ func _setup_ui() -> void:
 	start.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	start.custom_minimum_size = Vector2(180, 50)
 	row.add_child(start)
+
+	# 天灾减产徽标：常驻、不弹窗打断。
+	if Economy.active_event_text != "":
+		var badge := UIKit.styled_panel(Color(0.12, 0.07, 0.05, 0.92), Color(0.74, 0.27, 0.21, 0.8), 1, 4, 14, 6)
+		badge.mouse_filter = Control.MOUSE_FILTER_PASS
+		badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		badge.offset_left = 24
+		badge.offset_top = 100
+		badge.offset_right = 24
+		badge.tooltip_text = Economy.active_event_detail
+		ui_root.add_child(badge)
+		badge.add_child(UIKit.label("⚠ " + Economy.active_event_text, 13, UIKit.COL_GOLD))
+
+	# 第 1 章轻量引导：只在教程关出现，不阻断操作。
+	if bool(Run.chapter.get("tutorial", false)) and not Meta.qa_mode:
+		guide_panel = UIKit.styled_panel(Color(0.06, 0.055, 0.045, 0.90), Color(0.62, 0.50, 0.28, 0.75), 1, 4, 14, 8)
+		guide_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		guide_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		guide_panel.offset_left = 24
+		guide_panel.offset_top = 142
+		guide_panel.offset_right = 24
+		guide_panel.offset_bottom = 142
+		ui_root.add_child(guide_panel)
+		var g := UIKit.vbox(3)
+		guide_panel.add_child(g)
+		g.add_child(UIKit.label("首战备守指引", 13, UIKit.COL_GOLD))
+		for text: String in ["选定趁手兵器", "征收三处产业物资", "招募前排与弓铳", "加固城门或塔位", "开始决战"]:
+			var line := UIKit.label("○ " + text, 12, UIKit.COL_MUTED)
+			guide_labels.append(line)
+			g.add_child(line)
 
 	# 左下角：次级入口
 	var side_style := UIKit.style(Color(0.045, 0.041, 0.034, 0.72), Color(0.516, 0.469, 0.394, 0.35), 1, 4, 6, 6)
@@ -780,14 +817,17 @@ func _make_industry_context(industry_id: String) -> void:
 	context_box.add_child(policy)
 	context_box.add_child(UIKit.label("当前重点：%s" % String(Content.industry(Economy.policy).get("name", Economy.policy)), 13, UIKit.COL_BLUE))
 	context_box.add_child(UIKit.label("每处产业本局仅可征收一次；先行扩建再行征收，收益更丰。", 13, UIKit.COL_MUTED))
-	var amount := int(round(Economy.collection_amount(industry_id)))
+	context_box.add_child(UIKit.label("Lv.1 基础产出 · Lv.2/Lv.3 逐级提高；聚落总等级 6 / 12 / 18 时全局产出 +8% / +16% / +24%。", 12, UIKit.COL_MUTED))
+	var amount := int(round(Economy.pending_collection_amount(industry_id)))
 	var collect_text := "已收取本关资源"
-	if not is_collected and amount <= 0:
-		collect_text = "储量不足"
-	elif not is_collected:
+	if amount <= 0:
+		collect_text = "储量不足" if not is_collected else "本关已收齐"
+	elif is_collected:
+		collect_text = "补收升级差额  +%d %s" % [amount, String(Economy.RES_NAMES.get(res_key, res_key))]
+	else:
 		collect_text = "收取本关资源  +%d %s" % [amount, String(Economy.RES_NAMES.get(res_key, res_key))]
 	var collect := UIKit.primary_button(collect_text, func() -> void: _collect_industry(industry_id), 0, 18)
-	collect.disabled = is_collected or amount <= 0
+	collect.disabled = amount <= 0
 	context_box.add_child(collect)
 
 
@@ -919,6 +959,7 @@ func _make_barracks_context() -> void:
 	head.add_child(cap_bar)
 	head.add_child(UIKit.label("%d / %d" % [Run.total_units(), Run.capacity()], 15))
 	context_box.add_child(_note("开战后不能补兵；数量扩编提高上限，精训提高单兵品质。"))
+	context_box.add_child(UIKit.label("质量 Lv.0 民兵 → Lv.1 士兵 → Lv.2 精英：攻防、体型与甲胄逐级提升。", 12, UIKit.COL_MUTED))
 	var front_count := 0
 	var back_count := 0
 	for unit_id: String in ["spear", "sword", "archer", "gunner"]:
@@ -1033,6 +1074,7 @@ func _make_armory_context() -> void:
 		top.add_child(UIKit.hspacer())
 		var b := UIKit.button("已装备" if selected else "装备", func() -> void:
 			Run.hero_weapon = weapon_id
+			Run.weapon_picked = true
 			_open_context("armory")
 			_refresh()
 			_celebrate("armory", String(entry.get("name", weapon_id)))
@@ -1056,6 +1098,7 @@ func _make_city_hall_context() -> void:
 
 func _make_wall_context() -> void:
 	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池。"))
+	context_box.add_child(UIKit.label("Lv.1 土墙：基础耐久｜Lv.2 木墙：结构加固｜Lv.3 石墙：高耐久石砌，跨关继承。", 12, UIKit.COL_MUTED))
 	var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
 	var stats := UIKit.hbox(30)
 	context_box.add_child(stats)
@@ -1136,6 +1179,7 @@ func _make_tower_context(index: int) -> void:
 		context_box.add_child(spear_button)
 		return
 	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击弓箭→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
+	context_box.add_child(UIKit.label("攻击：1级弓箭塔单体点射｜2级弩箭塔高速高伤｜3级大炮塔范围溅射。防御：1级土基｜2级木构视野+6%｜3级石筑视野+12%。", 12, UIKit.COL_MUTED))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
 	var stats := UIKit.hbox(30)
@@ -1214,6 +1258,10 @@ func _set_speed(mult: float) -> void:
 
 
 func _start_battle() -> void:
+	if Run.total_units() == 0 and not _confirming_start and not Meta.qa_mode:
+		_show_empty_start_confirm()
+		return
+	_confirming_start = false
 	if Run.total_units() == 0:
 		_toast("孤身迎敌虽亦可出战，但城门恐难独支")
 	# 开局前每座产能建筑只能收一次；忘记点的在这里自动收齐，避免少资源。
@@ -1221,6 +1269,33 @@ func _start_battle() -> void:
 	if not remaining.is_empty():
 		_toast("已收齐本关未领取的产业资源")
 	Flow.begin_battle()
+
+
+func _show_empty_start_confirm() -> void:
+	modal_open = true
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui_root.add_child(overlay)
+	UIKit.full_rect(overlay)
+	var body := UIKit.modal_frame(overlay, "尚未招募守军", "当前没有一兵一卒，确定孤身迎敌吗？", 520.0, func() -> void:
+		modal_open = false
+		overlay.queue_free()
+	)
+	var row := UIKit.hbox(10)
+	body.add_child(row)
+	row.add_child(UIKit.hspacer())
+	row.add_child(UIKit.ghost_button("返回整军", func() -> void:
+		modal_open = false
+		overlay.queue_free()
+	, 0, 16))
+	var go := UIKit.primary_button("仍要出战", func() -> void:
+		modal_open = false
+		_confirming_start = true
+		overlay.queue_free()
+		_start_battle()
+	, 150, 18)
+	row.add_child(go)
+	go.grab_focus.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -1266,12 +1341,30 @@ func _refresh() -> void:
 				rl.text = "+%d" % int(round(Economy.collected_amount_for_resource(key)))
 	troop_label.text = "%d / %d" % [Run.total_units(), Run.capacity()]
 	rate_label.text = "聚落 Lv.%d · 储量 %d%%" % [Economy.town_level, int(round(Economy.reserve_ratio() * 100.0))]
+	_refresh_guide()
 	if prep_button != null:
 		var left := maxi(0, Run.prep_card_limit - prep_cards_taken)
 		prep_button.text = "整军议事 · 余 %d" % left
 		prep_button.disabled = left <= 0
 	_refresh_plaques()
 	_refresh_muster()
+
+
+func _refresh_guide() -> void:
+	if guide_labels.is_empty():
+		return
+	var states: Array[bool] = [
+		Run.weapon_picked or Run.hero_weapon != "sword",
+		Economy.collected_count() >= 3,
+		Run.total_units() > 0,
+		Run.tower_built(0) or Run.wall_tier() > 1,
+		false,
+	]
+	var texts := ["选定趁手兵器", "征收三处产业物资", "招募前排与弓铳", "加固城门或塔位", "开始决战"]
+	for i in mini(states.size(), guide_labels.size()):
+		var line := guide_labels[i]
+		line.text = ("✔ " if states[i] else "○ ") + texts[i]
+		line.add_theme_color_override("font_color", UIKit.COL_JADE if states[i] else UIKit.COL_MUTED)
 
 
 func _apply_town_ui() -> void:
@@ -1522,6 +1615,72 @@ func _apply_prep_card(card: Dictionary) -> void:
 	_refresh()
 
 
+func _show_weapon_picker() -> void:
+	if modal_open or Run.weapon_picked:
+		return
+	modal_open = true
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui_root.add_child(overlay)
+	UIKit.full_rect(overlay)
+	UIKit.background(overlay, Color(0.02, 0.018, 0.015, 0.86))
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	UIKit.full_rect(center)
+	var panel := UIKit.frame_panel(Color(0.105, 0.09, 0.074, 0.99), Color(0.06, 0.052, 0.043, 0.99), UIKit.COL_GOLD, 28, 22, true)
+	panel.custom_minimum_size = Vector2(1050, 0)
+	center.add_child(panel)
+	var box := UIKit.vbox(12)
+	panel.add_child(box)
+	box.add_child(UIKit.title("择定主战兵器", 34, UIKit.COL_GOLD))
+	box.add_child(UIKit.label("选一把趁手的兵器；备战期间仍可在铁匠铺更换。", 14, UIKit.COL_MUTED))
+	var row := UIKit.hbox(10)
+	box.add_child(row)
+	var roles := {"sword": "稳守反击", "spear": "长距穿刺", "bow": "游走点杀", "firelance": "近距爆发", "miaodao": "阔面横扫"}
+	for entry: Variant in Content.list_of("weapons"):
+		if not (entry is Dictionary):
+			continue
+		var w: Dictionary = entry
+		var wid := String(w.get("id", ""))
+		var card := UIKit.styled_panel(Color(0.16, 0.14, 0.115, 0.98), Color(0.58, 0.45, 0.28, 0.65), 1, 4, 12, 10)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(card)
+		var cb := UIKit.vbox(5)
+		card.add_child(cb)
+		var name_row := UIKit.hbox(4)
+		cb.add_child(name_row)
+		name_row.add_child(UIKit.title(String(w.get("name", wid)), 21, UIKit.COL_GOLD))
+		if wid in ["sword", "bow"]:
+			name_row.add_child(UIKit.chip("新手推荐", UIKit.COL_JADE, 10))
+		cb.add_child(UIKit.label(String(roles.get(wid, "主战")), 12, UIKit.COL_JADE))
+		cb.add_child(UIKit.label("伤害 %d · 间隔 %.2fs" % [int(w.get("damage", 0)), float(w.get("interval", 0.5))], 11, UIKit.COL_MUTED))
+		cb.add_child(UIKit.label("射程 %.1f · %s" % [float(w.get("range", 0)), "远程" if String(w.get("type", "")) == "ranged" else "近战"], 11, UIKit.COL_MUTED))
+		var skill: Dictionary = w.get("skill", {})
+		cb.add_child(UIKit.label("E · " + String(skill.get("name", "技能")), 12, UIKit.COL_GOLD))
+		var desc := UIKit.label(String(w.get("desc", "")), 11, UIKit.COL_MUTED)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.custom_minimum_size = Vector2(160, 52)
+		cb.add_child(desc)
+		var pick := UIKit.button("择定", func() -> void:
+			Run.hero_weapon = wid
+			Run.weapon_picked = true
+			overlay.queue_free()
+			modal_open = false
+			_refresh()
+			_toast("主战兵器：" + String(w.get("name", wid)))
+		, 0)
+		cb.add_child(pick)
+	var skip := UIKit.ghost_button("沿用盾刀", func() -> void:
+		Run.hero_weapon = "sword"
+		Run.weapon_picked = true
+		overlay.queue_free()
+		modal_open = false
+		_refresh()
+	, 0, 15)
+	skip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(skip)
+
+
 func _show_intro(mark_seen: bool = false) -> void:
 	var narrative: Dictionary = Content.chapter_narrative(Run.chapter_id)
 	if narrative.is_empty():
@@ -1559,6 +1718,8 @@ func _show_intro(mark_seen: bool = false) -> void:
 	var go := UIKit.primary_button("整备出征", func() -> void:
 		overlay.queue_free()
 		modal_open = false
+		if not Run.weapon_picked:
+			_show_weapon_picker()
 	, 220, 19)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
 	box.add_child(go)

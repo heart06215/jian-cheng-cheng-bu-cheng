@@ -102,6 +102,9 @@ var rng := RandomNumberGenerator.new()
 var projectile_limit: int = 220
 var _projectile_cleanup: float = 0.0
 var _upgrade_due: bool = false
+var _queued_upgrade_picks: int = 0
+var _opening_cards_started: bool = false
+var _mid_cards_started: bool = false
 var _resolution_queued: bool = false
 var _last_hitstop_ms: int = 0
 var reroll_count: int = 0
@@ -125,6 +128,7 @@ var _rain: CPUParticles3D = null
 var _quality_low: bool = false
 var _quality_auto: bool = false
 var _quality_probe_time: float = 0.0
+var _ram_warn_cd: float = 0.0
 var _quality_probe_frames: int = 0
 var _auto_low_streak: int = 0
 var _auto_high_streak: int = 0
@@ -564,6 +568,8 @@ func _process(delta: float) -> void:
 	battle_time += d
 	_update_last_stand_event()
 	_update_chapter_events()
+	_maybe_start_mid_cards()
+	_update_ram_warning(d)
 	_update_narrative_milestones()
 	_apply_support_auras(d)
 	Economy.production_tick(d)
@@ -638,6 +644,19 @@ func use_fire_barrel() -> bool:
 
 
 ## 章节专属事件：ch02 的水门侧袭。只触发一次，强度按当前战斗进度成长。
+func _update_ram_warning(d: float) -> void:
+	_ram_warn_cd = maxf(0.0, _ram_warn_cd - d)
+	if _ram_warn_cd > 0.0 or hud == null:
+		return
+	for unit: CombatUnit in enemies:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		if String(unit.get("enemy_id")) == "ram" and unit.global_position.z <= -6.0:
+			hud.flash_danger("攻城槌逼近城门", 2.0)
+			_ram_warn_cd = 4.0
+			return
+
+
 func _update_chapter_events() -> void:
 	var at := float(chapter.get("flank_event_at", 0.0))
 	if at <= 0.0 or _flank_event_done or battle_time < at:
@@ -651,6 +670,7 @@ func _update_chapter_events() -> void:
 		spawn_enemy_at("raider", Vector3(side * (24.0 + offset), 0.0, -13.0), progress)
 	if hud != null:
 		hud.show_toast(String(chapter.get("flank_event_text", "水门告急！")))
+		hud.flash_danger("水门侧袭", 3.0)
 
 
 func _update_last_stand_event() -> void:
@@ -687,6 +707,7 @@ func _activate_last_stand() -> void:
 			unit.hp = unit.max_hp
 	if hud != null:
 		hud.show_toast("背水一战：全军伤害 +35% ｜ 敌军劫粮：敌方生命 +30%")
+		hud.flash_danger("背水一战", 3.0)
 
 
 ## 英雄模式把鼠标藏起来，只保留准星式朝向；战略模式/暂停/菜单/卡牌/HUD 悬停时恢复系统指针。
@@ -2002,6 +2023,8 @@ func damage_wall(amount: float, source: Node = null) -> void:
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
 	AudioManager.play_sfx("wall_hit", -18.0)
 	defense.apply_damage(amount)
+	if amount >= 20.0 and hud != null:
+		hud.flash_danger("城防受重击", 1.2)
 	if Run.grants.has("wall_reflect") and source is EnemyUnit and is_instance_valid(source):
 		var mult := 2.0 if defense.hp_ratio() <= 0.6 else 1.0
 		apply_damage(null, source, amount * 0.3 * mult, true)
@@ -2240,6 +2263,7 @@ func spawn_boss(cfg: Dictionary) -> void:
 	AudioManager.play_music("boss")
 	if hud != null:
 		hud.show_toast("敌将登场：" + String(cfg.get("name", "")))
+		hud.flash_danger("敌将登场", 2.5)
 
 
 # ---------------------------------------------------------------- 升级
@@ -2285,6 +2309,44 @@ func _card_available(card: Dictionary) -> bool:
 	if support_id != "" and Run.support_abilities.has(support_id):
 		return false
 	return true
+
+
+## 第 1 章短时体验：开场 3 连抽、半程 2 连抽；2/3 章不受影响。
+func _maybe_start_opening_cards() -> void:
+	if _opening_cards_started or ended:
+		return
+	var count := int(chapter.get("opening_card_batch", 0))
+	if count <= 0:
+		return
+	_opening_cards_started = true
+	_offer_upgrade_batch(count)
+
+
+func _maybe_start_mid_cards() -> void:
+	if _mid_cards_started or ended or upgrade_open:
+		return
+	var count := int(chapter.get("mid_card_batch", 0))
+	if count <= 0:
+		return
+	var at := battle_duration * 0.5
+	if battle_time < at:
+		return
+	_mid_cards_started = true
+	_offer_upgrade_batch(count)
+
+
+func _offer_upgrade_batch(count: int) -> void:
+	if count <= 0 or ended:
+		return
+	if _smoke or Meta.qa_mode:
+		for i in count:
+			if ended:
+				return
+			_offer_upgrade()
+		return
+	_queued_upgrade_picks += count
+	if not upgrade_open:
+		_offer_upgrade()
 
 
 func _offer_upgrade(consume_threshold: bool = true) -> void:
@@ -2346,6 +2408,13 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 	AudioManager.play_sfx("upgrade", -9.0)
 	hud.hide_upgrade()
 	upgrade_open = false
+	if _queued_upgrade_picks > 0 and not ended:
+		_queued_upgrade_picks -= 1
+		_offer_upgrade()
+		if upgrade_open:
+			return
+		# 卡池已抽空：清空队列并恢复时钟，不能把玩家卡在暂停。
+		_queued_upgrade_picks = 0
 	input_lock_until_ms = Time.get_ticks_msec() + 300
 	GameClock.set_modal_pause(false)
 	if _boss_killed_end and not ended:
@@ -2453,6 +2522,7 @@ func _play_opening_cutscene() -> void:
 		return
 	var cutscene: Array = Content.chapter_narrative(Run.chapter_id).get("cutscene", [])
 	if cutscene.is_empty():
+		_maybe_start_opening_cards()
 		return
 	_opening_cutscene_played = true
 	GameClock.set_modal_pause(true)
@@ -2462,6 +2532,7 @@ func _play_opening_cutscene() -> void:
 		if hero_unit != null and is_instance_valid(hero_unit):
 			hero_unit.reset_default_facing()
 		GameClock.set_modal_pause(false)
+		_maybe_start_opening_cards()
 	)
 
 
@@ -2530,7 +2601,10 @@ func _resolve_end() -> void:
 		"boss":
 			end_battle(true, "斩将：击破敌将「%s」" % boss_name)
 		_:
-			end_battle(true, "坚守：守住城防直至敌军退潮")
+			if bool(chapter.get("boss_kill_no_end", false)):
+				end_battle(true, "坚守：护送族人顺利撤离")
+			else:
+				end_battle(true, "坚守：守住城防直至敌军退潮")
 
 
 func try_repair_wall() -> bool:
@@ -2610,9 +2684,15 @@ func on_boss_killed(unit: Node) -> void:
 		return
 	clear_pending_aoe(unit)
 	clear_charge_warning()
-	_boss_killed_end = true
 	boss = null
 	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
+	# 第 1 章是撤离关：击退柳龙光只减轻压力，不提前结束。
+	if bool(chapter.get("boss_kill_no_end", false)):
+		if hud != null:
+			hud.show_toast("击退柳龙光！继续护送最后一批族人撤离！")
+		AudioManager.play_sfx("boss_enter", -10.0)
+		return
+	_boss_killed_end = true
 	if _smoke or Meta.qa_mode:
 		_offer_upgrade()
 		if not upgrade_open:

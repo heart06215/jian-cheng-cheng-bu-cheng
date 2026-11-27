@@ -4,26 +4,98 @@
     "name": "暴雨",
     "warning": "上游连日暴雨，木料场与道路有被冲毁的风险。",
     "options": [
-      { "id": "prevent", "label": "加固工棚", "desc": "耗费建材抢修排水与棚架，保住木料。", "cost": { "materials": 90 }, "effect": {} },
-      { "id": "accept", "label": "咬牙硬撑", "desc": "山洪冲毁部分木料，损失 18% 建材储量。", "cost": {}, "effect": { "reserve_loss": { "materials": 0.18 } } }
-    ]
+      {
+        "id": "prevent",
+        "label": "加固工棚",
+        "desc": "耗费建材抢修排水与棚架，保住木料。",
+        "cost": {
+          "materials": 90
+        },
+        "effect": {}
+      },
+      {
+        "id": "accept",
+        "label": "咬牙硬撑",
+        "desc": "山洪冲毁部分木料，损失 18% 建材储量。",
+        "cost": {},
+        "effect": {
+          "reserve_loss": {
+            "materials": 0.18
+          }
+        }
+      }
+    ],
+    "auto_effect": {
+      "logging": 0.82
+    },
+    "auto_text": "暴雨冲毁部分木料，本局伐木产出 -18%"
   },
   {
     "id": "wind",
     "name": "风灾",
     "warning": "海风骤起，仓房与渔获可能受损。",
     "options": [
-      { "id": "prevent", "label": "抢修仓房", "desc": "耗费建材加固仓顶，护住粮草。", "cost": { "materials": 70 }, "effect": {} },
-      { "id": "accept", "label": "咬牙硬撑", "desc": "海风掀翻仓顶，损失 15% 食物库存与 10% 食物储量。", "cost": {}, "effect": { "stock_loss": { "food": 0.15 }, "reserve_loss": { "food": 0.1 } } }
-    ]
+      {
+        "id": "prevent",
+        "label": "抢修仓房",
+        "desc": "耗费建材加固仓顶，护住粮草。",
+        "cost": {
+          "materials": 70
+        },
+        "effect": {}
+      },
+      {
+        "id": "accept",
+        "label": "咬牙硬撑",
+        "desc": "海风掀翻仓顶，损失 15% 食物库存与 10% 食物储量。",
+        "cost": {},
+        "effect": {
+          "stock_loss": {
+            "food": 0.15
+          },
+          "reserve_loss": {
+            "food": 0.1
+          }
+        }
+      }
+    ],
+    "auto_effect": {
+      "farm": 0.85
+    },
+    "auto_text": "海风掀翻仓顶，本局农田/渔港产出 -15%"
   },
   {
     "id": "poor_harvest",
     "name": "歉收",
     "warning": "田里虫害蔓延，若不补种，本局农耕与渔猎产出都会下降。",
     "options": [
-      { "id": "prevent", "label": "及时补种", "desc": "耗费粮金紧急补种，保住今岁收成。", "cost": { "food": 80, "gold": 20 }, "effect": {} },
-      { "id": "accept", "label": "咬牙硬撑", "desc": "虫害蔓延，本局农耕产出 -15%、渔猎产出 -10%。", "cost": {}, "effect": { "season_mult": { "farm": 0.85, "fishing": 0.9 } } }
-    ]
+      {
+        "id": "prevent",
+        "label": "及时补种",
+        "desc": "耗费粮金紧急补种，保住今岁收成。",
+        "cost": {
+          "food": 80,
+          "gold": 20
+        },
+        "effect": {}
+      },
+      {
+        "id": "accept",
+        "label": "咬牙硬撑",
+        "desc": "虫害蔓延，本局农耕产出 -15%、渔猎产出 -10%。",
+        "cost": {},
+        "effect": {
+          "season_mult": {
+            "farm": 0.85,
+            "fishing": 0.9
+          }
+        }
+      }
+    ],
+    "auto_effect": {
+      "farm": 0.88,
+      "trade": 0.88
+    },
+    "auto_text": "虫害蔓延，本局农田与市集产出 -12%"
   }
 ]

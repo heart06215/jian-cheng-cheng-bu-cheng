@@ -18,6 +18,10 @@ var town_level: int = 1
 ## 本关是否已从该产业建筑收取过一次资源。资源不随时间增长。
 var collected: Dictionary = {}
 var collected_amounts: Dictionary = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+var collected_by_industry: Dictionary = {}
+var active_event_id: String = ""
+var active_event_text: String = ""
+var active_event_detail: String = ""
 const PRODUCTION_IDS := ["farm", "logging", "trade"]
 ## 一次性收取量按“当前产率 × 60 秒”折算，再受有限储量约束。
 const COLLECT_SECONDS := 60.0
@@ -37,7 +41,11 @@ func reset_data() -> void:
 	lifetime_produced = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	town_level = 1
 	collected.clear()
+	collected_by_industry.clear()
 	collected_amounts = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	active_event_id = ""
+	active_event_text = ""
+	active_event_detail = ""
 	changed.emit()
 
 
@@ -59,7 +67,11 @@ func setup(chapter: Dictionary, reserve_bonus: float = 0.0, start_bonus: float =
 			jitter_mult = maxf(floor_ratio, 1.0 + reserve_rng.randf_range(-jitter, jitter))
 		reserves[key] = int(round(base_value * jitter_mult * (1.0 + reserve_bonus)))
 	collected.clear()
+	collected_by_industry.clear()
 	collected_amounts = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	active_event_id = ""
+	active_event_text = ""
+	active_event_detail = ""
 	for industry_id: String in PRODUCTION_IDS:
 		collected[industry_id] = false
 	# 上一关结算得到的补给在下一关开局进入库存；每关只消费一次。
@@ -136,27 +148,53 @@ func has_industry_for_resource(key: String) -> bool:
 	return industry_id != "" and int(levels.get(industry_id, 0)) > 0
 
 
+## 天灾不再弹窗二选一：开局直接作用为减产，备战界面只显示常驻徽标。
+func apply_auto_event() -> void:
+	active_event_id = ""
+	active_event_text = ""
+	active_event_detail = ""
+	if Run == null or Run.event_queue.is_empty():
+		return
+	var event := Content.event(Run.event_queue[0])
+	if event.is_empty():
+		return
+	var effect: Dictionary = event.get("auto_effect", {})
+	for key: String in effect.keys():
+		season_mult[key] = float(season_mult.get(key, 1.0)) * float(effect[key])
+	active_event_id = String(event.get("id", ""))
+	active_event_text = String(event.get("auto_text", event.get("name", "")))
+	active_event_detail = String(event.get("warning", ""))
+	Run.events_resolved += 1
+	Run.event_queue.clear()
+	changed.emit()
+
+
 func has_uncollected_resource(key: String) -> bool:
 	var industry_id := industry_for_resource(key)
 	if industry_id == "" or int(levels.get(industry_id, 0)) <= 0:
 		return false
-	return not bool(collected.get(industry_id, false))
+	return pending_collection_amount(industry_id) > 0.0
 
 
 func can_collect(industry_id: String) -> bool:
-	return active and PRODUCTION_IDS.has(industry_id) and not bool(collected.get(industry_id, false)) and collection_amount(industry_id) > 0.0
+	return active and PRODUCTION_IDS.has(industry_id) and pending_collection_amount(industry_id) > 0.0
 
 
-## 一次性收取量：把当前等级/季节/主攻方案下的产量折算成 60 秒，再受剩余储量限制。
-func collection_amount(industry_id: String) -> float:
-	if not PRODUCTION_IDS.has(industry_id) or bool(collected.get(industry_id, false)):
+## 一次性收取量：当前等级/季节/主攻方案下 60 秒产量，减去本关该建筑已收量，再受剩余储量限制。
+func pending_collection_amount(industry_id: String) -> float:
+	if not PRODUCTION_IDS.has(industry_id):
 		return 0.0
 	var industry: Dictionary = Content.industry(industry_id)
 	if industry.is_empty() or int(levels.get(industry_id, 0)) <= 0:
 		return 0.0
 	var key := String(industry.get("resource", ""))
 	var raw := maxf(0.0, rate_for(industry_id) * COLLECT_SECONDS)
-	return floor(minf(float(reserves.get(key, 0.0)), raw))
+	var already := float(collected_by_industry.get(industry_id, 0.0))
+	return floor(minf(float(reserves.get(key, 0.0)), maxf(0.0, raw - already)))
+
+
+func collection_amount(industry_id: String) -> float:
+	return pending_collection_amount(industry_id)
 
 
 func collect_industry(industry_id: String) -> Dictionary:
@@ -164,13 +202,14 @@ func collect_industry(industry_id: String) -> Dictionary:
 		return {}
 	var industry: Dictionary = Content.industry(industry_id)
 	var key := String(industry.get("resource", "materials"))
-	var gained := collection_amount(industry_id)
+	var gained := pending_collection_amount(industry_id)
 	if gained <= 0.0:
 		return {}
 	stock[key] = float(stock.get(key, 0.0)) + gained
 	reserves[key] = maxf(0.0, float(reserves.get(key, 0.0)) - gained)
 	lifetime_produced[key] = float(lifetime_produced.get(key, 0.0)) + gained
 	collected[industry_id] = true
+	collected_by_industry[industry_id] = float(collected_by_industry.get(industry_id, 0.0)) + gained
 	collected_amounts[key] = float(collected_amounts.get(key, 0.0)) + gained
 	changed.emit()
 	return {"resource": key, "gained": gained, "industry": industry_id}

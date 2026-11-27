@@ -75,6 +75,8 @@ func setup_hero(weapon_key: String) -> void:
 		"model_path": hero_model,
 	}
 	configure(stats, Team.ALLY)
+	# 主将体型 +25%：模型加载后 _build_body 会把 visual.scale 重置为 1，必须在此显式放大。
+	scale_body(1.25)
 	_attach_weapon()
 	_build_aim_indicator()
 	collision_layer = 2
@@ -617,6 +619,7 @@ func try_dash() -> void:
 func _build_aim_indicator() -> void:
 	aim_indicator = Node3D.new()
 	aim_indicator.top_level = true
+	aim_indicator.scale = Vector3(1.5, 1.0, 1.5)
 	add_child(aim_indicator)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -646,15 +649,15 @@ func _build_aim_indicator() -> void:
 	aim_reticle = MeshInstance3D.new()
 	aim_reticle.top_level = true
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.26
-	torus.outer_radius = 0.31
+	torus.inner_radius = 0.35
+	torus.outer_radius = 0.42
 	torus.rings = 8
-	torus.ring_segments = 28
+	torus.ring_segments = 32
 	aim_reticle.mesh = torus
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.albedo_color = Color(0.42, 0.82, 0.92, 0.58)
+	ring_mat.albedo_color = Color(0.50, 0.88, 0.98, 0.72)
 	aim_reticle.material_override = ring_mat
 	aim_reticle.rotation.x = -PI * 0.5
 	aim_reticle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

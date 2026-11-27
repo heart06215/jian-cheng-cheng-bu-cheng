@@ -238,3 +238,26 @@ asset_id,category,source_script,blend,glb,bounds_x,bounds_y,bounds_z,tris,materi
 | 建筑图标 | `assets/ui/icons/buildings/{farm,logging,trade,barracks,armory,wall,city_hall}.png` | 256×256 |
 
 边距写在 `UIKit.SKIN_MARGINS`，改尺寸要同时改代码。
+
+## ART-013（2026-11-27）
+
+| 类型 | 路径 | 规格 |
+|---|---|---|
+| 战场地面 | `assets/glb/fort/battlefield_ground_v2.glb` | 38×56 m，原点 (0,0,8)，顶面 y 0.05，≤6000 面 |
+| 敌人来路 | `assets/glb/fort/landing_shore.glb` | 48×14 m，原点 (0,0,36) 前边缘中点，≤5000 面 |
+| 倭船 | `assets/glb/props/wokou_ship.glb` | 10×3×4 m，船首 −Z，≤1800 面 |
+| 路边散件 | `assets/glb/props/{stump_a,cart_broken,rock_cluster,grass_tuft,banner_fallen,spike_barrier}.glb` | 各 ≤400 面 |
+| 第一关营寨 | `assets/glb/fort/{palisade,palisade_damaged,camp_gate,camp_gate_damaged,straw_hut,camp_fire}.glb` | palisade 同 `wall_earth`、camp_gate 同 `gate` 的尺寸与原点 |
+| 树 | `assets/glb/props/tree_{a,b,c}.glb` | 约 3.6×4.7×3.4 m，树冠只用田绿 / 暗绿 |
+| 章节插画 | `assets/ui/chapters/ch0{1,2,3}.png`、`ch0N_wide.png` | 1200×500、1920×800 |
+| 塔图标 | `assets/ui/icons/towers/{attack_spear,attack_bow,attack_cannon,attack_firelance,defense_earth,defense_wood,defense_stone}.png` | 256×256 透明底 |
+| Boss 头像 | `assets/ui/portraits/bosses/{warlord_feng,strategist_liu,brute_tieniu,liu_xiang,he_zhaolong}.png` | 512×512 |
+| 结算插画 | `assets/ui/results/{victory,defeat,ch01_sacrifice}.png` | 1920×1080 |
+| 开场插画 | `assets/ui/cutscene/ch0{2,3}_0{1,2}.png` | 1920×1080 |
+| 游戏图标 | `assets/icon.png`（512）、`icon_{256,128,64,32}.png` | 透明底 |
+| 封面 | `docs/press/{cover_1920x1080,cover_1920x1080_title,cover_square_1080,banner_1200x400}.png` | 见文件名 |
+| 永昌志配图 | `assets/ui/codex/<id>.png` | 640×360 |
+
+## 音乐（Suno，2026-11-27）
+
+`assets/audio/bgm/{bgm_menu,bgm_prep,bgm_battle_ch01,bgm_battle_ch02,bgm_battle_ch03,bgm_boss,bgm_cutscene_ch01,bgm_results,sting_victory,sting_defeat}.ogg`，规格见 `docs/handoff/suno_music.md`。

@@ -8,9 +8,9 @@
     "is_fictional": true,
     "locked": false,
     "enemy_scale": 0.95,
-    "battle_seconds": 210.0,
-    "boss_kill_threshold": 9999,
-    "boss_deadline": 9999.0,
+    "battle_seconds": 180.0,
+    "boss_kill_threshold": 110,
+    "boss_deadline": 75.0,
     "kill_reference": 620,
     "wall_hp": 30000.0,
     "start": {
@@ -29,7 +29,7 @@
       "logging": 1.0,
       "trade": 1.0
     },
-    "objective": "死守营寨，拖住敌军，掩护族人撤入后山。",
+    "objective": "护送族人撤离至倒计时结束；击退柳龙光可减轻防线压力。",
     "weather": "rain",
     "history_status": "嘉靖抗倭",
     "source": "温州博物馆《国家重点文物保护单位·永昌堡》",
@@ -62,10 +62,15 @@
       "weapon_firelance_2",
       "weapon_firelance_3"
     ],
-    "scripted_defeat_at": 150.0,
-    "scripted_defeat_reason": "王沛、王德力战殉国，族人已趁夜退入后山",
     "opening_enemies": 8,
-    "enemy_pool": ["grunt", "raider", "bowman"]
+    "enemy_pool": [
+      "grunt",
+      "raider",
+      "bowman"
+    ],
+    "boss_kill_no_end": true,
+    "opening_card_batch": 3,
+    "mid_card_batch": 2
   },
   {
     "id": "ch02",
@@ -104,7 +109,11 @@
     "boss_id": "liu_xiang",
     "opening_enemies": 4,
     "enemy_alive_cap": 112,
-    "enemy_pool": ["grunt", "raider", "bowman"],
+    "enemy_pool": [
+      "grunt",
+      "raider",
+      "bowman"
+    ],
     "flank_event_at": 110.0,
     "flank_event_count": 6,
     "flank_event_text": "水门告急！海盗从侧翼水门摸上来了，回防！"
@@ -145,7 +154,12 @@
     "source": "《永昌堡十三进士与抗倭纪略》第012页；温州博物馆 S1",
     "boss_id": "he_zhaolong",
     "opening_enemies": 4,
-    "enemy_pool": ["grunt", "raider", "bowman", "ram"],
+    "enemy_pool": [
+      "grunt",
+      "raider",
+      "bowman",
+      "ram"
+    ],
     "last_stand_at": 95.0,
     "last_stand_title": "粮尽孤守 · 背水一战",
     "last_stand_text": "围困日久，城外余粮反被敌军抢占！贼寇饱食之后气焰更盛，守军唯有破釜沉舟、背水死战，方有一线生机！"

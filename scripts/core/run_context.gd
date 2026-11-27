@@ -26,6 +26,7 @@ var event_queue: Array[String] = []
 var events_resolved: int = 0
 var started: bool = false
 var deployed: bool = false
+var weapon_picked: bool = false
 
 
 func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
@@ -58,6 +59,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 			event_queue.append(String(event_pool[event_rng.randi_range(0, event_pool.size() - 1)]["id"]))
 	started = true
 	deployed = false
+	weapon_picked = false
 	hero_weapon = "sword"
 	wall_material = "earth"
 	roster.clear()

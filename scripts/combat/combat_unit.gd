@@ -6,6 +6,7 @@ extends CharacterBody3D
 enum Team { ALLY = 1, ENEMY = 2 }
 
 static var _material_cache: Dictionary = {}
+static var _bar_material_cache: Dictionary = {}
 
 var battlefield: Node = null
 var team: int = Team.ALLY
@@ -54,6 +55,8 @@ var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
 var faction_ring: MeshInstance3D
 var faction_marker: MeshInstance3D
+var hp_bar_bg: MeshInstance3D
+var hp_bar_fill: MeshInstance3D
 var burn_vfx: Node3D = null
 var base_visual_scale: Vector3 = Vector3.ONE
 var _scale_tween: Tween
@@ -242,6 +245,59 @@ func _build_faction_marker() -> void:
 	faction_marker.visible = false
 	add_child(faction_marker)
 
+	# 头顶血条：底槽 + 填充。普通小兵受伤才显示，精英/攻城单位常驻。
+	hp_bar_bg = _make_hp_bar(Color(0.03, 0.025, 0.02, 0.82), 0.78, 0.075, 2.18)
+	hp_bar_fill = _make_hp_bar(color, 0.74, 0.052, 2.18)
+	hp_bar_bg.visible = false
+	hp_bar_fill.visible = false
+
+
+func _make_hp_bar(bar_color: Color, width: float, height: float, y: float) -> MeshInstance3D:
+	var bar := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width, height)
+	bar.mesh = quad
+	var key := bar_color.to_html(true)
+	if not _bar_material_cache.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = bar_color
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.no_depth_test = true
+		_bar_material_cache[key] = mat
+	bar.material_override = _bar_material_cache[key]
+	bar.position.y = y
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bar)
+	return bar
+
+
+func _health_bar_visible() -> bool:
+	if not alive or is_dead:
+		return false
+	if self is BossUnit:
+		return false
+	var ratio := hp_ratio()
+	var elite: bool = get("special") == true or get("siege") == true
+	if team == Team.ENEMY and elite:
+		return true
+	return ratio < 0.999
+
+
+func _update_health_bar() -> void:
+	if hp_bar_bg == null or hp_bar_fill == null:
+		return
+	var show := _health_bar_visible()
+	hp_bar_bg.visible = show
+	hp_bar_fill.visible = show
+	if not show:
+		return
+	var ratio := clampf(hp_ratio(), 0.001, 1.0)
+	var base_width := 0.78
+	hp_bar_fill.scale = Vector3(ratio, 1.0, 1.0)
+	hp_bar_fill.position.x = -base_width * (1.0 - ratio) * 0.5
+
 
 func _update_faction_marker() -> void:
 	if faction_ring == null:
@@ -250,12 +306,13 @@ func _update_faction_marker() -> void:
 	var s := 1.35 if strategy else 1.0
 	faction_ring.scale = Vector3(s, 1.0, s)
 	if faction_marker != null:
-		faction_marker.visible = true
-		faction_marker.scale = Vector3.ONE * (1.35 if strategy else 1.0)
+		faction_marker.visible = false
+	_update_health_bar()
 
 
 static func clear_material_cache() -> void:
 	_material_cache.clear()
+	_bar_material_cache.clear()
 
 
 static func _material(color: Color) -> StandardMaterial3D:
@@ -524,6 +581,10 @@ func die() -> void:
 		faction_ring.visible = false
 	if faction_marker != null:
 		faction_marker.visible = false
+	if hp_bar_bg != null:
+		hp_bar_bg.visible = false
+	if hp_bar_fill != null:
+		hp_bar_fill.visible = false
 	if burn_vfx != null and is_instance_valid(burn_vfx):
 		burn_vfx.queue_free()
 		burn_vfx = null
