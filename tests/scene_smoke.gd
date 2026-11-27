@@ -19,6 +19,7 @@ func _ready() -> void:
 	await _test_tech_scene()
 	await _test_settings_panel()
 	await _test_weather()
+	await _test_city_prep()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	# 让音频服务器混完最后一帧再退出，避免误报资源泄漏。
@@ -68,6 +69,21 @@ func _test_prep() -> void:
 	check(Economy.reserve_amount("food") > reserve_before, "军屯积谷增加储量")
 	prep._open_prep_cards()
 	check(prep.modal_open, "整军议事打开三选一")
+	prep.queue_free()
+	await get_tree().process_frame
+
+
+func _test_city_prep() -> void:
+	Run.start(Content.chapter("ch01"), 4243)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	var prep: Node3D = load("res://scenes/prep/city_preparation.tscn").instantiate()
+	add_child(prep)
+	await get_tree().process_frame
+	check(prep.get("fort") != null, "3D 城池备战场景可加载")
+	prep.call("_focus_on", "tower_0")
+	check(is_equal_approx(float(prep.get("cam_yaw_target")), 0.0), "点选塔位镜头转到正面")
+	prep.call("_open_context", "farm")
+	check(prep.get("context_panel") != null and is_equal_approx(float(prep.context_panel.anchor_top), 1.0), "产能建筑卷宗贴在页面下方")
 	prep.queue_free()
 	await get_tree().process_frame
 

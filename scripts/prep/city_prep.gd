@@ -735,7 +735,8 @@ func _open_context(prep_id: String) -> void:
 		context_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		context_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		context_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		var panel_w := minf(1040.0, get_viewport_rect().size.x - 96.0)
+		var view_w := ui_root.get_viewport_rect().size.x if ui_root != null else 1280.0
+		var panel_w := minf(1040.0, view_w - 96.0)
 		context_panel.offset_left = -panel_w * 0.5
 		context_panel.offset_right = panel_w * 0.5
 		context_panel.offset_top = -22

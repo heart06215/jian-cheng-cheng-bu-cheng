@@ -1,6 +1,6 @@
 # 第一轮自评（对照《优化任务与评分指南》）
 
-> **2026-11-26 状态：** 本文是 2026-11-21 的第一轮快照。MECH-05 的 FPS/P95 已在 `performance_results.md` 记录；UI-03/02 的三档截图已补；Boss 召唤已用战斗 RNG；资源泄漏已清零；新增存档迁移/空卡池/同帧/零友军断言。**ON-05 真人试玩仍为 0/20，是本文件仍然成立的最大阻塞。** 当前测试数为 502 / 77 / 72。
+> **2026-11-26 状态：** 本文是 2026-11-21 的第一轮快照。MECH-05 的 FPS/P95 已在 `performance_results.md` 记录；UI-03/02 的三档截图已补；Boss 召唤已用战斗 RNG；资源泄漏已清零；新增存档迁移/空卡池/同帧/零友军断言。**ON-05 真人试玩仍为 0/20，是本文件仍然成立的最大阻塞。** 当前测试数为 502 / 80 / 72。
 
 > 基线提交：`760b936`｜本轮提交：见仓库最后一次提交（自评写在提交前）
 > 环境：Godot 4.7.2、Windows 11、1600×900、种子 4242 / 20261121、QA 存档已隔离
@@ -179,7 +179,7 @@
 ```powershell
 & $Godot --version   # 4.7.2.stable.official
 & $Godot --headless --path . --quit-after 300 res://tests/test_runner.tscn   # 502 通过
-& $Godot --headless --path . --quit-after 1200 res://tests/scene_smoke.tscn  # 77 通过
+& $Godot --headless --path . --quit-after 1200 res://tests/scene_smoke.tscn  # 80 通过
 & $Godot --headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke
 & $Godot --headless --path . --quit-after 30000 res://scenes/battle/battle.tscn --smoke --long --fullarmy
 & $Godot --path . --resolution 1600x900 res://tests/visual_check.tscn
