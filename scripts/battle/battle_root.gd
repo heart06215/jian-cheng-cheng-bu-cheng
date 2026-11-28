@@ -126,10 +126,10 @@ var unit_hp_fill_enemy_mm: MultiMesh
 var _unit_bars_cd: float = 0.0
 const UNIT_RING_MAX := 512
 const UNIT_BAR_MAX := 512
-const UNIT_BAR_WIDTH := 0.22
-const UNIT_BAR_HEIGHT := 0.045
-const UNIT_BAR_FILL_WIDTH := 0.19
-const UNIT_BAR_FILL_HEIGHT := 0.030
+const UNIT_BAR_WIDTH := 0.24
+const UNIT_BAR_HEIGHT := 0.020
+const UNIT_BAR_FILL_WIDTH := 0.21
+const UNIT_BAR_FILL_HEIGHT := 0.013
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
 var _mid_cards_started: bool = false

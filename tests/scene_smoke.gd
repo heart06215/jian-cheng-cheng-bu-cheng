@@ -120,6 +120,7 @@ func _test_battle() -> void:
 	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
 	check(battle.UNIT_BAR_WIDTH <= 0.24, "单位血条已收窄到 0.24 m 以内")
+	check(battle.UNIT_BAR_HEIGHT <= 0.03, "单位血条竖向高度已压成窄条")
 	check(battle.hud.wall_bar.custom_minimum_size.y >= 20.0, "城墙血条高度已加强")
 	check(battle.far_horde != null and battle.far_horde.count == 320, "远景视觉人群已生成")
 	check(battle.far_horde.update_interval >= 0.24, "远景人群降低更新频率")
