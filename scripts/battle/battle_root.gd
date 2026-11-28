@@ -126,6 +126,7 @@ var _upgrade_due: bool = false
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
 var _mid_cards_started: bool = false
+var _upgrade_offer_index: int = 0
 var _resolution_queued: bool = false
 var _last_hitstop_ms: int = 0
 var reroll_count: int = 0
@@ -2602,7 +2603,9 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 	var pool: Array = Content.upgrades_for_phase("combat")
 	if pool.is_empty():
 		return
-	var rng := Run.rng_tag("upgrade_%d_%d" % [kills, reroll_count])
+	# 连抽 3 张时击杀数不变；必须把每次 offer 的序号混入种子，否则同一批会重复同一组三选一。
+	var rng := Run.rng_tag("upgrade_%d_%d_%d" % [kills, reroll_count, _upgrade_offer_index])
+	_upgrade_offer_index += 1
 	var picks: Array = []
 	var remaining: Array = []
 	for entry: Variant in pool:

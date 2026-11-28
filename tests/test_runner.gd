@@ -836,6 +836,10 @@ func _test_prep_combat_cards() -> void:
 	check(all_combat, "宗祠战法卡池不含生产/库存/进化卡")
 	check(has_generic, "宗祠战法包含通用战斗卡")
 	check(has_bow, "宗祠战法按当前主武器过滤")
+	check(
+		Run.rng_tag("upgrade_0_0_0").seed != Run.rng_tag("upgrade_0_0_1").seed,
+		"连续开卡使用不同随机序列"
+	)
 
 
 func _test_time_of_day() -> void:
