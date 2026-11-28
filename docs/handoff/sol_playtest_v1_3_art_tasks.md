@@ -64,6 +64,7 @@
 
 ```text
 deliver_SOL_PLAYTEST_20261128/
+├─ .gdignore                                  （必须！避免 Godot 扫描交付副本导致 UID 冲突）
 ├─ README_delivery.md
 ├─ assets/
 │  ├─ glb/enemies/enemy_ram.glb

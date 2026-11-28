@@ -42,6 +42,8 @@ assets/glb/props/      tree_a.glb, rock_a.glb, barricade.glb, banner.glb, cart.g
 
 命名规则：`^[a-z0-9_]+\.glb$`；LOD 后缀 `_lod1`。禁止空格、中文、大写、版本号后缀。
 
+> **交付目录必须带空 `.gdignore`。** 例如 `deliver_SOL_PLAYTEST_20261128/.gdignore`。否则 Godot 会扫描交付副本，触发重复 UID，导致主工程导入中断。2026-11-28 已遇到一次。
+
 ## 3. 材质与色板
 
 - 每个资产 1 个材质。
