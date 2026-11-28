@@ -60,7 +60,7 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 					Run.weapon_modifiers[stat] = {}
 				Run.weapon_modifiers[stat][weapon_id] = float(Run.weapon_modifiers[stat].get(weapon_id, 0.0)) + float(bucket[weapon_id])
 	Run.capacity_bonus = int(tech.get("capacity", 0))
-	Run.prep_card_limit = 3 + int(tech.get("prep_cards", 0)) + int(chapter.get("tutorial_prep_cards", 0))
+	Run.prep_card_limit = int(chapter.get("prep_cards", 3)) + int(tech.get("prep_cards", 0)) + int(chapter.get("tutorial_prep_cards", 0))
 	Run.regen_unlocked = bool(tech.get("regen_unlock", 0))
 	var starting_units: Dictionary = tech.get("start_units", {})
 	for unit_id: String in starting_units.keys():

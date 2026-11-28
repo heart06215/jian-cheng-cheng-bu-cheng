@@ -128,7 +128,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 伤害统计：`BattleRoot.damage_stats` 按英雄/友军/防御塔/其他累计，结算页显示数值与占比。
 - 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
 - 卡牌与图鉴：`content/upgrades/upgrades.json` 当前 66 张、`content/evolutions/evolutions.json` 8 条；`content/historical_codex/codex.json` 24 条（史实条目带来源，玩法条目标 `is_fictional`）。
-- 章节事件：ch01 使用 `opening_card_batch` / `mid_card_batch` 做 3+2 抽卡，`boss_kill_no_end` 让柳龙光可击杀但不提前结束，撑到 180 秒撤离即胜利；ch02 `flank_event_at` 触发水门侧袭；ch03 `last_stand_at` 触发背水一战。
+- 章节事件：ch01 使用 `prep_cards=2`、`opening_card_batch=1`、`mid_card_batch=1`；ch02/03 用 `prep_cards=3`、`mid_card_batch=1` + Boss 卡，`boss_kill_no_end` 让柳龙光可击杀但不提前结束，撑到 180 秒撤离即胜利；ch02 `flank_event_at` 触发水门侧袭；ch03 `last_stand_at` 触发背水一战。
 - 章节敌潮：`chapters.json` 的 `enemy_pool` 限定每章可刷敌人；ch01 不刷攻城槌，ch02 含精锐，ch03 含攻城槌。
 - 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗；更新频率按画质 0.24/0.36 秒分档。
 - 伤害数字：固定 48 个 `Label3D` 池循环复用，避免密集命中反复分配节点。
@@ -165,7 +165,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 526 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 528 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
 | `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 86 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
 | `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |

@@ -35,7 +35,7 @@
     "source": "温州博物馆《国家重点文物保护单位·永昌堡》",
     "boss_id": "warlord_feng",
     "tutorial": true,
-    "tutorial_prep_cards": 2,
+    "tutorial_prep_cards": 0,
     "tutorial_techs": [
       "eco_farm",
       "eco_market",
@@ -62,15 +62,16 @@
       "weapon_firelance_2",
       "weapon_firelance_3"
     ],
-    "opening_enemies": 8,
+    "opening_enemies": 10,
     "enemy_pool": [
       "grunt",
       "raider",
       "bowman"
     ],
     "boss_kill_no_end": true,
-    "opening_card_batch": 3,
-    "mid_card_batch": 2
+    "opening_card_batch": 1,
+    "mid_card_batch": 1,
+    "prep_cards": 2
   },
   {
     "id": "ch02",
@@ -116,7 +117,9 @@
     ],
     "flank_event_at": 110.0,
     "flank_event_count": 6,
-    "flank_event_text": "水门告急！海盗从侧翼水门摸上来了，回防！"
+    "flank_event_text": "水门告急！海盗从侧翼水门摸上来了，回防！",
+    "prep_cards": 3,
+    "mid_card_batch": 1
   },
   {
     "id": "ch03",
@@ -126,7 +129,7 @@
     "desc": "顺治五年，明末清初山寇首领何兆龙引海盗船千余来犯，周边永兴堡、宁村所相继陷落，永昌堡独自苦撑八十余日。粮料更紧、敌潮更重，你必须在漫长的围困中死守城门。",
     "is_fictional": true,
     "locked": false,
-    "enemy_scale": 1.3,
+    "enemy_scale": 1.15,
     "battle_seconds": 300.0,
     "boss_kill_threshold": 360,
     "boss_deadline": 180.0,
@@ -162,6 +165,9 @@
     ],
     "last_stand_at": 95.0,
     "last_stand_title": "粮尽孤守 · 背水一战",
-    "last_stand_text": "围困日久，城外余粮反被敌军抢占！贼寇饱食之后气焰更盛，守军唯有破釜沉舟、背水死战，方有一线生机！"
+    "last_stand_text": "围困日久，城外余粮反被敌军抢占！贼寇饱食之后气焰更盛，守军唯有破釜沉舟、背水死战，方有一线生机！",
+    "prep_cards": 3,
+    "mid_card_batch": 1,
+    "enemy_alive_cap": 120
   }
 ]

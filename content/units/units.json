@@ -8,8 +8,8 @@
       "food": 45,
       "gold": 15
     },
-    "hp": 570,
-    "damage": 9,
+    "hp": 760,
+    "damage": 14,
     "range": 2.4,
     "interval": 0.75,
     "speed": 3.2,
@@ -30,8 +30,8 @@
       "food": 60,
       "gold": 25
     },
-    "hp": 780,
-    "damage": 7,
+    "hp": 980,
+    "damage": 12,
     "range": 1.9,
     "interval": 0.7,
     "speed": 3.0,
@@ -52,8 +52,8 @@
       "food": 50,
       "gold": 20
     },
-    "hp": 372,
-    "damage": 8,
+    "hp": 480,
+    "damage": 12,
     "range": 13.0,
     "interval": 1.0,
     "speed": 2.9,
@@ -75,8 +75,8 @@
       "food": 70,
       "gold": 40
     },
-    "hp": 420,
-    "damage": 17,
+    "hp": 540,
+    "damage": 24,
     "range": 15.4,
     "interval": 1.5,
     "speed": 2.6,

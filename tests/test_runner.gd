@@ -420,10 +420,10 @@ func _test_opening_enemies() -> void:
 	var ch01 := Content.chapter("ch01")
 	var ch02 := Content.chapter("ch02")
 	var ch03 := Content.chapter("ch03")
-	check(int(ch01.get("opening_enemies", 8)) == 8, "ch01 起始敌人为 8")
+	check(int(ch01.get("opening_enemies", 8)) == 10, "ch01 起始敌人为 10")
 	check(int(ch02.get("opening_enemies", 8)) == 4, "ch02 起始敌人下调为 4")
 	check(int(ch03.get("opening_enemies", 8)) <= 6, "ch03 起始敌人不高于旧版")
-	for entry: Array in [[ch01, 8], [ch02, 4], [ch03, 4]]:
+	for entry: Array in [[ch01, 10], [ch02, 4], [ch03, 4]]:
 		var probe := WaveProbe.new()
 		probe.opening_enemies = int((entry[0] as Dictionary).get("opening_enemies", 8))
 		probe.enemy_alive_cap = 0
@@ -515,10 +515,12 @@ func _test_user_economy_and_cutscene() -> void:
 	for entry: Variant in Content.list_of("units"):
 		if entry is Dictionary:
 			units[String(entry.get("id", ""))] = entry
-	check(int(units["spear"].get("hp", 0)) == 570, "长枪兵生命在当前基础上再翻倍")
-	check(int(units["sword"].get("hp", 0)) == 780, "刀盾兵生命在当前基础上再翻倍")
-	check(int(units["archer"].get("hp", 0)) == 372, "弓箭手生命在当前基础上再翻倍")
-	check(int(units["gunner"].get("hp", 0)) == 420, "火器手生命在当前基础上再翻倍")
+	check(int(units["spear"].get("hp", 0)) == 760, "长枪兵生命已提高")
+	check(int(units["sword"].get("hp", 0)) == 980, "刀盾兵生命已提高")
+	check(int(units["archer"].get("hp", 0)) == 480, "弓箭手生命已提高")
+	check(int(units["gunner"].get("hp", 0)) == 540, "火器手生命已提高")
+	check(float(Content.weapon("sword").get("damage", 0)) < float(Content.enemy("grunt").get("hp", 0)), "盾刀不再一剑秒普通倭兵")
+	check(float(Content.weapon("bow").get("damage", 0)) == 18.0, "弓伤害按首轮平衡下调")
 	check(int(units["spear"].get("cost", {}).get("food", 0)) == 45, "长枪兵价格调整")
 	check(int(units["gunner"].get("cost", {}).get("food", 0)) == 70, "火器手价格调整")
 	check(float(units["gunner"].get("projectile_speed", 0.0)) >= 70.0, "火器弹速 ≥ 70")
@@ -555,7 +557,7 @@ func _test_tutorial_chapter() -> void:
 	Run.start(tutorial, 4242)
 	Flow.apply_run_bonuses(tutorial)
 	check(Run.weapon_modifier("sword", "damage") > 0.0, "教程科技临时生效")
-	check(Run.prep_card_limit >= 5, "教程关增加备战卡次数")
+	check(Run.prep_card_limit >= 3, "教程关按章节配置给出备战卡次数")
 	var later: Dictionary = Content.chapter("ch02")
 	Run.start(later, 4242)
 	Flow.apply_run_bonuses(later)
@@ -872,8 +874,8 @@ func _test_short_session_polish() -> void:
 	var ch01 := Content.chapter("ch01")
 	check(float(ch01.get("battle_seconds", 0.0)) == 180.0, "ch01 撤离倒计时 180 秒")
 	check(bool(ch01.get("boss_kill_no_end", false)), "ch01 击退 Boss 不提前结束")
-	check(int(ch01.get("opening_card_batch", 0)) == 3, "ch01 开局 3 连抽")
-	check(int(ch01.get("mid_card_batch", 0)) == 2, "ch01 半程 2 连抽")
+	check(int(ch01.get("opening_card_batch", 0)) == 1, "ch01 开局 1 次三选一")
+	check(int(ch01.get("mid_card_batch", 0)) == 1, "ch01 半程 1 次三选一")
 	check(not ch01.has("scripted_defeat_at"), "ch01 取消强制败北")
 
 	Run.start(ch01, 4242)

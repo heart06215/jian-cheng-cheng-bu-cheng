@@ -2,7 +2,7 @@
   {
     "id": "grunt",
     "name": "海寇",
-    "hp": 20,
+    "hp": 38,
     "damage": 6,
     "range": 1.8,
     "interval": 0.9,
@@ -16,7 +16,7 @@
   {
     "id": "raider",
     "name": "精锐倭刀手",
-    "hp": 58,
+    "hp": 95,
     "damage": 12,
     "range": 2.0,
     "interval": 0.8,
@@ -35,7 +35,7 @@
   {
     "id": "bowman",
     "name": "敌弓手",
-    "hp": 26,
+    "hp": 42,
     "damage": 7,
     "range": 9.5,
     "interval": 1.6,
@@ -50,7 +50,7 @@
   {
     "id": "ram",
     "name": "攻城槌",
-    "hp": 320,
+    "hp": 520,
     "damage": 44,
     "range": 2.8,
     "interval": 2.2,

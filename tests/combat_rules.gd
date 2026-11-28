@@ -344,7 +344,7 @@ func _test_profiles() -> void:
 			check(projectile.penetration == 3, "英雄贯阵箭 II 命中上限 3")
 		else:
 			check(projectile.is_heavy, "英雄重矢为重型弹体")
-			almost(projectile.damage, 21.0 * 1.38, "重矢伤害 ×1.38", 0.2)
+			almost(projectile.damage, 18.0 * 1.38, "重矢伤害 ×1.38", 0.2)
 			check(projectile.speed < 34.0, "重矢弹速下降")
 			check(battle.hero_unit.attack_cd > battle.hero_unit.attack_interval, "重矢出手间隔变长")
 	# 弩塔重弩矢
