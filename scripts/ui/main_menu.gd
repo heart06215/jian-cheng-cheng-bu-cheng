@@ -84,6 +84,7 @@ func _build() -> void:
 	menu.custom_minimum_size = Vector2(380, 0)
 	root.add_child(menu)
 	var entries := [
+		["无尽守城", func() -> void: Flow.start_endless()],
 		["永昌武库", func() -> void: Flow.to_tech_tree()],
 		["永昌志", _on_codex],
 		["操作指南", _on_help],

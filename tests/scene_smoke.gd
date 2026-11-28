@@ -20,6 +20,7 @@ func _ready() -> void:
 	await _test_settings_panel()
 	await _test_weather()
 	await _test_city_prep()
+	await _test_endless_entry()
 	AudioManager.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
@@ -386,6 +387,28 @@ func _test_tech_scene() -> void:
 	Flow.pending_next_chapter = ""
 	Meta.growth_points = 0
 	scene.queue_free()
+	await get_tree().process_frame
+
+
+func _test_endless_entry() -> void:
+	var menu: Control = load("res://scenes/menus/main_menu.tscn").instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	var has_endless := false
+	for node: Node in menu.find_children("*", "Button", true, false):
+		if (node as Button).text.contains("无尽守城"):
+			has_endless = true
+	check(has_endless, "主菜单有无尽守城入口")
+	menu.queue_free()
+	await get_tree().process_frame
+	Run.start(Content.endless(), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	var prep: Node3D = load("res://scenes/prep/city_preparation.tscn").instantiate()
+	add_child(prep)
+	await get_tree().process_frame
+	check(Run.is_endless(), "无尽模式可进入备战")
+	check(prep.get("fort") != null, "无尽备战城池可加载")
+	prep.queue_free()
 	await get_tree().process_frame
 
 

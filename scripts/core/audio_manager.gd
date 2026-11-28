@@ -125,6 +125,8 @@ func _music_db() -> float:
 
 
 func battle_music_track(chapter_id: String) -> String:
+	if chapter_id == "endless":
+		return "battle_ch03"
 	var track := "battle_" + chapter_id
 	return track if MUSIC_PATHS.has(track) else "battle_ch01"
 

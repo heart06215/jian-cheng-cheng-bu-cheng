@@ -603,13 +603,22 @@ func refresh() -> void:
 	wall_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.52) if ratio < 0.35 else UIKit.COL_TEXT)
 	danger_edge.intensity = clampf((0.35 - ratio) / 0.35, 0.0, 1.0)
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
-	timer_label.text = "%d" % int(ceil(remain))
-	timer_label.add_theme_color_override("font_color", Color(1.0, 0.50, 0.38) if remain <= 30.0 else UIKit.COL_GOLD)
+	if battle.is_endless():
+		timer_caption.text = "已坚守"
+		var seconds := int(floor(float(battle.battle_time)))
+		timer_label.text = "%d:%02d" % [seconds / 60, seconds % 60]
+		timer_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
+	else:
+		timer_caption.text = "决战剩余"
+		timer_label.text = "%d" % int(ceil(remain))
+		timer_label.add_theme_color_override("font_color", Color(1.0, 0.50, 0.38) if remain <= 30.0 else UIKit.COL_GOLD)
 	var ally_count: int = battle.alive_ally_count()
 	var enemy_count: int = battle.enemies.size()
 	stats_label.text = "友军 %d/%d ｜ 敌军 %d ｜ 击杀 %d" % [
 		ally_count, battle.allies.size(), enemy_count, int(battle.kills)
 	]
+	if battle.is_endless():
+		stats_label.text += " ｜ 敌将 %d" % int(battle.endless_bosses)
 
 	if GameClock.is_strategy():
 		mode_label.text = "战略模式 · 1/4 速"

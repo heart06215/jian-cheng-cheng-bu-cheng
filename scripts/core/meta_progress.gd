@@ -12,6 +12,9 @@ var total_growth: int = 0
 var best_score: float = 0.0
 var battles_played: int = 0
 var victories: int = 0
+var endless_runs: int = 0
+var endless_best_time: float = 0.0
+var endless_best_bosses: int = 0
 var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
 var log_entries: Array = []
 ## 上一关结算后留给下一关开局的资源补给；进入下一关时消费一次。
@@ -102,6 +105,9 @@ func load_meta() -> void:
 	best_score = float(save.get("best_score", 0.0))
 	battles_played = int(save.get("battles_played", 0))
 	victories = int(save.get("victories", 0))
+	endless_runs = maxi(0, int(save.get("endless_runs", 0)))
+	endless_best_time = maxf(0.0, float(save.get("endless_best_time", 0.0)))
+	endless_best_bosses = maxi(0, int(save.get("endless_best_bosses", 0)))
 	music_volume = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
 	sfx_volume = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(save.get("fullscreen", false))
@@ -179,6 +185,9 @@ func _migrate_save(raw: Dictionary) -> Dictionary:
 	save["total_growth"] = maxi(0, int(save.get("total_growth", 0)))
 	save["battles_played"] = maxi(0, int(save.get("battles_played", 0)))
 	save["victories"] = mini(maxi(0, int(save.get("victories", 0))), int(save["battles_played"]))
+	save["endless_runs"] = maxi(0, int(save.get("endless_runs", 0)))
+	save["endless_best_time"] = maxf(0.0, float(save.get("endless_best_time", 0.0)))
+	save["endless_best_bosses"] = maxi(0, int(save.get("endless_best_bosses", 0)))
 	var carry_variant: Variant = save.get("carry_stock", {})
 	var carry: Dictionary = carry_variant if carry_variant is Dictionary else {}
 	for key: String in ["food", "materials", "gold"]:
@@ -242,6 +251,9 @@ func save_meta() -> void:
 		"best_score": best_score,
 		"battles_played": battles_played,
 		"victories": victories,
+		"endless_runs": endless_runs,
+		"endless_best_time": endless_best_time,
+		"endless_best_bosses": endless_best_bosses,
 		"unlocked_tech": unlocked_tech,
 		"flags": flags,
 		"carry_stock": carry_stock,
@@ -288,6 +300,27 @@ func grant_battle_result(score: float, growth: int, victory: bool, supply: Dicti
 		"growth": growth,
 		"victory": victory,
 		"supply": supply.duplicate(),
+		"unix": int(Time.get_unix_time_from_system()),
+	})
+	if log_entries.size() > 30:
+		log_entries.pop_front()
+	save_meta()
+
+
+## 无尽结算：只发封顶功勋，不写入战役胜场/最佳战绩，避免破坏常规成长平衡。
+func grant_endless_result(growth: int, elapsed: float, bosses: int) -> void:
+	var cap := int(Content.endless().get("endless_params", {}).get("merit_cap", 60))
+	var reward := mini(maxi(0, cap), maxi(0, growth))
+	growth_points += reward
+	total_growth += reward
+	endless_runs += 1
+	endless_best_time = maxf(endless_best_time, maxf(0.0, elapsed))
+	endless_best_bosses = maxi(endless_best_bosses, maxi(0, bosses))
+	log_entries.append({
+		"mode": "endless",
+		"growth": reward,
+		"elapsed": maxf(0.0, elapsed),
+		"bosses": maxi(0, bosses),
 		"unix": int(Time.get_unix_time_from_system()),
 	})
 	if log_entries.size() > 30:

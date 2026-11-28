@@ -4,6 +4,7 @@ extends Node
 
 var chapter_id: String = ""
 var chapter: Dictionary = {}
+var mode: String = "campaign"
 var seed_value: int = 0
 var time_of_day: String = "night"
 var rng := RandomNumberGenerator.new()
@@ -32,9 +33,14 @@ var deployed: bool = false
 var weapon_picked: bool = false
 
 
+func is_endless() -> bool:
+	return mode == "endless"
+
+
 func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	chapter = chapter_data
 	chapter_id = String(chapter_data.get("id", ""))
+	mode = "endless" if bool(chapter_data.get("endless", false)) else "campaign"
 	seed_value = seed_in
 	if seed_value == 0:
 		seed_value = int(Time.get_unix_time_from_system()) ^ int(randi())
@@ -488,6 +494,7 @@ func reset() -> void:
 func snapshot() -> Dictionary:
 	return {
 		"chapter_id": chapter_id,
+		"mode": mode,
 		"seed": seed_value,
 		"time_of_day": time_of_day,
 		"roster": roster.duplicate(true),

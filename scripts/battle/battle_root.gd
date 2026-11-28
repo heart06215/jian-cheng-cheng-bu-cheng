@@ -98,6 +98,8 @@ const ROLLING_LOG_COST := {"materials": 80}
 const FIRE_BARREL_COST := {"gold": 35, "materials": 35}
 var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
+var endless_boss_timer: float = 0.0
+var endless_bosses: int = 0
 var charge_warning: MeshInstance3D = null
 var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
@@ -202,16 +204,22 @@ func _ready() -> void:
 	boss_director = BossDirector.new()
 	boss_director.setup(Run.seed_value, String(chapter.get("boss_id", "")))
 	boss_name = String(boss_director.boss_cfg.get("name", ""))
+	if Run.is_endless():
+		var params: Dictionary = chapter.get("endless_params", {})
+		endless_boss_timer = float(params.get("boss_first", 75.0))
+		endless_bosses = 0
+		boss_director.spawned = true
+		boss_name = "无尽敌将"
 	rng.seed = hash(str(Run.seed_value) + "|battle")
 	AudioManager.play_battle_music(Run.chapter_id)
 	GameClock.reset()
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
 	if not _smoke and not Meta.qa_mode and not Meta.has_flag("tutorial_controls"):
+		var hint_text := "WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 短按闪避 / 长按疾跑 ｜ E 技能 ｜ Tab 切换战略模式\n"
+		hint_text += "守住下方城门，直到城防归零。" if Run.is_endless() else "守住下方城门：击败敌将，或坚持到决战计时结束。"
 		hud.show_hint_panel(
-			"WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 短按闪避 / 长按疾跑 ｜ E 技能 ｜ Tab 切换战略模式
-"
-			+ "守住下方城门：击败敌将，或坚持到决战计时结束。",
+			hint_text,
 			"知道了",
 			func() -> void: Meta.set_flag("tutorial_controls", true)
 		)
@@ -221,7 +229,8 @@ func _ready() -> void:
 		hero_unit.revive_wait = 100000.0
 		hero_unit.receive_damage(999999.0)
 	print("[战斗] 开始 seed=%d 章节=%s 友军=%d 塔=%d" % [Run.seed_value, Run.chapter_id, allies.size(), towers.size()])
-	_play_opening_cutscene.call_deferred()
+	if not Run.is_endless():
+		_play_opening_cutscene.call_deferred()
 
 
 func _exit_tree() -> void:
@@ -246,6 +255,14 @@ func _ensure_run_ready() -> void:
 	enemy_alive_cap = int(chapter.get("enemy_alive_cap", Content.balance.get("enemy_alive_cap", 150)))
 	projectile_limit = int(Content.balance_value("battle.projectile_limit", 220))
 	damage_stats = {"hero": 0.0, "ally": 0.0, "tower": 0.0, "other": 0.0}
+
+
+func is_endless() -> bool:
+	return Run.is_endless()
+
+
+func endless_params() -> Dictionary:
+	return chapter.get("endless_params", {})
 
 
 ## 战场边界：所有单位共用同一组坐标，避免英雄/友军/敌军各自硬编码。
@@ -833,7 +850,10 @@ func _process(delta: float) -> void:
 	_update_construction_state()
 	if waves_enabled:
 		wave_director.tick(d, self)
-	boss_director.tick(d, self)
+	if Run.is_endless():
+		_tick_endless_boss(d)
+	else:
+		boss_director.tick(d, self)
 	hero_unit.tick_revive(d)
 	for ally: CombatUnit in allies:
 		if ally is AllyUnit:
@@ -852,7 +872,7 @@ func _process(delta: float) -> void:
 			_queue_resolution()
 		else:
 			_play_scripted_cutscene()
-	elif battle_time >= battle_duration and not _timeout_end:
+	elif not Run.is_endless() and battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
 
@@ -2570,6 +2590,9 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	if cfg.is_empty():
 		return
 	var scale := float(chapter.get("enemy_scale", 1.0))
+	if Run.is_endless():
+		var params: Dictionary = endless_params()
+		scale *= minf(float(params.get("max_scale", 2.2)), 1.0 + (battle_time / 60.0) * float(params.get("scale_growth_per_minute", 0.08)))
 	var hp_scale := scale * (1.0 + 0.5 * progress) * _enemy_hp_mult
 	var stats := {
 		"name": String(cfg.get("name", type_id)),
@@ -2606,6 +2629,9 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 
 func spawn_boss(cfg: Dictionary) -> void:
 	var scale := float(chapter.get("enemy_scale", 1.0))
+	if Run.is_endless():
+		var params: Dictionary = endless_params()
+		scale *= minf(float(params.get("max_scale", 2.2)), 1.0 + (battle_time / 60.0) * float(params.get("scale_growth_per_minute", 0.08)))
 	var model_path := String(cfg.get("model_path", ""))
 	if model_path != "" and not ResourceLoader.exists(model_path):
 		model_path = String(cfg.get("fallback_model_path", model_path))
@@ -3057,6 +3083,23 @@ func on_construction_finished() -> void:
 		hud.show_toast("改造完成")
 
 
+func _tick_endless_boss(d: float) -> void:
+	if boss != null and is_instance_valid(boss) and boss.alive:
+		return
+	endless_boss_timer = maxf(0.0, endless_boss_timer - d)
+	if endless_boss_timer > 0.0:
+		return
+	var bosses: Array = Content.list_of("bosses")
+	if bosses.is_empty():
+		return
+	var pick_rng := Run.rng_tag("endless_boss_%d" % endless_bosses)
+	var index := pick_rng.randi_range(0, bosses.size() - 1)
+	var cfg: Dictionary = bosses[index]
+	spawn_boss(cfg)
+	if hud != null:
+		hud.show_toast("无尽敌将登场：" + String(cfg.get("name", "敌将")))
+
+
 func on_boss_killed(unit: Node) -> void:
 	if ended or _boss_killed_end:
 		return
@@ -3064,6 +3107,14 @@ func on_boss_killed(unit: Node) -> void:
 	clear_charge_warning()
 	boss = null
 	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
+	if Run.is_endless():
+		endless_bosses += 1
+		var params: Dictionary = endless_params()
+		endless_boss_timer = float(params.get("boss_interval", 90.0))
+		if hud != null:
+			hud.show_toast("敌将退却！下一名敌将将在约 %d 秒后归来" % int(endless_boss_timer))
+		AudioManager.play_battle_music("endless")
+		return
 	# 第 1 章是撤离关：击退柳龙光只减轻压力，不提前结束。
 	if bool(chapter.get("boss_kill_no_end", false)):
 		if hud != null:
@@ -3109,7 +3160,15 @@ func end_battle(victory: bool, reason: String) -> void:
 	}
 	var merit_from_resources := ScoringService.resource_merit(remaining_stock, victory)
 	var growth := base_growth + merit_from_resources
-	var supply := _battle_supply(victory)
+	if Run.is_endless():
+		var params: Dictionary = endless_params()
+		var endless_raw := float(params.get("merit_base", 10.0))
+		endless_raw += (battle_time / 60.0) * float(params.get("merit_per_minute", 4.0))
+		endless_raw += float(endless_bosses) * float(params.get("merit_per_boss", 3.0))
+		endless_raw += float(merit_from_resources) * float(params.get("resource_merit_ratio", 0.5))
+		growth = mini(int(params.get("merit_cap", 60)), maxi(0, int(round(endless_raw))))
+		base_growth = growth
+	var supply := _battle_supply(victory) if not Run.is_endless() else {}
 	var damage_total := 0.0
 	for value: Variant in damage_stats.values():
 		damage_total += float(value)
@@ -3139,6 +3198,9 @@ func end_battle(victory: bool, reason: String) -> void:
 		"damage_stats": damage_stats.duplicate(),
 		"damage_total": damage_total,
 		"damage_shares": damage_shares,
+		"is_endless": Run.is_endless(),
+		"endless_time": battle_time,
+		"endless_bosses": endless_bosses,
 	}
 	AudioManager.stop_music()
 	AudioManager.play_sting("victory" if victory else "defeat")

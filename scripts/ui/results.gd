@@ -25,7 +25,11 @@ func _build() -> void:
 	var reason := String(result.get("reason", ""))
 	var title := "城防失守"
 	var seal_text := "城破"
-	if reason.begins_with("斩将"):
+	var endless := bool(result.get("is_endless", false))
+	if endless:
+		title = "无尽城破"
+		seal_text = "无尽"
+	elif reason.begins_with("斩将"):
 		title = "斩将成功"
 		seal_text = "大捷"
 	elif reason.contains("护送"):
@@ -36,6 +40,8 @@ func _build() -> void:
 		seal_text = "城存"
 	var accent: Color = UIKit.COL_GOLD if victory else Color(0.86, 0.30, 0.22)
 	var chapter_id := String(result.get("chapter_id", ""))
+	if endless:
+		chapter_id = "endless"
 
 	UIKit.background(self, UIKit.COL_BG)
 	var art_id := "victory" if victory else "defeat"
@@ -74,7 +80,9 @@ func _build() -> void:
 	root.add_child(left)
 	left.add_child(UIKit.spacer(18))
 	var chapter_name := ""
-	if chapter_id != "":
+	if endless:
+		chapter_name = "无尽守城"
+	elif chapter_id != "":
 		chapter_name = String(Content.chapter(chapter_id).get("name", ""))
 	left.add_child(UIKit.label(("战报 · " + chapter_name) if chapter_name != "" else "战报", 16, UIKit.COL_MUTED))
 
@@ -193,7 +201,9 @@ func _build() -> void:
 			can_tech = true
 			break
 	var focus_btn: Button
-	if next_id != "":
+	if endless:
+		focus_btn = UIKit.primary_button("再战无尽", func() -> void: Flow.start_endless(), 220, 20)
+	elif next_id != "":
 		var next_chapter := Content.chapter(next_id)
 		focus_btn = UIKit.primary_button("下一关：%s" % String(next_chapter.get("name", next_id)), func() -> void: Flow.start_chapter(next_id), 240, 19)
 	else:
@@ -244,6 +254,8 @@ func _build() -> void:
 	tiles.add_child(_tile("%.0f 秒" % float(result.get("elapsed", 0.0)), "坚守时长", UIKit.COL_TEXT))
 	var deaths := int(result.get("hero_deaths", 0))
 	tiles.add_child(_tile("%d" % deaths, "英雄倒地", UIKit.COL_TEXT if deaths == 0 else Color(0.90, 0.56, 0.42)))
+	if endless:
+		tiles.add_child(_tile("%d" % int(result.get("endless_bosses", 0)), "击退敌将", UIKit.COL_GOLD))
 
 	if result.has("damage_stats"):
 		var stats: Dictionary = result.get("damage_stats", {})
@@ -364,6 +376,8 @@ func _add_row(parent: VBoxContainer, title: String, value: String) -> void:
 
 
 func _advice(result: Dictionary) -> String:
+	if bool(result.get("is_endless", false)):
+		return "无尽模式：优先保证前排不断线、维修材料留到城防过半；敌将归来前把技能和塔火留好。"
 	var victory := bool(result.get("victory", false))
 	var wall_ratio := float(result.get("wall_ratio", 0.0))
 	var kills := int(result.get("kills", 0))

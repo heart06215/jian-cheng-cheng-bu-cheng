@@ -105,6 +105,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - `BossDirector`：预设随机一名主将；`kills ≥ 阈值` 或 `battle_time ≥ 保底时间` 时刷新，且仅一次；Boss 出现后普通敌潮继续。
 - 胜负：Boss 死亡 → 斩将胜；计时结束且城防 > 0 → 坚守胜；城防归零 → 失败（同帧按城防优先）。
 - 战场边界：`ARENA_X=34`、`ARENA_Z_MIN=-18`、`ARENA_Z_MAX=46`；所有单位、击退、冲刺与敌方出生点统一夹取。
+- 无尽模式：`content/endless/endless.json`；`Run.mode="endless"`；`WaveDirector` 用 10 分钟曲线持续加压；`BattleRoot._tick_endless_boss()` 首只 75 秒、之后 90 秒刷新；只有城防归零结束；`Meta.grant_endless_result()` 单局功勋封顶 60，不写战役胜场/最佳战绩。
 - Boss 视线：所有锁定技能要求目标在射程内且 `has_line_of_sight()`；无合法目标时 Boss 向城门移动/攻墙，不隔墙放大招。
 - 卡牌来源：战前宗祠三选一、章节配置的开场/半程批次、Boss 掉卡；**击杀数不再触发卡牌**（2026-11-28 删除）。强化效果累加到 `Run.modifiers`，现存友军/英雄立即刷新属性。
 - 随机可复现：`Run.seed_value` + 标签哈希（`Run.rng_tag()`）分别驱动产业储量、敌潮、Boss、强化。
@@ -167,8 +168,9 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 命令 | 覆盖 |
 |---|---|
 | `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 532 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
-| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 86 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
-| `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
+| `--headless --path . --quit-after 2400 res://tests/endless_rules.tscn` | 17 项无尽断言：入口、无限刷怪、Boss 循环、城破结束、功勋封顶、战役统计隔离 |
+| `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 100 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
+| `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 92 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |
 | `--path . res://tests/visual_check.tscn` | 六个界面截图，供人工检查布局 |
 

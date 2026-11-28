@@ -1,0 +1,41 @@
+[
+  {
+    "id": "endless",
+    "name": "无尽守城",
+    "era": "永昌烽火 · 无尽",
+    "season_note": "没有援军，没有终点。守住城门，直到最后一刻。",
+    "desc": "敌潮不会停止，敌将会反复归来。城防归零之前，尽量多守一分钟。",
+    "is_fictional": false,
+    "locked": false,
+    "endless": true,
+    "enemy_scale": 0.95,
+    "battle_seconds": 0.0,
+    "boss_kill_threshold": 999999,
+    "boss_deadline": 999999.0,
+    "kill_reference": 600,
+    "wall_hp": 42000.0,
+    "start": {"food": 520, "materials": 460, "gold": 180},
+    "reserves": {"food": 1600, "materials": 1700, "gold": 650},
+    "season_mult": {"farm": 1.0, "fishing": 1.0, "logging": 1.0, "trade": 1.0},
+    "objective": "无尽敌潮：城防归零才结束。尽量多守时间、多击退敌将。",
+    "weather": "night",
+    "boss_id": "liu_xiang",
+    "boss_kill_no_end": true,
+    "opening_enemies": 8,
+    "enemy_alive_cap": 120,
+    "prep_cards": 3,
+    "endless_params": {
+      "scale_growth_per_minute": 0.08,
+      "max_scale": 2.2,
+      "spawn_min": 0.55,
+      "spawn_max": 0.12,
+      "boss_first": 75.0,
+      "boss_interval": 90.0,
+      "merit_base": 10,
+      "merit_per_minute": 4,
+      "merit_per_boss": 3,
+      "merit_cap": 60,
+      "resource_merit_ratio": 0.5
+    }
+  }
+]

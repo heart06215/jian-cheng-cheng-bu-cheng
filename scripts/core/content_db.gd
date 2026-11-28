@@ -15,6 +15,7 @@ const FILES := {
 	"evolutions": "res://content/evolutions/evolutions.json",
 	"weapons": "res://content/weapons.json",
 	"codex": "res://content/historical_codex/codex.json",
+	"endless": "res://content/endless/endless.json",
 }
 const BALANCE_PATH := "res://content/balance.json"
 
@@ -75,6 +76,10 @@ func get_entry(category: String, id: String) -> Dictionary:
 
 func chapter(id: String) -> Dictionary:
 	return get_entry("chapters", id)
+
+
+func endless() -> Dictionary:
+	return get_entry("endless", "endless")
 
 
 func unit(id: String) -> Dictionary:

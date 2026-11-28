@@ -38,6 +38,20 @@ func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 	return true
 
 
+func start_endless(seed_value: int = 0) -> bool:
+	var endless: Dictionary = Content.endless()
+	if endless.is_empty():
+		push_error("缺少无尽模式配置")
+		return false
+	pending_next_chapter = ""
+	last_chapter_id = "endless"
+	Run.start(endless, seed_value)
+	apply_run_bonuses(endless)
+	state = State.PREPARATION
+	_change_scene(SCENES.prep, String(endless.get("name", "无尽守城")), String(endless.get("era", "永昌烽火")))
+	return true
+
+
 func apply_run_bonuses(chapter: Dictionary) -> void:
 	var tech := Meta.tech_bonuses()
 	# 教程关临时开放科技，不写入局外解锁；后两关从零开始。
@@ -70,8 +84,8 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 		if Run.roster.has(unit_id):
 			Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + int(starting_units[unit_id])
 	Economy.setup(chapter, Meta.growth_bonus() + float(tech.get("reserve_bonus", 0.0)), Meta.start_bonus() + float(tech.get("start_bonus", 0.0)))
-	# 产能建筑与城墙等级跨关继承；ch01 是新一局的起点，只有这里重置城池。
-	if String(chapter.get("id", "")) == "ch01":
+	# 产能建筑与城墙等级跨关继承；ch01/无尽是新一局的起点，重置城池。
+	if String(chapter.get("id", "")) == "ch01" or bool(chapter.get("endless", false)):
 		Meta.reset_city_progress()
 	else:
 		Meta.apply_city_progress()
@@ -93,7 +107,10 @@ func finish_battle(result: Dictionary) -> void:
 	var score := float(result.get("base_score", 0.0))
 	var growth := int(result.get("growth_points", 0))
 	var supply: Dictionary = result.get("supply", {})
-	Meta.grant_battle_result(score, growth, victory, supply)
+	if bool(result.get("is_endless", false)):
+		Meta.grant_endless_result(growth, float(result.get("endless_time", 0.0)), int(result.get("endless_bosses", 0)))
+	else:
+		Meta.grant_battle_result(score, growth, victory, supply)
 	state = State.RESULTS
 	_change_scene(SCENES.results)
 
