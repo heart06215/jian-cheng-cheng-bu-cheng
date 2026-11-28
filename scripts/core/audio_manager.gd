@@ -216,6 +216,19 @@ func _exit_tree() -> void:
 	shutdown()
 
 
+## 测试/退出前先停掉所有播放并断开引用，避免音频服务器还持有 Ogg 播放对象。
+func stop_all() -> void:
+	stop_music(true)
+	for player: AudioStreamPlayer in sfx_players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	for player: AudioStreamPlayer in [music_player, music_alt_player, sting_player]:
+		if player != null and is_instance_valid(player):
+			player.stop()
+			player.stream = null
+
+
 func shutdown() -> void:
 	if _music_tween != null and _music_tween.is_valid():
 		_music_tween.kill()

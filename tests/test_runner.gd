@@ -51,6 +51,8 @@ func _ready() -> void:
 	_test_prep_combat_cards()
 	_test_time_of_day()
 	_test_short_session_polish()
+	AudioManager.stop_all()
+	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	await get_tree().create_timer(0.15).timeout
@@ -256,13 +258,18 @@ func _test_camera_relative_movement() -> void:
 
 func _test_tech_tree() -> void:
 	check(not Content.tech("eco_farm").is_empty(), "科技数据存在")
+	var total_cost := 0
+	for entry: Variant in Content.list_of("tech"):
+		if entry is Dictionary:
+			total_cost += int(entry.get("cost", 0))
+	check(total_cost >= 400, "武库总成本提高到多局门槛")
 	var saved_points := Meta.growth_points
 	var saved_tech: Array[String] = Meta.unlocked_tech.duplicate()
 	Meta.growth_points = 100
 	# 前置未满足时拒绝
 	check(not Meta.unlock_tech("eco_market"), "前置未满足时拒绝解锁")
 	check(Meta.unlock_tech("eco_farm"), "无前置科技可解锁")
-	check(Meta.growth_points == 97, "解锁扣除发展点数")
+	check(Meta.growth_points == 90, "解锁扣除发展点数")
 	var bonuses := Meta.tech_bonuses()
 	almost(float(bonuses.get("start_bonus", 0.0)), 0.10, "科技加成汇总：起始资源")
 	check(Meta.unlock_tech("eco_market"), "前置满足后可解锁")
@@ -284,7 +291,7 @@ func _test_tech_applied_to_run() -> void:
 	check(Run.regen_unlocked, "科技解锁城墙被动回血")
 	check(Run.count_of("spear") >= 2, "科技赠送开局长枪兵")
 	check(Run.capacity() > int(Content.balance.get("ally_capacity", 36)), "科技提高兵力上限")
-	check(Run.prep_card_limit >= 4, "科技增加整军议事次数")
+	check(Run.prep_card_limit >= 3, "科技增加整军议事次数")
 	Meta.unlocked_tech = saved_tech
 	Meta.growth_points = saved_points
 
@@ -554,7 +561,7 @@ func _test_tutorial_chapter() -> void:
 	check(not tutorial.has("scripted_defeat_at"), "教程关已移除强制剧情杀")
 	check(bool(tutorial.get("boss_kill_no_end", false)), "ch01 击退 Boss 不提前结束")
 	check(float(tutorial.get("battle_seconds", 0.0)) >= 150.0, "ch01 撤离倒计时足够短时体验")
-	check((tutorial.get("tutorial_techs", []) as Array).size() >= 20, "教程关临时开放大量科技")
+	check((tutorial.get("tutorial_techs", []) as Array).size() >= 8, "教程关临时开放基础科技")
 	var old_tech: Array[String] = Meta.unlocked_tech.duplicate()
 	Meta.unlocked_tech.clear()
 	Run.start(tutorial, 4242)

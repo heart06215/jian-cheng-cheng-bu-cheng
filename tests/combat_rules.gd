@@ -46,6 +46,8 @@ func _ready() -> void:
 	battle.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	AudioManager.stop_all()
+	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	await get_tree().create_timer(0.15).timeout

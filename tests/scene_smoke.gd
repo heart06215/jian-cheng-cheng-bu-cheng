@@ -20,6 +20,8 @@ func _ready() -> void:
 	await _test_settings_panel()
 	await _test_weather()
 	await _test_city_prep()
+	AudioManager.stop_all()
+	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
 	# 让音频服务器混完最后一帧再退出，避免误报资源泄漏。

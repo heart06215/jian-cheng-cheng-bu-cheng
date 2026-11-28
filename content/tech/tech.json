@@ -4,7 +4,7 @@
     "branch": "economy",
     "name": "《齐民要术》· 轮作深耕",
     "desc": "北魏贾思勰总结的轮作保墒农法，使地力常新。每局起始资源 +10%，可用储量 +5%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "start_bonus": 0.1,
@@ -16,7 +16,7 @@
     "branch": "economy",
     "name": "东南草市牙行",
     "desc": "明代浙江沿海乡集与牙行网络兴盛，便于军需采买。全局产业产出 +12%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "eco_farm"
     ],
@@ -29,7 +29,7 @@
     "branch": "economy",
     "name": "常平仓积谷制",
     "desc": "仿古常平仓“丰收籴入、荒歉粜出”之法，备荒御寇。可用储量再 +12%。",
-    "cost": 7,
+    "cost": 22,
     "requires": [
       "eco_market"
     ],
@@ -42,7 +42,7 @@
     "branch": "defense",
     "name": "糯米灰浆砌筑",
     "desc": "明代筑城以糯米汁拌石灰砂浆粘合巨石，历数百年而不裂。城防最大耐久 +10%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "wall_max_hp": 0.1
@@ -53,7 +53,7 @@
     "branch": "defense",
     "name": "《营造法式》· 缮城役",
     "desc": "依宋明官修营造定额核算砖石人工，杜绝浮费。城防修复费用 -18%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "def_mason"
     ],
@@ -66,7 +66,7 @@
     "branch": "defense",
     "name": "海塘灰浆自固",
     "desc": "浙东海防灰浆遇潮汐空气愈发坚固，战隙可由民夫随损随补。城墙缓慢自动修补（城破后失效）。",
-    "cost": 7,
+    "cost": 22,
     "requires": [
       "def_repair"
     ],
@@ -79,7 +79,7 @@
     "branch": "military",
     "name": "《纪效新书》· 束伍法",
     "desc": "戚继光在浙东抗倭所著兵书，强调长短兵器协同、进退有度。友军伤害 +12%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "ally_damage": 0.12
@@ -90,7 +90,7 @@
     "branch": "military",
     "name": "明代棉甲 · 胖袄制",
     "desc": "东南湿热多雨，明军以多层棉絮浸油制甲，轻便且耐刀箭。友军生命 +15%，所受近战伤害 -10%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "mil_drill"
     ],
@@ -104,7 +104,7 @@
     "branch": "military",
     "name": "鼙鼓督战法",
     "desc": "古法鸣鼓进军，“一鼓作气”，以鼓点统一步伐与出击节奏。友军攻击速度 +12%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [],
     "effects": {
       "ally_haste": 0.12
@@ -115,7 +115,7 @@
     "branch": "military",
     "name": "东南卫所军屯制",
     "desc": "明代于沿海设卫所、寓兵于农，战时迅速征调丁壮入伍。每局兵力上限 +8。",
-    "cost": 7,
+    "cost": 22,
     "requires": [
       "mil_haste"
     ],
@@ -128,7 +128,7 @@
     "branch": "hero",
     "name": "《武编》· 击刺要诀",
     "desc": "明代唐顺之《武编》详录刀枪步法与发力之法，一击必中要害。主将伤害 +12%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "hero_damage": 0.12
@@ -139,7 +139,7 @@
     "branch": "hero",
     "name": "《拳经》· 游身步法",
     "desc": "戚继光收录的军中步法，讲究进退闪转、以步催身。主将移动速度 +12%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "hero_blade"
     ],
@@ -152,7 +152,7 @@
     "branch": "hero",
     "name": "军中金疮药术",
     "desc": "明代军旅常备止血生肌散，伤而复战、以战养战。主将每击杀 1 名敌人回复 2 点生命。",
-    "cost": 7,
+    "cost": 22,
     "requires": [],
     "effects": {
       "hero_kill_heal": 2
@@ -163,7 +163,7 @@
     "branch": "hero",
     "name": "义乌矿徒 · 戚家军制",
     "desc": "戚继光招募义乌矿徒编练戚家军，纪律严明、破阵如风。技能冷却 -18%，削韧 +25%，开局自带 2 名长枪兵与 1 次整军议事。",
-    "cost": 9,
+    "cost": 30,
     "requires": [
       "hero_blood"
     ],
@@ -181,7 +181,7 @@
     "branch": "weapon",
     "name": "夹钢包刃法",
     "desc": "明代制刀以熟铁为脊、高碳钢为刃口“嵌钢”锻打，韧而不折。腰刀/盾刀伤害 +15%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "weapon_damage": {
@@ -194,7 +194,7 @@
     "branch": "weapon",
     "name": "低温回火工艺",
     "desc": "淬火后行低温回火，消去刀身脆性而保锋利。腰刀/盾刀攻速 +12%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "weapon_sword_1"
     ],
@@ -209,7 +209,7 @@
     "branch": "weapon",
     "name": "鸳鸯阵·藤牌滚刀",
     "desc": "戚家军以藤牌滚身避矢、贴近敌足斜劈之绝技。腰刀/盾刀挥砍弧度 +25°。",
-    "cost": 8,
+    "cost": 26,
     "requires": [
       "weapon_sword_2"
     ],
@@ -224,7 +224,7 @@
     "branch": "weapon",
     "name": "三棱破甲枪头",
     "desc": "枪尖起脊开棱，专为刺穿倭寇竹甲铁衣而设。长枪伤害 +15%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "weapon_damage": {
@@ -237,7 +237,7 @@
     "branch": "weapon",
     "name": "白蜡杆长柄制法",
     "desc": "选用韧性极佳的北方白蜡木作枪杆，长而不折、挑刺生风。长枪攻击距离 +0.8 m。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "weapon_spear_1"
     ],
@@ -252,7 +252,7 @@
     "branch": "weapon",
     "name": "《手臂录》· 梨花枪诀",
     "desc": "明末清初吴殳《手臂录》所载大枪绝学，一枪直入连挑数敌。长枪穿透 +1。",
-    "cost": 8,
+    "cost": 26,
     "requires": [
       "weapon_spear_2"
     ],
@@ -267,7 +267,7 @@
     "branch": "weapon",
     "name": "筋角复合弓制法",
     "desc": "以竹木为胎、牛角为面、牛筋为背胶合而成，拉力强而耐潮。弓箭伤害 +15%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "weapon_damage": {
@@ -280,7 +280,7 @@
     "branch": "weapon",
     "name": "高丽射法 · 凤眼准星",
     "desc": "明代边军吸纳高丽射术，以指节定高下远近。弓箭射程 +3.5 m。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "weapon_bow_1"
     ],
@@ -295,7 +295,7 @@
     "branch": "weapon",
     "name": "破甲锥形铁镞",
     "desc": "窄而厚重的四棱锥形箭镞，专门破开重甲并贯通敌阵。弓箭穿透 +1。",
-    "cost": 8,
+    "cost": 26,
     "requires": [
       "weapon_bow_2"
     ],
@@ -310,7 +310,7 @@
     "branch": "weapon",
     "name": "粒状黑火药配比",
     "desc": "将硝磺炭粉润湿压粒，使火药燃速倍增、膛压更猛。火铳伤害 +18%。",
-    "cost": 3,
+    "cost": 10,
     "requires": [],
     "effects": {
       "weapon_damage": {
@@ -323,7 +323,7 @@
     "branch": "weapon",
     "name": "佛朗机子母铳预装法",
     "desc": "提前备好药管子铳轮替装填，大幅缩减射隙。火铳攻击间隔 -15%。",
-    "cost": 5,
+    "cost": 16,
     "requires": [
       "weapon_firelance_1"
     ],
@@ -338,7 +338,7 @@
     "branch": "weapon",
     "name": "铅铁合铸散弹",
     "desc": "明军以铅丸裹铁核铸弹，初速高且不易在膛内变形。火铳穿透 +1。",
-    "cost": 8,
+    "cost": 26,
     "requires": [
       "weapon_firelance_2"
     ],
