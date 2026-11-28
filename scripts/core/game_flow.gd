@@ -15,9 +15,12 @@ const SCENES := {
 var state: int = State.MENU
 var results: Dictionary = {}
 var last_chapter_id: String = ""
+## 结算 → 武库 → 下一关：只在本次流程中保留，进入下一关后清空。
+var pending_next_chapter: String = ""
 
 
 func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
+	pending_next_chapter = ""
 	var chapter: Dictionary = Content.chapter(chapter_id)
 	if chapter.is_empty():
 		push_error("未知章节: " + chapter_id)
@@ -97,6 +100,7 @@ func finish_battle(result: Dictionary) -> void:
 
 func to_menu() -> void:
 	state = State.MENU
+	pending_next_chapter = ""
 	GameClock.stop()
 	_change_scene(SCENES.menu)
 

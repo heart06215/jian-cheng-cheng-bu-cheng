@@ -90,5 +90,12 @@
       "damage_mult": 1.0,
       "visual_scale": 1.035
     }
+  },
+  "settlement": {
+    "food_per_merit": 10,
+    "materials_per_merit": 10,
+    "gold_per_merit": 5,
+    "merit_cap": 40,
+    "defeat_mult": 0.6
   }
 }

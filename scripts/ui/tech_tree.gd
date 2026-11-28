@@ -171,6 +171,12 @@ func _build() -> void:
 	points_row.add_child(cap)
 	points_label = UIKit.label("", 30, UIKit.COL_GOLD)
 	points_row.add_child(points_label)
+	if Flow.pending_next_chapter != "":
+		var next_id := Flow.pending_next_chapter
+		var next_name := String(Content.chapter(next_id).get("name", next_id))
+		var cont := UIKit.primary_button("继续下一关：%s" % next_name, func() -> void: Flow.start_chapter(next_id), 0, 16)
+		cont.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(cont)
 	var back := UIKit.ghost_button("‹ 返回主菜单", func() -> void: Flow.to_menu(), 0, 17)
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(back)

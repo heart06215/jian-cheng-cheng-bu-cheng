@@ -113,6 +113,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 - `base_score = 0.7 × clamp(kills / kill_reference) + 0.3 × clamp(wall_hp / wall_max)`。
 - 发展点：`round(growth_base × score + (胜利 ? victory_bonus : 0))`。
+- 余资折算：粮 10:1、材 10:1、金 5:1，单局封顶 40；失败 ×0.6；结算页滚动显示，武库可带 `Flow.pending_next_chapter` 直接继续下一关。
 - 胜利/失败都写一次成绩；`Meta.grant_battle_result()` 只由结算流程调用一次。
 - 存档：`user://meta_progress.json`，含 `version` 与安全默认值。
 
@@ -165,7 +166,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 命令 | 覆盖 |
 |---|---|
-| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 528 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
+| `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 531 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
 | `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 86 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
 | `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 72 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |

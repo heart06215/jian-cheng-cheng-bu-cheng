@@ -371,10 +371,17 @@ func _test_settings_panel() -> void:
 func _test_tech_scene() -> void:
 	Meta.qa_mode = true
 	Meta.growth_points = 20
+	Flow.pending_next_chapter = "ch02"
 	var scene: Control = load("res://scenes/menus/tech_tree.tscn").instantiate()
 	add_child(scene)
 	await get_tree().process_frame
 	check(scene.get_child_count() > 0, "科技树界面构建完成")
+	var has_next_chapter := false
+	for node: Node in scene.find_children("*", "Button", true, false):
+		if (node as Button).text.contains("继续下一关"):
+			has_next_chapter = true
+	check(has_next_chapter, "武库可从结算直接继续下一关")
+	Flow.pending_next_chapter = ""
 	Meta.growth_points = 0
 	scene.queue_free()
 	await get_tree().process_frame
@@ -389,7 +396,9 @@ func _test_results() -> void:
 		"wall_max_hp": 4200.0,
 		"wall_ratio": 0.714,
 		"base_score": 0.49,
-		"growth_points": 45,
+		"growth_points": 63,
+		"merit_from_resources": 18,
+		"remaining_stock": {"food": 120, "materials": 80, "gold": 30},
 		"elapsed": 180.0,
 		"boss_name": "测试主将",
 		"chapter_id": "ch01",
@@ -406,6 +415,11 @@ func _test_results() -> void:
 		if (node as Label).text.contains("伤害构成"):
 			has_damage = true
 	check(has_damage, "结算页显示伤害构成")
+	var has_merit := false
+	for node: Node in results.find_children("*", "Label", true, false):
+		if (node as Label).text.contains("余资折算"):
+			has_merit = true
+	check(has_merit, "结算页显示余资折算功勋")
 	var has_tech := false
 	var has_next := false
 	for node: Node in results.find_children("*", "Button", true, false):

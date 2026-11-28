@@ -20,3 +20,16 @@ static func growth_points(score: float, victory: bool) -> int:
 	var base := float(balance.get("growth_base", 40))
 	var bonus := float(balance.get("victory_bonus", 25)) if victory else 0.0
 	return int(round(base * clampf(score, 0.0, 1.0) + bonus))
+
+
+## 结算余资换功勋：粮/材/金按比例折算，单局封顶；失败减半。
+static func resource_merit(stock: Dictionary, victory: bool) -> int:
+	var cfg: Dictionary = Content.balance.get("settlement", {})
+	var food := maxf(0.0, float(stock.get("food", 0.0)))
+	var materials := maxf(0.0, float(stock.get("materials", 0.0)))
+	var gold := maxf(0.0, float(stock.get("gold", 0.0)))
+	var raw := food / maxf(1.0, float(cfg.get("food_per_merit", 10.0)))
+	raw += materials / maxf(1.0, float(cfg.get("materials_per_merit", 10.0)))
+	raw += gold / maxf(1.0, float(cfg.get("gold_per_merit", 5.0)))
+	var mult := 1.0 if victory else float(cfg.get("defeat_mult", 0.6))
+	return mini(int(cfg.get("merit_cap", 40)), maxi(0, int(round(raw * mult))))

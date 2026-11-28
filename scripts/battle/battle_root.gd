@@ -3101,7 +3101,14 @@ func end_battle(victory: bool, reason: String) -> void:
 	GameClock.set_modal_pause(false)
 	GameClock.stop()
 	var score := ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
-	var growth := ScoringService.growth_points(score, victory)
+	var base_growth := ScoringService.growth_points(score, victory)
+	var remaining_stock := {
+		"food": int(floor(Economy.amount("food"))),
+		"materials": int(floor(Economy.amount("materials"))),
+		"gold": int(floor(Economy.amount("gold"))),
+	}
+	var merit_from_resources := ScoringService.resource_merit(remaining_stock, victory)
+	var growth := base_growth + merit_from_resources
 	var supply := _battle_supply(victory)
 	var damage_total := 0.0
 	for value: Variant in damage_stats.values():
@@ -3117,7 +3124,10 @@ func end_battle(victory: bool, reason: String) -> void:
 		"wall_max_hp": defense.max_hp,
 		"wall_ratio": defense.hp_ratio(),
 		"base_score": score,
+		"base_growth": base_growth,
 		"growth_points": growth,
+		"merit_from_resources": merit_from_resources,
+		"remaining_stock": remaining_stock,
 		"supply": supply,
 		"elapsed": battle_time,
 		"narrative": String(Content.chapter_narrative(Run.chapter_id).get("victory" if victory else "defeat", "")),

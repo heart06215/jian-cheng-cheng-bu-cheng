@@ -4,6 +4,7 @@ extends Control
 
 var _score_label: Label
 var _growth_label: Label
+var _merit_label: Label
 
 
 func _ready() -> void:
@@ -123,6 +124,22 @@ func _build() -> void:
 		("含大捷嘉奖 +%d" % bonus) if victory else "虽败犹荣，仍按战绩授勋",
 		13, UIKit.COL_MUTED
 	))
+	var merit_gain := int(result.get("merit_from_resources", 0))
+	if merit_gain > 0:
+		var merit_row := UIKit.hbox(4)
+		gain_text.add_child(merit_row)
+		merit_row.add_child(UIKit.label("余资折算", 12, UIKit.COL_MUTED))
+		_merit_label = UIKit.label("+0", 13, UIKit.COL_JADE)
+		merit_row.add_child(_merit_label)
+		var stock: Dictionary = result.get("remaining_stock", {})
+		gain_text.add_child(UIKit.label(
+			"粮 %d ｜ 材 %d ｜ 金 %d" % [
+				int(stock.get("food", 0)),
+				int(stock.get("materials", 0)),
+				int(stock.get("gold", 0)),
+			],
+			11, UIKit.COL_FAINT
+		))
 	left.add_child(UIKit.label(
 		"累计功勋 %d ｜ 最高战绩 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
 		15, UIKit.COL_MUTED
@@ -183,7 +200,11 @@ func _build() -> void:
 		focus_btn = UIKit.primary_button("再战一章", func() -> void: Flow.to_chapter_select(), 220, 20)
 	focus_btn.custom_minimum_size = Vector2(240, 52)
 	buttons.add_child(focus_btn)
-	var tech_btn := UIKit.button(("永昌武库 · 可升级" if can_tech else "永昌武库"), func() -> void: Flow.to_tech_tree(), 0)
+	var tech_action := func() -> void:
+		if next_id != "":
+			Flow.pending_next_chapter = next_id
+		Flow.to_tech_tree()
+	var tech_btn := UIKit.button(("永昌武库 · 可升级" if can_tech else "永昌武库"), tech_action, 0)
 	tech_btn.custom_minimum_size = Vector2(170, 52)
 	if can_tech:
 		tech_btn.add_theme_color_override("font_color", UIKit.COL_GOLD_BRIGHT)
@@ -302,6 +323,8 @@ func _build() -> void:
 	if not Meta.qa_mode:
 		_count_up(_score_label, score, 0.35, 1.1, "%d")
 		_count_up(_growth_label, growth, 0.85, 0.9, "+%d")
+		if _merit_label != null:
+			_count_up(_merit_label, merit_gain, 0.95, 0.55, "+%d")
 		AudioManager.play_sfx("ui_click", -14.0)
 	focus_btn.grab_focus.call_deferred()
 
