@@ -48,6 +48,7 @@ func _ready() -> void:
 	_test_art013_assets()
 	_test_art014_assets()
 	_test_prep_combat_cards()
+	_test_time_of_day()
 	_test_short_session_polish()
 	AudioManager.shutdown()
 	CombatUnit.clear_material_cache()
@@ -823,6 +824,17 @@ func _test_prep_combat_cards() -> void:
 	check(all_combat, "宗祠战法卡池不含生产/库存/进化卡")
 	check(has_generic, "宗祠战法包含通用战斗卡")
 	check(has_bow, "宗祠战法按当前主武器过滤")
+
+
+func _test_time_of_day() -> void:
+	Run.start(Content.chapter("ch01"), 7777)
+	var first := Run.time_of_day
+	check(first in ["day", "dusk", "night"], "单局时段为白天/黄昏/夜晚")
+	Run.start(Content.chapter("ch01"), 7777)
+	check(Run.time_of_day == first, "同一战役编号时段可复现")
+	for time_id: String in ["day", "dusk", "night"]:
+		var preset: Dictionary = LightingPreset.for_time(time_id)
+		check(not preset.is_empty() and preset.has("sun_energy"), "光照预设完整: " + time_id)
 
 
 func _test_short_session_polish() -> void:

@@ -205,7 +205,7 @@
 
 ```powershell
 & $Godot --version
-& $Godot --headless --path . --quit-after 700 res://tests/test_runner.tscn     # 508 通过
+& $Godot --headless --path . --quit-after 700 res://tests/test_runner.tscn     # 513 通过
 & $Godot --headless --path . --quit-after 2600 res://tests/scene_smoke.tscn    # 75 通过
 & $Godot --headless --path . --quit-after 4000 res://tests/combat_rules.tscn   # 72 通过
 & $Godot --headless --path . --quit-after 6000 res://scenes/battle/battle.tscn --smoke

@@ -5,6 +5,7 @@ extends Node
 var chapter_id: String = ""
 var chapter: Dictionary = {}
 var seed_value: int = 0
+var time_of_day: String = "night"
 var rng := RandomNumberGenerator.new()
 var roster: Dictionary = {}
 var tower_slots: Array[String] = []
@@ -36,6 +37,9 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	if seed_value == 0:
 		seed_value = int(Time.get_unix_time_from_system()) ^ int(randi())
 	rng.seed = seed_value
+	var time_rng := rng_tag("time_of_day")
+	var time_roll := time_rng.randf()
+	time_of_day = "day" if time_roll < 0.40 else ("dusk" if time_roll < 0.70 else "night")
 	modifiers.clear()
 	prep_cards_taken = 0
 	capacity_bonus = 0
@@ -438,6 +442,7 @@ func snapshot() -> Dictionary:
 	return {
 		"chapter_id": chapter_id,
 		"seed": seed_value,
+		"time_of_day": time_of_day,
 		"roster": roster.duplicate(true),
 		"tower_slots": tower_slots.duplicate(),
 		"tower_defenses": tower_defenses.duplicate(),

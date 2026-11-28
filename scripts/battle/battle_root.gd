@@ -240,56 +240,56 @@ func _ensure_run_ready() -> void:
 
 
 func _setup_environment() -> void:
+	var preset: Dictionary = LightingPreset.for_time(Run.time_of_day)
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	# 参考图：深蓝夜色 + 暖窗灯火；正常 3D 渲染，不做屏幕像素化。
-	sky_material.sky_top_color = Color(0.035, 0.07, 0.12)
-	sky_material.sky_horizon_color = Color(0.15, 0.23, 0.29)
+	sky_material.sky_top_color = preset.sky_top
+	sky_material.sky_horizon_color = preset.sky_horizon
 	sky_material.sky_curve = 0.10
-	sky_material.ground_bottom_color = Color(0.012, 0.018, 0.022)
-	sky_material.ground_horizon_color = Color(0.07, 0.09, 0.10)
+	sky_material.ground_bottom_color = preset.ground_bottom
+	sky_material.ground_horizon_color = preset.ground_horizon
 	sky_material.sun_angle_max = 18.0
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.05
+	env.ambient_light_energy = preset.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.2
+	env.tonemap_exposure = preset.exposure
 	env.ssao_enabled = not _quality_low
 	env.ssao_radius = 2.2
 	env.ssao_intensity = 1.6
 	env.ssao_power = 1.4
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.10, 0.14, 0.18)
-	env.fog_density = 0.0022
+	env.fog_light_color = preset.fog_color
+	env.fog_density = preset.fog_density
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.14
-	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = preset.saturation
+	env.adjustment_contrast = preset.contrast
 	env.glow_enabled = not _quality_low
-	env.glow_intensity = 0.38
+	env.glow_intensity = preset.glow_intensity
 	env.glow_strength = 0.85
 	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.35
+	env.glow_hdr_threshold = preset.glow_threshold
 	if _quality_low:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(0.92, 0.87, 0.77)
-	sun.light_energy = 1.18
+	sun.rotation_degrees = preset.sun_rotation
+	sun.light_color = preset.sun_color
+	sun.light_energy = preset.sun_energy
 	sun.shadow_enabled = not _quality_low
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
 	_sun = sun
 	var cool_fill := DirectionalLight3D.new()
 	cool_fill.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
-	cool_fill.light_color = Color(0.46, 0.60, 0.88)
-	cool_fill.light_energy = 0.30
+	cool_fill.light_color = preset.fill_color
+	cool_fill.light_energy = preset.fill_energy
 	cool_fill.shadow_enabled = false
 	add_child(cool_fill)
 	# 暖色环境填充，避免夜景只剩蓝色；真正的暖光来自城内灯笼/窗灯。

@@ -92,46 +92,46 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- 场景与镜头
 
 func _setup_environment() -> void:
+	var preset: Dictionary = LightingPreset.for_time(Run.time_of_day)
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.040, 0.065, 0.115)
-	sky_material.sky_horizon_color = Color(0.26, 0.22, 0.20)
+	sky_material.sky_top_color = preset.sky_top
+	sky_material.sky_horizon_color = preset.sky_horizon
 	sky_material.sky_curve = 0.12
-	sky_material.ground_bottom_color = Color(0.012, 0.016, 0.020)
-	sky_material.ground_horizon_color = Color(0.10, 0.09, 0.09)
+	sky_material.ground_bottom_color = preset.ground_bottom
+	sky_material.ground_horizon_color = preset.ground_horizon
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = preset.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.18
+	env.tonemap_exposure = preset.exposure
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
+	env.glow_intensity = preset.glow_intensity
 	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.05
+	env.glow_hdr_threshold = preset.glow_threshold
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.16, 0.15, 0.17)
-	env.fog_density = 0.0024
+	env.fog_light_color = preset.fog_color
+	env.fog_density = preset.fog_density
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = preset.saturation
+	env.adjustment_contrast = preset.contrast
 	world_env.environment = env
 	add_child(world_env)
 
-	# 暖色主光（黄昏）+ 冷色补光：屋顶不再是一片深蓝，墙面能读出体积。
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-40.0, -48.0, 0.0)
-	sun.light_color = Color(1.0, 0.84, 0.66)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = preset.sun_rotation
+	sun.light_color = preset.sun_color
+	sun.light_energy = preset.sun_energy
 	sun.shadow_enabled = true
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30.0, 140.0, 0.0)
-	fill.light_color = Color(0.48, 0.60, 0.88)
-	fill.light_energy = 0.38
+	fill.light_color = preset.fill_color
+	fill.light_energy = preset.fill_energy
 	fill.shadow_enabled = false
 	add_child(fill)
 
