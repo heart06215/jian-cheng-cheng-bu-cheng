@@ -119,7 +119,7 @@ func _test_battle() -> void:
 	check(battle.defense.regen_per_sec > 0.0, "科技解锁后城墙被动回血生效")
 	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
-	check(battle.UNIT_BAR_WIDTH <= 0.35, "单位血条已收窄到 0.35 m 以内")
+	check(battle.UNIT_BAR_WIDTH <= 0.24, "单位血条已收窄到 0.24 m 以内")
 	check(battle.hud.wall_bar.custom_minimum_size.y >= 20.0, "城墙血条高度已加强")
 	check(battle.far_horde != null and battle.far_horde.count == 320, "远景视觉人群已生成")
 	check(battle.far_horde.update_interval >= 0.24, "远景人群降低更新频率")

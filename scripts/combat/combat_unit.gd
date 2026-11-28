@@ -317,9 +317,14 @@ func _physics_process(delta: float) -> void:
 	# 战场空气墙：英雄、友军、敌军、击退和冲刺都走同一个夹取入口。
 	if battlefield != null and battlefield.has_method("clamp_unit_to_arena"):
 		battlefield.clamp_unit_to_arena(self)
-	if _desired_dir.length() > 0.05:
+	if _desired_dir.length() > 0.05 and should_face_move_direction():
 		_face_toward(position + _desired_dir)
 	_animate_walk(d)
+
+
+## 英雄用鼠标瞄准时由 HeroUnit 覆盖，避免基类每帧把朝向改回移动方向。
+func should_face_move_direction() -> bool:
+	return true
 
 
 func think(_d: float) -> void:

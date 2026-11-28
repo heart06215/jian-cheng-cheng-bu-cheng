@@ -103,6 +103,7 @@ var endless_bosses: int = 0
 var charge_warning: MeshInstance3D = null
 var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
+var _wall_shake_cd: float = 0.0
 var vfx_budget: int = 10
 var pending_aoe: Array = []
 var far_horde: FarHorde = null
@@ -125,10 +126,10 @@ var unit_hp_fill_enemy_mm: MultiMesh
 var _unit_bars_cd: float = 0.0
 const UNIT_RING_MAX := 512
 const UNIT_BAR_MAX := 512
-const UNIT_BAR_WIDTH := 0.34
-const UNIT_BAR_HEIGHT := 0.050
-const UNIT_BAR_FILL_WIDTH := 0.30
-const UNIT_BAR_FILL_HEIGHT := 0.034
+const UNIT_BAR_WIDTH := 0.22
+const UNIT_BAR_HEIGHT := 0.045
+const UNIT_BAR_FILL_WIDTH := 0.19
+const UNIT_BAR_FILL_HEIGHT := 0.030
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
 var _mid_cards_started: bool = false
@@ -621,7 +622,7 @@ func _update_unit_health_bars() -> void:
 
 func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int, fill_index: int, fill_mm: MultiMesh) -> void:
 	var ratio := clampf(unit.hp / maxf(1.0, unit.max_hp), 0.001, 1.0)
-	var origin := unit.global_position + Vector3(0, 2.10, 0)
+	var origin := unit.global_position + Vector3(0, 2.02, 0)
 	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_WIDTH, UNIT_BAR_HEIGHT, 1.0)), origin))
 	var fill_origin := origin + camera_basis.x.normalized() * (-UNIT_BAR_WIDTH * 0.5 * (1.0 - ratio))
 	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_FILL_WIDTH * ratio, UNIT_BAR_FILL_HEIGHT, 1.0)), fill_origin))
@@ -800,13 +801,15 @@ func _process(delta: float) -> void:
 	_update_auto_quality(delta)
 	vfx_budget = 10
 	damage_number_budget = 12
+	_wall_shake_cd = maxf(0.0, _wall_shake_cd - delta)
 	_sep_grid_timer -= delta
 	if _sep_grid_timer <= 0.0:
 		_sep_grid_timer = 0.12
 		_rebuild_separation_grid()
 	_unit_rings_cd -= delta
 	if _unit_rings_cd <= 0.0:
-		_unit_rings_cd = 0.05
+		# 光圈跟随英雄移动必须接近逐帧；血条仍保持 20 Hz，避免 UI 合批压力。
+		_unit_rings_cd = 0.016
 		_update_unit_rings()
 	_unit_bars_cd -= delta
 	if _unit_bars_cd <= 0.0:
@@ -2404,7 +2407,10 @@ func clear_pending_aoe(source: Node) -> void:
 func damage_wall(amount: float, source: Node = null) -> void:
 	if ended:
 		return
-	add_shake(minf(0.35, amount * 0.012))
+	# 城墙被多单位连续敲击时不再每次叠加镜头震动，只保留低频轻震。
+	if _wall_shake_cd <= 0.0:
+		add_shake(minf(0.06, amount * 0.0025))
+		_wall_shake_cd = 0.22
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
 	AudioManager.play_sfx("wall_hit", -18.0)
 	defense.apply_damage(amount)

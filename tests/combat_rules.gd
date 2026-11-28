@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _test_ally_revive()
 	await _test_sword_block()
 	await _test_damage_stats()
+	await _test_mouse_facing()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.queue_free()
 	await get_tree().process_frame
@@ -518,6 +519,21 @@ func _test_damage_stats() -> void:
 	battle.allies.clear()
 	enemy.queue_free()
 	battle.enemies.clear()
+
+
+func _test_mouse_facing() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit._mouse_seen = true
+	battle.hero_unit._aim_gate_until_ms = Time.get_ticks_msec() + 10000
+	battle.hero_unit.aim_dir = Vector3(1, 0, 0)
+	battle.hero_unit.rotation.y = 0.0
+	battle.hero_unit._desired_dir = Vector3(0, 0, 1)
+	check(not battle.hero_unit.should_face_move_direction(), "鼠标瞄准时基类不再改回移动朝向")
+	battle.hero_unit.think(0.016)
+	check(absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5)) < 0.12, "英雄朝向跟随鼠标")
 
 
 func _test_hero_death() -> void:

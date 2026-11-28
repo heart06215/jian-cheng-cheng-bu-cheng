@@ -194,6 +194,10 @@ static func camera_relative_dir(mv: Vector2, cam_basis: Basis) -> Vector3:
 	return right * mv.x + forward * mv.y
 
 
+func should_face_move_direction() -> bool:
+	return auto_mode or not (_mouse_seen and aim_dir.length() > 0.1)
+
+
 func _manual_think() -> void:
 	var mv := InputAdapter.get_move_vector()
 	var basis := Basis.IDENTITY
