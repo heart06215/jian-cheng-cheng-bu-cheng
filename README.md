@@ -191,7 +191,7 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
    ```
-4. 已验证输出：`builds/windows/yongchang.exe`（约 172 MB，单文件）。
+4. 已验证输出：`builds/windows/yongchang.exe`（约 172 MB，单文件）；同内容别名为 `builds/windows/永昌堡.exe`，可直接双击游玩。
 5. 冒烟：`yongchang.exe --headless --quit-after 200` 返回 0；双击可进入主菜单并完成一局。
 
 ## Terminology
