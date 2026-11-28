@@ -4,6 +4,8 @@
 >
 > **最后更新：2026-11-28**
 >
+> **2026-11-28 新任务：** 28 项试玩反馈的执行版见 [`playtest_feedback_v1_3.md`](playtest_feedback_v1_3.md)；Sol 的独立美术任务书见 [`sol_playtest_v1_3_art_tasks.md`](sol_playtest_v1_3_art_tasks.md)。
+>
 > 规则：**用户的最新指令 > 本文旧条目 > 开发大纲 > 其他 Agent 的偏好**。如果本文与用户新消息冲突，以用户新消息为准；不要把旧约束当成不可改的法律。
 
 ---
