@@ -1,4 +1,4 @@
-# 本地一键回归：逻辑 / 场景 / 战斗规则 / 无尽模式。
+﻿# 本地一键回归：逻辑 / 场景 / 战斗规则 / 无尽模式。
 # 用法：powershell -ExecutionPolicy Bypass -File scripts_tooling/run_tests.ps1
 param(
     [string]$Godot = "$PSScriptRoot\..\_tools\art002-godot\Godot_v4.7.2-stable_win64_console.exe"
