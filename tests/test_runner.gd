@@ -262,14 +262,14 @@ func _test_tech_tree() -> void:
 	for entry: Variant in Content.list_of("tech"):
 		if entry is Dictionary:
 			total_cost += int(entry.get("cost", 0))
-	check(total_cost >= 400, "武库总成本提高到多局门槛")
+	check(total_cost >= 1000, "武库总成本提高到多局门槛")
 	var saved_points := Meta.growth_points
 	var saved_tech: Array[String] = Meta.unlocked_tech.duplicate()
 	Meta.growth_points = 100
 	# 前置未满足时拒绝
 	check(not Meta.unlock_tech("eco_market"), "前置未满足时拒绝解锁")
 	check(Meta.unlock_tech("eco_farm"), "无前置科技可解锁")
-	check(Meta.growth_points == 90, "解锁扣除发展点数")
+	check(Meta.growth_points == 72, "解锁扣除发展点数")
 	var bonuses := Meta.tech_bonuses()
 	almost(float(bonuses.get("start_bonus", 0.0)), 0.10, "科技加成汇总：起始资源")
 	check(Meta.unlock_tech("eco_market"), "前置满足后可解锁")
