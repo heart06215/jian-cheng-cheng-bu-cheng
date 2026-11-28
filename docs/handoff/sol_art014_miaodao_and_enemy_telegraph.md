@@ -1,7 +1,7 @@
 # TASK-ART-014：苗刀模型重做 + 敌方攻击范围提示 VFX
 
 > 版本：2026-11-27 ｜ 执行：Sol ｜ 接入：主开发（DeepSeek）
-> **接入状态（2026-11-27）：已收到 `deliver_ART014_20261127/` 并接入。** 苗刀包围盒 1.70 m，旧的顶点压短补丁已删除；两个攻击范围提示 GLB 已放入 `assets/glb/vfx/` 并由 `BattleRoot.spawn_enemy_telegraph()` 使用。
+> **接入状态（2026-11-28 更新）：** 已收到 `deliver_ART014_20261127/` 最新版并接入。苗刀持刀姿势已改为腰侧双手握柄，包围盒 `z=0.45 m / y=2.00 m`，整刀约 1.992 m；旧的顶点压短补丁已删除。两个攻击范围提示 GLB 由 `BattleRoot.spawn_enemy_telegraph()` 使用。
 > **交付 = GLB + Blender 源文件 + manifest + README + 预览图。只交计划或文字说明不算完成。**
 > 本任务只做两件事：把苗刀从“骑枪感”改成正确的明代长刀；补一套敌人攻击前摇/攻击范围提示的体素 VFX。**不改代码。**
 
@@ -191,7 +191,6 @@ asset_id,category,blend,glb,bounds_x,bounds_y,bounds_z,tris,materials,animations
 
 先交苗刀和近战扇形；远程箭头可以晚一天，但必须在本批交付内。
 
-## 7. 后续待修（用户已另行交给 Sol）
+## 7. 后续待修
 
-- `hero_with_miaodao` 的**持刀姿势**仍然不对：握把、双手位置和刀身朝向需要在 Blender 里重摆，不能靠运行时旋转补丁解决。
-- 下一版直接替换 `assets/glb/units/hero_with_miaodao.glb` / `_lod1.glb`，保持同骨架、同动作名与约 1.70 m 包围盒；主开发不再改模型顶点。
+- 2026-11-28 最新版已修正**持刀姿势**：腰侧双手握柄，刀身斜向上、刃口朝后；主开发不再改模型顶点。
