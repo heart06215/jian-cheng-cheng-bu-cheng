@@ -274,6 +274,11 @@ func _test_battle() -> void:
 	GameClock.set_strategy(true)
 	await get_tree().process_frame
 	check(battle.hero_unit.auto_mode, "战略模式启用英雄自动接管")
+	check(battle.use_ally_order("hold"), "战略模式可下达友军号令")
+	check(battle.ally_order == "hold" and battle.ally_order_cd > 0.0, "友军号令进入持续/冷却")
+	battle.ally_order = ""
+	battle.ally_order_until = -1.0
+	battle.ally_order_cd = 0.0
 	GameClock.set_strategy(false)
 	check(not battle.hero_unit.auto_mode, "返回英雄模式交还手动控制")
 

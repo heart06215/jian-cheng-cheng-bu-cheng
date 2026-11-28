@@ -15,6 +15,36 @@ func acquire_target() -> void:
 
 
 func think(d: float) -> void:
+	var order := String(battlefield.get("ally_order")) if battlefield != null else ""
+	if order == "retreat":
+		target = null
+		var retreat := Vector3(0, 0, -15.0)
+		if _flat_distance_to(retreat) > 1.6:
+			_desired_dir = _dir_to(retreat)
+		else:
+			_desired_dir = Vector3.ZERO
+		return
+	if order == "hold":
+		var near_enemy: CombatUnit = battlefield.find_nearest_enemy(self, 8.0)
+		if near_enemy != null and is_instance_valid(near_enemy) and near_enemy.alive:
+			target = near_enemy
+			super.think(d)
+			return
+		target = null
+		var hold_dist := _flat_distance_to(anchor)
+		if hold_dist > 2.2:
+			_desired_dir = _dir_to(anchor)
+		else:
+			_desired_dir = Vector3.ZERO
+		return
+	if order == "assault":
+		var far_enemy: CombatUnit = battlefield.find_nearest_enemy(self, 60.0)
+		if far_enemy != null and is_instance_valid(far_enemy) and far_enemy.alive:
+			target = far_enemy
+			super.think(d)
+			return
+		target = null
+		return
 	if not _has_live_target():
 		target = null
 		var dist := _flat_distance_to(anchor)

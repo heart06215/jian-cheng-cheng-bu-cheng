@@ -16,6 +16,9 @@ var strategy_button: Button
 var repair_button: Button
 var rolling_log_button: Button
 var fire_barrel_button: Button
+var order_row: HBoxContainer
+var order_buttons: Array[Button] = []
+const ALLY_ORDER_LABELS := {"hold": "固守", "assault": "突击", "retreat": "回防"}
 var boss_panel: PanelContainer
 var boss_bar: ProgressBar
 var boss_poise_bar: ProgressBar
@@ -235,6 +238,24 @@ func _build() -> void:
 	fire_barrel_button = _small(UIKit.button("火油 ×2", _use_fire_barrel, 0), 13)
 	fire_barrel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tactic_row.add_child(fire_barrel_button)
+
+	# 战略模式友军号令：只在战略模式显示，避免英雄模式多一排按钮。
+	order_row = UIKit.hbox(6)
+	order_row.visible = false
+	mode_box.add_child(order_row)
+	for order_id: String in ["hold", "assault", "retreat"]:
+		var captured_order := order_id
+		var label := String(ALLY_ORDER_LABELS.get(order_id, order_id))
+		var button := _small(UIKit.button(label, func() -> void: battle.use_ally_order(captured_order), 0), 12)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = {
+			"hold": "友军收缩到当前位置附近，只迎击近身敌人（8 秒）",
+			"assault": "友军主动追击 60 m 内敌人（8 秒）",
+			"retreat": "友军退回城门前，不再追击（8 秒）",
+		}.get(order_id, "")
+		button.set_meta("order_id", order_id)
+		order_row.add_child(button)
+		order_buttons.append(button)
 
 	# ---------- 主将血条（悬旗下方独占一行） ----------
 	var boss_style := UIKit.frame_style(Color(0.16, 0.04, 0.035, 0.92), Color(0.08, 0.02, 0.02, 0.92), Color(0.88, 0.32, 0.24, 0.9), 18, 8, false)
@@ -604,6 +625,17 @@ func refresh() -> void:
 		mode_panel_style.top_accent = UIKit.COL_GOLD
 		mode_panel_style.top_accent_h = 2.0
 		strategy_button.text = "战略模式  Tab"
+
+	var strategy_now := GameClock.is_strategy()
+	if order_row != null:
+		order_row.visible = strategy_now
+		for button: Button in order_buttons:
+			var order_id := String(button.get_meta("order_id", ""))
+			var base_label := String(ALLY_ORDER_LABELS.get(order_id, order_id))
+			var cooldown := float(battle.ally_order_cd)
+			button.text = base_label + ("  %.0fs" % ceil(cooldown) if cooldown > 0.0 else "")
+			button.disabled = not strategy_now or cooldown > 0.0
+			button.add_theme_color_override("font_color", UIKit.COL_GOLD_BRIGHT if battle.ally_order == order_id else UIKit.COL_TEXT)
 
 	var cost: Dictionary = defense.repair_cost()
 	repair_button.text = "修城 +%d%%" % int(round(defense.repair_amount() / maxf(1.0, defense.max_hp) * 100.0))

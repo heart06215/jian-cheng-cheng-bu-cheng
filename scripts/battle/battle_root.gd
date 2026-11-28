@@ -88,6 +88,11 @@ var _soul_tide_ready: bool = false
 var _enemy_hp_mult: float = 1.0
 var rolling_log_uses: int = 2
 var fire_barrel_uses: int = 2
+var ally_order: String = ""
+var ally_order_until: float = -1.0
+var ally_order_cd: float = 0.0
+const ALLY_ORDER_SECONDS := 8.0
+const ALLY_ORDER_COOLDOWN := 18.0
 var _end_resolved: bool = false
 const ROLLING_LOG_COST := {"materials": 80}
 const FIRE_BARREL_COST := {"gold": 35, "materials": 35}
@@ -745,6 +750,10 @@ func _process(delta: float) -> void:
 	if d <= 0.0:
 		return
 	battle_time += d
+	ally_order_cd = maxf(0.0, ally_order_cd - d)
+	if ally_order_until >= 0.0 and GameClock.game_seconds >= ally_order_until:
+		ally_order = ""
+		ally_order_until = -1.0
 	_update_last_stand_event()
 	_update_chapter_events()
 	_maybe_start_mid_cards()
@@ -775,6 +784,29 @@ func _process(delta: float) -> void:
 	elif battle_time >= battle_duration and not _timeout_end:
 		_timeout_end = true
 		_queue_resolution()
+
+
+## 战略模式友军号令：固守 / 突击 / 回防。只改变友军目标选择与移动，不加隐藏数值。
+func use_ally_order(order: String) -> bool:
+	if ended or not GameClock.is_strategy():
+		if hud != null:
+			hud.show_toast("号令只能在战略模式下达")
+		return false
+	if ally_order_cd > 0.0:
+		if hud != null:
+			hud.show_toast("号令冷却中：%d 秒" % int(ceil(ally_order_cd)))
+		return false
+	if order not in ["hold", "assault", "retreat"]:
+		return false
+	ally_order = order
+	ally_order_until = GameClock.game_seconds + ALLY_ORDER_SECONDS
+	ally_order_cd = ALLY_ORDER_COOLDOWN
+	var label: String = {"hold": "固守", "assault": "突击", "retreat": "回防"}.get(order, order)
+	var color: Color = {"hold": Color(0.45, 0.72, 0.95), "assault": Color(0.95, 0.56, 0.32), "retreat": Color(0.62, 0.82, 0.52)}.get(order, UIKit.COL_GOLD)
+	spawn_aoe_effect(Vector3(0, 0, -12), 5.0, color)
+	if hud != null:
+		hud.show_toast("友军号令：" + String(label))
+	return true
 
 
 func use_rolling_logs() -> bool:
