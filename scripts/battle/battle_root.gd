@@ -2,14 +2,15 @@ extends Node3D
 ## 决战场：共享城防、英雄、友军、敌潮、Boss、塔位、强化与结算都在这里统一调度。
 
 const ARENA_X := 34.0
-const ARENA_Z_MIN := -17.0
-const ARENA_Z_MAX := 34.0
+const ARENA_Z_MIN := -18.0
+const ARENA_Z_MAX := 46.0
 const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
 const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
 ## 普通倭兵模型约 1.8 m；Boss 统一归一到 1.5 倍身高（2.7 m）。
 const BOSS_TARGET_HEIGHT := 2.7
 const VFX_EXPLOSION := "res://assets/glb/vfx/vfx_explosion.glb"
 const VFX_REVIVE := "res://assets/glb/vfx/vfx_revive.glb"
+const VFX_SHIELD_BLOCK := "res://assets/glb/vfx/vfx_shield_block.glb"
 const VFX_BLAST_SCORCH := "res://assets/glb/vfx/vfx_blast_scorch.glb"
 const VFX_MUZZLE_SMOKE := "res://assets/glb/vfx/vfx_muzzle_smoke.glb"
 const VFX_GUN_HIT := "res://assets/glb/vfx/vfx_gun_hit.glb"
@@ -42,7 +43,6 @@ var boss_deadline: float = 160.0
 var kill_reference: int = 300
 var enemy_alive_cap: int = 150
 var opening_enemies: int = 8
-var kills_per_upgrade: int = 18
 
 var defense: DefenseService
 var fort: FortBuilder
@@ -59,7 +59,6 @@ var towers: Array[TowerSlot] = []
 var projectiles: Array[Node] = []
 
 var kills: int = 0
-var kills_since_offer: int = 0
 var enemies_spawned: int = 0
 var upgrades_taken: int = 0
 var hero_aggro_until: float = -1.0
@@ -123,11 +122,10 @@ var unit_hp_fill_enemy_mm: MultiMesh
 var _unit_bars_cd: float = 0.0
 const UNIT_RING_MAX := 512
 const UNIT_BAR_MAX := 512
-const UNIT_BAR_WIDTH := 0.46
-const UNIT_BAR_HEIGHT := 0.060
-const UNIT_BAR_FILL_WIDTH := 0.42
-const UNIT_BAR_FILL_HEIGHT := 0.042
-var _upgrade_due: bool = false
+const UNIT_BAR_WIDTH := 0.34
+const UNIT_BAR_HEIGHT := 0.050
+const UNIT_BAR_FILL_WIDTH := 0.30
+const UNIT_BAR_FILL_HEIGHT := 0.034
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
 var _mid_cards_started: bool = false
@@ -245,8 +243,53 @@ func _ensure_run_ready() -> void:
 	kill_reference = int(chapter.get("kill_reference", 300))
 	opening_enemies = maxi(0, int(chapter.get("opening_enemies", 8)))
 	enemy_alive_cap = int(chapter.get("enemy_alive_cap", Content.balance.get("enemy_alive_cap", 150)))
-	kills_per_upgrade = int(Content.balance_value("battle.kills_per_upgrade", 18))
 	projectile_limit = int(Content.balance_value("battle.projectile_limit", 220))
+
+
+## 战场边界：所有单位共用同一组坐标，避免英雄/友军/敌军各自硬编码。
+func arena_clamp_point(point: Vector3) -> Vector3:
+	return Vector3(
+		clampf(point.x, -ARENA_X, ARENA_X),
+		point.y,
+		clampf(point.z, ARENA_Z_MIN, ARENA_Z_MAX)
+	)
+
+
+func clamp_unit_to_arena(unit: CombatUnit) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	var current := unit.global_position
+	var clamped := arena_clamp_point(current)
+	if not clamped.is_equal_approx(current):
+		unit.global_position = clamped
+		unit.velocity = Vector3.ZERO
+		unit.knockback_velocity = Vector3.ZERO
+
+
+func has_line_of_sight(from_point: Vector3, to_point: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var query := PhysicsRayQueryParameters3D.create(
+		from_point + Vector3(0, 1.0, 0),
+		to_point + Vector3(0, 1.0, 0),
+		1
+	)
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	return space.intersect_ray(query).is_empty()
+
+
+func alive_ally_count() -> int:
+	var count := 0
+	for ally: CombatUnit in allies:
+		if is_instance_valid(ally) and ally.alive and not ally.is_dead:
+			count += 1
+	return count
+
+
+func ally_revive_point() -> Vector3:
+	return GATE_SPAWN + Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-1.0, 1.5))
 
 
 func _setup_environment() -> void:
@@ -559,7 +602,7 @@ func _update_unit_health_bars() -> void:
 
 func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int, fill_index: int, fill_mm: MultiMesh) -> void:
 	var ratio := clampf(unit.hp / maxf(1.0, unit.max_hp), 0.001, 1.0)
-	var origin := unit.global_position + Vector3(0, 2.18, 0)
+	var origin := unit.global_position + Vector3(0, 2.10, 0)
 	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_WIDTH, UNIT_BAR_HEIGHT, 1.0)), origin))
 	var fill_origin := origin + camera_basis.x.normalized() * (-UNIT_BAR_WIDTH * 0.5 * (1.0 - ratio))
 	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_FILL_WIDTH * ratio, UNIT_BAR_FILL_HEIGHT, 1.0)), fill_origin))
@@ -668,6 +711,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.tier = tier
 	ally.base_hp = base_hp
 	ally.base_damage = base_damage
+	ally.revive_wait = float(Content.balance_value("battle.ally_revive_wait", 14.0))
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
@@ -767,6 +811,9 @@ func _process(delta: float) -> void:
 		wave_director.tick(d, self)
 	boss_director.tick(d, self)
 	hero_unit.tick_revive(d)
+	for ally: CombatUnit in allies:
+		if ally is AllyUnit:
+			(ally as AllyUnit).tick_revive(d)
 	fort.set_damage_ratio(defense.hp_ratio())
 	# HUD 数字/按钮不需要 60–144 Hz 重排；12–15 Hz 足够，能显著减少 300 人时的 UI 更新开销。
 	_hud_refresh_cd -= delta
@@ -1034,7 +1081,7 @@ func _update_camera(delta: float) -> void:
 	if GameClock.is_strategy():
 		# 等距/斜俯视，接近参考图的体素沙盘感；英雄模式仍为跟随透视。
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = 56.0
+		camera.size = 62.0
 		target_pos = Vector3(26, 30, -48)
 		look = Vector3(0, 0, 0)
 	else:
@@ -1471,6 +1518,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 		notify_hero_attack()
 	var before := target.hp
 	var adjusted_amount := amount
+	if target is EnemyUnit and (source is HeroUnit or source is AllyUnit):
+		(target as EnemyUnit).provoked_until = GameClock.game_seconds + 3.0
 	if _last_stand_active and source != null and (source is HeroUnit or source is AllyUnit):
 		adjusted_amount *= 1.35
 	if Run.grants.has("tower_sacrifice") and source != null and (source is HeroUnit or source is AllyUnit):
@@ -2114,6 +2163,12 @@ func spawn_revive_effect(point: Vector3) -> void:
 	_spawn_glb_vfx(VFX_REVIVE, point, 1.0, "play", 0.8)
 
 
+func spawn_shield_block(point: Vector3, facing: float) -> void:
+	var node := _spawn_glb_vfx(VFX_SHIELD_BLOCK, point, 1.0, "play", 0.4)
+	if node != null:
+		node.rotation.y = facing
+
+
 func spawn_scorch_effect(point: Vector3, radius: float) -> void:
 	_spawn_glb_vfx(
 		VFX_BLAST_SCORCH,
@@ -2306,7 +2361,7 @@ func damage_wall(amount: float, source: Node = null) -> void:
 
 
 func notify_hero_attack() -> void:
-	hero_aggro_until = GameClock.game_seconds + 8.0
+	hero_aggro_until = GameClock.game_seconds + 4.0
 
 
 ## 是否还有任何己方单位（友军或未倒地的英雄）存活。
@@ -2322,7 +2377,6 @@ func has_living_defenders() -> bool:
 func _handle_kill(unit: CombatUnit) -> void:
 	if unit.team == CombatUnit.Team.ENEMY:
 		kills += 1
-		kills_since_offer += 1
 		if Run.grants.has("burn_spread") and unit.burn_stacks > 0:
 			for other: CombatUnit in enemies.duplicate():
 				if is_instance_valid(other) and other.alive and other != unit and other.global_position.distance_to(unit.global_position) <= 3.0:
@@ -2350,7 +2404,7 @@ func _handle_kill(unit: CombatUnit) -> void:
 			if hud != null:
 				hud.show_toast("英魂怒潮：下一次攻击或技能将化作烈焰斩！")
 		spawn_death_burst(unit.global_position, Color(0.62, 0.78, 0.92))
-		allies.erase(unit)
+		# 友军不永久移除：AllyUnit.die() 已进入倒地计时，复活后继续留在 allies 数组。
 
 
 func units_on_segment(team: int, from: Vector3, to: Vector3, radius: float, exclude: Dictionary) -> Array:
@@ -2467,6 +2521,7 @@ func source_team(source: Node) -> int:
 func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) -> void:
 	if ended:
 		return
+	world_pos = arena_clamp_point(world_pos)
 	var normal_count := 0
 	for existing: CombatUnit in enemies:
 		if is_instance_valid(existing) and existing.alive and not (existing is BossUnit):
@@ -2497,6 +2552,8 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.siege = bool(cfg.get("siege", false))
 	enemy.special = bool(cfg.get("special", false))
 	enemy.loot = cfg.get("loot", {})
+	# 约 28% 的近战杂兵绕过英雄直扑城墙；攻城锤永远攻墙。
+	enemy.wall_runner = enemy.siege or (not bool(cfg.get("ranged", false)) and rng.randf() < 0.28)
 	enemy.wall_point = fort.wall_attack_point(world_pos.x)
 	enemy.speed_mult = rng.randf_range(0.94, 1.06)
 	enemy.combat_offset = Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
@@ -2644,7 +2701,6 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 		if entry is Dictionary and _card_available(entry):
 			remaining.append(entry)
 	if remaining.is_empty():
-		kills_since_offer = maxi(0, kills_since_offer - kills_per_upgrade)
 		push_warning("强化池无可用卡牌")
 		return
 	var specialization: Array = []
@@ -2869,9 +2925,6 @@ func _resolve_frame() -> void:
 		return
 	if _end_decision() != "":
 		_resolve_end()
-		return
-	if _upgrade_due and not upgrade_open:
-		_upgrade_due = false
 
 
 func _resolve_end() -> void:
@@ -2904,7 +2957,6 @@ func abandon_battle() -> void:
 		return
 	ended = true
 	_end_resolved = true
-	_upgrade_due = false
 	GameClock.set_modal_pause(false)
 	GameClock.stop()
 	Flow.to_chapter_select()

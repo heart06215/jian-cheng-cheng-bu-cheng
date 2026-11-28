@@ -132,7 +132,7 @@ func _build() -> void:
 		["move_forward", "前进"], ["move_back", "后退"],
 		["move_left", "左移"], ["move_right", "右移"],
 		["sprint", "疾跑 / 闪避"], ["skill", "武器技能"],
-		["secondary", "副技能"], ["toggle_strategy", "战略模式"],
+		["secondary", "副技能"], ["block", "盾刀格挡"], ["toggle_strategy", "战略模式"],
 	]
 	for entry: Array in bindings:
 		var action := String(entry[0])

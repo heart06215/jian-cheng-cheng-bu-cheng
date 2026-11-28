@@ -40,6 +40,7 @@ var fury_until: float = -1.0
 var fury_cd_until: float = -1.0
 var weapon_model: Node3D
 var guard_until: float = -1.0
+var blocking: bool = false
 var dash_cd_until: float = -1.0
 var shift_started_at: float = -1.0
 var buffered_attack_until: float = -1.0
@@ -166,12 +167,15 @@ func think(d: float) -> void:
 
 	sprinting = false
 	if auto_mode:
+		blocking = false
 		_auto_think(d)
 	else:
 		_manual_think()
-	# 疾跑是按住加速：攻击动作期间回到基础移动速度。
+	# 疾跑是按住加速：攻击动作期间回到基础移动速度；举盾时减速。
 	var attacking := GameClock.game_seconds - last_attack_time < 0.22
 	speed_mult = sprint_speed_mult if sprinting and not attacking else 1.0
+	if blocking:
+		speed_mult *= 0.6
 	if is_fury():
 		speed_mult *= 1.4
 	skill_state.emit(skill_cd, skill_cd_total)
@@ -199,12 +203,13 @@ func _manual_think() -> void:
 	if _desired_dir.length() > 1.0:
 		_desired_dir = _desired_dir.normalized()
 	var now := GameClock.game_seconds
-	# 跑图时朝向移动方向；按住攻击/技能瞬间锁向鼠标，避免倒退跑和侧身。
-	var lock_aim := InputAdapter.attack_held() or InputAdapter.action_pressed("skill") or InputAdapter.action_pressed("secondary")
-	if _desired_dir.length() > 0.1 and not lock_aim:
-		_face_toward(position + _desired_dir)
-	if lock_aim and aim_dir.length() > 0.1:
+	# 鼠标模式始终朝鼠标；只有没有鼠标输入（手柄/纯键盘）时才朝移动方向。
+	# 触摸板用户不必先大幅移动鼠标，3 px 即可进入瞄准。
+	blocking = weapon_id == "sword" and InputAdapter.action_pressed("block") and not dead
+	if _mouse_seen and aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
+	elif _desired_dir.length() > 0.1:
+		_face_toward(position + _desired_dir)
 	# Shift 短按闪避、长按疾跑；0.22 秒为分界。
 	var shift_held := InputAdapter.action_pressed("sprint")
 	if InputAdapter.action_just_pressed("sprint"):
@@ -220,23 +225,24 @@ func _manual_think() -> void:
 		can_act = battlefield.can_accept_combat_input()
 	if not can_act:
 		return
-	# 0.18 秒预输入：冷却将结束时按下不吞键。
-	if InputAdapter.attack_pressed():
-		buffered_attack_until = now + 0.18
-	if InputAdapter.attack_held() or now < buffered_attack_until:
-		attack_if_ready()
-		if attack_cd <= 0.0:
-			buffered_attack_until = -1.0
-	if InputAdapter.action_just_pressed("skill"):
-		buffered_skill_until = now + 0.18
-	if now < buffered_skill_until and skill_cd <= 0.0:
-		try_skill()
-		buffered_skill_until = -1.0
-	if InputAdapter.action_just_pressed("secondary"):
-		buffered_secondary_until = now + 0.18
-	if now < buffered_secondary_until and secondary_cd <= 0.0:
-		try_secondary()
-		buffered_secondary_until = -1.0
+	# 0.18 秒预输入：冷却将结束时按下不吞键。举盾时不能攻击/放技能。
+	if not blocking:
+		if InputAdapter.attack_pressed():
+			buffered_attack_until = now + 0.18
+		if InputAdapter.attack_held() or now < buffered_attack_until:
+			attack_if_ready()
+			if attack_cd <= 0.0:
+				buffered_attack_until = -1.0
+		if InputAdapter.action_just_pressed("skill"):
+			buffered_skill_until = now + 0.18
+		if now < buffered_skill_until and skill_cd <= 0.0:
+			try_skill()
+			buffered_skill_until = -1.0
+		if InputAdapter.action_just_pressed("secondary"):
+			buffered_secondary_until = now + 0.18
+		if now < buffered_secondary_until and secondary_cd <= 0.0:
+			try_secondary()
+			buffered_secondary_until = -1.0
 	_update_aim_indicator()
 
 
@@ -319,11 +325,11 @@ func _accept_mouse_motion(mouse: Vector2) -> bool:
 	if not _mouse_armed:
 		_mouse_accum += mouse.distance_to(_last_mouse)
 		_last_mouse = mouse
-		if _mouse_accum < 10.0:
+		if _mouse_accum < 3.0:
 			return false
 		_mouse_armed = true
 		return true
-	if mouse.distance_to(_last_mouse) < 0.5:
+	if mouse.distance_to(_last_mouse) < 0.3:
 		return false
 	_last_mouse = mouse
 	return true
@@ -684,6 +690,12 @@ func _update_aim_indicator() -> void:
 		aim_reticle.visible = show_reticle
 
 
+func _clamp_to_arena(point: Vector3) -> Vector3:
+	if battlefield != null and battlefield.has_method("arena_clamp_point"):
+		return battlefield.arena_clamp_point(point)
+	return point
+
+
 func _cast_point(max_range: float) -> Vector3:
 	var point := aim_point
 	if auto_mode:
@@ -696,9 +708,7 @@ func _cast_point(max_range: float) -> Vector3:
 	offset.y = 0.0
 	if offset.length() > max_range:
 		offset = offset.normalized() * max_range
-	point = position + offset
-	point.x = clampf(point.x, -34.0, 34.0)
-	point.z = clampf(point.z, -16.0, 34.0)
+	point = _clamp_to_arena(position + offset)
 	point.y = 0.4
 	return point
 
@@ -719,9 +729,7 @@ func try_skill() -> void:
 		"dash":
 			var dash_dir := aim_dir if aim_dir.length() > 0.1 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			var distance := float(skill.get("distance", 8.0))
-			var destination := position + dash_dir * distance
-			destination.x = clampf(destination.x, -34.0, 34.0)
-			destination.z = clampf(destination.z, -17.0, 34.0)
+			var destination := _clamp_to_arena(position + dash_dir * distance)
 			position = destination
 			battlefield.aoe_damage(team, position, power, radius, self)
 			invuln_until = GameClock.game_seconds + 0.2
@@ -760,6 +768,15 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	amount *= 1.0 - clampf(damage_reduction, 0.0, 0.9)
 	if weapon_id == "sword" and GameClock.game_seconds < guard_until:
 		amount *= 0.88
+	if weapon_id == "sword" and blocking and source is Node3D:
+		var attacker := source as Node3D
+		var to_attacker := attacker.global_position - global_position
+		to_attacker.y = 0.0
+		var forward := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+		if to_attacker.length() > 0.01 and forward.dot(to_attacker.normalized()) > 0.2:
+			amount *= 0.65
+			if battlefield != null and battlefield.has_method("spawn_shield_block"):
+				battlefield.spawn_shield_block(global_position + forward * 0.7 + Vector3(0, 1.0, 0), rotation.y)
 	hp -= amount
 	_hit_flash()
 	hp_changed.emit(hp, max_hp)

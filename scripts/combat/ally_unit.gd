@@ -8,6 +8,9 @@ var route: String = "horde"
 var tier: String = "elite"
 var base_hp: float = 1.0
 var base_damage: float = 1.0
+## 友军与英雄同款无限复活：倒地后保留实例，计时结束在城门前归队。
+var revive_wait: float = 14.0
+var revive_timer: float = 0.0
 
 
 func acquire_target() -> void:
@@ -54,6 +57,70 @@ func think(d: float) -> void:
 			_desired_dir = Vector3.ZERO
 		return
 	super.think(d)
+
+
+func die() -> void:
+	if is_dead:
+		return
+	if status_ring != null:
+		status_ring.visible = false
+	if burn_vfx != null and is_instance_valid(burn_vfx):
+		burn_vfx.queue_free()
+		burn_vfx = null
+	pending_melee.clear()
+	alive = false
+	is_dead = true
+	target = null
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	knockback_velocity = Vector3.ZERO
+	revive_timer = revive_wait
+	if model_instance != null:
+		model_instance.play("death")
+		var t := create_tween()
+		t.tween_interval(0.9)
+		t.tween_callback(func() -> void:
+			if is_instance_valid(self) and is_dead:
+				visible = false
+		)
+	elif visual != null:
+		var fall := create_tween()
+		fall.tween_property(visual, "scale", Vector3(0.05, 0.05, 0.05), 0.28)
+		fall.tween_callback(func() -> void:
+			if is_instance_valid(self) and is_dead:
+				visible = false
+		)
+
+
+func tick_revive(d: float) -> bool:
+	if not is_dead:
+		return false
+	revive_timer = maxf(0.0, revive_timer - d)
+	if revive_timer <= 0.0:
+		revive_full()
+		return true
+	return false
+
+
+func revive_full() -> void:
+	is_dead = false
+	alive = true
+	hp = max_hp
+	target = null
+	revive_timer = 0.0
+	collision_layer = 2
+	collision_mask = 1
+	visible = true
+	if visual != null:
+		visual.scale = base_visual_scale
+	if model_instance != null:
+		model_instance.play("idle", true)
+	if battlefield != null and battlefield.has_method("ally_revive_point"):
+		global_position = battlefield.ally_revive_point()
+	invuln_until = GameClock.game_seconds + 1.8
+	if battlefield != null and battlefield.has_method("spawn_revive_effect"):
+		battlefield.spawn_revive_effect(global_position)
 
 
 func _projectile_color() -> Color:

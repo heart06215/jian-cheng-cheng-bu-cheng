@@ -84,6 +84,13 @@ func _test_city_prep() -> void:
 	check(is_equal_approx(float(prep.get("cam_yaw_target")), 0.0), "点选塔位镜头转到正面")
 	prep.call("_open_context", "farm")
 	check(prep.get("context_panel") != null and is_equal_approx(float(prep.context_panel.anchor_top), 1.0), "产能建筑卷宗贴在页面下方")
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	var warnings: Array = prep.call("_start_warnings")
+	check(warnings.size() > 0, "开战前会提示未收取/未招募的整备")
+	Economy.collect_all()
+	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
+	var peaceful: Array = prep.call("_start_warnings")
+	check(peaceful.is_empty(), "无钱且产业收完后不再提示花钱建筑")
 	prep.queue_free()
 	await get_tree().process_frame
 
@@ -100,6 +107,8 @@ func _test_battle() -> void:
 	check(battle.defense.regen_per_sec > 0.0, "科技解锁后城墙被动回血生效")
 	Run.regen_unlocked = false
 	check(battle.hud != null, "HUD 构建完成")
+	check(battle.UNIT_BAR_WIDTH <= 0.35, "单位血条已收窄到 0.35 m 以内")
+	check(battle.hud.wall_bar.custom_minimum_size.y >= 20.0, "城墙血条高度已加强")
 	check(battle.far_horde != null and battle.far_horde.count == 320, "远景视觉人群已生成")
 	check(battle.far_horde.update_interval >= 0.24, "远景人群降低更新频率")
 	for i in 60:
@@ -116,8 +125,10 @@ func _test_battle() -> void:
 	battle.spawn_rolling_logs(Vector3(0, 0, 4))
 	battle.spawn_fire_barrel(Vector3(0, 0, 4), 5.0)
 	battle.spawn_bounce_hit(Vector3(0, 0, 4))
+	battle.spawn_shield_block(Vector3(0, 0, 4), 0.0)
 	await get_tree().process_frame
 	check(battle._effect_scene_cache.size() >= 7, "Sol 高难度战斗 VFX 已加载")
+	check(battle._effect_scene_cache.has(battle.VFX_SHIELD_BLOCK), "盾刀格挡 VFX 已加载")
 	check(battle.fort.wall_segments.size() > 0, "城墙段已加载")
 	if String(Run.chapter_id) == "ch01":
 		check(battle.fort.gate_door == null, "第一关营寨门不生成城门门扇")
@@ -241,9 +252,7 @@ func _test_battle() -> void:
 	battle.hero_unit.try_secondary()
 	check(battle.hero_unit.secondary_cd > 0.0, "副技能释放后进入冷却")
 
-	# MECH-04：强化阈值消费 + 暂停守卫
-	battle.kills_per_upgrade = 18
-	battle.kills_since_offer = 20
+	# 强化弹窗暂停守卫（击杀数不再参与卡牌触发）
 	battle._offer_upgrade()
 	check(GameClock.is_modal_paused(), "强化弹窗暂停全局")
 	var food_paused := Economy.amount("food")
@@ -251,7 +260,6 @@ func _test_battle() -> void:
 	check(not battle.try_repair_wall(), "暂停时拒绝修复")
 	check(absf(Economy.amount("food") - food_paused) < 0.001, "暂停时修复不扣资源")
 	battle._on_upgrade_picked({})
-	check(battle.kills_since_offer == 20, "击杀阈值不再触发/消费卡牌")
 	check(not GameClock.is_modal_paused(), "选择后恢复时间")
 
 	# 同帧裁决：城防归零优先于斩将

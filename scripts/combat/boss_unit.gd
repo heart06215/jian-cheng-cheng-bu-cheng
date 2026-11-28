@@ -40,11 +40,43 @@ func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void
 	poise = poise_max
 
 
+func _ability_max_range() -> float:
+	return maxf(attack_range, float(boss_cfg.get("range", attack_range))) + 2.0
+
+
+func _charge_max_range() -> float:
+	return maxf(attack_range, float(boss_cfg.get("range", attack_range))) + 8.0
+
+
+func _line_to_target() -> bool:
+	if not _has_live_target():
+		return false
+	if battlefield == null or not battlefield.has_method("has_line_of_sight"):
+		return true
+	return battlefield.has_line_of_sight(global_position, target.global_position)
+
+
+func _ability_target_valid(max_range: float) -> bool:
+	if not _has_live_target():
+		return false
+	if _flat_distance_to(target.position) > max_range:
+		return false
+	return _line_to_target()
+
+
 func think(d: float) -> void:
 	if is_broken():
 		_desired_dir = Vector3.ZERO
 		return
 	if state == State.TELEGRAPH:
+		# 前摇期间目标死亡/退到墙后：取消这次锁定，不隔墙冲锋。
+		if not _ability_target_valid(_charge_max_range()):
+			state = State.NORMAL
+			state_timer = 0.0
+			speed_mult = 1.0
+			charge_cd = 2.0
+			battlefield.clear_charge_warning()
+			return
 		state_timer -= d
 		_desired_dir = Vector3.ZERO
 		if state_timer <= 0.0:
@@ -76,8 +108,11 @@ func think(d: float) -> void:
 	slam_cd -= d
 	poison_cd -= d
 	cannon_cd -= d
+	if state == State.NORMAL and (not _has_live_target() or not _line_to_target()):
+		_advance_to_wall()
+		return
 	if state == State.NORMAL:
-		if "charge" in mechanics and charge_cd <= 0.0 and _has_live_target():
+		if "charge" in mechanics and charge_cd <= 0.0 and _ability_target_valid(_charge_max_range()):
 			state = State.TELEGRAPH
 			state_timer = 0.85
 			charge_dir = _dir_to(target.position)
@@ -96,7 +131,7 @@ func think(d: float) -> void:
 				var t := create_tween()
 				t.tween_property(visual, "scale", base, 0.8)
 			return
-		if "volley" in mechanics and volley_cd <= 0.0:
+		if "volley" in mechanics and volley_cd <= 0.0 and _ability_target_valid(_ability_max_range()):
 			volley_cd = float(boss_cfg.get("volley_interval", 8.5))
 			_volley()
 			return
@@ -104,11 +139,11 @@ func think(d: float) -> void:
 			slam_cd = float(boss_cfg.get("slam_interval", 8.0))
 			_slam()
 			return
-		if "poison" in mechanics and poison_cd <= 0.0:
+		if "poison" in mechanics and poison_cd <= 0.0 and _ability_target_valid(_ability_max_range()):
 			poison_cd = float(boss_cfg.get("poison_interval", 8.0))
 			_poison()
 			return
-		if "cannon" in mechanics and cannon_cd <= 0.0:
+		if "cannon" in mechanics and cannon_cd <= 0.0 and _ability_target_valid(_ability_max_range()):
 			cannon_cd = float(boss_cfg.get("cannon_interval", 8.0))
 			_cannon()
 			return
@@ -170,9 +205,9 @@ func die() -> void:
 
 
 func _volley() -> void:
+	if not _ability_target_valid(_ability_max_range()):
+		return
 	var aim: Node3D = target
-	if aim == null or not is_instance_valid(aim) or not aim.alive:
-		aim = battlefield.find_nearest_ally(self, 40.0)
 	var point := global_position + Vector3(0, 0, -8)
 	if aim != null:
 		point = aim.global_position
@@ -190,9 +225,9 @@ func _slam() -> void:
 
 
 func _poison() -> void:
+	if not _ability_target_valid(_ability_max_range()):
+		return
 	var aim: Node3D = target
-	if aim == null or not is_instance_valid(aim) or not aim.alive:
-		aim = battlefield.find_nearest_ally(self, 40.0)
 	var point := global_position + Vector3(0, 0, -6)
 	if aim != null:
 		point = aim.global_position
@@ -203,9 +238,9 @@ func _poison() -> void:
 
 
 func _cannon() -> void:
+	if not _ability_target_valid(_ability_max_range()):
+		return
 	var aim: Node3D = target
-	if aim == null or not is_instance_valid(aim) or not aim.alive:
-		aim = battlefield.find_nearest_ally(self, 40.0)
 	var point := global_position + Vector3(0, 0, -8)
 	if aim != null:
 		point = aim.global_position

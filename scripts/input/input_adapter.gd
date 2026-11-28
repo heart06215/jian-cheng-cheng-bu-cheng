@@ -9,6 +9,7 @@ const ACTIONS := {
 	"sprint": [KEY_SHIFT],
 	"skill": [KEY_E],
 	"secondary": [KEY_R],
+	"block": [KEY_Q],
 	"toggle_strategy": [KEY_TAB],
 	"cancel": [KEY_ESCAPE],
 }
@@ -38,7 +39,13 @@ func _register_actions() -> void:
 		var mouse := InputEventMouseButton.new()
 		mouse.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("attack", mouse)
+	if not InputMap.has_action("block"):
+		InputMap.add_action("block")
+		var right_mouse := InputEventMouseButton.new()
+		right_mouse.button_index = MOUSE_BUTTON_RIGHT
+		InputMap.action_add_event("block", right_mouse)
 	_add_joy_button("attack", JOY_BUTTON_A)
+	_add_joy_button("block", JOY_BUTTON_LEFT_SHOULDER)
 	_add_joy_button("sprint", JOY_BUTTON_LEFT_STICK)
 	_add_joy_button("skill", JOY_BUTTON_X)
 	_add_joy_button("secondary", JOY_BUTTON_Y)

@@ -197,24 +197,12 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	# 出征
 	var action := UIKit.hbox(10)
 	box.add_child(action)
-	var seed_edit := LineEdit.new()
-	seed_edit.placeholder_text = "战役编号"
-	seed_edit.custom_minimum_size = Vector2(128, 44)
-	seed_edit.editable = not locked
-	seed_edit.tooltip_text = "留空则随机生成战局；输入相同编号可重温同一场战局"
-	action.add_child(seed_edit)
 	var start_btn := UIKit.primary_button("未开放" if locked else "进入备战", Callable(), 0, 19)
 	start_btn.custom_minimum_size = Vector2(0, 44)
 	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_btn.disabled = locked
 	if not locked:
-		start_btn.pressed.connect(func() -> void:
-			var seed_value := 0
-			var text := seed_edit.text.strip_edges()
-			if text.is_valid_int():
-				seed_value = int(text)
-			Flow.start_chapter(chapter_id, seed_value)
-		)
+		start_btn.pressed.connect(func() -> void: Flow.start_chapter(chapter_id))
 	action.add_child(start_btn)
 	start_btn.tooltip_text = "备战不限时；物资有限，开战后不可再募新兵"
 	return card

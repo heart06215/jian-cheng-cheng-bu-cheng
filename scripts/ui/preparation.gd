@@ -62,9 +62,8 @@ func _build() -> void:
 	title_row.add_child(UIKit.seal("备战", 38))
 	title_box.add_child(title_row)
 	title_box.add_child(UIKit.label(
-		"%s ｜ 战局编号 %d ｜ %s" % [
+		"%s ｜ %s" % [
 			String(Run.chapter.get("era", "")),
-			Run.seed_value,
 			String(Run.chapter.get("season_note", "")),
 		],
 		14,

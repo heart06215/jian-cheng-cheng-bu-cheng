@@ -314,6 +314,9 @@ func _physics_process(delta: float) -> void:
 	# 静止单位不必每帧走物理移动；只在有速度/推挤/击退时调用，降低 300 人固定负荷开销。
 	if velocity.x * velocity.x + velocity.z * velocity.z > 0.0004:
 		move_and_slide()
+	# 战场空气墙：英雄、友军、敌军、击退和冲刺都走同一个夹取入口。
+	if battlefield != null and battlefield.has_method("clamp_unit_to_arena"):
+		battlefield.clamp_unit_to_arena(self)
 	if _desired_dir.length() > 0.05:
 		_face_toward(position + _desired_dir)
 	_animate_walk(d)

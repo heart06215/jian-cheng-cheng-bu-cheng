@@ -5,6 +5,7 @@
 > **日期：** 2026-11-28
 > **接收方：** Sol（GPT-6.2）
 > **主开发：** DeepSeek
+> **交付状态（2026-11-28）：** SOL-01、SOL-02 已交付并接入：敞架冲车 LOD0 796 / LOD1 192 面，盾刀格挡 VFX 312 面；Godot 导入与自动测试通过。 [Blender、GLB 与验收记录](../../deliver_SOL_PLAYTEST_20261128/README_delivery.md)
 > **开工前必读：** [`docs/contracts/asset_contract.md`](../contracts/asset_contract.md)、[`docs/handoff/astra_voxel_assets.md`](astra_voxel_assets.md)
 
 ---

@@ -153,7 +153,6 @@ func _build() -> void:
 
 	var buttons := UIKit.hbox(12)
 	left.add_child(buttons)
-	var seed_value := int(result.get("seed", 0))
 	var order := ["ch01", "ch02", "ch03"]
 	var next_id := ""
 	var idx := order.find(chapter_id)
@@ -189,23 +188,13 @@ func _build() -> void:
 	if can_tech:
 		tech_btn.add_theme_color_override("font_color", UIKit.COL_GOLD_BRIGHT)
 	buttons.add_child(tech_btn)
-	if seed_value != 0 and chapter_id != "":
-		var same := UIKit.button("再战同局", func() -> void: Flow.start_chapter(chapter_id, seed_value), 120)
-		same.custom_minimum_size = Vector2(120, 52)
-		buttons.add_child(same)
 	var menu_btn := UIKit.ghost_button("返回主菜单", func() -> void: Flow.to_menu(), 0, 18)
 	menu_btn.custom_minimum_size = Vector2(0, 52)
 	buttons.add_child(menu_btn)
-	if seed_value != 0:
-		left.add_child(UIKit.label(
-			"战役编号 %s ｜ 功勋可用于永昌武库，提升后续战局的初始物资" % str(seed_value),
-			13, Color(0.446, 0.452, 0.46)
-		))
-	else:
-		left.add_child(UIKit.label(
-			"功勋可用于永昌武库，提升后续战局的初始物资",
-			13, Color(0.446, 0.452, 0.46)
-		))
+	left.add_child(UIKit.label(
+		"功勋可用于永昌武库，提升后续战局的初始物资",
+		13, Color(0.446, 0.452, 0.46)
+	))
 
 	# ---------- 右：战况明细 ----------
 	var right := UIKit.vbox(14)

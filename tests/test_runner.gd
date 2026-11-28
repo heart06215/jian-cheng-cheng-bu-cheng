@@ -711,6 +711,9 @@ func _test_sol_delivery_assets() -> void:
 		"res://assets/glb/vfx/vfx_boss_poison.glb",
 		"res://assets/glb/vfx/vfx_boss_cannon.glb",
 		"res://assets/glb/vfx/vfx_boss_slam.glb",
+		"res://assets/glb/vfx/vfx_shield_block.glb",
+		"res://assets/glb/enemies/enemy_ram.glb",
+		"res://assets/glb/enemies/enemy_ram_lod1.glb",
 		"res://assets/glb/bosses/boss_liu_xiang.glb",
 		"res://assets/glb/bosses/boss_liu_xiang_lod1.glb",
 		"res://assets/glb/bosses/boss_he_zhaolong.glb",
@@ -724,6 +727,18 @@ func _test_sol_delivery_assets() -> void:
 	]
 	for path: String in paths:
 		check(ResourceLoader.exists(path), "Sol 资产已接入: " + path)
+	var ram_packed := load("res://assets/glb/enemies/enemy_ram.glb") as PackedScene
+	check(ram_packed != null, "新攻城锤场景可加载")
+	if ram_packed != null:
+		var ram_node := ram_packed.instantiate()
+		var ram_player := ram_node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		check(ram_player != null and ram_player.has_animation("attack"), "新攻城锤含 attack 动作")
+		ram_node.queue_free()
+	var block_packed := load("res://assets/glb/vfx/vfx_shield_block.glb") as PackedScene
+	check(block_packed != null, "盾刀格挡 VFX 场景可加载")
+	if block_packed != null:
+		var block_node := block_packed.instantiate()
+		block_node.queue_free()
 	for path: String in [
 		"res://assets/ui/skin/panel_heavy.png",
 		"res://assets/ui/skin/card_common.png",
@@ -847,7 +862,7 @@ func _test_time_of_day() -> void:
 	var first := Run.time_of_day
 	check(first in ["day", "dusk", "night"], "单局时段为白天/黄昏/夜晚")
 	Run.start(Content.chapter("ch01"), 7777)
-	check(Run.time_of_day == first, "同一战役编号时段可复现")
+	check(Run.time_of_day == first, "同一随机种子时段可复现")
 	for time_id: String in ["day", "dusk", "night"]:
 		var preset: Dictionary = LightingPreset.for_time(time_id)
 		check(not preset.is_empty() and preset.has("sun_energy"), "光照预设完整: " + time_id)

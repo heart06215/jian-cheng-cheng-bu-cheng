@@ -48,6 +48,7 @@ var res_badges: Dictionary = {}
 var rate_labels: Dictionary = {}
 var troop_label: Label
 var prep_button: Button
+var start_button: Button
 var speed_buttons: Array[Button] = []
 var _time: float = 0.0
 var guide_panel: PanelContainer = null
@@ -246,10 +247,10 @@ func _setup_ui() -> void:
 	prep_button = UIKit.ghost_button("整军议事", _open_prep_cards, 0, 16)
 	prep_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(prep_button)
-	var start := UIKit.primary_button("开始决战  ›", _start_battle, 180, 20)
-	start.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	start.custom_minimum_size = Vector2(180, 50)
-	row.add_child(start)
+	start_button = UIKit.primary_button("开始决战  ›", _start_battle, 180, 20)
+	start_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	start_button.custom_minimum_size = Vector2(180, 50)
+	row.add_child(start_button)
 
 	# 天灾减产徽标：常驻、不弹窗打断。
 	if Economy.active_event_text != "":
@@ -1292,13 +1293,45 @@ func _set_speed(mult: float) -> void:
 	_toast("经营速度 ×%d" % int(mult))
 
 
+## 点击“开始决战”前的软提示：只提醒还能点/还能收的建筑，不阻止出战。
+## 没钱且产业都收完时，不再提醒需要花钱的兵营/城门/塔位。
+func _start_warnings() -> Array[String]:
+	var warnings: Array[String] = []
+	var checks := [["farm", "food"], ["logging", "materials"], ["trade", "gold"]]
+	for entry: Array in checks:
+		var industry_id := String(entry[0])
+		var resource_id := String(entry[1])
+		if Economy.has_uncollected_resource(resource_id):
+			warnings.append("「%s」还没收取本关物资" % String(BUILDINGS.get(industry_id, {}).get("name", industry_id)))
+	if Run.total_units() <= 0 and _can_afford_any_recruit():
+		warnings.append("兵营还没招募守军")
+	if not (Run.tower_built(0) or Run.wall_tier() > 1) and _can_afford_fortify():
+		warnings.append("城门 / 塔位还没加固")
+	return warnings
+
+
+func _can_afford_any_recruit() -> bool:
+	for unit_id: String in ["spear", "sword", "archer", "gunner"]:
+		if Economy.can_afford(Run.unit_cost(unit_id)):
+			return true
+	return false
+
+
+func _can_afford_fortify() -> bool:
+	if Run.can_upgrade_wall():
+		return true
+	var tower_cfg: Dictionary = Content.tower("spear_tower")
+	var base_cost: Dictionary = tower_cfg.get("cost", {})
+	return Economy.can_afford(Run.tower_cost(base_cost))
+
+
 func _start_battle() -> void:
-	if Run.total_units() == 0 and not _confirming_start and not Meta.qa_mode:
-		_show_empty_start_confirm()
-		return
+	if not _confirming_start and not Meta.qa_mode:
+		var warnings := _start_warnings()
+		if not warnings.is_empty():
+			_show_start_warning(warnings)
+			return
 	_confirming_start = false
-	if Run.total_units() == 0:
-		_toast("孤身迎敌虽亦可出战，但城门恐难独支")
 	# 开局前每座产能建筑只能收一次；忘记点的在这里自动收齐，避免少资源。
 	var remaining := Economy.collect_all()
 	if not remaining.is_empty():
@@ -1306,29 +1339,42 @@ func _start_battle() -> void:
 	Flow.begin_battle()
 
 
-func _show_empty_start_confirm() -> void:
+func _show_start_warning(warnings: Array[String]) -> void:
+	if modal_open:
+		return
 	modal_open = true
 	var overlay := Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	ui_root.add_child(overlay)
 	UIKit.full_rect(overlay)
-	var body := UIKit.modal_frame(overlay, "尚未招募守军", "当前没有一兵一卒，确定孤身迎敌吗？", 520.0, func() -> void:
-		modal_open = false
-		overlay.queue_free()
+	var body := UIKit.modal_frame(
+		overlay,
+		"整备尚未完成",
+		"以下建筑还可以点一下；也可以直接出战，不会拦住你。",
+		560.0,
+		func() -> void:
+			modal_open = false
+			overlay.queue_free()
 	)
+	var list := UIKit.vbox(4)
+	body.add_child(list)
+	for warning: String in warnings:
+		var line := UIKit.label("· " + warning, 16, UIKit.COL_TEXT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(line)
 	var row := UIKit.hbox(10)
 	body.add_child(row)
 	row.add_child(UIKit.hspacer())
-	row.add_child(UIKit.ghost_button("返回整军", func() -> void:
+	row.add_child(UIKit.ghost_button("返回整备", func() -> void:
 		modal_open = false
 		overlay.queue_free()
 	, 0, 16))
-	var go := UIKit.primary_button("仍要出战", func() -> void:
+	var go := UIKit.primary_button("仍要出战（跳过）", func() -> void:
 		modal_open = false
 		_confirming_start = true
 		overlay.queue_free()
 		_start_battle()
-	, 150, 18)
+	, 190, 18)
 	row.add_child(go)
 	go.grab_focus.call_deferred()
 
@@ -1401,6 +1447,8 @@ func _refresh_guide() -> void:
 		var line := guide_labels[i]
 		line.text = ("✔ " if states[i] else "○ ") + texts[i]
 		line.add_theme_color_override("font_color", UIKit.COL_JADE if states[i] else UIKit.COL_MUTED)
+	if start_button != null:
+		start_button.text = "开始决战  ›"
 
 
 func _apply_town_ui() -> void:

@@ -37,6 +37,10 @@ func _ready() -> void:
 	await _test_hero_death()
 	await _test_same_frame_order()
 	await _test_zero_ally_and_resources()
+	await _test_arena_and_los()
+	await _test_wall_runner()
+	await _test_ally_revive()
+	await _test_sword_block()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.queue_free()
 	await get_tree().process_frame
@@ -362,15 +366,16 @@ func _test_cap() -> void:
 func _test_same_frame_order() -> void:
 	await _clear_battlefield()
 	targets.clear()
-	battle.kills_per_upgrade = 1
-	battle.kills_since_offer = 0
 	battle.upgrade_open = false
 	battle.enemy_alive_cap = 10
 	battle.defense.hp = 1.0
 	battle.spawn_enemy_at("grunt", Vector3(0, 0, 8), 0.0)
 	var victim: CombatUnit = battle.enemies[battle.enemies.size() - 1]
 	victim.hp = 1.0
+	var kills_before: int = int(battle.kills)
 	battle.apply_damage(battle.hero_unit, victim, 999.0)
+	check(battle.kills == kills_before + 1, "击杀仍计入统计")
+	check(not battle.upgrade_open, "击杀不会按数量触发卡牌")
 	battle.damage_wall(999.0)
 	await get_tree().create_timer(0.25).timeout
 	check(battle.ended, "同帧破城与击杀后立即结束")
@@ -409,6 +414,75 @@ func _test_zero_ally_and_resources() -> void:
 	battle.damage_wall(999.0)
 	await get_tree().process_frame
 	check(battle._wall_broken_end, "零友军时城防仍可被击破并进入结算")
+
+
+func _test_arena_and_los() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	var clamped: Vector3 = battle.arena_clamp_point(Vector3(999.0, 0.0, 999.0))
+	check(absf(clamped.x - battle.ARENA_X) < 0.01, "战场 X 边界夹取")
+	check(absf(clamped.z - battle.ARENA_Z_MAX) < 0.01, "战场 Z 边界夹取")
+	await get_tree().physics_frame
+	check(not battle.has_line_of_sight(Vector3(0, 0, 10), Vector3(0, 0, -30)), "城墙阻挡 Boss 视线")
+
+
+func _test_wall_runner() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 10), 0.0)
+	var enemy: EnemyUnit = battle.enemies[battle.enemies.size() - 1] as EnemyUnit
+	enemy.wall_runner = true
+	enemy.target = null
+	enemy.think(0.1)
+	check(enemy.target == null, "攻墙兵默认不被英雄吸走")
+	check(enemy._desired_dir.z < 0.0, "攻墙兵朝城门方向移动")
+	enemy.provoked_until = GameClock.game_seconds + 3.0
+	enemy.acquire_target()
+	check(enemy.target == battle.hero_unit, "被英雄攻击后攻墙兵短暂转火")
+
+
+func _test_ally_revive() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle._spawn_ally("spear", Vector3(0, 0, -10))
+	var ally: AllyUnit = battle.allies[battle.allies.size() - 1] as AllyUnit
+	ally.hp = 1.0
+	ally.revive_wait = 1.0
+	battle.apply_damage(null, ally, 999.0)
+	check(battle.allies.has(ally), "友军倒地后仍保留在队伍中")
+	check(ally.is_dead and battle.alive_ally_count() == 0, "倒地友军不计入存活")
+	ally.revive_timer = 0.0
+	ally.tick_revive(0.01)
+	check(ally.alive and not ally.is_dead, "友军计时结束后复活")
+	check(battle.alive_ally_count() == 1, "复活后重新计入存活")
+	ally.queue_free()
+	battle.allies.clear()
+
+
+func _test_sword_block() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.guard_until = -1.0
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.rotation.y = 0.0
+	var source := Node3D.new()
+	battle.add_child(source)
+	source.global_position = battle.hero_unit.global_position + Vector3(0, 0, 3)
+	battle.hero_unit.blocking = true
+	var before: float = float(battle.hero_unit.hp)
+	battle.hero_unit.receive_damage(100.0, source)
+	var blocked_loss: float = before - float(battle.hero_unit.hp)
+	battle.hero_unit.blocking = false
+	before = float(battle.hero_unit.hp)
+	battle.hero_unit.receive_damage(100.0, source)
+	var normal_loss: float = before - float(battle.hero_unit.hp)
+	check(blocked_loss < normal_loss, "盾刀正面格挡降低伤害")
+	almost(blocked_loss, 65.0, "格挡减伤约 35%")
+	source.queue_free()
 
 
 func _test_hero_death() -> void:

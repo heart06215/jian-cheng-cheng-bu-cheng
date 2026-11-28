@@ -9,8 +9,8 @@
 | 战斗、弹道、局内强化和战斗特效 | DeepSeek（主开发） | [执行指南](deepseek_combat_upgrade_guide.md) · [复核状态](../qa/deepseek_combat_review.md) | P0 已修，R09–R14 大部分收尾；缺两组构筑对照与录屏 |
 | UI、玩法机制和首局易上手性优化 | DeepSeek（主开发） | [`deepseek_gameplay_polish.md`](deepseek_gameplay_polish.md) | 已完成多轮优化；ON-05 真人试玩仍缺 |
 | 短时试玩流程与第一印象打磨（2026-11-26） | DeepSeek（主开发） | [`deepseek_short_session_polish.md`](deepseek_short_session_polish.md) | 已完成（`POL-01`～`POL-07` + 战略模式友军号令） |
-| 试玩反馈与修复清单 v1.3（2026-11-28，28 项） | DeepSeek + Sol | [`playtest_feedback_v1_3.md`](playtest_feedback_v1_3.md) | **待开工** |
-| Sol 试玩反馈美术任务（2026-11-28） | Sol（GPT-6.2） | [`sol_playtest_v1_3_art_tasks.md`](sol_playtest_v1_3_art_tasks.md) | **待开工**：P0 攻城锤重做、盾刀格挡 VFX |
+| 试玩反馈与修复清单 v1.3（2026-11-28，28 项） | DeepSeek + Sol | [`playtest_feedback_v1_3.md`](playtest_feedback_v1_3.md) | **进行中**：第一批 13 项已接入；Sol 资产已接入 |
+| Sol 试玩反馈美术任务（2026-11-28） | Sol（GPT-6.2） | [`sol_playtest_v1_3_art_tasks.md`](sol_playtest_v1_3_art_tasks.md) | P0 已交付并接入；可选任务待定 |
 | 体素美术（角色/敌人/Boss/城墙/塔/道具/特效/2D） | GPT-6.2 Sol | [`astra_voxel_assets.md`](astra_voxel_assets.md) | **ART-002~008 已交付接入；当前 TASK-ART-009/010/011：Boss、苗刀、连击、VFX** |
 | 章节文案、Boss 文案、图鉴、UI 短文案 | **Gemini（当前）** | [`narrative_copy_gemini.md`](narrative_copy_gemini.md) · [`flash_copywriting.md`](flash_copywriting.md) | **已改写 `content/narrative`、`chapters`、`bosses`；DeepSeek 不覆盖文案文件** |
 | 音效（后续换开源库） + ≤5 分钟演示视频 | 视频待指派 | [`audio_and_trailer.md`](audio_and_trailer.md) | 音效已降密度并完成 CC0 替换；视频未做 |

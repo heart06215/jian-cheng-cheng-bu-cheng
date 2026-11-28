@@ -163,7 +163,7 @@ func _build() -> void:
 	banner_style.top_accent_h = 2.0
 	var wall_panel := PanelContainer.new()
 	wall_panel.add_theme_stylebox_override("panel", banner_style)
-	wall_panel.custom_minimum_size = Vector2(560, 0)
+	wall_panel.custom_minimum_size = Vector2(640, 0)
 	wall_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	wall_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	wall_panel.offset_top = 10
@@ -173,24 +173,24 @@ func _build() -> void:
 	wall_panel.add_child(wall_box)
 	var wall_row := UIKit.hbox(10)
 	wall_box.add_child(wall_row)
-	wall_title = UIKit.title("城防", 20, UIKit.COL_GOLD)
+	wall_title = UIKit.title("城防", 22, UIKit.COL_GOLD)
 	wall_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(wall_title)
-	wall_label = UIKit.label("城防耐久", 16, UIKit.COL_TEXT)
+	wall_label = UIKit.label("城防耐久", 18, UIKit.COL_TEXT)
 	wall_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(wall_label)
 	wall_row.add_child(UIKit.hspacer())
 	timer_caption = UIKit.label("决战剩余", 12, UIKit.COL_MUTED)
 	timer_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(timer_caption)
-	timer_label = UIKit.title("", 30, UIKit.COL_GOLD)
+	timer_label = UIKit.title("", 34, UIKit.COL_GOLD)
 	wall_row.add_child(timer_label)
 	var sec := UIKit.label("秒", 12, UIKit.COL_MUTED)
 	sec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(sec)
 	wall_bar = ProgressBar.new()
 	wall_bar.show_percentage = false
-	wall_bar.custom_minimum_size = Vector2(0, 16)
+	wall_bar.custom_minimum_size = Vector2(0, 24)
 	wall_bar.max_value = 100.0
 	wall_bar.value = 100.0
 	wall_fill = StyleBoxFlat.new()
@@ -590,7 +590,7 @@ func refresh() -> void:
 			v.text = "∞" if Meta.cheat_mode else "%d" % int(floor(float(Economy.stock.get(key, 0.0))))
 	var troop_value: Label = res_values.get("troops")
 	if troop_value != null:
-		troop_value.text = "%d" % battle.allies.size()
+		troop_value.text = "%d/%d" % [battle.alive_ally_count(), battle.allies.size()]
 	var ratio: float = defense.hp_ratio()
 	wall_bar.max_value = defense.max_hp
 	wall_bar.value = defense.hp
@@ -605,10 +605,10 @@ func refresh() -> void:
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
 	timer_label.text = "%d" % int(ceil(remain))
 	timer_label.add_theme_color_override("font_color", Color(1.0, 0.50, 0.38) if remain <= 30.0 else UIKit.COL_GOLD)
-	var ally_count: int = battle.allies.size()
+	var ally_count: int = battle.alive_ally_count()
 	var enemy_count: int = battle.enemies.size()
-	stats_label.text = "友军 %d ｜ 敌军 %d ｜ 击杀 %d" % [
-		ally_count, enemy_count, int(battle.kills)
+	stats_label.text = "友军 %d/%d ｜ 敌军 %d ｜ 击杀 %d" % [
+		ally_count, battle.allies.size(), enemy_count, int(battle.kills)
 	]
 
 	if GameClock.is_strategy():
@@ -679,8 +679,8 @@ func refresh() -> void:
 		revive_button.text = "快速复活  %s" % UIKit.cost_text(battle.fast_revive_cost())
 		revive_button.disabled = not Economy.can_afford(battle.fast_revive_cost())
 	else:
-		hero_label.text = "%d / %d" % [int(hero.hp), int(hero.max_hp)]
-		hero_label.add_theme_color_override("font_color", UIKit.COL_TEXT)
+		hero_label.text = ("格挡中 · %d / %d" if hero.blocking else "%d / %d") % [int(hero.hp), int(hero.max_hp)]
+		hero_label.add_theme_color_override("font_color", UIKit.COL_BLUE if hero.blocking else UIKit.COL_TEXT)
 		revive_button.visible = false
 	_set_cd(skill_label, hero.skill_cd)
 	skill_tile.set_cd(hero.skill_cd)
@@ -1028,8 +1028,6 @@ func open_info() -> void:
 	UIKit.full_rect(info)
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
 	var subtitle := String(battle.chapter.get("name", ""))
-	if int(Run.seed_value) != 0:
-		subtitle += "  ·  战局编号 %d" % int(Run.seed_value)
 	var content := UIKit.modal_frame(
 		info, "战况", subtitle, 980.0
 	)
@@ -1055,7 +1053,7 @@ func open_info() -> void:
 	stats.add_child(_info_tile("%d%%" % int(round(ratio * 100.0)), "城防  %d / %d" % [int(round(battle.defense.hp)), int(round(battle.defense.max_hp))], _wall_color(ratio).lightened(0.2)))
 	stats.add_child(_info_tile("%d 秒" % int(ceil(remain)), "决战剩余", UIKit.COL_GOLD))
 	stats.add_child(_info_tile("%d" % int(battle.kills), "击杀", UIKit.COL_TEXT))
-	stats.add_child(_info_tile("%d : %d" % [battle.allies.size(), battle.enemies.size()], "友军 : 敌军", UIKit.COL_TEXT))
+	stats.add_child(_info_tile("%d/%d : %d" % [battle.alive_ally_count(), battle.allies.size(), battle.enemies.size()], "友军存活/总数 : 敌军", UIKit.COL_TEXT))
 	stats.add_child(_info_tile("战略" if strategy_before_pause else "英雄", "×0.25" if strategy_before_pause else "×1.0", UIKit.COL_BLUE if strategy_before_pause else UIKit.COL_GOLD))
 
 	var cols := UIKit.hbox(20)
