@@ -63,7 +63,13 @@ func apply_window_mode() -> void:
 	elif resolution != "":
 		var parts := resolution.split("x")
 		if parts.size() == 2:
-			DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
+			var screen := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+			var target := Vector2i(int(parts[0]), int(parts[1]))
+			if screen.x > 0 and screen.y > 0:
+				target = target.min(screen)
+			DisplayServer.window_set_size(target)
+			if screen.x > 0 and screen.y > 0:
+				DisplayServer.window_set_position((screen - target) / 2)
 
 
 func _default_city_progress() -> Dictionary:

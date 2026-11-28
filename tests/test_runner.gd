@@ -920,6 +920,7 @@ func _test_save_migration() -> void:
 	check(Meta.victories == 4, "旧存档胜场不超过总场次")
 	check(Meta.quality == "high", "非法画质档回退高画质")
 	check(Meta.resolution == "1600x900", "非法分辨率回退默认值")
+	check(Meta.RESOLUTION_MODES.has("1366x768"), "分辨率选项覆盖 1366x768 老笔记本")
 	check(int(Meta.carry_stock.get("food", -1)) == 0, "旧存档负补给归零")
 	check(int(Meta.carry_stock.get("materials", -1)) == 12, "旧存档字符串补给转整数")
 	check(int(Meta.city_progress["levels"].get("farm", 0)) == 1, "旧存档建筑等级至少为 1")

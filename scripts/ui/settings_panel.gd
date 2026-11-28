@@ -33,6 +33,7 @@ func _build() -> void:
 	)
 	content.add_child(_field_row("画质档", "下局战场生效", quality))
 
+	var display_checks: Dictionary = {}
 	var resolution := OptionButton.new()
 	var modes: Array = Meta.RESOLUTION_MODES.duplicate()
 	if not modes.has(Meta.resolution):
@@ -42,10 +43,13 @@ func _build() -> void:
 	resolution.selected = maxi(0, modes.find(Meta.resolution))
 	resolution.item_selected.connect(func(index: int) -> void:
 		Meta.resolution = String(modes[index])
+		Meta.fullscreen = false
+		Meta.borderless = false
 		Meta.save_meta()
+		_sync_display_checks(display_checks)
 		Meta.apply_window_mode()
 	)
-	content.add_child(_field_row("窗口分辨率", "全屏/无边框下仍以窗口模式为准", resolution))
+	content.add_child(_field_row("窗口分辨率", "选择后切到窗口模式，按所选尺寸显示", resolution))
 
 	var ui_scale := OptionButton.new()
 	var scales := [1.0, 1.15, 1.3]
@@ -61,15 +65,27 @@ func _build() -> void:
 	content.add_child(_field_row("界面缩放", "放大文字与控件", ui_scale))
 
 	var fullscreen := CheckButton.new()
+	display_checks["fullscreen"] = fullscreen
 	fullscreen.button_pressed = Meta.fullscreen
-	fullscreen.toggled.connect(func(pressed: bool) -> void: _set_fullscreen(pressed))
-	content.add_child(_field_row("全屏显示", "", fullscreen))
+	fullscreen.toggled.connect(func(pressed: bool) -> void:
+		Meta.fullscreen = pressed
+		if pressed:
+			Meta.borderless = false
+		Meta.save_meta()
+		_sync_display_checks(display_checks)
+		Meta.apply_window_mode()
+	)
+	content.add_child(_field_row("全屏显示", "按显示器原生分辨率铺满", fullscreen))
 
 	var borderless := CheckButton.new()
+	display_checks["borderless"] = borderless
 	borderless.button_pressed = Meta.borderless
 	borderless.toggled.connect(func(pressed: bool) -> void:
 		Meta.borderless = pressed
+		if pressed:
+			Meta.fullscreen = false
 		Meta.save_meta()
+		_sync_display_checks(display_checks)
 		Meta.apply_window_mode()
 	)
 	content.add_child(_field_row("无边框窗口", "铺满屏幕，避免鼠标移出窗口", borderless))
@@ -194,7 +210,10 @@ func _slider_row(title: String, value: float, on_change: Callable) -> PanelConta
 	return p
 
 
-func _set_fullscreen(pressed: bool) -> void:
-	Meta.fullscreen = pressed
-	Meta.save_meta()
-	Meta.apply_window_mode()
+func _sync_display_checks(checks: Dictionary) -> void:
+	var fullscreen := checks.get("fullscreen") as CheckButton
+	if fullscreen != null:
+		fullscreen.set_pressed_no_signal(Meta.fullscreen)
+	var borderless := checks.get("borderless") as CheckButton
+	if borderless != null:
+		borderless.set_pressed_no_signal(Meta.borderless)
