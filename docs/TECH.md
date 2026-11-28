@@ -171,7 +171,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | `--headless --path . --quit-after 700 res://tests/test_runner.tscn` | 532 项逻辑断言：内容、产业、有限储量、城防、评分、路线、时钟、科技、卡牌、城池继承、存档迁移/回滚 |
 | `--headless --path . --quit-after 2400 res://tests/endless_rules.tscn` | 17 项无尽断言：入口、无限刷怪、Boss 循环、城破结束、功勋封顶、战役统计隔离 |
 | `--headless --path . --quit-after 2600 res://tests/scene_smoke.tscn` | 100 项场景断言：准备界面、招募/路线/塔型、战斗部署、修复、施工、强化、战略模式、章节事件、伤害池、结算 |
-| `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 92 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
+| `--headless --path . --quit-after 4000 res://tests/combat_rules.tscn` | 94 项战斗规则：弹道/穿透/暂停/AI/卡池/活体预算/同帧裁决/零友军与零资源边界 |
 | `--headless --path . --quit-after 5000 res://scenes/battle/battle.tscn --smoke` | 完整战斗→结算冒烟；自动选卡、自动复活 |
 | `--path . res://tests/visual_check.tscn` | 六个界面截图，供人工检查布局 |
 
