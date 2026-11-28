@@ -23,6 +23,8 @@ var hero_bow_tier: int = 0
 var tower_bow_tier: int = 0
 var grants: Dictionary = {}
 var taken_upgrades: Array = []
+## 本局招募账本：只记录玩家实际花资源买的兵，撤回时按当时单价返还。
+var recruit_ledger: Array[Dictionary] = []
 var event_queue: Array[String] = []
 var events_resolved: int = 0
 var started: bool = false
@@ -51,6 +53,7 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	grants.clear()
 	weapon_modifiers.clear()
 	taken_upgrades.clear()
+	recruit_ledger.clear()
 	event_queue.clear()
 	events_resolved = 0
 	var event_rng := rng_tag("events")
@@ -310,6 +313,50 @@ func total_cost_for(unit_id: String, route: String, amount: int) -> Dictionary:
 	for key: String in unit_cost_value.keys():
 		result[key] = int(unit_cost_value[key]) * amount
 	return result
+
+
+func record_recruit(unit_id: String, amount: int, unit_cost_value: Dictionary) -> void:
+	if amount <= 0:
+		return
+	recruit_ledger.append({
+		"unit_id": unit_id,
+		"amount": amount,
+		"cost": unit_cost_value.duplicate(),
+	})
+
+
+func refundable_count(unit_id: String) -> int:
+	var total := 0
+	for entry: Dictionary in recruit_ledger:
+		if String(entry.get("unit_id", "")) == unit_id:
+			total += int(entry.get("amount", 0))
+	return total
+
+
+## 按账本倒序撤回，返回实际返还的资源；路线/价格变了也不会多退。
+func refund_recruit(unit_id: String, amount: int) -> Dictionary:
+	var refund: Dictionary = {}
+	var remaining := mini(amount, mini(count_of(unit_id), refundable_count(unit_id)))
+	if remaining <= 0:
+		return refund
+	var left := remaining
+	var index := recruit_ledger.size() - 1
+	while index >= 0 and left > 0:
+		var entry: Dictionary = recruit_ledger[index]
+		if String(entry.get("unit_id", "")) == unit_id:
+			var take := mini(left, int(entry.get("amount", 0)))
+			var cost: Dictionary = entry.get("cost", {})
+			for key: String in cost.keys():
+				refund[key] = int(refund.get(key, 0)) + int(cost[key]) * take
+			entry["amount"] = int(entry.get("amount", 0)) - take
+			left -= take
+			if int(entry.get("amount", 0)) <= 0:
+				recruit_ledger.remove_at(index)
+		index -= 1
+	if not roster.has(unit_id):
+		roster[unit_id] = {"count": 0, "quantity_level": 0, "quality_level": 0}
+	roster[unit_id]["count"] = maxi(0, count_of(unit_id) - remaining)
+	return refund
 
 
 func tower_cost(cost: Dictionary) -> Dictionary:

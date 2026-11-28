@@ -224,6 +224,45 @@ func _build() -> void:
 	var deaths := int(result.get("hero_deaths", 0))
 	tiles.add_child(_tile("%d" % deaths, "英雄倒地", UIKit.COL_TEXT if deaths == 0 else Color(0.90, 0.56, 0.42)))
 
+	if result.has("damage_stats"):
+		var stats: Dictionary = result.get("damage_stats", {})
+		var total := maxf(1.0, float(result.get("damage_total", 0.0)))
+		var panel := UIKit.styled_panel(Color(0.093, 0.085, 0.071, 0.92), Color(0.361, 0.328, 0.276, 0.7), 1, 4, 18, 12)
+		right.add_child(panel)
+		var box := UIKit.vbox(6)
+		panel.add_child(box)
+		box.add_child(UIKit.label("伤害构成", 15, UIKit.COL_GOLD))
+		var rows := [
+			["hero", "英雄", UIKit.COL_GOLD],
+			["ally", "友军", UIKit.COL_BLUE],
+			["tower", "防御塔", UIKit.COL_JADE],
+		]
+		for entry: Array in rows:
+			var key := String(entry[0])
+			var label_text := String(entry[1])
+			var color: Color = entry[2]
+			var value := float(stats.get(key, 0.0))
+			var share := value / total
+			var row := UIKit.hbox(8)
+			box.add_child(row)
+			var name_label := UIKit.label(label_text, 14, color)
+			name_label.custom_minimum_size = Vector2(74, 0)
+			row.add_child(name_label)
+			var value_label := UIKit.label("%d" % int(round(value)), 15, UIKit.COL_TEXT)
+			value_label.custom_minimum_size = Vector2(78, 0)
+			row.add_child(value_label)
+			var pct_label := UIKit.label("%d%%" % int(round(share * 100.0)), 13, UIKit.COL_MUTED)
+			pct_label.custom_minimum_size = Vector2(44, 0)
+			row.add_child(pct_label)
+			var bar := UIKit.bar(color, 5.0)
+			bar.value = clampf(share * 100.0, 0.0, 100.0)
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(bar)
+		if float(stats.get("other", 0.0)) > 0.0:
+			var other_share := float(stats.get("other", 0.0)) / total
+			box.add_child(UIKit.label("其他/环境  %d  ·  %d%%" % [int(round(float(stats.get("other", 0.0)))), int(round(other_share * 100.0))], 12, UIKit.COL_FAINT))
+
 	if result.has("boss_name"):
 		var boss := UIKit.styled_panel(Color(0.62, 0.16, 0.11, 0.12), Color(0.62, 0.16, 0.11, 0.6), 1, 4, 18, 12)
 		right.add_child(boss)

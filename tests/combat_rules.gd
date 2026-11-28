@@ -41,6 +41,7 @@ func _ready() -> void:
 	await _test_wall_runner()
 	await _test_ally_revive()
 	await _test_sword_block()
+	await _test_damage_stats()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.queue_free()
 	await get_tree().process_frame
@@ -220,6 +221,9 @@ func _test_cards() -> void:
 	battle.apply_upgrade(Content.upgrade("gunner_scatter"))
 	battle.apply_upgrade(Content.upgrade("firelance_blast"))
 	check(Run.grants.has("thunder_volley"), "散铳 + 震天爆弹触发雷火齐鸣")
+	var allies_before: int = int(battle.allies.size())
+	battle.apply_upgrade(Content.upgrade("reinforce_3"))
+	check(battle.allies.size() >= allies_before + 1, "义兵补阵立即补充友军")
 	Run.hero_weapon = "bow"
 
 
@@ -303,6 +307,7 @@ func _test_mechanics() -> void:
 	Run.grants["thorns"] = 0.5
 	var ally: CombatUnit = battle.allies[0] if not battle.allies.is_empty() else null
 	if ally != null:
+		ally.invuln_until = -1.0
 		battle.spawn_enemy_at("grunt", ally.global_position + Vector3(0.8, 0, 0), 0.0)
 		var attacker: CombatUnit = battle.enemies[battle.enemies.size() - 1]
 		var attacker_hp := attacker.hp
@@ -483,6 +488,34 @@ func _test_sword_block() -> void:
 	check(blocked_loss < normal_loss, "盾刀正面格挡降低伤害")
 	almost(blocked_loss, 65.0, "格挡减伤约 35%")
 	source.queue_free()
+
+
+func _test_damage_stats() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.damage_stats = {"hero": 0.0, "ally": 0.0, "tower": 0.0, "other": 0.0}
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 10), 0.0)
+	var enemy: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	enemy.max_hp = 1000.0
+	enemy.hp = 1000.0
+	battle.apply_damage(battle.hero_unit, enemy, 10.0)
+	battle._spawn_ally("spear", Vector3(0, 0, -10))
+	var ally: AllyUnit = battle.allies[battle.allies.size() - 1] as AllyUnit
+	battle.apply_damage(ally, enemy, 20.0)
+	var tower := TowerSlot.new()
+	battle.add_child(tower)
+	battle.apply_damage(tower, enemy, 30.0)
+	check(is_equal_approx(float(battle.damage_stats["hero"]), 10.0), "英雄伤害单独统计")
+	check(is_equal_approx(float(battle.damage_stats["ally"]), 20.0), "友军伤害单独统计")
+	check(is_equal_approx(float(battle.damage_stats["tower"]), 30.0), "防御塔伤害单独统计")
+	check(is_equal_approx(float(battle.damage_stats["hero"]) + float(battle.damage_stats["ally"]) + float(battle.damage_stats["tower"]), 60.0), "伤害统计合计正确")
+	tower.queue_free()
+	ally.queue_free()
+	battle.allies.clear()
+	enemy.queue_free()
+	battle.enemies.clear()
 
 
 func _test_hero_death() -> void:

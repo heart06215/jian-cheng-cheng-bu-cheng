@@ -322,7 +322,7 @@
 ### 10.3 抽卡
 
 - `CardEngine.build_offer(rng)` 替换 `_offer_upgrade` 里的随机逻辑，按第 7.3 节三个槽位规则出卡；`_card_available` 加：`requires_tags` 未满足不可用、已满级不可用。
-- `kills_per_upgrade` 改为递增阈值：`balance.battle.card_first_kills / card_kills_step / card_kills_cap`（8 / 3 / 30）。
+- **2026-11-28 已彻底删除按击杀数抽卡**：`kills_per_upgrade` 及相关字段/测试桩均已移除，不要恢复；新卡牌来源见 v1.3 第 12/14/23 项。
 - 随机全部用 `Run.rng_tag(...)`，同一随机种子可复现；冒烟模式照旧自动选第一张。
 
 ### 10.4 UI

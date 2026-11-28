@@ -825,5 +825,17 @@
       "thunder_cooldown": 3.0,
       "thunder_burst": true
     }
+  },
+  {
+    "id": "reinforce_3",
+    "name": "义兵补阵",
+    "desc": "乡勇闻讯来援。立即向城门补充 3 名随机兵种，优先补足前排与远程缺口。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "军阵",
+    "effects": {},
+    "grants": {
+      "reinforce": 3
+    }
   }
 ]

@@ -85,6 +85,15 @@ func _test_city_prep() -> void:
 	prep.call("_open_context", "farm")
 	check(prep.get("context_panel") != null and is_equal_approx(float(prep.context_panel.anchor_top), 1.0), "产能建筑卷宗贴在页面下方")
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	var food_before := Economy.amount("food")
+	var spear_cost: Dictionary = Run.unit_cost("spear")
+	prep.call("_recruit", "spear", 5)
+	check(Run.count_of("spear") == 5, "备战可招募 5 名长枪")
+	var food_after_buy := Economy.amount("food")
+	prep.call("_refund_recruit", "spear", 2)
+	check(Run.count_of("spear") == 3, "撤回 2 名后剩余 3 名")
+	check(absf(Economy.amount("food") - (food_after_buy + float(spear_cost.get("food", 0)) * 2.0)) < 0.01, "撤回按购买时单价返还食物")
+	check(food_before > food_after_buy, "招募确实扣除了食物")
 	var warnings: Array = prep.call("_start_warnings")
 	check(warnings.size() > 0, "开战前会提示未收取/未招募的整备")
 	Economy.collect_all()
@@ -384,11 +393,19 @@ func _test_results() -> void:
 		"elapsed": 180.0,
 		"boss_name": "测试主将",
 		"chapter_id": "ch01",
+		"damage_stats": {"hero": 600.0, "ally": 300.0, "tower": 100.0, "other": 0.0},
+		"damage_total": 1000.0,
+		"damage_shares": {"hero": 0.6, "ally": 0.3, "tower": 0.1, "other": 0.0},
 	}
 	var results: Control = load("res://scenes/menus/results.tscn").instantiate()
 	add_child(results)
 	await get_tree().process_frame
 	check(results.get_child_count() > 0, "结算界面构建完成")
+	var has_damage := false
+	for node: Node in results.find_children("*", "Label", true, false):
+		if (node as Label).text.contains("伤害构成"):
+			has_damage = true
+	check(has_damage, "结算页显示伤害构成")
 	var has_tech := false
 	var has_next := false
 	for node: Node in results.find_children("*", "Button", true, false):

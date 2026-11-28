@@ -61,6 +61,7 @@ var projectiles: Array[Node] = []
 var kills: int = 0
 var enemies_spawned: int = 0
 var upgrades_taken: int = 0
+var damage_stats: Dictionary = {"hero": 0.0, "ally": 0.0, "tower": 0.0, "other": 0.0}
 var hero_aggro_until: float = -1.0
 var upgrade_open: bool = false
 var ended: bool = false
@@ -244,6 +245,7 @@ func _ensure_run_ready() -> void:
 	opening_enemies = maxi(0, int(chapter.get("opening_enemies", 8)))
 	enemy_alive_cap = int(chapter.get("enemy_alive_cap", Content.balance.get("enemy_alive_cap", 150)))
 	projectile_limit = int(Content.balance_value("battle.projectile_limit", 220))
+	damage_stats = {"hero": 0.0, "ally": 0.0, "tower": 0.0, "other": 0.0}
 
 
 ## 战场边界：所有单位共用同一组坐标，避免英雄/友军/敌军各自硬编码。
@@ -722,6 +724,28 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.position = GATE_SPAWN + Vector3(rng.randf_range(-3.5, 3.5), 0, rng.randf_range(-1.0, 1.5))
 	allies_root.add_child(ally)
 	allies.append(ally)
+
+
+func spawn_reinforcements(amount: int) -> void:
+	if ended or amount <= 0:
+		return
+	var ids: Array[String] = ["spear", "sword", "archer", "gunner"]
+	var spawned: Array[String] = []
+	for i in amount:
+		if allies.size() >= Run.capacity() + 6:
+			break
+		var pick := ids[rng.randi_range(0, ids.size() - 1)]
+		var anchor := GATE_SPAWN + Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-1.0, 1.5))
+		_spawn_ally(pick, anchor)
+		if allies.is_empty():
+			continue
+		var ally: AllyUnit = allies[allies.size() - 1] as AllyUnit
+		ally.global_position = arena_clamp_point(anchor)
+		ally.invuln_until = GameClock.game_seconds + 1.5
+		spawn_revive_effect(ally.global_position)
+		spawned.append(String(Content.unit(pick).get("name", pick)))
+	if hud != null and not spawned.is_empty():
+		hud.show_toast("义兵来援：" + "、".join(spawned))
 
 
 func _setup_towers() -> void:
@@ -1536,6 +1560,7 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	var lost := before - target.hp
 	if lost <= 0.001:
 		return 0.0
+	_record_damage(source, lost)
 	if not silent:
 		# 小兵近战不发声：只有英雄作为攻击者/受击者时才播放命中音。
 		if source == hero_unit or target == hero_unit:
@@ -1606,6 +1631,19 @@ func apply_on_hit(target: CombatUnit, effects: Dictionary, source: Node) -> void
 		target.apply_knockback(direction, float(effects["knockback"]))
 	spawn_impact(target.global_position, Color(0.6, 0.85, 1.0) if effects.has("frost") else Color(1.0, 0.55, 0.2), 0.12)
 
+
+
+func _record_damage(source: Node, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var key := "other"
+	if source == hero_unit:
+		key = "hero"
+	elif source is TowerSlot:
+		key = "tower"
+	elif source is AllyUnit:
+		key = "ally"
+	damage_stats[key] = float(damage_stats.get(key, 0.0)) + amount
 
 
 func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
@@ -2770,6 +2808,8 @@ func apply_upgrade(card: Dictionary) -> void:
 	var grants: Dictionary = card.get("grants", {})
 	for key: String in grants.keys():
 		Run.grant(key, grants[key])
+	if grants.has("reinforce"):
+		spawn_reinforcements(int(grants["reinforce"]))
 	var special: Dictionary = card.get("special", {})
 	if special.has("hero_bow_tier"):
 		Run.hero_bow_tier = int(special["hero_bow_tier"])
@@ -3063,6 +3103,12 @@ func end_battle(victory: bool, reason: String) -> void:
 	var score := ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
 	var growth := ScoringService.growth_points(score, victory)
 	var supply := _battle_supply(victory)
+	var damage_total := 0.0
+	for value: Variant in damage_stats.values():
+		damage_total += float(value)
+	var damage_shares: Dictionary = {}
+	for key: String in damage_stats.keys():
+		damage_shares[key] = (float(damage_stats[key]) / damage_total) if damage_total > 0.0 else 0.0
 	var result := {
 		"victory": victory,
 		"reason": reason,
@@ -3080,6 +3126,9 @@ func end_battle(victory: bool, reason: String) -> void:
 		"seed": Run.seed_value,
 		"kill_reference": kill_reference,
 		"hero_deaths": hero_deaths,
+		"damage_stats": damage_stats.duplicate(),
+		"damage_total": damage_total,
+		"damage_shares": damage_shares,
 	}
 	AudioManager.stop_music()
 	AudioManager.play_sting("victory" if victory else "defeat")

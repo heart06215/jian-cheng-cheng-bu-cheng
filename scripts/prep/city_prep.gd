@@ -1069,6 +1069,19 @@ func _make_barracks_context() -> void:
 		qual.disabled = Run.quality_level_of(unit_id) >= 2
 		qual.tooltip_text = "质量 Lv.%d" % Run.quality_level_of(unit_id)
 		actions.add_child(qual)
+		var refund_row := UIKit.hbox(4)
+		box.add_child(refund_row)
+		var refundable := Run.refundable_count(unit_id)
+		var undo1 := UIKit.ghost_button("撤回 1", func() -> void: _refund_recruit(unit_id, 1), 0, 12)
+		undo1.disabled = refundable <= 0
+		undo1.tooltip_text = "退回本局购买时支付的资源"
+		refund_row.add_child(undo1)
+		var undo_all := UIKit.ghost_button("全部撤回", func() -> void: _refund_recruit(unit_id, refundable), 0, 12)
+		undo_all.disabled = refundable <= 0
+		undo_all.tooltip_text = "撤回本局购买的全部该兵种"
+		refund_row.add_child(undo_all)
+		refund_row.add_child(UIKit.hspacer())
+		refund_row.add_child(UIKit.label("可撤回 %d" % refundable, 11, UIKit.COL_MUTED))
 		box.add_child(UIKit.label("单价 " + UIKit.cost_text(Run.unit_cost(unit_id)), 12, UIKit.COL_MUTED))
 
 
@@ -1077,14 +1090,28 @@ func _recruit(unit_id: String, amount: int) -> void:
 	if amount > space:
 		_toast_fail("兵力上限不足")
 		return
+	var per_unit := Run.unit_cost(unit_id)
 	var cost := Run.total_cost_for(unit_id, Run.route_of(unit_id), amount)
 	if not Economy.try_spend(cost):
 		_toast_fail("资源不足：" + UIKit.cost_text(cost))
 		return
 	Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + amount
+	Run.record_recruit(unit_id, amount, per_unit)
 	_refresh()
 	_open_context("barracks")
 	_celebrate("barracks", "+%d" % amount, amount >= 5)
+
+
+func _refund_recruit(unit_id: String, amount: int) -> void:
+	var refund := Run.refund_recruit(unit_id, amount)
+	if refund.is_empty():
+		_toast_fail("没有可撤回的本局招募")
+		return
+	for key: String in refund.keys():
+		Economy.add_resource(key, float(refund[key]))
+	_toast("已撤回 " + String(Content.unit(unit_id).get("name", unit_id)) + "，返还 " + UIKit.cost_text(refund))
+	_refresh()
+	_open_context("barracks")
 
 
 func _make_armory_context() -> void:
@@ -1528,9 +1555,9 @@ func _unlit_add(color: Color) -> StandardMaterial3D:
 ## 经营成功的反馈：光柱 + 地面冲击环 + 火星 + 上浮文字 + 匾额弹跳 + 建筑灯闪亮。
 ## 纯呈现层，不改任何数据；QA 模式下跳过。
 func _celebrate(prep_id: String, text: String = "", big: bool = false) -> void:
-	AudioManager.play_sfx("upgrade", -10.0)
 	if Meta.qa_mode:
 		return
+	AudioManager.play_sfx("upgrade", -10.0)
 	var area := _marker(prep_id)
 	if area == null:
 		return
