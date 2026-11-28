@@ -190,3 +190,8 @@ asset_id,category,blend,glb,bounds_x,bounds_y,bounds_z,tris,materials,animations
 | P1 | `vfx_enemy_telegraph_ranged` | 2026-11-29 |
 
 先交苗刀和近战扇形；远程箭头可以晚一天，但必须在本批交付内。
+
+## 7. 后续待修（用户已另行交给 Sol）
+
+- `hero_with_miaodao` 的**持刀姿势**仍然不对：握把、双手位置和刀身朝向需要在 Blender 里重摆，不能靠运行时旋转补丁解决。
+- 下一版直接替换 `assets/glb/units/hero_with_miaodao.glb` / `_lod1.glb`，保持同骨架、同动作名与约 1.70 m 包围盒；主开发不再改模型顶点。

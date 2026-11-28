@@ -47,6 +47,7 @@ func _ready() -> void:
 	_test_sol_delivery_assets()
 	_test_art013_assets()
 	_test_art014_assets()
+	_test_spear_combo_animations()
 	_test_prep_combat_cards()
 	_test_time_of_day()
 	_test_short_session_polish()
@@ -796,6 +797,17 @@ func _test_art014_assets() -> void:
 		model.free()
 	else:
 		check(false, "苗刀模型可实例化")
+
+
+func _test_spear_combo_animations() -> void:
+	var model := VoxelModel.new()
+	check(model.setup("res://assets/glb/units/hero_with_spear.glb", "res://assets/glb/units/hero_with_spear_lod1.glb"), "长枪模型可加载")
+	model.inherit_animations("res://assets/glb/units/hero.glb", ["attack_1", "attack_2", "attack_3"])
+	check(
+		model.has_animation("attack_1") and model.has_animation("attack_2") and model.has_animation("attack_3"),
+		"长枪复用盾刀三段攻击动作"
+	)
+	model.free()
 
 
 func _test_prep_combat_cards() -> void:

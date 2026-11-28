@@ -82,7 +82,10 @@ func _ready() -> void:
 	if not Meta.qa_mode and not Meta.has_flag("chapter_intro_" + Run.chapter_id):
 		_show_intro(true)
 	elif not Meta.qa_mode and not Run.weapon_picked:
-		_show_weapon_picker()
+		if bool(Run.chapter.get("tutorial", false)) and not Meta.has_flag("tutorial_prep_seen"):
+			_show_tutorial_panel()
+		else:
+			_show_weapon_picker()
 
 
 func _exit_tree() -> void:
@@ -292,6 +295,8 @@ func _setup_ui() -> void:
 	var side_row := UIKit.hbox(0)
 	side.add_child(side_row)
 	side_row.add_child(UIKit.ghost_button("战役纪事", _show_intro, 0, 15))
+	if bool(Run.chapter.get("tutorial", false)):
+		side_row.add_child(UIKit.ghost_button("首战指引", _show_tutorial_panel, 0, 15))
 	side_row.add_child(UIKit.ghost_button("永昌志", func() -> void: CodexPanel.open(ui_root), 0, 15))
 	side_row.add_child(UIKit.ghost_button("返回章节", func() -> void: Flow.to_chapter_select(), 0, 15))
 
@@ -1782,6 +1787,67 @@ func _show_intro(mark_seen: bool = false) -> void:
 	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(disclaimer)
 	var go := UIKit.primary_button("整备出征", func() -> void:
+		overlay.queue_free()
+		modal_open = false
+		_after_intro()
+	, 220, 19)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(go)
+	go.grab_focus.call_deferred()
+
+
+func _after_intro() -> void:
+	if bool(Run.chapter.get("tutorial", false)) and not Meta.has_flag("tutorial_prep_seen"):
+		_show_tutorial_panel()
+	elif not Run.weapon_picked:
+		_show_weapon_picker()
+
+
+## 首战教程：一次性弹窗，把五步备战顺序讲清楚；之后左侧保留勾选清单。
+func _show_tutorial_panel() -> void:
+	if modal_open:
+		return
+	modal_open = true
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui_root.add_child(overlay)
+	UIKit.full_rect(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.012, 0.016, 0.02, 0.84)
+	overlay.add_child(dim)
+	UIKit.full_rect(dim)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	UIKit.full_rect(center)
+	var panel := UIKit.frame_panel(Color(0.075, 0.068, 0.057, 0.99), Color(0.045, 0.039, 0.032, 0.99), UIKit.COL_GOLD, 22, 20, true)
+	panel.custom_minimum_size = Vector2(720, 0)
+	center.add_child(panel)
+	var box := UIKit.vbox(8)
+	panel.add_child(box)
+	box.add_child(UIKit.title("首战备守 · 五步", 34, UIKit.COL_GOLD))
+	box.add_child(UIKit.label("第一次守城，按这个顺序整备即可。做过的步骤会在左侧清单自动打勾。", 14, UIKit.COL_MUTED))
+	box.add_child(UIKit.ornament(620.0, Color(0.72, 0.56, 0.30, 0.8), true))
+	var steps := [
+		["征收产业", "点农田/渔港、伐木场、市集，各收一次本关物资。开战后不再增长。"],
+		["招募守军", "去兵营募长枪与弓手；开战后不能补兵，留足守城人手。"],
+		["加固城门", "点城门或塔位升级；空塔基先建弓箭塔，再按 弩箭 → 大炮 改造。"],
+		["择定战法", "宗祠只出战斗向卡牌；铁匠铺可换主武器，本局锁定。"],
+		["开始决战", "撑到 180 秒撤离即胜；柳龙光 75 秒登场，击退他不提前结束。"],
+	]
+	for i in steps.size():
+		var row := UIKit.hbox(12)
+		box.add_child(row)
+		row.add_child(UIKit.seal(str(i + 1), 34))
+		var text_box := UIKit.vbox(1)
+		text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text_box)
+		var step_title := UIKit.label(String(steps[i][0]), 16, UIKit.COL_TEXT)
+		text_box.add_child(step_title)
+		var desc := UIKit.label(String(steps[i][1]), 13, UIKit.COL_MUTED)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text_box.add_child(desc)
+	var go := UIKit.primary_button("开始整备", func() -> void:
+		Meta.set_flag("tutorial_prep_seen", true)
 		overlay.queue_free()
 		modal_open = false
 		if not Run.weapon_picked:

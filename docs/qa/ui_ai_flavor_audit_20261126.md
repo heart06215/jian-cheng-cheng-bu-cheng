@@ -151,6 +151,6 @@ Sol 生图交付（256×256 透明底，风格与已交付的 4 个资源图标�
   - 第 3 节问题：卡牌徽记改取类别（不再出现“《”），长卡名自动缩字号；“闪 / 跑”说明缩短；指挥栏改为不透明（挡住背后的世界牌子）；武库选中节点的绿色是参数传错（把描边色当成了底色），已修；节点状态“✓●锁”改为程序画的勾、环、锁；`AUTOWRAP_ARBITRARY` 全部改 `WORD_SMART`（修复行首逗号）。
   - 贴图 / 图标接口：`UIKit.skin()` / `skin_or()` / `icon_texture()`，`icon_tile()` 加图标路径参数；弹窗、指挥栏、主菜单、过场框、卡牌、按钮、技能格、主将头像、兵营兵种行、卷宗建筑会自动读取 Sol 的文件。
 - **Sol**：贴图与图标 → `astra_voxel_assets.md` 第 3D 章（`TASK-ART-012`）。**已交付并接入**（10 张贴图 + 47 个图标）。
-- **DeepSeek**：字体下载 + 验证。**已完成**：`NotoSerifCJKsc-Bold.otf`、`LXGWWenKai-Medium.ttf` 已放入 `assets/fonts/` 并补 OFL；三项测试 513/84/72 通过，`visual_check` 已重拍。
+- **DeepSeek**：字体下载 + 验证。**已完成**：`NotoSerifCJKsc-Bold.otf`、`LXGWWenKai-Medium.ttf` 已放入 `assets/fonts/` 并补 OFL；三项测试 518/84/72 通过，`visual_check` 已重拍。
 - 额外修复：`VoxelModel` 的 action-lock 补上 `attack_1/2/3` 与 `dash`，`HeroUnit._animate_walk` 在攻击后 0.45 秒内不再覆盖动作；英雄攻击不再只有特效、没有动作。
 - 备份：`_tools/ui_backup_20261126/`。

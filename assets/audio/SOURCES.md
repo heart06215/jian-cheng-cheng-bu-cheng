@@ -32,6 +32,9 @@
 |---|---|---|---|
 | `sfx/sfx_dodge.ogg` | Dodge - [Rpg] 1 / colorsCrimsonTears / 641893 | 闪避 | 0.35 s，尾部 0.1 s 淡出 |
 | `sfx/sfx_skill.ogg` | Sword Swing 1 / Nomagician / 840716 | 技能挥砍 | 0.76 s，尾部淡出 |
+| `sfx/sfx_attack_swing.ogg` | swing.mp3 / GaussTheWizard / 367182 | 刀/枪近战挥击 | 0.60 s，尾部 0.12 s 淡出 |
+| `sfx/sfx_attack_bow.ogg` | Longbow Release 2.wav / saturdaysoundguy / 394179 | 弓/弩释放 | 0.30 s，尾部 0.05 s 淡出 |
+| `sfx/sfx_attack_gun.ogg` | Musket Shot.wav / mlsulli / 234869 | 火铳/枪手发射 | 1.15 s，尾部 0.25 s 淡出 |
 | `sfx/sfx_upgrade.ogg` | Upgrade 2 / NIKOS34 / 656396 | 强化选择/购买 | 取 0–1.4 s，尾部淡出 |
 | `sfx/sfx_boss_enter.ogg` | Gong Brilliant Paiste 32" / JensZygar / 486629 | Boss 登场 | 取 0–3.8 s，尾部淡出 |
 | `sfx/sfx_victory.ogg` | Temple Gong 2 / kerozenne / 803159 | 胜利 | 取 0–4.0 s，尾部淡出 |
@@ -45,6 +48,9 @@
 - https://freesound.org/people/JensZygar/sounds/486629/
 - https://freesound.org/people/kerozenne/sounds/803159/
 - https://freesound.org/people/Qvantor/sounds/879271/
+- https://freesound.org/people/GaussTheWizard/sounds/367182/
+- https://freesound.org/people/saturdaysoundguy/sounds/394179/
+- https://freesound.org/people/mlsulli/sounds/234869/
 
 ## 3. 背景音乐（ACE-Step 1.5 生成）
 

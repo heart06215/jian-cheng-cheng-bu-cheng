@@ -78,6 +78,9 @@ func setup_hero(weapon_key: String) -> void:
 	# 主将体型 +25%：模型加载后 _build_body 会把 visual.scale 重置为 1，必须在此显式放大。
 	scale_body(1.25)
 	_attach_weapon()
+	if weapon_id == "spear" and model_instance != null:
+		# 长枪模型只带了单段 attack；复用盾刀同骨架的三段挥击，避免长枪没有连段。
+		model_instance.inherit_animations("res://assets/glb/units/hero.glb", ["attack_1", "attack_2", "attack_3"])
 	_build_aim_indicator()
 	collision_layer = 2
 	collision_mask = 1
@@ -363,6 +366,7 @@ func attack_if_ready() -> void:
 			attack_cd *= 0.5
 		last_attack_time = GameClock.game_seconds
 		battlefield.notify_hero_attack()
+		AudioManager.play_sfx("attack_swing", -10.0)
 		var now := GameClock.game_seconds
 		combo_count = combo_count + 1 if now - combo_last_time <= 1.2 else 1
 		combo_last_time = now
@@ -502,6 +506,7 @@ func attack_if_ready() -> void:
 	attack_cd = attack_interval * interval_mult
 	last_attack_time = GameClock.game_seconds
 	battlefield.notify_hero_attack()
+	AudioManager.play_sfx("attack_gun" if weapon_id == "firelance" else "attack_bow", -8.0 if weapon_id == "firelance" else -10.0)
 	var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
 	var arrows := 1 + int(Run.grants.get("multishot", 0))
 	var spread_deg := 7.0

@@ -118,6 +118,10 @@ var unit_hp_fill_enemy_mm: MultiMesh
 var _unit_bars_cd: float = 0.0
 const UNIT_RING_MAX := 512
 const UNIT_BAR_MAX := 512
+const UNIT_BAR_WIDTH := 0.46
+const UNIT_BAR_HEIGHT := 0.060
+const UNIT_BAR_FILL_WIDTH := 0.42
+const UNIT_BAR_FILL_HEIGHT := 0.042
 var _upgrade_due: bool = false
 var _queued_upgrade_picks: int = 0
 var _opening_cards_started: bool = false
@@ -550,9 +554,9 @@ func _update_unit_health_bars() -> void:
 func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int, fill_index: int, fill_mm: MultiMesh) -> void:
 	var ratio := clampf(unit.hp / maxf(1.0, unit.max_hp), 0.001, 1.0)
 	var origin := unit.global_position + Vector3(0, 2.18, 0)
-	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(camera_basis.scaled(Vector3(0.78, 0.075, 1.0)), origin))
-	var fill_origin := origin + camera_basis.x.normalized() * (-0.39 * (1.0 - ratio))
-	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(0.74 * ratio, 0.052, 1.0)), fill_origin))
+	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_WIDTH, UNIT_BAR_HEIGHT, 1.0)), origin))
+	var fill_origin := origin + camera_basis.x.normalized() * (-UNIT_BAR_WIDTH * 0.5 * (1.0 - ratio))
+	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_FILL_WIDTH * ratio, UNIT_BAR_FILL_HEIGHT, 1.0)), fill_origin))
 
 
 func _setup_defense() -> void:
@@ -1936,14 +1940,40 @@ func _is_firearm_source(source: Node) -> bool:
 
 ## ART-005：火铳枪口烟与命中碎屑；方向对齐由接入方负责。
 func spawn_gun_muzzle(point: Vector3, direction: Vector3, effect_scale: float = 1.0) -> void:
+	var forward := direction.normalized()
 	var node := _spawn_glb_vfx(VFX_MUZZLE_SMOKE, point, effect_scale, "play", 0.42)
 	if node != null:
-		var forward := direction.normalized()
 		if forward.length() > 0.01 and absf(forward.dot(Vector3.UP)) < 0.98:
 			# GLB 局部 +Z 是枪口前方；look_at 让 -Z 朝向目标，因此传反方向。
 			node.look_at(node.position - forward, Vector3.UP)
-		return
-	spawn_muzzle_flash(point, Color(0.72, 0.58, 0.34), 0.35 * effect_scale)
+	else:
+		spawn_muzzle_flash(point, Color(0.72, 0.58, 0.34), 0.35 * effect_scale)
+	_spawn_gun_smoke_puffs(point, forward, effect_scale)
+
+
+## 复用体素方块做 3 团不同大小的枪口烟，补足 GLB 单团烟在俯视角下不够醒目的问题。
+func _spawn_gun_smoke_puffs(point: Vector3, forward: Vector3, effect_scale: float) -> void:
+	var root := Node3D.new()
+	root.position = point
+	add_child(root)
+	var material := _fx_material(Color(0.74, 0.73, 0.68), 0.38, false)
+	for i in 4:
+		var puff := MeshInstance3D.new()
+		puff.mesh = _fx_box()
+		puff.material_override = material
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var side := Vector3(cos(float(i) * 1.9), 0.35 + 0.22 * float(i), sin(float(i) * 1.9))
+		puff.position = forward * (0.06 + 0.16 * float(i)) + side * 0.10 * effect_scale
+		puff.scale = Vector3.ONE * (0.045 + 0.012 * float(i)) * effect_scale
+		root.add_child(puff)
+		var t := create_tween()
+		t.tween_property(puff, "position", puff.position + forward * 0.30 * effect_scale + Vector3(0, 0.16, 0), 0.38)
+		t.parallel().tween_property(puff, "scale", Vector3.ONE * 0.015, 0.42)
+	var fade := create_tween()
+	fade.tween_property(material, "albedo_color:a", 0.0, 0.42)
+	var kill := create_tween()
+	kill.tween_interval(0.46)
+	kill.tween_callback(root.queue_free)
 
 
 func spawn_gun_hit(point: Vector3, from_direction: Vector3) -> void:
@@ -2348,7 +2378,11 @@ func spawn_projectile_ray(
 		return null
 	var firearm := _is_firearm_source(source)
 	if firearm:
-		spawn_gun_muzzle(origin, direction, 1.0 if source is TowerSlot else 0.72)
+		# 复用 ART-005 的枪口烟，放大并前移到枪管口外，避免被角色身体挡住。
+		var muzzle_dir := direction.normalized()
+		var muzzle_point := origin + muzzle_dir * (1.7 if source is TowerSlot else 0.9)
+		spawn_gun_muzzle(muzzle_point, muzzle_dir, 1.55 if source is TowerSlot else 1.35)
+		spawn_muzzle_flash(muzzle_point, Color(0.95, 0.66, 0.30), 0.9)
 	elif source is TowerSlot and String((source as TowerSlot).type_id) == "cannon_tower":
 		spawn_muzzle_flash(origin, color, 0.55)
 	var node := Projectile.new()
