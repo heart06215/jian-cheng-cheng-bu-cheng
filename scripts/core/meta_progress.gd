@@ -32,6 +32,7 @@ var ui_scale: float = 1.0
 var keybinds: Dictionary = {}
 var borderless: bool = true
 var resolution: String = "1600x900"
+const RESOLUTION_MODES := ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 var save_path_override: String = ""
 
 
@@ -160,7 +161,7 @@ func _migrate_save(raw: Dictionary) -> Dictionary:
 	if not ["high", "low", "auto"].has(quality):
 		save["quality"] = "high"
 	var resolution := String(save.get("resolution", "1600x900"))
-	if not ["1280x720", "1600x900", "1920x1080"].has(resolution):
+	if not RESOLUTION_MODES.has(resolution):
 		save["resolution"] = "1600x900"
 	save["music_volume"] = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
 	save["sfx_volume"] = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)

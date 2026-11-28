@@ -34,18 +34,18 @@ func _build() -> void:
 	content.add_child(_field_row("画质档", "下局战场生效", quality))
 
 	var resolution := OptionButton.new()
-	var modes := ["1280x720", "1600x900", "1920x1080"]
+	var modes: Array = Meta.RESOLUTION_MODES.duplicate()
+	if not modes.has(Meta.resolution):
+		modes.append(Meta.resolution)
 	for mode: String in modes:
 		resolution.add_item(mode)
 	resolution.selected = maxi(0, modes.find(Meta.resolution))
 	resolution.item_selected.connect(func(index: int) -> void:
-		Meta.resolution = modes[index]
+		Meta.resolution = String(modes[index])
 		Meta.save_meta()
-		var parts := Meta.resolution.split("x")
-		if parts.size() == 2 and DisplayServer.get_name() != "headless":
-			DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
+		Meta.apply_window_mode()
 	)
-	content.add_child(_field_row("窗口分辨率", "", resolution))
+	content.add_child(_field_row("窗口分辨率", "全屏/无边框下仍以窗口模式为准", resolution))
 
 	var ui_scale := OptionButton.new()
 	var scales := [1.0, 1.15, 1.3]
