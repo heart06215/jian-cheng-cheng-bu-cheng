@@ -6,6 +6,8 @@ signal changed
 
 const SAVE_PATH := "user://meta_progress.json"
 const SAVE_VERSION := 2
+## 战役章节顺序：必须按序通关，后一章才在选关界面开放。
+const CHAPTER_ORDER := ["ch01", "ch02", "ch03"]
 
 var growth_points: int = 0
 var total_growth: int = 0
@@ -19,6 +21,8 @@ var unlocked_tech: Array[String] = ["bow_tower", "cannon_tower", "firelance_towe
 var log_entries: Array = []
 ## 上一关结算后留给下一关开局的资源补给；进入下一关时消费一次。
 var carry_stock: Dictionary = {"food": 0, "materials": 0, "gold": 0}
+## 已通关的战役章节；只由战役胜利写入，无尽模式不计入。
+var cleared_chapters: Array[String] = []
 ## 第二关升级后带进第三关的城池状态；第二关开局始终重置为基础版。
 var city_progress: Dictionary = {}
 var cheat_mode: bool = false
@@ -155,6 +159,13 @@ func load_meta() -> void:
 		unlocked_tech.clear()
 		for item: Variant in tech:
 			unlocked_tech.append(String(item))
+	cleared_chapters.clear()
+	var cleared: Variant = save.get("cleared_chapters", [])
+	if cleared is Array:
+		for item: Variant in cleared:
+			var chapter_id := String(item)
+			if CHAPTER_ORDER.has(chapter_id) and not cleared_chapters.has(chapter_id):
+				cleared_chapters.append(chapter_id)
 
 
 ## 把旧版存档补齐到当前结构。只做安全归一化，不凭空增加玩家进度。
@@ -228,6 +239,14 @@ func _migrate_save(raw: Dictionary) -> Dictionary:
 			if tech_id != "" and not cleaned.has(tech_id):
 				cleaned.append(tech_id)
 		save["unlocked_tech"] = cleaned
+	var cleared_variant: Variant = save.get("cleared_chapters", [])
+	var cleared: Array[String] = []
+	if cleared_variant is Array:
+		for item: Variant in cleared_variant:
+			var chapter_id := String(item)
+			if CHAPTER_ORDER.has(chapter_id) and not cleared.has(chapter_id):
+				cleared.append(chapter_id)
+	save["cleared_chapters"] = cleared
 	save["version"] = SAVE_VERSION
 	return save
 
@@ -255,6 +274,7 @@ func save_meta() -> void:
 		"endless_best_time": endless_best_time,
 		"endless_best_bosses": endless_best_bosses,
 		"unlocked_tech": unlocked_tech,
+		"cleared_chapters": cleared_chapters,
 		"flags": flags,
 		"carry_stock": carry_stock,
 		"city_progress": city_progress,
@@ -392,8 +412,53 @@ func clear_save() -> void:
 	victories = 0
 	carry_stock = {"food": 0, "materials": 0, "gold": 0}
 	city_progress = _default_city_progress()
+	cleared_chapters.clear()
 	log_entries.clear()
 	save_meta()
+
+
+## 返回某章的前置章节；第一章返回空串。
+func chapter_previous(chapter_id: String) -> String:
+	var index := CHAPTER_ORDER.find(chapter_id)
+	if index <= 0:
+		return ""
+	return String(CHAPTER_ORDER[index - 1])
+
+
+func is_chapter_cleared(chapter_id: String) -> bool:
+	return cleared_chapters.has(chapter_id)
+
+
+## 只在战役胜利后调用；重复记录不会产生副作用。
+func mark_chapter_cleared(chapter_id: String) -> bool:
+	if not CHAPTER_ORDER.has(chapter_id) or cleared_chapters.has(chapter_id):
+		return false
+	cleared_chapters.append(chapter_id)
+	save_meta()
+	return true
+
+
+## 选关与开战共用的解锁判定：按序通关；演武模式（作弊模式）全章自由选择。
+func is_chapter_unlocked(chapter_id: String) -> bool:
+	if cheat_mode:
+		return true
+	var index := CHAPTER_ORDER.find(chapter_id)
+	if index < 0:
+		return false
+	if bool(Content.chapter(chapter_id).get("locked", false)):
+		return false
+	if index == 0:
+		return true
+	return cleared_chapters.has(String(CHAPTER_ORDER[index - 1]))
+
+
+## 结算页“下一关”入口：只有下一章已解锁才返回其 id。
+func next_chapter_after(chapter_id: String) -> String:
+	var index := CHAPTER_ORDER.find(chapter_id)
+	if index < 0 or index + 1 >= CHAPTER_ORDER.size():
+		return ""
+	var candidate := String(CHAPTER_ORDER[index + 1])
+	return candidate if is_chapter_unlocked(candidate) else ""
 
 
 func is_unlocked(id: String) -> bool:

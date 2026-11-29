@@ -41,6 +41,7 @@ func _ready() -> void:
 	_test_sprint_rule()
 	_test_user_economy_and_cutscene()
 	_test_cheat_mode()
+	_test_chapter_unlock_progression()
 	_test_miaodao_and_boss_skills()
 	_test_colorblind_colors()
 	_test_keybinds_and_ui_scale()
@@ -555,6 +556,48 @@ func _test_cheat_mode() -> void:
 	Meta.cheat_mode = false
 
 
+func _test_chapter_unlock_progression() -> void:
+	var old_cleared: Array[String] = Meta.cleared_chapters.duplicate()
+	var old_cheat := Meta.cheat_mode
+	var old_qa := Meta.qa_mode
+	Meta.qa_mode = true
+	Meta.cheat_mode = false
+	Meta.cleared_chapters.clear()
+	check(Meta.is_chapter_unlocked("ch01"), "第一章默认开放")
+	check(not Meta.is_chapter_unlocked("ch02"), "未通关第一章时第二章锁定")
+	check(not Meta.is_chapter_unlocked("ch03"), "未通关前第三章锁定")
+	check(not Flow.can_start_chapter("ch02"), "锁定章节不可开始")
+	check(not Flow.start_chapter("ch02", 99), "直接开始锁定章节被拒绝")
+	check(not Meta.is_chapter_cleared("ch02"), "被拒绝的开战不会写入通关记录")
+
+	Flow._record_chapter_clear({"victory": false, "chapter_id": "ch01"})
+	check(not Meta.is_chapter_cleared("ch01"), "战败不记录章节通关")
+	Flow._record_chapter_clear({"victory": true, "chapter_id": "ch01", "is_endless": true})
+	check(not Meta.is_chapter_cleared("ch01"), "无尽模式不推进战役章节")
+	check(not Meta.is_chapter_unlocked("ch02"), "无尽模式不解除第二章锁定")
+	Flow._record_chapter_clear({"victory": true, "chapter_id": "ch01"})
+	check(Meta.is_chapter_cleared("ch01"), "战役胜利记录第一章通关")
+	check(Meta.is_chapter_unlocked("ch02"), "通关第一章后第二章开放")
+	check(not Meta.is_chapter_unlocked("ch03"), "未通关第二章时第三章仍锁定")
+	check(Meta.next_chapter_after("ch01") == "ch02", "结算页给出已解锁的下一关")
+
+	Flow._record_chapter_clear({"victory": true, "chapter_id": "ch02"})
+	check(Meta.is_chapter_unlocked("ch03"), "通关第二章后第三章开放")
+	check(Meta.next_chapter_after("ch03") == "", "最终章不再给出下一关")
+
+	Meta.cheat_mode = true
+	Meta.cleared_chapters.clear()
+	check(Meta.is_chapter_unlocked("ch02") and Meta.is_chapter_unlocked("ch03"), "演武模式全章自由选择")
+	check(Flow.can_start_chapter("ch03"), "演武模式可直接开始第三章")
+	Meta.cheat_mode = false
+	check(not Flow.can_start_chapter("ch03"), "关闭演武模式后恢复顺序解锁")
+	check(not Flow.can_start_chapter("ch99"), "未知章节不可开始")
+
+	Meta.cleared_chapters = old_cleared
+	Meta.cheat_mode = old_cheat
+	Meta.qa_mode = old_qa
+
+
 func _test_tutorial_chapter() -> void:
 	var tutorial: Dictionary = Content.chapter("ch01")
 	check(bool(tutorial.get("tutorial", false)), "ch01 是教程关")
@@ -938,6 +981,7 @@ func _test_save_migration() -> void:
 			"tower_defenses": ["wood", "lava"],
 		},
 		"unlocked_tech": ["eco_farm", "eco_farm", ""],
+		"cleared_chapters": ["ch01", "ch01", "bogus"],
 	}
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(legacy))
@@ -956,12 +1000,15 @@ func _test_save_migration() -> void:
 	check(Meta.city_progress["tower_attacks"].size() == 4, "塔位数组补齐为 4")
 	check(String(Meta.city_progress["tower_defenses"][1]) == "earth", "非法塔防材质回退土")
 	check(Meta.unlocked_tech == ["eco_farm"], "科技去重并去掉空项")
+	check(Meta.cleared_chapters == ["ch01"], "章节通关记录去重并过滤未知章节")
 	Meta.save_meta()
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(temp_path))
 	check(saved is Dictionary and int(saved.get("version", 0)) == 2, "迁移后的存档写入当前版本")
 	check(saved.is_empty() == false and bool(saved.get("colorblind_mode", true)) == false, "新存档字段带默认色盲模式")
+	check(saved.is_empty() == false and (saved.get("cleared_chapters", []) as Array) == ["ch01"], "新存档写入章节通关记录")
 	Meta.load_meta()
 	check(int(Meta.city_progress["levels"].get("farm", 0)) == 1, "迁移后的存档可再次读取")
+	check(Meta.is_chapter_cleared("ch01"), "重新读取后保留章节通关记录")
 	for suffix: String in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists(temp_path + suffix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path + suffix))

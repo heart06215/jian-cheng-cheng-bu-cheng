@@ -178,13 +178,7 @@ func _build() -> void:
 
 	var buttons := UIKit.hbox(12)
 	left.add_child(buttons)
-	var order := ["ch01", "ch02", "ch03"]
-	var next_id := ""
-	var idx := order.find(chapter_id)
-	if idx >= 0 and idx + 1 < order.size():
-		var candidate: String = order[idx + 1]
-		if not bool(Content.chapter(candidate).get("locked", false)):
-			next_id = candidate
+	var next_id := Meta.next_chapter_after(chapter_id)
 	var can_tech := false
 	for node: Variant in Content.list_of("tech"):
 		if not (node is Dictionary):

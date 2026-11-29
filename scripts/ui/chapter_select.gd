@@ -29,8 +29,12 @@ func _build() -> void:
 	var head_text := UIKit.vbox(4)
 	header.add_child(head_text)
 	head_text.add_child(UIKit.title("征战纪略", 42, UIKit.COL_GOLD))
-	head_text.add_child(UIKit.label("三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。每场战局的物资储量与敌军来势皆有变数。", 15, UIKit.COL_MUTED))
+	head_text.add_child(UIKit.label("三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。通关前一章后，下一章才会在卷轴上开启；演武模式可自由选关。", 15, UIKit.COL_MUTED))
 	header.add_child(UIKit.hspacer())
+	if Meta.cheat_mode:
+		var cheat_chip := UIKit.chip("演武模式 · 全章开放", UIKit.COL_GOLD, 13)
+		cheat_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(cheat_chip)
 	var back := UIKit.ghost_button("‹ 返回主菜单", func() -> void: Flow.to_menu(), 0, 17)
 	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	header.add_child(back)
@@ -57,9 +61,12 @@ func _build() -> void:
 
 
 func _make_card(chapter: Dictionary, index: int) -> Control:
-	var locked := bool(chapter.get("locked", false))
+	var chapter_id := String(chapter.get("id", ""))
+	var locked := not Meta.is_chapter_unlocked(chapter_id)
 	var tutorial := bool(chapter.get("tutorial", false))
 	var accent: Color = UIKit.COL_JADE if tutorial else UIKit.COL_GOLD
+	if locked:
+		accent = Color(0.60, 0.56, 0.50)
 
 	var normal_style := UIKit.style(Color(0.078, 0.071, 0.06, 0.97), Color(0.384, 0.349, 0.294, 0.85), 1, 4, 20, 14)
 	normal_style.border_width_top = 3
@@ -80,7 +87,6 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var box := UIKit.vbox(10)
 	card.add_child(box)
 
-	var chapter_id := String(chapter.get("id", ""))
 	var banner_path := "res://assets/ui/chapters/%s.png" % chapter_id
 	if ResourceLoader.exists(banner_path):
 		var banner := TextureRect.new()
@@ -89,6 +95,8 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		banner.custom_minimum_size = Vector2(0, clampf(get_viewport_rect().size.y * 0.12, 84.0, 132.0))
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if locked:
+			banner.modulate = Color(0.68, 0.68, 0.72, 0.78)
 		box.add_child(banner)
 
 	# 章序 + 年代
@@ -99,6 +107,8 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	head.add_child(UIKit.hspacer())
 	if tutorial:
 		head.add_child(UIKit.chip("序章 · 初阵", UIKit.COL_JADE, 13))
+	elif locked:
+		head.add_child(UIKit.chip("未解锁", Color(0.60, 0.56, 0.50), 13))
 
 	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 32, UIKit.COL_PAPER)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -195,16 +205,28 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	box.add_child(fill)
 
 	# 出征
+	var lock_reason := ""
+	if locked:
+		var prev_id := Meta.chapter_previous(chapter_id)
+		lock_reason = "尚未解锁"
+		if prev_id != "":
+			lock_reason = "通关「%s」后解锁" % String(Content.chapter(prev_id).get("name", prev_id))
 	var action := UIKit.hbox(10)
 	box.add_child(action)
-	var start_btn := UIKit.primary_button("未开放" if locked else "进入备战", Callable(), 0, 19)
+	var start_btn := UIKit.primary_button("尚未解锁" if locked else "进入备战", Callable(), 0, 19)
 	start_btn.custom_minimum_size = Vector2(0, 44)
 	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_btn.disabled = locked
 	if not locked:
 		start_btn.pressed.connect(func() -> void: Flow.start_chapter(chapter_id))
+		start_btn.tooltip_text = "备战不限时；物资有限，开战后不可再募新兵"
+	else:
+		start_btn.tooltip_text = lock_reason
 	action.add_child(start_btn)
-	start_btn.tooltip_text = "备战不限时；物资有限，开战后不可再募新兵"
+	if locked:
+		var lock_hint := UIKit.label(lock_reason, 12, Color(0.62, 0.58, 0.52))
+		lock_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(lock_hint)
 	return card
 
 

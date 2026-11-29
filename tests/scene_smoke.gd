@@ -16,6 +16,7 @@ func _ready() -> void:
 	await _test_prep()
 	await _test_battle()
 	await _test_results()
+	await _test_chapter_select_locks()
 	await _test_tech_scene()
 	await _test_settings_panel()
 	await _test_weather()
@@ -372,6 +373,53 @@ func _test_settings_panel() -> void:
 	await get_tree().process_frame
 
 
+func _test_chapter_select_locks() -> void:
+	var old_cleared: Array[String] = Meta.cleared_chapters.duplicate()
+	var old_cheat := Meta.cheat_mode
+	Meta.cleared_chapters.clear()
+	Meta.cheat_mode = false
+	var scene: Control = load("res://scenes/menus/chapter_select.tscn").instantiate()
+	add_child(scene)
+	await get_tree().process_frame
+	var first := _count_chapter_buttons(scene)
+	check(first[0] == 1 and first[1] == 2, "新存档选关仅第一章可进入")
+	scene.queue_free()
+	await get_tree().process_frame
+
+	Meta.mark_chapter_cleared("ch01")
+	var second_scene: Control = load("res://scenes/menus/chapter_select.tscn").instantiate()
+	add_child(second_scene)
+	await get_tree().process_frame
+	var second := _count_chapter_buttons(second_scene)
+	check(second[0] == 2 and second[1] == 1, "通关第一章后第二章开放")
+	second_scene.queue_free()
+	await get_tree().process_frame
+
+	Meta.cheat_mode = true
+	var cheat_scene: Control = load("res://scenes/menus/chapter_select.tscn").instantiate()
+	add_child(cheat_scene)
+	await get_tree().process_frame
+	var cheat := _count_chapter_buttons(cheat_scene)
+	check(cheat[0] == 3 and cheat[1] == 0, "演武模式选关全章可进入")
+	cheat_scene.queue_free()
+	await get_tree().process_frame
+
+	Meta.cleared_chapters = old_cleared
+	Meta.cheat_mode = old_cheat
+
+
+func _count_chapter_buttons(scene: Node) -> Array:
+	var open := 0
+	var locked := 0
+	for node: Node in scene.find_children("*", "Button", true, false):
+		var text := (node as Button).text
+		if text.contains("进入备战"):
+			open += 1
+		elif text.contains("尚未解锁"):
+			locked += 1
+	return [open, locked]
+
+
 func _test_tech_scene() -> void:
 	Meta.qa_mode = true
 	Meta.growth_points = 20
@@ -414,6 +462,9 @@ func _test_endless_entry() -> void:
 
 
 func _test_results() -> void:
+	var already_cleared := Meta.is_chapter_cleared("ch01")
+	if not already_cleared:
+		Meta.mark_chapter_cleared("ch01")
 	Flow.results = {
 		"victory": true,
 		"reason": "测试结算",
@@ -458,3 +509,5 @@ func _test_results() -> void:
 	check(has_next, "结算页可直接进入下一关")
 	results.queue_free()
 	await get_tree().process_frame
+	if not already_cleared:
+		Meta.cleared_chapters.erase("ch01")

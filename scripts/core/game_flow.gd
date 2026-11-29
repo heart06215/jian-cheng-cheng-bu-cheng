@@ -19,13 +19,17 @@ var last_chapter_id: String = ""
 var pending_next_chapter: String = ""
 
 
+func can_start_chapter(chapter_id: String) -> bool:
+	return not Content.chapter(chapter_id).is_empty() and Meta.is_chapter_unlocked(chapter_id)
+
+
 func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 	pending_next_chapter = ""
 	var chapter: Dictionary = Content.chapter(chapter_id)
 	if chapter.is_empty():
 		push_error("未知章节: " + chapter_id)
 		return false
-	if bool(chapter.get("locked", false)):
+	if not can_start_chapter(chapter_id):
 		return false
 	last_chapter_id = chapter_id
 	Run.start(chapter, seed_value)
@@ -111,8 +115,19 @@ func finish_battle(result: Dictionary) -> void:
 		Meta.grant_endless_result(growth, float(result.get("endless_time", 0.0)), int(result.get("endless_bosses", 0)))
 	else:
 		Meta.grant_battle_result(score, growth, victory, supply)
+		_record_chapter_clear(result)
 	state = State.RESULTS
 	_change_scene(SCENES.results)
+
+
+## 只有战役胜利才推进章节解锁；无尽模式与失败局都不解锁下一章。
+func _record_chapter_clear(result: Dictionary) -> void:
+	if bool(result.get("is_endless", false)) or not bool(result.get("victory", false)):
+		return
+	var chapter_id := String(result.get("chapter_id", ""))
+	if chapter_id == "":
+		chapter_id = last_chapter_id
+	Meta.mark_chapter_cleared(chapter_id)
 
 
 func to_menu() -> void:
