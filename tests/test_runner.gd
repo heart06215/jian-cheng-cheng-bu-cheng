@@ -872,10 +872,10 @@ func _test_art014_assets() -> void:
 func _test_spear_combo_animations() -> void:
 	var model := VoxelModel.new()
 	check(model.setup("res://assets/glb/units/hero_with_spear.glb", "res://assets/glb/units/hero_with_spear_lod1.glb"), "长枪模型可加载")
-	model.inherit_animations("res://assets/glb/units/hero.glb", ["attack_1", "attack_2", "attack_3"])
+	model.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
 	check(
 		model.has_animation("attack_1") and model.has_animation("attack_2") and model.has_animation("attack_3"),
-		"长枪复用盾刀三段攻击动作"
+		"长枪复用苗刀三段攻击动作"
 	)
 	model.free()
 

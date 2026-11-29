@@ -1302,6 +1302,23 @@ func burn_detonate(target: CombatUnit) -> void:
 		hud.show_toast("天火焚城：灼烧层数引爆！")
 
 
+## 天火焚城：火油罐命中带灼烧的敌人时，引爆最近目标的全部层数。
+func firepot_ignite(team: int, point: Vector3, damage: float, radius: float, source: Node) -> void:
+	var detonate_target: CombatUnit = null
+	var best_distance := radius
+	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
+	for unit: CombatUnit in pool:
+		if not is_instance_valid(unit) or not unit.alive or unit.burn_stacks <= 0:
+			continue
+		var distance := point.distance_to(unit.global_position)
+		if distance <= best_distance:
+			best_distance = distance
+			detonate_target = unit
+	aoe_damage(team, point, damage, radius, source)
+	if detonate_target != null and is_instance_valid(detonate_target) and detonate_target.alive:
+		burn_detonate(detonate_target)
+
+
 func pull_enemies(center: Vector3, radius: float, strength: float) -> void:
 	for unit: CombatUnit in enemies.duplicate():
 		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(center) <= radius:
@@ -1577,8 +1594,12 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			vulnerable = true
 		if vulnerable:
 			adjusted_amount *= 1.4
-	if source == hero_unit and hero_unit != null and hero_unit.weapon_id == "spear" and Run.grants.has("spear_armor_pierce") and target.max_hp >= 900.0:
-		adjusted_amount *= 1.4
+	if source == hero_unit and hero_unit != null and hero_unit.weapon_id == "spear" and Run.grants.has("spear_armor_pierce"):
+		var armored := target is BossUnit
+		if target is EnemyUnit and (target as EnemyUnit).siege:
+			armored = true
+		if armored:
+			adjusted_amount *= 1.4
 	target.receive_damage(adjusted_amount, source)
 	var lost := before - target.hp
 	if lost <= 0.001:
@@ -1623,13 +1644,17 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	if lost >= 12.0:
 		add_shake(minf(0.12, lost * 0.004))
 	if target.team == CombatUnit.Team.ALLY and source is EnemyUnit and Run.grants.has("thorns"):
+		var attacker := source as EnemyUnit
 		var thorns := float(Run.grants.get("thorns", 0.0))
-		if thorns > 0.0 and source is CombatUnit:
-			apply_damage(null, source, lost * thorns, true)
+		# 铁蒺藜只反伤近身肉搏，不反弹弓矢与火器。
+		if thorns > 0.0 and attacker != null and not attacker.is_ranged:
+			apply_damage(null, attacker, lost * thorns, true)
 	if not target.alive:
 		if source == hero_unit:
 			if Run.grants.has("sword_harvest"):
 				hero_unit.heal(4.0)
+				if hero_unit.weapon_id == "sword" and not Run.grants.has("sword_harvest_next"):
+					Run.grant("sword_harvest_next", true)
 			var kill_heal := Run.modifier("hero_kill_heal")
 			if kill_heal > 0.0:
 				hero_unit.heal(kill_heal)
@@ -1647,7 +1672,12 @@ func apply_on_hit(target: CombatUnit, effects: Dictionary, source: Node) -> void
 	if bool(effects.get("frost", false)):
 		target.apply_slow(0.5 if Run.grants.has("frost_fan") else 0.65, 2.5)
 	if bool(effects.get("burn", false)):
-		target.apply_burn(4.5 if Run.grants.has("flame_pierce") else 3.0, 4.0)
+		var burn_dps := 3.0
+		if Run.grants.has("flame_pierce"):
+			burn_dps = 4.5
+		elif Run.grants.has("firelance_burn") and source == hero_unit and hero_unit != null and hero_unit.weapon_id == "firelance":
+			burn_dps = 4.0
+		target.apply_burn(burn_dps, 4.0)
 	if effects.has("knockback") and source is Node3D:
 		var direction := target.global_position - (source as Node3D).global_position
 		direction.y = 0.0
@@ -1896,6 +1926,15 @@ func spawn_dash_afterimage(point: Vector3, direction: Vector3) -> void:
 
 func spawn_boss_break(point: Vector3, radius: float = 3.2) -> void:
 	_spawn_glb_vfx(VFX_BOSS_BREAK, point, clampf(radius / 4.0, 0.55, 1.4), "play", 0.5)
+
+
+## 大戟破甲震阵：敌将破防时向周围杂兵爆发一圈冲击。
+func boss_break_shock(point: Vector3, radius: float = 4.5, source: Node = null) -> void:
+	aoe_damage(CombatUnit.Team.ALLY, point, 85.0, radius, source, boss)
+	spawn_aoe_effect(point, radius, Color(1.0, 0.72, 0.30))
+	add_shake(0.16)
+	if hud != null:
+		hud.show_toast("裂甲震荡：破防余威震伤周围杂兵！")
 
 
 func spawn_last_stand(point: Vector3) -> void:

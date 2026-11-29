@@ -43,6 +43,7 @@ func _ready() -> void:
 	await _test_sword_block()
 	await _test_damage_stats()
 	await _test_mouse_facing()
+	await _test_gemini_cards()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.queue_free()
 	await get_tree().process_frame
@@ -534,6 +535,207 @@ func _test_mouse_facing() -> void:
 	check(not battle.hero_unit.should_face_move_direction(), "鼠标瞄准时基类不再改回移动朝向")
 	battle.hero_unit.think(0.016)
 	check(absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5)) < 0.12, "英雄朝向跟随鼠标")
+
+
+func _test_gemini_cards() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	battle.ended = false
+	battle.upgrade_open = false
+	GameClock.reset()
+	GameClock.set_modal_pause(false)
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	Run.hero_bow_tier = 0
+	Run.grants.clear()
+
+	# 矢如飞蝗：主箭 100%，额外两箭各 55%。
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.attack_cd = 0.0
+	var count_before: int = battle.projectiles.size()
+	battle.hero_unit.attack_if_ready()
+	await get_tree().process_frame
+	var volley: Array = []
+	for i in range(count_before, battle.projectiles.size()):
+		volley.append(battle.projectiles[i])
+	check(volley.size() == 1, "未抽连珠时只射 1 支箭")
+	_clear_projectiles()
+	Run.grants["multishot"] = 2
+	battle.hero_unit.attack_cd = 0.0
+	count_before = battle.projectiles.size()
+	battle.hero_unit.attack_if_ready()
+	await get_tree().process_frame
+	volley.clear()
+	for i in range(count_before, battle.projectiles.size()):
+		volley.append(battle.projectiles[i])
+	check(volley.size() == 3, "连珠箭一次射出 3 支箭")
+	if volley.size() == 3:
+		var damages: Array = []
+		for shot: Projectile in volley:
+			damages.append(shot.damage)
+		damages.sort()
+		almost(float(damages[0]), battle.hero_unit.attack_damage * 0.55, "连珠箭额外箭 55%", 0.1)
+		almost(float(damages[1]), battle.hero_unit.attack_damage * 0.55, "连珠箭第二支额外箭 55%", 0.1)
+		almost(float(damages[2]), battle.hero_unit.attack_damage, "连珠箭主箭保持 100%", 0.1)
+	_clear_projectiles()
+
+	# 三眼铳：三道 48% 短铳，同一目标最多中两道。
+	Run.grants.clear()
+	Run.grants["gunner_scatter"] = true
+	battle.hero_unit.weapon_id = "firelance"
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 3.0), 0.0)
+	var scatter_target: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	scatter_target.max_hp = 500.0
+	scatter_target.hp = 500.0
+	scatter_target.move_speed = 0.0
+	scatter_target.attack_cd = 9999.0
+	battle.hero_unit.attack_cd = 0.0
+	var hp_before := scatter_target.hp
+	battle.hero_unit.attack_if_ready()
+	await get_tree().create_timer(0.5).timeout
+	var scatter_loss := hp_before - scatter_target.hp
+	almost(scatter_loss, battle.hero_unit.attack_damage * 0.48 * 2.0, "散铳同一目标最多中两道", 2.0)
+	# 炽焰铳管：每秒 4 点灼烧。
+	scatter_target.burn_stacks = 0
+	scatter_target.burn_dps = 0.0
+	scatter_target.burn_until = 0.0
+	Run.grants.clear()
+	Run.grants["firelance_burn"] = true
+	battle.apply_on_hit(scatter_target, {"burn": true}, battle.hero_unit)
+	almost(scatter_target.burn_dps, 4.0, "炽焰铳管每秒 4 点灼烧", 0.1)
+	_clear_projectiles()
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	await get_tree().process_frame
+
+	# 天火焚城：火油命中灼烧目标时引爆层数。
+	Run.grants.clear()
+	battle.spawn_enemy_at("grunt", Vector3(5, 0, 8), 0.0)
+	var burning: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	burning.max_hp = 500.0
+	burning.hp = 500.0
+	burning.apply_burn(3.0, 4.0)
+	var burning_before := burning.hp
+	battle.firepot_ignite(CombatUnit.Team.ALLY, burning.global_position, 10.0, 4.5, battle.hero_unit)
+	check(burning.burn_stacks == 0, "火油引爆灼烧层数")
+	check(burning.hp < burning_before, "火油引爆造成爆发伤害")
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	await get_tree().process_frame
+
+	# 血战收割：击杀后下一次挥砍 +30%，并消耗该增益。
+	Run.grants.clear()
+	Run.grants["sword_harvest"] = true
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.weapon = Content.weapon("sword")
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 2.5), 0.0)
+	var victim: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	victim.hp = 1.0
+	battle.apply_damage(battle.hero_unit, victim, 50.0)
+	check(Run.grants.has("sword_harvest_next"), "血战收割击杀后获得下一刀增益")
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.attack_if_ready()
+	check(not Run.grants.has("sword_harvest_next"), "下一刀挥出后消耗收割增益")
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	await get_tree().process_frame
+
+	# 三棱透甲：对攻城槌与敌将 +40%，普通兵不吃加成。
+	Run.grants.clear()
+	Run.grants["spear_armor_pierce"] = true
+	battle.hero_unit.weapon_id = "spear"
+	battle.spawn_enemy_at("ram", Vector3(0, 0, 6), 0.0)
+	var ram: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	ram.max_hp = 1000.0
+	ram.hp = 1000.0
+	battle.spawn_enemy_at("grunt", Vector3(3, 0, 6), 0.0)
+	var normal: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	normal.max_hp = 1000.0
+	normal.hp = 1000.0
+	var ram_before := ram.hp
+	var normal_before := normal.hp
+	battle.apply_damage(battle.hero_unit, ram, 10.0)
+	battle.apply_damage(battle.hero_unit, normal, 10.0)
+	almost(ram_before - ram.hp, 14.0, "透甲枪尖对攻城槌 +40%", 0.1)
+	almost(normal_before - normal.hp, 10.0, "透甲枪尖不对普通兵加成", 0.1)
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	await get_tree().process_frame
+
+	# 敌将削韧：游龙刺战技窗口 +25%，铁砂破甲弹 +25%。
+	battle.spawn_boss(Content.boss("warlord_feng"))
+	await get_tree().process_frame
+	var boss: BossUnit = battle.boss
+	if boss != null:
+		Run.grants.clear()
+		boss.poise = boss.poise_max
+		var base_before := boss.poise
+		boss.receive_damage(10.0, battle.hero_unit)
+		var base_poise := base_before - boss.poise
+		Run.grants["spear_poise"] = true
+		battle.hero_unit.weapon_id = "spear"
+		battle.hero_unit.poise_bonus_until = GameClock.game_seconds + 1.0
+		boss.poise = boss.poise_max
+		var spear_before := boss.poise
+		boss.receive_damage(10.0, battle.hero_unit)
+		var spear_poise := spear_before - boss.poise
+		almost(spear_poise, base_poise * 1.25, "游龙刺提高长枪削韧", 0.05)
+		Run.grants.clear()
+		Run.grants["firelance_iron"] = true
+		battle.hero_unit.weapon_id = "firelance"
+		boss.poise = boss.poise_max
+		var gun_before := boss.poise
+		boss.receive_damage(10.0, battle.hero_unit)
+		var gun_poise := gun_before - boss.poise
+		almost(gun_poise, base_poise * 1.25, "铁砂破甲弹提高火铳削韧", 0.05)
+		boss.queue_free()
+		battle.boss = null
+		battle.enemies.erase(boss)
+		await get_tree().process_frame
+
+	# 裂甲震荡：敌将破防时震伤周围杂兵，不重复伤 Boss。
+	battle.spawn_boss(Content.boss("warlord_feng"))
+	await get_tree().process_frame
+	var shock_boss: BossUnit = battle.boss
+	if shock_boss != null:
+		Run.grants.clear()
+		Run.grants["break_shock"] = true
+		battle.spawn_enemy_at("grunt", shock_boss.global_position + Vector3(0, 0, 1.5), 0.0)
+		var neighbor: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+		neighbor.max_hp = 500.0
+		neighbor.hp = 500.0
+		neighbor.move_speed = 0.0
+		neighbor.attack_cd = 9999.0
+		var neighbor_before := neighbor.hp
+		for _i in 20:
+			if shock_boss.is_broken():
+				break
+			battle.apply_damage(battle.hero_unit, shock_boss, 40.0)
+		check(shock_boss.is_broken(), "连续削韧使敌将进入破防")
+		check(neighbor.hp < neighbor_before, "裂甲震荡震伤破防周围杂兵")
+		shock_boss.queue_free()
+		battle.boss = null
+		battle.enemies.erase(shock_boss)
+		for enemy: CombatUnit in battle.enemies.duplicate():
+			enemy.queue_free()
+		battle.enemies.clear()
+		await get_tree().process_frame
+	Run.grants.clear()
+	Run.hero_bow_tier = 0
+
+
+func _clear_projectiles() -> void:
+	for projectile: Node in battle.projectiles.duplicate():
+		if is_instance_valid(projectile):
+			projectile.queue_free()
+	battle.projectiles.clear()
 
 
 func _test_hero_death() -> void:

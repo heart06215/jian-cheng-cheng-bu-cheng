@@ -172,6 +172,12 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	if source is TowerSlot:
 		poise_hit *= 0.7
 	poise_hit *= 1.0 + Run.modifier("boss_poise_damage")
+	if source is HeroUnit:
+		var attacker := source as HeroUnit
+		if attacker.weapon_id == "firelance" and Run.grants.has("firelance_iron"):
+			poise_hit *= 1.25
+		if attacker.weapon_id == "spear" and Run.grants.has("spear_poise") and GameClock.game_seconds <= attacker.poise_bonus_until:
+			poise_hit *= 1.25
 	poise = maxf(0.0, poise - poise_hit)
 	if poise > 0.0:
 		return
@@ -189,6 +195,8 @@ func receive_damage(amount: float, source: Node = null) -> void:
 			battlefield.spawn_boss_break(global_position, 3.2)
 		elif battlefield.has_method("spawn_aoe_effect"):
 			battlefield.spawn_aoe_effect(global_position, 3.2, Color(1.0, 0.72, 0.30))
+		if Run.grants.has("break_shock") and battlefield.has_method("boss_break_shock"):
+			battlefield.boss_break_shock(global_position, 4.5, self)
 		battlefield.add_shake(0.22)
 		if battlefield.hud != null:
 			battlefield.hud.show_toast("敌将破防！趁势猛攻！")

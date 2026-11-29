@@ -36,6 +36,8 @@ var home_anchor: Vector3 = Vector3.ZERO
 var last_attack_time: float = -10.0
 var combo_count: int = 0
 var combo_last_time: float = -10.0
+## 游龙刺：长枪战技命中后的短暂削韧加成窗口。
+var poise_bonus_until: float = -1.0
 var fury_until: float = -1.0
 var fury_cd_until: float = -1.0
 var weapon_model: Node3D
@@ -80,8 +82,8 @@ func setup_hero(weapon_key: String) -> void:
 	scale_body(1.25)
 	_attach_weapon()
 	if weapon_id == "spear" and model_instance != null:
-		# 长枪模型只带了单段 attack；复用盾刀同骨架的三段挥击，避免长枪没有连段。
-		model_instance.inherit_animations("res://assets/glb/units/hero.glb", ["attack_1", "attack_2", "attack_3"])
+		# 长枪模型只带了单段 attack；复用苗刀同骨架的三段挥击，避免长枪没有连段。
+		model_instance.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
 	_build_aim_indicator()
 	collision_layer = 2
 	collision_mask = 1
@@ -391,8 +393,9 @@ func attack_if_ready() -> void:
 			damage_value *= 1.45
 		if GameClock.game_seconds < fury_until:
 			damage_value *= 1.5
-		if Run.grants.has("sword_harvest") and Run.grants.has("sword_harvest_next"):
+		if Run.grants.has("sword_harvest_next"):
 			damage_value *= 1.3
+			Run.grants.erase("sword_harvest_next")
 		if weapon_id == "sword":
 			arc += float(Run.grants.get("sword_arc", 0.0))
 			reach *= 1.0 + float(Run.grants.get("sword_range", 0.0))
@@ -420,6 +423,11 @@ func attack_if_ready() -> void:
 			damage_value = attack_damage * 1.4
 			battlefield.spawn_aoe_effect(position, reach, Color(0.95, 0.75, 0.35))
 		var hits: Array = battlefield.enemies_in_arc(position, reach, rotation.y, arc)
+		if weapon_id == "spear" and Run.grants.has("spear_sweep"):
+			var push_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			for hit: Variant in hits:
+				if hit is CombatUnit:
+					(hit as CombatUnit).apply_knockback(push_dir, 2.0)
 		if bool(Run.grants.get("spear_line", false)) and weapon_id == "spear":
 			var extra: Array = battlefield.enemies_in_arc(position, attack_range * 1.5, rotation.y, 45.0)
 			for candidate: Variant in extra:
@@ -457,7 +465,7 @@ func attack_if_ready() -> void:
 			battlefield.spawn_projectile_ray(
 				self, position + Vector3(0, 1.0, 0) + dragon_dir * 0.6, dragon_dir,
 				attack_damage * 1.15, 34.0, 20.0, 0.4, 3, 0.0,
-				Color(0.62, 0.82, 0.95), 1.2
+				Color(0.62, 0.82, 0.95), 1.2, [], false, {"knockback": 3.0}
 			)
 		var lunge := 2.2 if weapon_id == "miaodao" else 1.35
 		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * lunge
@@ -518,22 +526,38 @@ func attack_if_ready() -> void:
 	battlefield.notify_hero_attack()
 	AudioManager.play_sfx("attack_gun" if weapon_id == "firelance" else "attack_bow", -8.0 if weapon_id == "firelance" else -10.0)
 	var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
-	var arrows := 1 + int(Run.grants.get("multishot", 0))
-	var spread_deg := 7.0
-	var arrow_factor := 0.55
-	if weapon_id == "firelance" and bool(Run.grants.get("gunner_scatter", false)):
-		arrows = 3
-		spread_deg = 9.0
-		arrow_factor = 0.48
 	var arrow_damage := attack_damage * damage_mult
-	if arrows > 1:
-		arrow_damage *= arrow_factor
-		for i in arrows:
-			var offset := deg_to_rad(spread_deg * (float(i) - float(arrows - 1) * 0.5))
+	var extra_arrows := int(Run.grants.get("multishot", 0))
+	var scatter := weapon_id == "firelance" and bool(Run.grants.get("gunner_scatter", false))
+	if scatter:
+		# 三眼铳：三道 48% 短铳，总夹角 18°；同一目标最多中两道。
+		var scatter_hits: Dictionary = {}
+		for i in 3:
+			var offset := deg_to_rad(9.0 * (float(i) - 1.0))
+			var shot_dir := direction.rotated(Vector3.UP, offset)
+			var shot: Projectile = battlefield.spawn_projectile_ray(
+				self, origin, shot_dir, arrow_damage * 0.48, projectile_speed, attack_range,
+				float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
+				Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
+				explosive_radius, explosive_ratio
+			)
+			if shot != null:
+				shot.shared_hits = scatter_hits
+				shot.max_shared_hits = 2
+	elif extra_arrows > 0:
+		# 矢如飞蝗：主箭保持 100%，额外两支各 55%。
+		battlefield.spawn_projectile_ray(
+			self, origin, direction, arrow_damage, projectile_speed * speed_mult,
+			attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
+			Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
+			size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
+		)
+		for i in extra_arrows:
+			var offset := deg_to_rad(7.0 * (float(i) + 1.0) * (1.0 if i % 2 == 0 else -1.0))
 			var shot_dir := direction.rotated(Vector3.UP, offset)
 			battlefield.spawn_projectile_ray(
-				self, origin, shot_dir, arrow_damage, projectile_speed, attack_range,
-				float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
+				self, origin, shot_dir, arrow_damage * 0.55, projectile_speed * speed_mult,
+				attack_range, float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
 				Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
 				explosive_radius, explosive_ratio
 			)
@@ -735,6 +759,8 @@ func try_skill() -> void:
 			var distance := float(skill.get("distance", 8.0))
 			var destination := _clamp_to_arena(position + dash_dir * distance)
 			position = destination
+			if weapon_id == "spear" and Run.grants.has("spear_poise"):
+				poise_bonus_until = GameClock.game_seconds + 0.25
 			battlefield.aoe_damage(team, position, power, radius, self)
 			invuln_until = GameClock.game_seconds + 0.2
 		"rain":

@@ -31,6 +31,9 @@ var explosive_radius: float = 0.0
 var explosive_ratio: float = 0.0
 var visual_override: String = ""
 var bounces_left: int = 0
+## 散射类连发共用命中计数：同一目标最多承受 max_shared_hits 道。
+var shared_hits: Dictionary = {}
+var max_shared_hits: int = 0
 
 
 func setup_ray(
@@ -236,7 +239,15 @@ func _physics_process(delta: float) -> void:
 				break
 			var unit: CombatUnit = entry["unit"]
 			var point: Vector3 = entry["point"]
-			hit_ids[unit.get_instance_id()] = true
+			var unit_id := unit.get_instance_id()
+			if max_shared_hits > 0:
+				var shared_count := int(shared_hits.get(unit_id, 0))
+				if shared_count >= max_shared_hits:
+					# 同一目标已达散射上限：本弹掠过，不再重复扣血。
+					hit_ids[unit_id] = true
+					continue
+				shared_hits[unit_id] = shared_count + 1
+			hit_ids[unit_id] = true
 			var factor := float(falloff[mini(hit_count, falloff.size() - 1)])
 			battlefield.apply_damage(source_node, unit, damage * factor)
 			if not on_hit.is_empty():
@@ -298,7 +309,10 @@ func _segment_wall_hit(from: Vector3, to: Vector3) -> Variant:
 func _finish(at_destination: bool) -> void:
 	if battlefield != null and is_instance_valid(battlefield):
 		if aoe_radius > 0.0:
-			battlefield.aoe_damage(team, global_position, damage, aoe_radius, source_node)
+			if visual_override.contains("proj_firepot") and Run.grants.has("skyfire") and battlefield.has_method("firepot_ignite"):
+				battlefield.firepot_ignite(team, global_position, damage, aoe_radius, source_node)
+			else:
+				battlefield.aoe_damage(team, global_position, damage, aoe_radius, source_node)
 			if battlefield.has_method("spawn_aoe_effect"):
 				battlefield.spawn_aoe_effect(global_position, aoe_radius, tint)
 		elif not at_destination and hit_count == 0:
