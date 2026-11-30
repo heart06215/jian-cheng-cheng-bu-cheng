@@ -1781,13 +1781,14 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 func apply_on_hit(target: CombatUnit, effects: Dictionary, source: Node) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive:
 		return
+	var allied_source := source_team(source) == CombatUnit.Team.ALLY
 	if bool(effects.get("frost", false)):
-		target.apply_slow(0.5 if Run.grants.has("frost_fan") else 0.65, 2.5)
+		target.apply_slow(0.5 if allied_source and Run.grants.has("frost_fan") else 0.65, 2.5)
 	if bool(effects.get("burn", false)):
 		var burn_dps := 3.0
-		if Run.grants.has("flame_pierce"):
+		if allied_source and Run.grants.has("flame_pierce"):
 			burn_dps = 4.5
-		elif Run.grants.has("firelance_burn") and source == hero_unit and hero_unit != null and hero_unit.weapon_id == "firelance":
+		elif allied_source and Run.grants.has("firelance_burn") and source == hero_unit and hero_unit != null and hero_unit.weapon_id == "firelance":
 			burn_dps = 4.0
 		target.apply_burn(burn_dps, 4.0)
 	if effects.has("knockback") and source is Node3D:
@@ -2742,7 +2743,8 @@ func spawn_projectile_ray(
 		spawn_muzzle_flash(origin, color, 0.55)
 	var node := Projectile.new()
 	node.setup_ray(self, source, source_team(source), origin, direction, damage, speed, max_distance, radius, penetration, aoe, color, visual_size, falloff_value, heavy, on_hit_effects, explosive_radius, explosive_ratio, model_override)
-	node.bounces_left = bounce_count if bounce_count >= 0 else (1 if Run.grants.has("bounce_shot") and aoe <= 0.0 else 0)
+	var allied_shot := source_team(source) == CombatUnit.Team.ALLY
+	node.bounces_left = bounce_count if bounce_count >= 0 else (1 if allied_shot and Run.grants.has("bounce_shot") and aoe <= 0.0 else 0)
 	projectiles_root.add_child(node)
 	projectiles.append(node)
 	return node

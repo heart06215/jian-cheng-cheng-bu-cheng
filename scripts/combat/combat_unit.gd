@@ -180,7 +180,7 @@ func apply_burn(dps: float, duration: float, stacks: int = 1) -> void:
 	burn_stacks += maxi(1, stacks)
 	burn_dps = maxf(burn_dps, dps) + 0.35 * float(maxi(0, burn_stacks - 1))
 	burn_until = maxf(burn_until, GameClock.game_seconds + duration)
-	if burn_stacks >= 5 and Run.grants.has("skyfire") and battlefield != null and battlefield.has_method("burn_detonate"):
+	if burn_stacks >= 5 and team == Team.ENEMY and Run.grants.has("skyfire") and battlefield != null and battlefield.has_method("burn_detonate"):
 		battlefield.burn_detonate(self)
 
 

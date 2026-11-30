@@ -46,6 +46,7 @@ func _ready() -> void:
 	await _test_bow_charge()
 	await _test_gemini_cards()
 	await _test_card_v2_effects()
+	await _test_team_buff_separation()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.ended = true
 	battle._end_resolved = true
@@ -756,6 +757,14 @@ func _test_gemini_cards() -> void:
 		var base_before := boss.poise
 		boss.receive_damage(10.0, battle.hero_unit)
 		var base_poise := base_before - boss.poise
+		battle.hero_unit.poise_mult = 1.8
+		battle.hero_unit.poise_mult_until = GameClock.game_seconds + 1.0
+		boss.poise = boss.poise_max
+		var heavy_before := boss.poise
+		boss.receive_damage(10.0, battle.hero_unit)
+		almost(heavy_before - boss.poise, base_poise * 1.8, "重击分类提高 Boss 削韧", 0.05)
+		battle.hero_unit.poise_mult = 1.0
+		battle.hero_unit.poise_mult_until = -1.0
 		Run.grants["spear_poise"] = true
 		battle.hero_unit.weapon_id = "spear"
 		battle.hero_unit.poise_bonus_until = GameClock.game_seconds + 1.0
@@ -964,6 +973,91 @@ func _test_card_v2_effects() -> void:
 	battle.ended = true
 	battle._end_resolved = true
 	battle._resolution_queued = false
+
+
+func _test_team_buff_separation() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	GameClock.reset()
+	battle.ended = false
+	battle.upgrade_open = false
+	battle._wall_broken_end = false
+	battle._boss_killed_end = false
+	battle._timeout_end = false
+	battle._scripted_defeat_end = false
+	battle._end_resolved = false
+	battle._resolution_queued = false
+	battle.battle_time = 0.0
+	battle.defense.broken = false
+	battle.defense.damage_multiplier = 1.0
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.weapon = Content.weapon("bow")
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	Run.grants.clear()
+	Run.modifiers.clear()
+
+	# 精炼火药只加强我方 AoE。
+	Run.grants["blast_powder"] = 0.30
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 6), 0.0)
+	var enemy: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	enemy.max_hp = 500.0
+	enemy.hp = 500.0
+	var enemy_before := enemy.hp
+	battle.aoe_damage(CombatUnit.Team.ALLY, enemy.global_position, 10.0, 1.0, battle.hero_unit)
+	almost(enemy_before - enemy.hp, 13.0, "精炼火药加强我方爆炸", 0.1)
+	battle._spawn_ally("spear", Vector3(3, 0, -8))
+	await get_tree().process_frame
+	var ally: CombatUnit = battle.allies[battle.allies.size() - 1]
+	ally.max_hp = 500.0
+	ally.hp = 500.0
+	var ally_before := ally.hp
+	battle.aoe_damage(CombatUnit.Team.ENEMY, ally.global_position, 10.0, 1.0, null)
+	almost(ally_before - ally.hp, 10.0, "敌方爆炸不吃玩家精炼火药", 0.1)
+
+	# 减速强度/持续时间羁绊只作用于敌方。
+	Run.grants.clear()
+	Run.modifiers["slow_strength"] = 0.20
+	Run.modifiers["slow_duration"] = 1.0
+	enemy.slow_until = -1.0
+	enemy.slow_factor = 1.0
+	enemy.apply_slow(0.6, 2.0)
+	almost(enemy.slow_factor, 0.4, "拒敌羁绊加强我方对敌减速", 0.01)
+	check(enemy.slow_until - GameClock.game_seconds >= 2.9, "拒敌羁绊延长对敌减速")
+	ally.slow_until = -1.0
+	ally.slow_factor = 1.0
+	ally.apply_slow(0.6, 2.0)
+	almost(ally.slow_factor, 0.6, "敌方减速我方不吃拒敌羁绊", 0.01)
+
+	# 弹射飞矢只给我方弹体。
+	Run.grants.clear()
+	Run.grants["bounce_shot"] = true
+	var enemy_shot: Projectile = battle.spawn_projectile(enemy, ally, 10.0, 0.0, 30.0, Color.WHITE)
+	check(enemy_shot != null and enemy_shot.bounces_left == 0, "敌方弹体不触发弹射飞矢")
+	var player_shot: Projectile = battle.spawn_projectile(battle.hero_unit, enemy, 10.0, 0.0, 30.0, Color.WHITE)
+	check(player_shot != null and player_shot.bounces_left == 1, "我方弹体触发弹射飞矢")
+	_clear_projectiles()
+
+	# 天火焚城只引爆敌方身上的灼烧，不引爆我方友军。
+	Run.grants.clear()
+	Run.grants["skyfire"] = true
+	ally.burn_stacks = 0
+	ally.burn_until = -1.0
+	for _i in 5:
+		ally.apply_burn(3.0, 4.0)
+	check(ally.alive and ally.burn_stacks == 5, "敌方灼烧我方不触发天火焚城")
+
+	for unit: CombatUnit in battle.enemies.duplicate():
+		unit.queue_free()
+	battle.enemies.clear()
+	for ally_unit: CombatUnit in battle.allies.duplicate():
+		ally_unit.queue_free()
+	battle.allies.clear()
+	await get_tree().process_frame
+	Run.grants.clear()
+	Run.modifiers.clear()
+	GameClock.reset()
 
 
 func _test_hero_death() -> void:

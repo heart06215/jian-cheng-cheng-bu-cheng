@@ -309,7 +309,7 @@ func _segment_wall_hit(from: Vector3, to: Vector3) -> Variant:
 func _finish(at_destination: bool) -> void:
 	if battlefield != null and is_instance_valid(battlefield):
 		if aoe_radius > 0.0:
-			if visual_override.contains("proj_firepot") and Run.grants.has("skyfire") and battlefield.has_method("firepot_ignite"):
+			if team == CombatUnit.Team.ALLY and visual_override.contains("proj_firepot") and Run.grants.has("skyfire") and battlefield.has_method("firepot_ignite"):
 				battlefield.firepot_ignite(team, global_position, damage, aoe_radius, source_node)
 			else:
 				battlefield.aoe_damage(team, global_position, damage, aoe_radius, source_node)

@@ -174,6 +174,8 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	poise_hit *= 1.0 + Run.modifier("boss_poise_damage")
 	if source is HeroUnit:
 		var attacker := source as HeroUnit
+		if GameClock.game_seconds <= attacker.poise_mult_until:
+			poise_hit *= attacker.poise_mult
 		if attacker.weapon_id == "firelance" and Run.grants.has("firelance_iron"):
 			poise_hit *= 1.25
 		if attacker.weapon_id == "spear" and Run.grants.has("spear_poise") and GameClock.game_seconds <= attacker.poise_bonus_until:

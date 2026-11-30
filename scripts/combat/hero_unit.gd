@@ -38,6 +38,9 @@ var combo_count: int = 0
 var combo_last_time: float = -10.0
 ## 游龙刺：长枪战技命中后的短暂削韧加成窗口。
 var poise_bonus_until: float = -1.0
+## 重击分类：本次攻击对 Boss 的削韧倍率与有效窗口。
+var poise_mult: float = 1.0
+var poise_mult_until: float = -1.0
 var fury_until: float = -1.0
 var fury_cd_until: float = -1.0
 var weapon_model: Node3D
@@ -103,6 +106,8 @@ func setup_hero(weapon_key: String) -> void:
 	bow_charge_start = -1.0
 	buffered_bow_charge = -1.0
 	undying_uses = 0
+	poise_mult = 1.0
+	poise_mult_until = -1.0
 
 
 func _attach_weapon() -> void:
@@ -483,6 +488,14 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 					hits.append(candidate)
 					pending_melee.append({"targets": [candidate], "damage": attack_damage * 0.55, "time": 0.12})
 					break
+		poise_mult = 1.0
+		if combo_hit == 3:
+			poise_mult = 1.8
+		elif weapon_id == "miaodao":
+			poise_mult = 1.4
+		elif weapon_id == "spear":
+			poise_mult = 1.3
+		poise_mult_until = now + 0.35
 		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
 		if weapon_id == "spear":
 			battlefield.spawn_spear_thrust(position, rotation.y, reach)
@@ -553,6 +566,12 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			penetration = maxi(penetration, 2)
 			heavy = true
 	var direction := aim_dir
+	poise_mult = 1.0
+	if weapon_id == "firelance":
+		poise_mult = 1.5
+	elif charged and charge_ratio >= 0.65:
+		poise_mult = 1.8
+	poise_mult_until = GameClock.game_seconds + 1.2
 	var arrow_frost := bool(Run.grants.get("frost", false))
 	var arrow_burn := bool(Run.grants.get("burn", false))
 	var on_hit: Dictionary = {}
@@ -818,6 +837,8 @@ func try_skill() -> void:
 	var skill: Dictionary = weapon.get("skill", {})
 	var skill_type := String(skill.get("type", "aoe"))
 	skill_cd = float(skill.get("cooldown", 9.0)) * maxf(0.3, 1.0 + Run.modifier("skill_cooldown"))
+	poise_mult = 2.0
+	poise_mult_until = GameClock.game_seconds + 0.5
 	if weapon_id == "spear":
 		skill_cd = maxf(1.0, skill_cd - float(Run.grants.get("spear_skill_cd", 0.0)))
 	elif weapon_id == "miaodao":
