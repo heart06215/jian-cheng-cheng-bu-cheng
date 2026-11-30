@@ -109,6 +109,12 @@ func revive_full() -> void:
 	hp = max_hp
 	target = null
 	revive_timer = 0.0
+	if Run.grants.has("frm_key"):
+		Run.add_temp_modifier("ally_damage", float(Run.grants.get("frm_key_pct", 0.3)), float(Run.grants.get("frm_key_dur", 8.0)))
+	elif Run.grants.has("frm_rise"):
+		Run.add_temp_modifier("ally_damage", 0.15, 4.0)
+	if battlefield != null and battlefield.has_method("_refresh_from_modifiers"):
+		battlefield._refresh_from_modifiers()
 	collision_layer = 2
 	collision_mask = 1
 	visible = true

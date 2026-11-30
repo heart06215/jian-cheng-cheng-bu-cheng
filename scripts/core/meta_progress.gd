@@ -8,6 +8,8 @@ const SAVE_PATH := "user://meta_progress.json"
 const SAVE_VERSION := 2
 ## 战役章节顺序：必须按序通关，后一章才在选关界面开放。
 const CHAPTER_ORDER := ["ch01", "ch02", "ch03"]
+## 章节首通额外功勋：配合武库成本减半，三章打完可解锁大半节点。
+const CHAPTER_CLEAR_MERIT := 30
 
 var growth_points: int = 0
 var total_growth: int = 0
@@ -434,6 +436,8 @@ func mark_chapter_cleared(chapter_id: String) -> bool:
 	if not CHAPTER_ORDER.has(chapter_id) or cleared_chapters.has(chapter_id):
 		return false
 	cleared_chapters.append(chapter_id)
+	growth_points += CHAPTER_CLEAR_MERIT
+	total_growth += CHAPTER_CLEAR_MERIT
 	save_meta()
 	return true
 

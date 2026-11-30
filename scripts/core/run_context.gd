@@ -24,6 +24,9 @@ var hero_bow_tier: int = 0
 var tower_bow_tier: int = 0
 var grants: Dictionary = {}
 var taken_upgrades: Array = []
+## 七大流派羁绊等级（2/3/4）与临时增益。
+var bond_levels: Dictionary = {}
+var temp_mods: Dictionary = {}
 ## 本局招募账本：只记录玩家实际花资源买的兵，撤回时按当时单价返还。
 var recruit_ledger: Array[Dictionary] = []
 var event_queue: Array[String] = []
@@ -59,6 +62,8 @@ func start(chapter_data: Dictionary, seed_in: int = 0) -> void:
 	grants.clear()
 	weapon_modifiers.clear()
 	taken_upgrades.clear()
+	bond_levels.clear()
+	temp_mods.clear()
 	recruit_ledger.clear()
 	event_queue.clear()
 	events_resolved = 0
@@ -94,7 +99,123 @@ func rng_tag(tag: String) -> RandomNumberGenerator:
 
 
 func modifier(key: String) -> float:
-	return float(modifiers.get(key, 0.0))
+	var total := float(modifiers.get(key, 0.0))
+	var entries: Variant = temp_mods.get(key, [])
+	if entries is Array:
+		for entry: Variant in entries:
+			if entry is Dictionary and float(entry.get("until", 0.0)) > GameClock.game_seconds:
+				total += float(entry.get("value", 0.0))
+	return total
+
+
+func add_temp_modifier(key: String, value: float, duration: float) -> void:
+	temp_mods[key] = [{"value": value, "until": GameClock.game_seconds + maxf(0.0, duration)}]
+
+
+func tick_temp_mods(now: float) -> bool:
+	var changed := false
+	for key: String in temp_mods.keys():
+		var before: Array = temp_mods[key]
+		var kept: Array = []
+		for entry: Variant in before:
+			if entry is Dictionary and float(entry.get("until", 0.0)) > now:
+				kept.append(entry)
+		if kept.is_empty():
+			temp_mods.erase(key)
+			changed = true
+		elif kept.size() != before.size():
+			temp_mods[key] = kept
+			changed = true
+	return changed
+
+
+## 按持有卡牌统计七大流派（不同卡计数，升级/重复不重复计）。
+func card_tag_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	var seen: Dictionary = {}
+	for entry: Variant in taken_upgrades:
+		if not (entry is Dictionary):
+			continue
+		var card_id := String(entry.get("id", ""))
+		if card_id == "" or seen.has(card_id):
+			continue
+		seen[card_id] = true
+		var card: Dictionary = Content.upgrade(card_id)
+		for tag: Variant in card.get("tags", []):
+			var tag_id := String(tag)
+			counts[tag_id] = int(counts.get(tag_id, 0)) + 1
+	return counts
+
+
+func bond_level(tag: String) -> int:
+	return int(bond_levels.get(tag, 0))
+
+
+## 每次拿卡后重算羁绊；只补发新跨过的等级，避免重复叠加。
+func refresh_bonds() -> void:
+	var counts := card_tag_counts()
+	for tag: String in ["hunt", "control", "formation", "arsenal", "valor", "bastion", "blast"]:
+		var count := int(counts.get(tag, 0))
+		var level := 4 if count >= 4 else (3 if count >= 3 else (2 if count >= 2 else 0))
+		var applied := int(bond_levels.get(tag, 0))
+		if level <= applied:
+			continue
+		for step in range(applied + 1, level + 1):
+			_apply_bond_reward(tag, step)
+		bond_levels[tag] = level
+
+
+func _apply_bond_reward(tag: String, level: int) -> void:
+	match tag:
+		"hunt":
+			if level == 2:
+				add_modifier("damage_vs_elite", 0.20)
+			elif level == 3:
+				add_modifier("boss_max_hp_reduction", 0.20)
+			elif level == 4:
+				add_modifier("boss_damage", 0.40)
+		"control":
+			if level == 2:
+				add_modifier("slow_duration", 1.0)
+			elif level == 3:
+				add_modifier("slow_strength", 0.20)
+			elif level == 4:
+				add_modifier("damage_vs_slowed_bond", 0.30)
+		"formation":
+			if level == 2:
+				add_modifier("ally_hp", 0.20)
+			elif level == 3:
+				add_modifier("ally_damage", 0.20)
+			elif level == 4:
+				add_modifier("ally_haste", 0.20)
+		"arsenal":
+			if level == 2:
+				add_modifier("tower_haste", 0.20)
+			elif level == 3:
+				add_modifier("tower_damage", 0.30)
+			elif level == 4:
+				add_modifier("ally_ranged_damage", 0.40)
+		"valor":
+			if level == 2:
+				add_modifier("hero_max_hp", 0.30)
+			elif level == 3:
+				add_modifier("hero_damage", 0.30)
+			elif level == 4:
+				add_modifier("skill_cooldown", -0.50)
+		"bastion":
+			if level == 2:
+				add_modifier("wall_max_hp", 0.16)
+			elif level == 3:
+				add_modifier("wall_damage_reduction", 0.20)
+			elif level == 4:
+				add_modifier("tower_damage", 0.30)
+		"blast":
+			if level == 2:
+				add_modifier("blast_radius", 0.30)
+			elif level == 3:
+				add_modifier("blast_damage", 0.40)
+			elif level == 4:
+				add_modifier("blast_knockback", 2.0)
 
 
 func weapon_modifier(weapon_id: String, stat: String) -> float:

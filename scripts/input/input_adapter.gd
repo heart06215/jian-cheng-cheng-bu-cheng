@@ -93,6 +93,10 @@ func attack_held() -> bool:
 	return Input.is_action_pressed("attack")
 
 
+func attack_released() -> bool:
+	return Input.is_action_just_released("attack")
+
+
 func action_just_pressed(action: String) -> bool:
 	return InputMap.has_action(action) and Input.is_action_just_pressed(action)
 

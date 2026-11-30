@@ -95,7 +95,7 @@ func has_animation(state: String) -> bool:
 
 
 ## 可复用动作：同骨架模型缺某个动作时，从 donor 复制动画资源，不新增美术。
-func inherit_animations(donor_path: String, animation_names: Array) -> void:
+func inherit_animations(donor_path: String, animation_names: Array, overwrite: bool = false) -> void:
 	if animation_player == null or not ResourceLoader.exists(donor_path):
 		return
 	var packed := load(donor_path)
@@ -105,22 +105,24 @@ func inherit_animations(donor_path: String, animation_names: Array) -> void:
 	var donor_player := donor.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if donor_player != null:
 		for animation_name: String in animation_names:
-			if animation_player.has_animation(animation_name) or not donor_player.has_animation(animation_name):
+			if (animation_player.has_animation(animation_name) and not overwrite) or not donor_player.has_animation(animation_name):
 				continue
 			var clip := donor_player.get_animation(animation_name)
-			_add_animation_clip(animation_player, animation_name, clip)
+			_add_animation_clip(animation_player, animation_name, clip, overwrite)
 			if lod1_player != null:
-				_add_animation_clip(lod1_player, animation_name, clip)
+				_add_animation_clip(lod1_player, animation_name, clip, overwrite)
 	donor.free()
 
 
-func _add_animation_clip(player: AnimationPlayer, animation_name: String, clip: Animation) -> void:
+func _add_animation_clip(player: AnimationPlayer, animation_name: String, clip: Animation, overwrite: bool = false) -> void:
 	var libraries := player.get_animation_library_list()
 	var library_name := String(libraries[0]) if not libraries.is_empty() else ""
 	var library := player.get_animation_library(library_name)
 	if library == null:
 		library = AnimationLibrary.new()
 		player.add_animation_library(library_name, library)
+	if overwrite and library.has_animation(animation_name):
+		library.remove_animation(animation_name)
 	library.add_animation(animation_name, clip)
 
 

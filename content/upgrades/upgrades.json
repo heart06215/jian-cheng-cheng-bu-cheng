@@ -1,96 +1,5 @@
 [
   {
-    "id": "eco_farm",
-    "name": "《农政全书》· 圩田",
-    "desc": "明代徐光启所倡沿海筑堤护田之法，抗涝丰产。全局产业产出 +18%。",
-    "phase": "prep",
-    "rarity": "rare",
-    "category": "经济",
-    "effects": {
-      "economy_yield": 0.18
-    }
-  },
-  {
-    "id": "eco_store",
-    "name": "屯田积谷令",
-    "desc": "明代海防卫所“三分守城、七分屯种”之制，以屯养军。本局各资源可用储量 +8%。",
-    "phase": "prep",
-    "rarity": "common",
-    "category": "经济",
-    "effects": {
-      "reserve_bonus": 0.08
-    }
-  },
-  {
-    "id": "eco_market",
-    "name": "月港开海通商",
-    "desc": "隆庆开关后东南海商辐辏，茶丝换银。立刻获得食物 60、黄金 100。",
-    "phase": "prep",
-    "rarity": "common",
-    "category": "经济",
-    "effects": {},
-    "stock_gain": {
-      "food": 60,
-      "gold": 100
-    }
-  },
-  {
-    "id": "eco_recruit",
-    "name": "募兵安家银例",
-    "desc": "按宗族乡约统一筹发安家粮饷，减少中间盘剥。本局招募费用 -12%。",
-    "phase": "prep",
-    "rarity": "rare",
-    "category": "经济",
-    "effects": {
-      "recruit_discount": 0.12
-    }
-  },
-  {
-    "id": "eco_tower",
-    "name": "军器局匠户轮班",
-    "desc": "明代工部征调各地木石匠户轮番赴边修械。本局塔型改造费用 -15%。",
-    "phase": "prep",
-    "rarity": "common",
-    "category": "塔防",
-    "effects": {
-      "tower_discount": 0.15
-    }
-  },
-  {
-    "id": "eco_ally_hp",
-    "name": "多层浸油纸甲",
-    "desc": "南方多雨潮湿，明军以坚韧桑皮纸叠压浸油制甲，防矢而不易锈蚀。友军最大生命 +15%。",
-    "phase": "prep",
-    "rarity": "common",
-    "category": "军阵",
-    "effects": {
-      "ally_hp": 0.15
-    }
-  },
-  {
-    "id": "eco_ally_dmg",
-    "name": "《练兵实纪》· 阵法",
-    "desc": "戚继光总结蓟州与浙东实战经验，令行禁止。友军伤害 +15%。",
-    "phase": "prep",
-    "rarity": "common",
-    "category": "军阵",
-    "effects": {
-      "ally_damage": 0.15
-    }
-  },
-  {
-    "id": "eco_repair",
-    "name": "三合土夯筑法",
-    "desc": "黄土、石灰、粗砂按比拌合夯实，坚硬如石。城防修复费用 -20%，单次修复比例 +5%。",
-    "phase": "prep",
-    "rarity": "rare",
-    "category": "城防",
-    "effects": {
-      "repair_discount": 0.2,
-      "repair_ratio": 0.05
-    }
-  },
-  {
     "id": "arrow_multishot",
     "name": "《武备志》· 矢如飞蝗",
     "desc": "茅元仪《武备志》所载速射连发之术，以箭幕压制冲锋。弓普攻额外射出 2 支箭，每支 55% 伤害。",
@@ -102,7 +11,10 @@
     "effects": {},
     "grants": {
       "multishot": 2
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "bow_pierce_1",
@@ -116,7 +28,10 @@
     "effects": {},
     "special": {
       "hero_bow_tier": 1
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "bow_pierce_2",
@@ -131,7 +46,10 @@
     "effects": {},
     "special": {
       "hero_bow_tier": 2
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "bow_heavy",
@@ -150,7 +68,10 @@
     "effects": {},
     "special": {
       "hero_bow_tier": 3
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "arrow_explosive",
@@ -164,7 +85,10 @@
     "effects": {},
     "grants": {
       "explosive": true
-    }
+    },
+    "tags": [
+      "blast"
+    ]
   },
   {
     "id": "arrow_frost",
@@ -177,7 +101,10 @@
     "grants": {
       "frost": true
     },
-    "requires_weapon": "bow"
+    "requires_weapon": "bow",
+    "tags": [
+      "control"
+    ]
   },
   {
     "id": "arrow_burn",
@@ -190,7 +117,10 @@
     "grants": {
       "burn": true
     },
-    "requires_weapon": "bow"
+    "requires_weapon": "bow",
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "arrow_knockback",
@@ -203,7 +133,10 @@
     "grants": {
       "knockback": 5.0
     },
-    "requires_weapon": "bow"
+    "requires_weapon": "bow",
+    "tags": [
+      "control"
+    ]
   },
   {
     "id": "combat_lifesteal",
@@ -215,7 +148,10 @@
     "effects": {},
     "grants": {
       "lifesteal": 0.08
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "combat_thorns",
@@ -227,7 +163,10 @@
     "effects": {},
     "grants": {
       "thorns": 0.15
-    }
+    },
+    "tags": [
+      "formation"
+    ]
   },
   {
     "id": "combat_whirlwind",
@@ -240,31 +179,10 @@
     "effects": {},
     "grants": {
       "whirlwind": true
-    }
-  },
-  {
-    "id": "combat_haste",
-    "name": "《司马法》· 鸣鼓进军",
-    "desc": "战鼓密击则士卒步疾气壮，攻势如潮。友军攻击间隔 -18%。",
-    "phase": "combat",
-    "rarity": "rare",
-    "category": "军阵",
-    "effects": {},
-    "grants": {
-      "ally_haste": 0.18
-    }
-  },
-  {
-    "id": "combat_armor",
-    "name": "明光铠护心镜",
-    "desc": "明代武将胸前所佩打磨锃亮的精铁圆镜，专护心脉要害。主将受到的伤害 -20%。",
-    "phase": "combat",
-    "rarity": "rare",
-    "category": "生存",
-    "effects": {},
-    "grants": {
-      "hero_armor": 0.2
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "support_banner",
@@ -274,7 +192,10 @@
     "rarity": "rare",
     "category": "辅助",
     "effects": {},
-    "support": "banner"
+    "support": "banner",
+    "tags": [
+      "formation"
+    ]
   },
   {
     "id": "support_heal",
@@ -284,7 +205,10 @@
     "rarity": "rare",
     "category": "辅助",
     "effects": {},
-    "support": "heal"
+    "support": "heal",
+    "tags": [
+      "formation"
+    ]
   },
   {
     "id": "support_firepot",
@@ -294,7 +218,10 @@
     "rarity": "epic",
     "category": "辅助",
     "effects": {},
-    "support": "firepot"
+    "support": "firepot",
+    "tags": [
+      "blast"
+    ]
   },
   {
     "id": "tower_pierce_1",
@@ -308,7 +235,10 @@
     "effects": {},
     "special": {
       "tower_bow_tier": 1
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "tower_pierce_2",
@@ -323,7 +253,10 @@
     "effects": {},
     "special": {
       "tower_bow_tier": 2
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "tower_heavy",
@@ -340,7 +273,10 @@
     "effects": {},
     "special": {
       "tower_bow_tier": 3
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "tower_frost",
@@ -353,7 +289,11 @@
     "effects": {},
     "grants": {
       "tower_frost": true
-    }
+    },
+    "tags": [
+      "control",
+      "arsenal"
+    ]
   },
   {
     "id": "tower_burn",
@@ -366,7 +306,10 @@
     "effects": {},
     "grants": {
       "tower_burn": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "cannon_aoe",
@@ -379,18 +322,11 @@
     "effects": {},
     "grants": {
       "cannon_aoe": 0.3
-    }
-  },
-  {
-    "id": "tower_repair",
-    "name": "敌台砖石补筑法",
-    "desc": "永昌堡设敌台十二座，战隙以条石夯土随缺随补。城防单次修复比例 +10%。",
-    "phase": "combat",
-    "rarity": "common",
-    "category": "城防",
-    "effects": {
-      "repair_ratio": 0.1
-    }
+    },
+    "tags": [
+      "blast",
+      "arsenal"
+    ]
   },
   {
     "id": "spear_line",
@@ -403,20 +339,10 @@
     "effects": {},
     "grants": {
       "spear_line": true
-    }
-  },
-  {
-    "id": "sword_guard",
-    "name": "戚氏藤牌护身术",
-    "desc": "福建、浙江以老藤编成圆牌，浸桐油阴干，柔韧能格倭刀。持盾刀出战时，主将所受伤害降低 15%。",
-    "phase": "combat",
-    "rarity": "rare",
-    "category": "近战",
-    "requires_weapon": "sword",
-    "effects": {},
-    "grants": {
-      "hero_armor": 0.15
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "gunner_scatter",
@@ -429,7 +355,10 @@
     "effects": {},
     "grants": {
       "gunner_scatter": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "sword_quick",
@@ -442,7 +371,10 @@
     "effects": {},
     "grants": {
       "sword_haste": 0.2
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "sword_sweep",
@@ -456,7 +388,10 @@
     "grants": {
       "sword_arc": 35.0,
       "sword_range": 0.2
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "sword_qi",
@@ -469,7 +404,10 @@
     "effects": {},
     "grants": {
       "sword_qi": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "sword_harvest",
@@ -482,7 +420,10 @@
     "effects": {},
     "grants": {
       "sword_harvest": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "spear_reach",
@@ -495,7 +436,10 @@
     "effects": {},
     "grants": {
       "spear_reach": 0.8
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "spear_sweep",
@@ -508,7 +452,10 @@
     "effects": {},
     "grants": {
       "spear_sweep": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "spear_dragon",
@@ -522,7 +469,10 @@
     "grants": {
       "spear_skill_cd": 2.5,
       "spear_poise": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "spear_pierce",
@@ -535,7 +485,10 @@
     "effects": {},
     "grants": {
       "spear_armor_pierce": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "firelance_haste",
@@ -548,7 +501,10 @@
     "effects": {},
     "grants": {
       "firelance_haste": 0.2
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "firelance_iron",
@@ -561,7 +517,10 @@
     "effects": {},
     "grants": {
       "firelance_iron": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "firelance_burn",
@@ -574,7 +533,10 @@
     "effects": {},
     "grants": {
       "firelance_burn": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "firelance_blast",
@@ -587,7 +549,11 @@
     "effects": {},
     "grants": {
       "firelance_blast": true
-    }
+    },
+    "tags": [
+      "blast",
+      "arsenal"
+    ]
   },
   {
     "id": "burn_wind",
@@ -599,7 +565,10 @@
     "effects": {},
     "grants": {
       "burn_wind": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "burn_spread",
@@ -611,19 +580,10 @@
     "effects": {},
     "grants": {
       "burn_spread": true
-    }
-  },
-  {
-    "id": "martyr_bomb",
-    "name": "怀揣火药罐 · 死士营",
-    "desc": "浙东抗倭义士常身怀火药冲阵，以身殉城。友军阵亡时在原地引爆火药，对周围敌军造成范围伤害。",
-    "phase": "combat",
-    "rarity": "rare",
-    "category": "军阵",
-    "effects": {},
-    "grants": {
-      "martyr_bomb": true
-    }
+    },
+    "tags": [
+      "blast"
+    ]
   },
   {
     "id": "martyr_frenzy",
@@ -635,7 +595,10 @@
     "effects": {},
     "grants": {
       "martyr_frenzy": true
-    }
+    },
+    "tags": [
+      "formation"
+    ]
   },
   {
     "id": "opportunist",
@@ -647,7 +610,10 @@
     "effects": {},
     "grants": {
       "opportunist": true
-    }
+    },
+    "tags": [
+      "hunt"
+    ]
   },
   {
     "id": "break_shock",
@@ -659,7 +625,10 @@
     "effects": {},
     "grants": {
       "break_shock": true
-    }
+    },
+    "tags": [
+      "hunt"
+    ]
   },
   {
     "id": "strategy_fury",
@@ -671,7 +640,10 @@
     "effects": {},
     "grants": {
       "strategy_fury": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "bounce_shot",
@@ -683,7 +655,10 @@
     "effects": {},
     "grants": {
       "bounce_shot": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "wall_reflect",
@@ -695,7 +670,10 @@
     "effects": {},
     "grants": {
       "wall_reflect": true
-    }
+    },
+    "tags": [
+      "bastion"
+    ]
   },
   {
     "id": "tower_sacrifice",
@@ -707,7 +685,10 @@
     "effects": {},
     "grants": {
       "tower_sacrifice": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "skill_pull",
@@ -719,7 +700,10 @@
     "effects": {},
     "grants": {
       "skill_pull": true
-    }
+    },
+    "tags": [
+      "control"
+    ]
   },
   {
     "id": "kill_cd",
@@ -731,7 +715,10 @@
     "effects": {},
     "grants": {
       "kill_cd": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "tower_volley",
@@ -743,7 +730,10 @@
     "effects": {},
     "grants": {
       "tower_volley": true
-    }
+    },
+    "tags": [
+      "arsenal"
+    ]
   },
   {
     "id": "army_volley",
@@ -755,7 +745,11 @@
     "effects": {},
     "grants": {
       "army_volley": true
-    }
+    },
+    "tags": [
+      "arsenal",
+      "formation"
+    ]
   },
   {
     "id": "miaodao_fold",
@@ -769,7 +763,10 @@
     "grants": {
       "miaodao_arc": 25.0,
       "miaodao_range": 0.2
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "miaodao_temper",
@@ -782,7 +779,10 @@
     "effects": {},
     "grants": {
       "miaodao_haste": 0.2
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "miaodao_pofeng",
@@ -796,7 +796,10 @@
     "effects": {},
     "grants": {
       "miaodao_pofeng": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "thunder_sutra",
@@ -809,7 +812,10 @@
     "effects": {},
     "grants": {
       "thunder_chain_plus": 3
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "thunder_seal",
@@ -824,7 +830,10 @@
     "grants": {
       "thunder_cooldown": 3.0,
       "thunder_burst": true
-    }
+    },
+    "tags": [
+      "valor"
+    ]
   },
   {
     "id": "reinforce_3",
@@ -836,6 +845,575 @@
     "effects": {},
     "grants": {
       "reinforce": 3
+    },
+    "tags": [
+      "formation"
+    ]
+  },
+  {
+    "id": "ctl_trip",
+    "name": "绊马索",
+    "desc": "英雄攻击有 30% 几率使敌人减速 56%，持续 3 秒。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "拒敌",
+    "tags": [
+      "control"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ctl_trip": 0.3,
+      "ctl_trip_slow": 0.43999999999999995,
+      "ctl_trip_dur": 3.0
+    },
+    "starter": true
+  },
+  {
+    "id": "ctl_punish",
+    "name": "迎头痛击",
+    "desc": "对减速中的敌人，所有伤害 +24%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "拒敌",
+    "tags": [
+      "control"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "damage_vs_slowed": 0.24
+    }
+  },
+  {
+    "id": "ctl_key",
+    "name": "拒马阵",
+    "desc": "【核心】城墙前 8 米内的敌人始终减速 48%，且受到的伤害 +30%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "拒敌",
+    "tags": [
+      "control",
+      "bastion"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ctl_key": true,
+      "ctl_key_depth": 8,
+      "ctl_key_slow": 0.52,
+      "ctl_key_pct": 0.3
+    },
+    "keystone": true,
+    "requires_tags": {
+      "control": 2
+    }
+  },
+  {
+    "id": "frm_rise",
+    "name": "收拢残兵",
+    "desc": "友军复活等待缩短至 8 秒；复活后 4 秒内伤害 +15%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "鸳鸯阵",
+    "tags": [
+      "formation"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "frm_rise": true,
+      "frm_rise_delay": 8
+    },
+    "starter": true
+  },
+  {
+    "id": "frm_medic",
+    "name": "救护",
+    "desc": "每 6 秒，全体友军回复 16% 生命。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "鸳鸯阵",
+    "tags": [
+      "formation"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "frm_medic": true,
+      "frm_medic_every": 6,
+      "frm_medic_pct": 0.16
+    }
+  },
+  {
+    "id": "frm_grief",
+    "name": "哀兵",
+    "desc": "有友军倒下（含复活前倒地）时，全体友军 7.5 秒内伤害 +30%（不叠加，刷新持续时间）。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "鸳鸯阵",
+    "tags": [
+      "formation"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "frm_grief": true,
+      "frm_grief_pct": 0.3,
+      "frm_grief_dur": 7.5
+    }
+  },
+  {
+    "id": "frm_key",
+    "name": "鸳鸯阵",
+    "desc": "【核心】友军复活等待缩短至 4 秒；复活后 8 秒内伤害 +30%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "鸳鸯阵",
+    "tags": [
+      "formation"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "frm_key": true,
+      "frm_key_delay": 4,
+      "frm_key_pct": 0.3,
+      "frm_key_dur": 8
+    },
+    "keystone": true,
+    "requires_tags": {
+      "formation": 2
+    }
+  },
+  {
+    "id": "ars_range",
+    "name": "远望",
+    "desc": "所有塔射程 +20%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "神机营",
+    "tags": [
+      "arsenal"
+    ],
+    "effects": {
+      "tower_range": 0.2
+    },
+    "max_level": 3,
+    "starter": true
+  },
+  {
+    "id": "ars_steady",
+    "name": "稳守",
+    "desc": "城防高于 60% 时，塔与远程友军伤害 +20%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "神机营",
+    "tags": [
+      "arsenal",
+      "bastion"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ars_steady": 0.2,
+      "ars_steady_threshold": 0.6
+    }
+  },
+  {
+    "id": "ars_volley",
+    "name": "齐射",
+    "desc": "英雄释放技能（E）时，所有防御塔的攻击冷却立即完毕。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "神机营",
+    "tags": [
+      "arsenal"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ars_volley": true
+    }
+  },
+  {
+    "id": "ars_key",
+    "name": "万箭齐发",
+    "desc": "【核心】每 6 秒，所有塔与远程友军的攻击冷却立即完毕，接下来 1 秒内伤害 +100%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "神机营",
+    "tags": [
+      "arsenal"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ars_key": true,
+      "ars_key_every": 6,
+      "ars_key_pct": 1.0
+    },
+    "keystone": true,
+    "requires_tags": {
+      "arsenal": 2
+    }
+  },
+  {
+    "id": "val_harvest",
+    "name": "斩获",
+    "desc": "英雄每击杀一名敌人，回复 1 点生命。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "孤胆",
+    "tags": [
+      "valor"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "val_harvest": 1
+    },
+    "starter": true
+  },
+  {
+    "id": "val_lastditch",
+    "name": "背水",
+    "desc": "英雄生命低于 50% 时，伤害 +40%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "孤胆",
+    "tags": [
+      "valor"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "val_lastditch": 0.4,
+      "val_lastditch_threshold": 0.5
+    }
+  },
+  {
+    "id": "val_undying",
+    "name": "不死",
+    "desc": "英雄倒下时立即以 60% 生命再起，每局 1 次（不占用原有的免费/快速复活）。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "孤胆",
+    "tags": [
+      "valor"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "val_undying": true,
+      "val_undying_hp": 0.6
+    }
+  },
+  {
+    "id": "val_key",
+    "name": "万人敌",
+    "desc": "【核心】英雄每击杀 15 名敌人，技能（E）冷却立即完毕，且 4.5 秒内英雄伤害 +100%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "孤胆",
+    "tags": [
+      "valor"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "val_key": true,
+      "val_key_kills": 15,
+      "val_key_pct": 1.0,
+      "val_key_dur": 4.5
+    },
+    "keystone": true,
+    "requires_tags": {
+      "valor": 2
+    }
+  },
+  {
+    "id": "bas_solid",
+    "name": "金汤",
+    "desc": "城防受到的伤害 -16%（攻城槌除外）。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "坚城",
+    "tags": [
+      "bastion"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "bas_solid": 0.16
+    },
+    "starter": true
+  },
+  {
+    "id": "bas_desperate",
+    "name": "夯土加筑",
+    "desc": "城防每损失 10%，所有塔伤害 +4%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "坚城",
+    "tags": [
+      "bastion",
+      "arsenal"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "bas_desperate": 0.04
+    }
+  },
+  {
+    "id": "bas_logs",
+    "name": "滚木礌石",
+    "desc": "每 5 秒，若城墙前 4 米内有敌人，城头落下滚木，对这片区域造成 60 伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "坚城",
+    "tags": [
+      "bastion"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "bas_logs": true,
+      "bas_logs_every": 5,
+      "bas_logs_dmg": 60,
+      "bas_logs_depth": 4
+    }
+  },
+  {
+    "id": "bas_key",
+    "name": "以城为刃",
+    "desc": "【核心】城防每损失 20%，城门放出冲击：城墙前 10 米内敌人受到 120 伤害并被击退 7.5 米。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "坚城",
+    "tags": [
+      "bastion"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "bas_key": true,
+      "bas_key_step": 0.2,
+      "bas_key_dmg": 120,
+      "bas_key_depth": 10,
+      "bas_key_push": 7.5
+    },
+    "keystone": true,
+    "requires_tags": {
+      "bastion": 2
+    }
+  },
+  {
+    "id": "blast_martyr",
+    "name": "殉爆",
+    "desc": "友军阵亡时原地爆炸：3.2 米内敌人受到 30 伤害。（每次阵亡都会爆，包括之后会被复活的友军。）",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "爆破",
+    "tags": [
+      "blast",
+      "formation"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "martyr_bomb": true,
+      "blast_martyr_dmg": 30,
+      "blast_martyr_radius": 3.2
+    },
+    "starter": true
+  },
+  {
+    "id": "blast_powder",
+    "name": "精炼火药",
+    "desc": "所有爆炸伤害 +30%（含火炮塔、爆裂箭、火油罐）。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "爆破",
+    "tags": [
+      "blast"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "blast_powder": 0.3
+    }
+  },
+  {
+    "id": "blast_hero",
+    "name": "震天雷",
+    "desc": "英雄释放技能（E）时，在命中处爆炸：3.9 米内造成 80 伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "爆破",
+    "tags": [
+      "blast",
+      "valor"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "blast_hero": true,
+      "blast_hero_dmg": 80,
+      "blast_hero_radius": 3.9
+    }
+  },
+  {
+    "id": "blast_key",
+    "name": "连环炮",
+    "desc": "【核心】被爆炸击杀的敌人原地再爆一次（3.2 米，伤害为原爆炸的 100%）。再爆造成的击杀不再连锁。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "爆破",
+    "tags": [
+      "blast"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "blast_key": true,
+      "blast_key_pct": 1.0,
+      "blast_key_radius": 3.2
+    },
+    "keystone": true,
+    "requires_tags": {
+      "blast": 2
+    }
+  },
+  {
+    "id": "ctl_daze",
+    "name": "震慑",
+    "desc": "英雄技能（E）命中的敌人被击退 3 米，并减速 48% 持续 4.5 秒。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "拒敌",
+    "tags": [
+      "control"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ctl_daze": true,
+      "ctl_daze_slow": 0.52,
+      "ctl_daze_dur": 4.5,
+      "ctl_daze_push": 3.0
+    }
+  },
+  {
+    "id": "blast_gunfire",
+    "name": "霹雳火",
+    "desc": "弓手、火器手击杀敌人时，有 40% 几率让其原地爆炸：2.6 米内造成 30 伤害。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "爆破",
+    "tags": [
+      "blast",
+      "arsenal"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "blast_gunfire": 0.4,
+      "blast_gunfire_dmg": 30,
+      "blast_gunfire_radius": 2.6
+    }
+  },
+  {
+    "id": "hunt_mark",
+    "name": "擒贼擒王",
+    "desc": "所有来源对精锐倭刀手、攻城槌、主将的伤害 +30%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "斩将",
+    "tags": [
+      "hunt"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "damage_vs_elite": 0.3
+    },
+    "starter": true
+  },
+  {
+    "id": "hunt_rally",
+    "name": "迎敌",
+    "desc": "主将登场时，英雄、友军与塔 12 秒内伤害 +40%。",
+    "phase": "combat",
+    "rarity": "common",
+    "category": "斩将",
+    "tags": [
+      "hunt"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "hunt_rally": true,
+      "hunt_rally_pct": 0.4,
+      "hunt_rally_dur": 12.0
+    }
+  },
+  {
+    "id": "hunt_spoils",
+    "name": "斩获首级",
+    "desc": "精锐倭刀手、攻城槌被击杀时，全体友军回复 20% 生命。",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "斩将",
+    "tags": [
+      "hunt",
+      "formation"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "hunt_spoils": true,
+      "hunt_spoils_pct": 0.2
+    }
+  },
+  {
+    "id": "hunt_ram",
+    "name": "拒槌",
+    "desc": "攻城槌对城防造成的伤害 -40%。（与“金汤”互补：金汤不减攻城槌。）",
+    "phase": "combat",
+    "rarity": "rare",
+    "category": "斩将",
+    "tags": [
+      "hunt",
+      "bastion"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "ram_wall_reduction": 0.4
+    }
+  },
+  {
+    "id": "hunt_key",
+    "name": "斩将夺旗",
+    "desc": "【核心】主将生命低于 50% 后，所有来源对主将的伤害 +60%。",
+    "phase": "combat",
+    "rarity": "epic",
+    "category": "斩将",
+    "tags": [
+      "hunt"
+    ],
+    "effects": {},
+    "max_level": 3,
+    "grants": {
+      "hunt_key": true,
+      "hunt_key_pct": 0.6,
+      "hunt_key_threshold": 0.5
+    },
+    "keystone": true,
+    "requires_tags": {
+      "hunt": 2
     }
   }
 ]

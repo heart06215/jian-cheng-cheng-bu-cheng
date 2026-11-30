@@ -22,6 +22,10 @@ const COL_JADE := Color(0.46, 0.68, 0.56)
 const COL_EMBER := Color(0.98, 0.62, 0.26)
 const COL_LACQUER := Color(0.10, 0.085, 0.07, 0.97)
 const COL_FAINT := Color(0.50, 0.46, 0.40)
+const CARD_TAGS := {
+	"hunt": "斩将", "control": "拒敌", "formation": "鸳鸯阵",
+	"arsenal": "神机营", "valor": "孤胆", "bastion": "坚城", "blast": "爆破",
+}
 ## 新 token
 const COL_LINE := Color(0.48, 0.36, 0.21, 0.95)
 const COL_LINE_SOFT := Color(0.36, 0.28, 0.18, 0.60)
@@ -891,6 +895,27 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	var cat := label(cat_name if cat_name != "" else "战法", 13, ink_soft if parchment else COL_FAINT)
 	cat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(cat)
+	var tag_names: Array[String] = []
+	for tag: Variant in card.get("tags", []):
+		var tag_text := String(CARD_TAGS.get(String(tag), ""))
+		if tag_text != "" and not tag_names.has(tag_text):
+			tag_names.append(tag_text)
+	if not tag_names.is_empty():
+		var progress: Array[String] = []
+		var will_link := false
+		for tag: Variant in card.get("tags", []):
+			var tag_id := String(tag)
+			var tag_text := String(CARD_TAGS.get(tag_id, ""))
+			if tag_text == "":
+				continue
+			var next_count := int(Run.card_tag_counts().get(tag_id, 0)) + 1
+			progress.append("%s %d/4" % [tag_text, mini(next_count, 4)])
+			if next_count >= 2:
+				will_link = true
+		if not progress.is_empty():
+			var tag_label := label("　".join(progress), 12, COL_GOLD if will_link else (ink_soft.darkened(0.08) if parchment else COL_MUTED))
+			tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(tag_label)
 	var desc := label(String(card.get("desc", "")), 15, ink_soft)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

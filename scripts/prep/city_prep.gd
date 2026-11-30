@@ -53,6 +53,8 @@ var speed_buttons: Array[Button] = []
 var _time: float = 0.0
 var guide_panel: PanelContainer = null
 var guide_labels: Array[Label] = []
+var guide_action_button: Button = null
+var guide_hint_label: Label = null
 var _confirming_start: bool = false
 
 var cam_yaw: float = 0.0
@@ -264,23 +266,30 @@ func _setup_ui() -> void:
 		ui_root.add_child(badge)
 		badge.add_child(UIKit.label("⚠ " + Economy.active_event_text, 13, UIKit.COL_GOLD))
 
-	# 第 1 章轻量引导：只在教程关出现，不阻断操作。
+	# 第 1 章轻量引导：只在教程关出现，可按“下一步”直接跳到对应建筑。
 	if bool(Run.chapter.get("tutorial", false)) and not Meta.qa_mode:
-		guide_panel = UIKit.styled_panel(Color(0.06, 0.055, 0.045, 0.90), Color(0.62, 0.50, 0.28, 0.75), 1, 4, 14, 8)
-		guide_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		guide_panel = UIKit.styled_panel(Color(0.06, 0.055, 0.045, 0.94), Color(0.62, 0.50, 0.28, 0.75), 1, 4, 14, 8)
+		guide_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 		guide_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		guide_panel.offset_left = 24
 		guide_panel.offset_top = 142
-		guide_panel.offset_right = 24
-		guide_panel.offset_bottom = 142
+		guide_panel.offset_right = 318
+		guide_panel.offset_bottom = 360
 		ui_root.add_child(guide_panel)
-		var g := UIKit.vbox(3)
+		var g := UIKit.vbox(4)
 		guide_panel.add_child(g)
 		g.add_child(UIKit.label("首战备守指引", 13, UIKit.COL_GOLD))
 		for text: String in ["选定趁手兵器", "征收三处产业物资", "招募前排与弓铳", "加固城门或塔位", "开始决战"]:
 			var line := UIKit.label("○ " + text, 12, UIKit.COL_MUTED)
 			guide_labels.append(line)
 			g.add_child(line)
+		guide_hint_label = UIKit.label("", 12, Color(0.94, 0.84, 0.62))
+		guide_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g.add_child(guide_hint_label)
+		guide_action_button = UIKit.primary_button("下一步", _guide_next, 0, 14)
+		guide_action_button.custom_minimum_size = Vector2(0, 36)
+		guide_action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(guide_action_button)
 
 	# 左下角：次级入口
 	var side_style := UIKit.style(Color(0.045, 0.041, 0.034, 0.72), Color(0.516, 0.469, 0.394, 0.35), 1, 4, 6, 6)
@@ -340,7 +349,10 @@ func _vline() -> Control:
 
 func _set_hint_default() -> void:
 	if hint_label != null:
-		hint_label.text = "右键拖动环视　　滚轮缩放　　F 复位"
+		if guide_panel != null and bool(Run.chapter.get("tutorial", false)):
+			hint_label.text = "点左侧「下一步」按顺序整备　　右键拖动环视　　滚轮缩放"
+		else:
+			hint_label.text = "右键拖动环视　　滚轮缩放　　F 复位"
 
 
 # ---------------------------------------------------------------- 建筑标识
@@ -1459,23 +1471,63 @@ func _refresh() -> void:
 	_refresh_muster()
 
 
-func _refresh_guide() -> void:
-	if guide_labels.is_empty():
-		return
-	var states: Array[bool] = [
+func _guide_states() -> Array[bool]:
+	return [
 		Run.weapon_picked or Run.hero_weapon != "sword",
 		Economy.collected_count() >= 3,
 		Run.total_units() > 0,
 		Run.tower_built(0) or Run.wall_tier() > 1,
 		false,
 	]
+
+
+func _guide_next() -> void:
+	var states := _guide_states()
+	var index := states.find(false)
+	if index < 0:
+		_start_battle()
+		return
+	match index:
+		0:
+			_show_weapon_picker()
+		1:
+			var gained := Economy.collect_all()
+			_toast("已收齐未领取的产业物资" if not gained.is_empty() else "产业物资还没到收取时机")
+			_refresh()
+		2:
+			_focus_on("barracks")
+		3:
+			if Run.tower_built(0):
+				_focus_on("wall")
+			else:
+				_focus_on("tower_0")
+		_:
+			_start_battle()
+
+
+func _refresh_guide() -> void:
+	if guide_labels.is_empty():
+		return
+	var states := _guide_states()
 	var texts := ["选定趁手兵器", "征收三处产业物资", "招募前排与弓铳", "加固城门或塔位", "开始决战"]
+	var next_index := states.find(false)
 	for i in mini(states.size(), guide_labels.size()):
 		var line := guide_labels[i]
-		line.text = ("✔ " if states[i] else "○ ") + texts[i]
-		line.add_theme_color_override("font_color", UIKit.COL_JADE if states[i] else UIKit.COL_MUTED)
-	if start_button != null:
-		start_button.text = "开始决战  ›"
+		line.text = ("✔ " if states[i] else ("▶ " if i == next_index else "○ ")) + texts[i]
+		line.add_theme_color_override("font_color", UIKit.COL_JADE if states[i] else (UIKit.COL_GOLD_BRIGHT if i == next_index else UIKit.COL_MUTED))
+	if guide_hint_label != null:
+		var hints := [
+			"先点「下一步」去铁匠铺，选定本局主武器。",
+			"再点「下一步」一键收取农田、伐木场、市集的物资。",
+			"去兵营招至少一名守军；开战后无法补兵。",
+			"升级城门或空塔基，给防线一个支点。",
+			"整备完成，点「开始决战」。",
+		]
+		guide_hint_label.text = hints[clampi(next_index, 0, hints.size() - 1)]
+	if guide_action_button != null:
+		var labels := ["去选武器", "一键收取", "去兵营", "去城门/塔位", "开始决战"]
+		guide_action_button.text = labels[clampi(next_index, 0, labels.size() - 1)]
+		guide_action_button.disabled = false
 
 
 func _apply_town_ui() -> void:
@@ -1702,6 +1754,17 @@ func _open_prep_cards() -> void:
 	var pool: Array = Content.prep_combat_cards(Run.hero_weapon, hero_ranged)
 	if pool.is_empty():
 		return
+	var taken_ids: Array[String] = []
+	for entry: Variant in Run.taken_upgrades:
+		if entry is Dictionary:
+			taken_ids.append(String(entry.get("id", "")))
+	var available: Array = []
+	for card: Variant in pool:
+		if card is Dictionary and not taken_ids.has(String(card.get("id", ""))):
+			available.append(card)
+	pool = available
+	if pool.is_empty():
+		return
 	var rng := Run.rng_tag("prep_%d" % prep_cards_taken)
 	var picks: Array = []
 	var remaining := pool.duplicate()
@@ -1733,6 +1796,7 @@ func _apply_prep_card(card: Dictionary) -> void:
 	prep_cards_taken += 1
 	Run.prep_cards_taken = prep_cards_taken
 	Run.taken_upgrades.append({"phase": "prep", "id": String(card.get("id", "")), "name": String(card.get("name", "")), "desc": String(card.get("desc", ""))})
+	Run.refresh_bonds()
 	modal_open = false
 	_refresh()
 
@@ -1899,15 +1963,13 @@ func _show_tutorial_panel() -> void:
 	center.add_child(panel)
 	var box := UIKit.vbox(8)
 	panel.add_child(box)
-	box.add_child(UIKit.title("首战备守 · 五步", 34, UIKit.COL_GOLD))
-	box.add_child(UIKit.label("第一次守城，按这个顺序整备即可。做过的步骤会在左侧清单自动打勾。", 14, UIKit.COL_MUTED))
+	box.add_child(UIKit.title("首战备守 · 跟着做", 34, UIKit.COL_GOLD))
+	box.add_child(UIKit.label("不用背说明。点右侧「下一步」，游戏会带你完成三次关键操作；做过的步骤会自动打勾。", 14, UIKit.COL_MUTED))
 	box.add_child(UIKit.ornament(620.0, Color(0.72, 0.56, 0.30, 0.8), true))
 	var steps := [
-		["征收产业", "点农田/渔港、伐木场、市集，各收一次本关物资。开战后不再增长。"],
-		["招募守军", "去兵营募长枪与弓手；开战后不能补兵，留足守城人手。"],
-		["加固城门", "点城门或塔位升级；空塔基先建弓箭塔，再按 弩箭 → 大炮 改造。"],
-		["择定战法", "宗祠只出战斗向卡牌；铁匠铺可换主武器，本局锁定。"],
-		["开始决战", "撑到 180 秒撤离即胜；柳龙光 75 秒登场，击退他不提前结束。"],
+		["选武器", "去铁匠铺选一把本局主武器。第一次玩推荐盾刀，容错最高。"],
+		["收物资 + 招兵", "一键收取三处产业，再去兵营至少招一名守军。"],
+		["加固防线", "升级城门或空塔基，然后开始决战。"],
 	]
 	for i in steps.size():
 		var row := UIKit.hbox(12)
@@ -1921,15 +1983,24 @@ func _show_tutorial_panel() -> void:
 		var desc := UIKit.label(String(steps[i][1]), 13, UIKit.COL_MUTED)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text_box.add_child(desc)
-	var go := UIKit.primary_button("开始整备", func() -> void:
+	var row := UIKit.hbox(10)
+	box.add_child(row)
+	row.add_child(UIKit.ghost_button("跳过教学", func() -> void:
 		Meta.set_flag("tutorial_prep_seen", true)
 		overlay.queue_free()
 		modal_open = false
 		if not Run.weapon_picked:
 			_show_weapon_picker()
+	, 0, 16))
+	row.add_child(UIKit.hspacer())
+	var go := UIKit.primary_button("开始第一步", func() -> void:
+		Meta.set_flag("tutorial_prep_seen", true)
+		overlay.queue_free()
+		modal_open = false
+		_guide_next()
 	, 220, 19)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
-	box.add_child(go)
+	row.add_child(go)
 	go.grab_focus.call_deferred()
 
 

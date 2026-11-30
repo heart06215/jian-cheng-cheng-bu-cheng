@@ -48,6 +48,11 @@ var shift_started_at: float = -1.0
 var buffered_attack_until: float = -1.0
 var buffered_skill_until: float = -1.0
 var buffered_secondary_until: float = -1.0
+## 弓：按住蓄力，松开射出；短按速射。
+var bow_charging: bool = false
+var bow_charge_start: float = -1.0
+var buffered_bow_charge: float = -1.0
+var undying_uses: int = 0
 var aim_indicator: Node3D = null
 var aim_reticle: MeshInstance3D = null
 
@@ -82,8 +87,9 @@ func setup_hero(weapon_key: String) -> void:
 	scale_body(1.25)
 	_attach_weapon()
 	if weapon_id == "spear" and model_instance != null:
-		# 长枪模型只带了单段 attack；复用苗刀同骨架的三段挥击，避免长枪没有连段。
+		# 长枪模型只带了单段 attack；前/后两段复用苗刀，中段混入盾刀反手斩，避免整套动作像大刀。
 		model_instance.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
+		model_instance.inherit_animations("res://assets/glb/units/hero.glb", ["attack_2"], true)
 	_build_aim_indicator()
 	collision_layer = 2
 	collision_mask = 1
@@ -93,6 +99,10 @@ func setup_hero(weapon_key: String) -> void:
 	# 开局 0.6 秒内忽略窗口初始化产生的鼠标事件，主将先保持模型 +Z 朝向敌潮。
 	_aim_gate_until_ms = Time.get_ticks_msec() + 600
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
+	bow_charging = false
+	bow_charge_start = -1.0
+	buffered_bow_charge = -1.0
+	undying_uses = 0
 
 
 func _attach_weapon() -> void:
@@ -233,12 +243,22 @@ func _manual_think() -> void:
 		return
 	# 0.18 秒预输入：冷却将结束时按下不吞键。举盾时不能攻击/放技能。
 	if not blocking:
-		if InputAdapter.attack_pressed():
-			buffered_attack_until = now + 0.18
-		if InputAdapter.attack_held() or now < buffered_attack_until:
-			attack_if_ready()
-			if attack_cd <= 0.0:
-				buffered_attack_until = -1.0
+		if weapon_id == "bow":
+			if InputAdapter.attack_pressed():
+				_start_bow_charge()
+			if InputAdapter.attack_released():
+				_release_bow_charge()
+			if buffered_bow_charge >= 0.0 and attack_cd <= 0.0:
+				var ratio := buffered_bow_charge
+				buffered_bow_charge = -1.0
+				attack_if_ready(ratio)
+		else:
+			if InputAdapter.attack_pressed():
+				buffered_attack_until = now + 0.18
+			if InputAdapter.attack_held() or now < buffered_attack_until:
+				attack_if_ready()
+				if attack_cd <= 0.0:
+					buffered_attack_until = -1.0
 		if InputAdapter.action_just_pressed("skill"):
 			buffered_skill_until = now + 0.18
 		if now < buffered_skill_until and skill_cd <= 0.0:
@@ -249,6 +269,8 @@ func _manual_think() -> void:
 		if now < buffered_secondary_until and secondary_cd <= 0.0:
 			try_secondary()
 			buffered_secondary_until = -1.0
+	if bow_charging:
+		_desired_dir *= 0.55
 	_update_aim_indicator()
 
 
@@ -364,7 +386,26 @@ func _aim_at_screen(mouse: Vector2) -> void:
 		aim_dir = to.normalized()
 
 
-func attack_if_ready() -> void:
+func _start_bow_charge() -> void:
+	if weapon_id != "bow" or dead or auto_mode or bow_charging or attack_cd > 0.0:
+		return
+	bow_charging = true
+	bow_charge_start = GameClock.game_seconds
+
+
+func _release_bow_charge() -> void:
+	if not bow_charging:
+		return
+	var ratio := clampf((GameClock.game_seconds - bow_charge_start) / 1.1, 0.0, 1.0)
+	bow_charging = false
+	bow_charge_start = -1.0
+	if attack_cd > 0.0:
+		buffered_bow_charge = ratio
+		return
+	attack_if_ready(ratio)
+
+
+func attack_if_ready(charge_ratio: float = -1.0) -> void:
 	if attack_cd > 0.0 or dead:
 		return
 	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
@@ -423,6 +464,10 @@ func attack_if_ready() -> void:
 			damage_value = attack_damage * 1.4
 			battlefield.spawn_aoe_effect(position, reach, Color(0.95, 0.75, 0.35))
 		var hits: Array = battlefield.enemies_in_arc(position, reach, rotation.y, arc)
+		if Run.grants.has("ctl_trip") and randf() < float(Run.grants.get("ctl_trip", 0.3)):
+			for hit: Variant in hits:
+				if hit is CombatUnit:
+					(hit as CombatUnit).apply_slow(float(Run.grants.get("ctl_trip_slow", 0.44)), float(Run.grants.get("ctl_trip_dur", 3.0)))
 		if weapon_id == "spear" and Run.grants.has("spear_sweep"):
 			var push_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			for hit: Variant in hits:
@@ -494,6 +539,16 @@ func attack_if_ready() -> void:
 			speed_mult = 0.82
 			interval_mult = 1.22
 			size_mult = 1.35
+	var charged := weapon_id == "bow" and charge_ratio >= 0.0
+	if charged:
+		var ratio := clampf(charge_ratio, 0.0, 1.0)
+		damage_mult *= lerpf(0.90, 1.90, ratio)
+		speed_mult *= lerpf(1.10, 0.85, ratio)
+		interval_mult *= lerpf(0.85, 1.40, ratio)
+		size_mult *= lerpf(0.90, 1.25, ratio)
+		if ratio >= 0.65:
+			penetration = maxi(penetration, 2)
+			heavy = true
 	var direction := aim_dir
 	var arrow_frost := bool(Run.grants.get("frost", false))
 	var arrow_burn := bool(Run.grants.get("burn", false))
@@ -601,11 +656,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			if battlefield != null and battlefield.has_method("can_accept_combat_input") and not battlefield.can_accept_combat_input():
-				return
-			buffered_attack_until = GameClock.game_seconds + 0.18
-			attack_if_ready()
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if battlefield != null and battlefield.has_method("can_accept_combat_input") and not battlefield.can_accept_combat_input():
+					return
+				if weapon_id == "bow":
+					_start_bow_charge()
+				else:
+					buffered_attack_until = GameClock.game_seconds + 0.18
+					attack_if_ready()
+			elif weapon_id == "bow":
+				_release_bow_charge()
 
 
 func is_sprinting() -> bool:
@@ -716,6 +777,13 @@ func _update_aim_indicator() -> void:
 		aim_reticle.global_position = aim_point + Vector3(0, 0.04, 0)
 		var show_reticle := not auto_mode and (is_ranged or has_secondary() or String(weapon.get("skill", {}).get("type", "")) == "chain_lightning")
 		aim_reticle.visible = show_reticle
+		var charge_ratio := 0.0
+		if bow_charging:
+			charge_ratio = clampf((GameClock.game_seconds - bow_charge_start) / 1.1, 0.0, 1.0)
+		aim_reticle.scale = Vector3.ONE * (1.0 + charge_ratio * 0.55)
+		var ring_mat := aim_reticle.material_override as StandardMaterial3D
+		if ring_mat != null:
+			ring_mat.albedo_color = Color(0.50 + charge_ratio * 0.45, 0.88 - charge_ratio * 0.25, 0.98 - charge_ratio * 0.55, 0.72)
 
 
 func _clamp_to_arena(point: Vector3) -> Vector3:
@@ -778,10 +846,17 @@ func try_skill() -> void:
 		battlefield.pull_enemies(position, 4.0, 1.4)
 	if Run.grants.has("tower_volley") and battlefield.has_method("trigger_tower_volley"):
 		battlefield.trigger_tower_volley()
+	if Run.grants.has("ars_volley") and battlefield.has_method("trigger_tower_volley"):
+		battlefield.trigger_tower_volley()
 	if Run.grants.has("army_volley") and battlefield.has_method("trigger_army_volley"):
 		battlefield.trigger_army_volley()
 	if Run.grants.has("skill_echo") and battlefield.has_method("spawn_soul_echo"):
 		battlefield.spawn_soul_echo(position, rotation.y)
+	if Run.grants.has("ctl_daze") and battlefield.has_method("control_burst"):
+		battlefield.control_burst(effect_point, radius, float(Run.grants.get("ctl_daze_slow", 0.52)), float(Run.grants.get("ctl_daze_dur", 4.5)), float(Run.grants.get("ctl_daze_push", 3.0)))
+	if Run.grants.has("blast_hero"):
+		battlefield.aoe_damage(team, effect_point, float(Run.grants.get("blast_hero_dmg", 80.0)), float(Run.grants.get("blast_hero_radius", 3.9)), self)
+		battlefield.spawn_aoe_effect(effect_point, float(Run.grants.get("blast_hero_radius", 3.9)), Color(1.0, 0.55, 0.2))
 	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
 		battlefield.soul_tide_strike(position, rotation.y)
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
@@ -811,6 +886,14 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	_hit_flash()
 	hp_changed.emit(hp, max_hp)
 	if hp <= 0.0:
+		if Run.grants.has("val_undying") and undying_uses < 1:
+			undying_uses += 1
+			hp = max_hp * clampf(float(Run.grants.get("val_undying_hp", 0.6)), 0.1, 1.0)
+			invuln_until = GameClock.game_seconds + 1.2
+			if battlefield != null and battlefield.has_method("spawn_aoe_effect"):
+				battlefield.spawn_aoe_effect(global_position, 3.0, Color(1.0, 0.78, 0.35))
+			hp_changed.emit(hp, max_hp)
+			return
 		hp = 0.0
 		_die()
 
@@ -818,6 +901,7 @@ func receive_damage(amount: float, source: Node = null) -> void:
 func _die() -> void:
 	dead = true
 	alive = false
+	bow_charging = false
 	visible = false
 	collision_layer = 0
 	collision_mask = 0

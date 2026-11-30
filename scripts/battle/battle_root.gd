@@ -109,6 +109,13 @@ var pending_aoe: Array = []
 var far_horde: FarHorde = null
 var support_heal_tick: float = 0.0
 var support_ring_tick: float = 0.0
+var _frm_medic_tick: float = 0.0
+var _ars_key_tick: float = 0.0
+var _bas_logs_tick: float = 0.0
+var _ctl_key_tick: float = 0.0
+var _bas_key_threshold: float = 0.8
+var _val_key_kills: int = 0
+var _blast_chain_depth: int = 0
 var shown_milestones: Array[int] = []
 var rng := RandomNumberGenerator.new()
 var projectile_limit: int = 220
@@ -712,7 +719,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	var stats := {
 		"name": String(unit_cfg.get("name", unit_id)),
 		"hp": base_hp * (1.0 + Run.modifier("ally_hp")),
-		"damage": base_damage * (1.0 + Run.modifier("ally_damage")),
+		"damage": base_damage * (1.0 + Run.modifier("ally_damage") + (Run.modifier("ally_ranged_damage") if bool(unit_cfg.get("ranged", false)) else 0.0)),
 		"range": float(unit_cfg.get("range", 2.0)),
 		"interval": float(unit_cfg.get("interval", 1.0)),
 		"speed": float(unit_cfg.get("speed", 3.0)),
@@ -732,6 +739,10 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.base_hp = base_hp
 	ally.base_damage = base_damage
 	ally.revive_wait = float(Content.balance_value("battle.ally_revive_wait", 14.0))
+	if Run.grants.has("frm_key"):
+		ally.revive_wait = minf(ally.revive_wait, float(Run.grants.get("frm_key_delay", 4.0)))
+	elif Run.grants.has("frm_rise"):
+		ally.revive_wait = minf(ally.revive_wait, float(Run.grants.get("frm_rise_delay", 8.0)))
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
@@ -816,6 +827,9 @@ func _process(delta: float) -> void:
 		_unit_bars_cd = 0.05
 		_update_unit_health_bars()
 	var d := GameClock.game_delta(delta)
+	if Run.tick_temp_mods(GameClock.game_seconds):
+		_refresh_from_modifiers()
+	_tick_card_timers(d)
 	_projectile_cleanup -= delta
 	if _projectile_cleanup <= 0.0:
 		_projectile_cleanup = 0.5
@@ -1280,6 +1294,76 @@ func _spawn_lightning_arc(from: Vector3, to: Vector3) -> void:
 	add_shake(0.06)
 
 
+func _tick_card_timers(d: float) -> void:
+	if d <= 0.0:
+		return
+	if Run.grants.has("frm_medic") and not allies.is_empty():
+		_frm_medic_tick -= d
+		if _frm_medic_tick <= 0.0:
+			_frm_medic_tick = float(Run.grants.get("frm_medic_every", 6.0))
+			var pct := float(Run.grants.get("frm_medic_pct", 0.16))
+			for ally: CombatUnit in allies:
+				if is_instance_valid(ally) and ally.alive:
+					ally.heal(ally.max_hp * pct)
+	if Run.grants.has("ars_key"):
+		_ars_key_tick -= d
+		if _ars_key_tick <= 0.0:
+			_ars_key_tick = float(Run.grants.get("ars_key_every", 6.0))
+			for slot: TowerSlot in towers:
+				if is_instance_valid(slot):
+					slot.cooldown = 0.0
+			for ally: CombatUnit in allies:
+				if is_instance_valid(ally) and ally.alive and ally.is_ranged:
+					ally.attack_cd = 0.0
+			Run.add_temp_modifier("tower_damage", float(Run.grants.get("ars_key_pct", 1.0)), 1.0)
+			Run.add_temp_modifier("ally_ranged_damage", float(Run.grants.get("ars_key_pct", 1.0)), 1.0)
+			_refresh_from_modifiers()
+			if hud != null:
+				hud.show_toast("万箭齐发：塔与远程齐射！")
+	if Run.grants.has("bas_logs"):
+		_bas_logs_tick -= d
+		if _bas_logs_tick <= 0.0:
+			_bas_logs_tick = float(Run.grants.get("bas_logs_every", 5.0))
+			var depth := float(Run.grants.get("bas_logs_depth", 4.0))
+			var targets := enemies_in_wall_zone(depth)
+			if not targets.is_empty():
+				var point: Vector3 = targets[0].global_position
+				aoe_damage(CombatUnit.Team.ALLY, point, float(Run.grants.get("bas_logs_dmg", 60.0)), 3.2, self)
+				spawn_rolling_logs(point)
+				add_shake(0.08)
+	if Run.grants.has("ctl_key"):
+		_ctl_key_tick -= d
+		if _ctl_key_tick <= 0.0:
+			_ctl_key_tick = 0.45
+			for unit: CombatUnit in enemies_in_wall_zone(float(Run.grants.get("ctl_key_depth", 8.0))):
+				unit.apply_slow(float(Run.grants.get("ctl_key_slow", 0.52)), 0.7)
+
+
+func enemies_in_wall_zone(depth: float) -> Array:
+	var result: Array = []
+	var wall_z := FortBuilder.WALL_Z + 1.2
+	for unit: CombatUnit in enemies:
+		if is_instance_valid(unit) and unit.alive and absf(unit.global_position.z - wall_z) <= depth:
+			result.append(unit)
+	return result
+
+
+func _bas_key_shock() -> void:
+	var depth := float(Run.grants.get("bas_key_depth", 10.0))
+	var wall_z := FortBuilder.WALL_Z + 1.2
+	var point := Vector3(0, 0, wall_z + depth * 0.5)
+	aoe_damage(CombatUnit.Team.ALLY, point, float(Run.grants.get("bas_key_dmg", 120.0)), depth, self)
+	for unit: CombatUnit in enemies_in_wall_zone(depth):
+		var push := unit.global_position - Vector3(0, 0, wall_z)
+		push.y = 0.0
+		if push.length() > 0.05:
+			unit.apply_knockback(push.normalized(), float(Run.grants.get("bas_key_push", 7.5)))
+	spawn_aoe_effect(point, depth, Color(0.95, 0.72, 0.35))
+	add_shake(0.16)
+	if hud != null:
+		hud.show_toast("以城为刃：城墙崩口放出冲击！")
+
+
 func count_burning_enemies() -> int:
 	var count := 0
 	for unit: CombatUnit in enemies:
@@ -1325,6 +1409,20 @@ func pull_enemies(center: Vector3, radius: float, strength: float) -> void:
 			var push := center - unit.global_position
 			push.y = 0.0
 			unit.apply_knockback(push, strength)
+
+
+func control_burst(center: Vector3, radius: float, slow_factor: float, duration: float, push: float) -> void:
+	for unit: CombatUnit in enemies.duplicate():
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var offset := unit.global_position - center
+		offset.y = 0.0
+		if offset.length() > radius:
+			continue
+		unit.apply_slow(slow_factor, duration)
+		if offset.length() > 0.05:
+			unit.apply_knockback(offset.normalized(), push)
+	spawn_aoe_effect(center, radius, Color(0.62, 0.82, 0.95))
 
 
 func trigger_tower_volley() -> void:
@@ -1575,7 +1673,7 @@ func separation_for(unit: CombatUnit) -> Vector3:
 	return push
 
 
-func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool = false) -> float:
+func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool = false, is_explosion: bool = false) -> float:
 	if ended or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	if source == hero_unit:
@@ -1600,6 +1698,24 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			armored = true
 		if armored:
 			adjusted_amount *= 1.4
+	if target is EnemyUnit:
+		var enemy := target as EnemyUnit
+		if (target is BossUnit or enemy.enemy_id == "raider" or enemy.siege) and Run.grants.has("damage_vs_elite"):
+			adjusted_amount *= 1.0 + float(Run.grants.get("damage_vs_elite", 0.0)) + Run.modifier("damage_vs_elite")
+		if target is BossUnit:
+			adjusted_amount *= 1.0 + Run.modifier("boss_damage")
+			if Run.grants.has("hunt_key") and target.hp_ratio() < float(Run.grants.get("hunt_key_threshold", 0.5)):
+				adjusted_amount *= 1.0 + float(Run.grants.get("hunt_key_pct", 0.6))
+		if target.slow_until > GameClock.game_seconds:
+			adjusted_amount *= 1.0 + float(Run.grants.get("damage_vs_slowed", 0.0)) + Run.modifier("damage_vs_slowed_bond")
+		if Run.grants.has("ctl_key") and absf(target.global_position.z - (FortBuilder.WALL_Z + 1.2)) <= float(Run.grants.get("ctl_key_depth", 8.0)):
+			adjusted_amount *= 1.0 + float(Run.grants.get("ctl_key_pct", 0.3))
+	if source == hero_unit and hero_unit != null and Run.grants.has("val_lastditch"):
+		if hero_unit.hp_ratio() < float(Run.grants.get("val_lastditch_threshold", 0.5)):
+			adjusted_amount *= 1.0 + float(Run.grants.get("val_lastditch", 0.4))
+	if Run.grants.has("ars_steady") and defense.hp_ratio() >= float(Run.grants.get("ars_steady_threshold", 0.6)):
+		if source is TowerSlot or (source is AllyUnit and (source as AllyUnit).is_ranged):
+			adjusted_amount *= 1.0 + float(Run.grants.get("ars_steady", 0.2))
 	target.receive_damage(adjusted_amount, source)
 	var lost := before - target.hp
 	if lost <= 0.001:
@@ -1661,7 +1777,7 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			if Run.grants.has("kill_cd"):
 				hero_unit.reduce_cooldowns(0.4)
 		if not (target is HeroUnit):
-			_handle_kill(target)
+			_handle_kill(target, source, is_explosion)
 		_queue_resolution()
 	return lost
 
@@ -1700,18 +1816,25 @@ func _record_damage(source: Node, amount: float) -> void:
 
 
 func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
+	damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
+	radius *= 1.0 + Run.modifier("blast_radius")
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
 		var hero_dist := point.distance_to(hero_unit.global_position)
 		if hero_dist <= radius + hero_unit.body_radius:
-			apply_damage(source, hero_unit, damage)
+			apply_damage(source, hero_unit, damage, false, true)
 	var radius_sq := radius * radius
 	var snapshot: Array[CombatUnit] = pool.duplicate()
 	for unit: CombatUnit in snapshot:
 		if not is_instance_valid(unit) or not unit.alive or unit == exclude:
 			continue
 		if point.distance_squared_to(unit.global_position) <= radius_sq:
-			apply_damage(source, unit, damage)
+			apply_damage(source, unit, damage, false, true)
+			if Run.modifier("blast_knockback") > 0.0:
+				var push := unit.global_position - point
+				push.y = 0.0
+				if push.length() > 0.05:
+					unit.apply_knockback(push.normalized(), Run.modifier("blast_knockback"))
 
 
 func wall_plane_z() -> float:
@@ -2446,6 +2569,13 @@ func clear_pending_aoe(source: Node) -> void:
 func damage_wall(amount: float, source: Node = null) -> void:
 	if ended:
 		return
+	if source is EnemyUnit:
+		var attacker := source as EnemyUnit
+		if attacker.siege and Run.grants.has("ram_wall_reduction"):
+			amount *= 1.0 - float(Run.grants.get("ram_wall_reduction", 0.4))
+		elif not attacker.siege and Run.grants.has("bas_solid"):
+			amount *= 1.0 - float(Run.grants.get("bas_solid", 0.16))
+	amount *= 1.0 - clampf(Run.modifier("wall_damage_reduction"), 0.0, 0.8)
 	# 城墙被多单位连续敲击时不再每次叠加镜头震动，只保留低频轻震。
 	if _wall_shake_cd <= 0.0:
 		add_shake(minf(0.06, amount * 0.0025))
@@ -2453,6 +2583,11 @@ func damage_wall(amount: float, source: Node = null) -> void:
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
 	AudioManager.play_sfx("wall_hit", -18.0)
 	defense.apply_damage(amount)
+	if Run.grants.has("bas_key"):
+		var step := clampf(float(Run.grants.get("bas_key_step", 0.2)), 0.05, 1.0)
+		while defense.hp_ratio() <= _bas_key_threshold and _bas_key_threshold > 0.0:
+			_bas_key_threshold -= step
+			_bas_key_shock()
 	if amount >= 20.0 and hud != null:
 		hud.flash_danger("城防受重击", 1.2)
 	if Run.grants.has("wall_reflect") and source is EnemyUnit and is_instance_valid(source):
@@ -2477,9 +2612,36 @@ func has_living_defenders() -> bool:
 	return false
 
 
-func _handle_kill(unit: CombatUnit) -> void:
+func _handle_kill(unit: CombatUnit, source: Node = null, is_explosion: bool = false) -> void:
 	if unit.team == CombatUnit.Team.ENEMY:
 		kills += 1
+		if source == hero_unit and hero_unit != null:
+			if Run.grants.has("val_harvest"):
+				hero_unit.heal(float(Run.grants.get("val_harvest", 0.0)))
+			if Run.grants.has("val_key"):
+				_val_key_kills += 1
+				if _val_key_kills >= int(Run.grants.get("val_key_kills", 15)):
+					_val_key_kills = 0
+					hero_unit.skill_cd = 0.0
+					Run.add_temp_modifier("hero_damage", float(Run.grants.get("val_key_pct", 1.0)), float(Run.grants.get("val_key_dur", 4.5)))
+					spawn_aoe_effect(hero_unit.global_position, 3.0, Color(1.0, 0.78, 0.35))
+					_refresh_from_modifiers()
+		if Run.grants.has("hunt_spoils") and unit is EnemyUnit:
+			var slain := unit as EnemyUnit
+			if slain.enemy_id == "raider" or slain.siege:
+				var heal_pct := float(Run.grants.get("hunt_spoils_pct", 0.2))
+				for ally: CombatUnit in allies:
+					if is_instance_valid(ally) and ally.alive:
+						ally.heal(ally.max_hp * heal_pct)
+		if source is AllyUnit and (source as AllyUnit).is_ranged and Run.grants.has("blast_gunfire"):
+			if randf() < float(Run.grants.get("blast_gunfire", 0.4)):
+				aoe_damage(CombatUnit.Team.ALLY, unit.global_position, float(Run.grants.get("blast_gunfire_dmg", 30.0)), float(Run.grants.get("blast_gunfire_radius", 2.6)), self)
+				spawn_aoe_effect(unit.global_position, float(Run.grants.get("blast_gunfire_radius", 2.6)), Color(1.0, 0.55, 0.2))
+		if Run.grants.has("blast_key") and is_explosion and _blast_chain_depth == 0:
+			_blast_chain_depth = 1
+			aoe_damage(CombatUnit.Team.ALLY, unit.global_position, 60.0 * float(Run.grants.get("blast_key_pct", 1.0)), float(Run.grants.get("blast_key_radius", 3.2)), self)
+			spawn_aoe_effect(unit.global_position, float(Run.grants.get("blast_key_radius", 3.2)), Color(1.0, 0.45, 0.15))
+			_blast_chain_depth = 0
 		if Run.grants.has("burn_spread") and unit.burn_stacks > 0:
 			for other: CombatUnit in enemies.duplicate():
 				if is_instance_valid(other) and other.alive and other != unit and other.global_position.distance_to(unit.global_position) <= 3.0:
@@ -2494,14 +2656,19 @@ func _handle_kill(unit: CombatUnit) -> void:
 		spawn_death_burst(unit.global_position, Color(0.9, 0.5, 0.4), unit is BossUnit)
 	else:
 		if Run.grants.has("martyr_bomb"):
-			aoe_damage(CombatUnit.Team.ALLY, unit.global_position, 95.0, 3.2, self)
-			spawn_aoe_effect(unit.global_position, 3.2, Color(1.0, 0.48, 0.18))
+			var bomb_radius := float(Run.grants.get("blast_martyr_radius", 3.2))
+			var bomb_damage := float(Run.grants.get("blast_martyr_dmg", 95.0)) if Run.grants.has("blast_martyr_dmg") else 95.0
+			aoe_damage(CombatUnit.Team.ALLY, unit.global_position, bomb_damage, bomb_radius, self)
+			spawn_aoe_effect(unit.global_position, bomb_radius, Color(1.0, 0.48, 0.18))
 		if Run.grants.has("martyr_frenzy"):
 			Run.add_modifier("ally_damage", 0.08)
 			Run.add_modifier("ally_haste", 0.08)
 			Run.add_modifier("hero_damage", 0.08)
 			_refresh_from_modifiers()
 		_ally_deaths += 1
+		if Run.grants.has("frm_grief"):
+			Run.add_temp_modifier("ally_damage", float(Run.grants.get("frm_grief_pct", 0.3)), float(Run.grants.get("frm_grief_dur", 7.5)))
+			_refresh_from_modifiers()
 		if Run.grants.has("soul_tide") and _ally_deaths % 5 == 0 and hero_unit != null:
 			_soul_tide_ready = true
 			if hud != null:
@@ -2682,7 +2849,7 @@ func spawn_boss(cfg: Dictionary) -> void:
 		model_path = String(cfg.get("fallback_model_path", model_path))
 	var stats := {
 		"name": String(cfg.get("name", "主将")),
-		"hp": float(cfg.get("hp", 2000.0)) * scale * _enemy_hp_mult,
+		"hp": float(cfg.get("hp", 2000.0)) * scale * _enemy_hp_mult * (1.0 - clampf(Run.modifier("boss_max_hp_reduction"), 0.0, 0.6)),
 		"damage": float(cfg.get("damage", 30.0)) * scale,
 		"range": float(cfg.get("range", 3.0)),
 		"interval": float(cfg.get("interval", 1.1)),
@@ -2707,6 +2874,15 @@ func spawn_boss(cfg: Dictionary) -> void:
 	enemies.append(boss)
 	AudioManager.play_sfx("boss_enter", -8.0)
 	AudioManager.play_music("boss")
+	if Run.grants.has("hunt_rally"):
+		var pct := float(Run.grants.get("hunt_rally_pct", 0.4))
+		var dur := float(Run.grants.get("hunt_rally_dur", 12.0))
+		Run.add_temp_modifier("hero_damage", pct, dur)
+		Run.add_temp_modifier("ally_damage", pct, dur)
+		Run.add_temp_modifier("tower_damage", pct, dur)
+		_refresh_from_modifiers()
+		if hud != null:
+			hud.show_toast("迎敌：全军伤害提升 %d%%！" % int(pct * 100.0))
 	if hud != null:
 		hud.show_toast("敌将登场：" + String(cfg.get("name", "")))
 		hud.flash_danger("敌将登场", 2.5)
@@ -2724,6 +2900,13 @@ func _taken_card_ids() -> Array[String]:
 
 func _card_available(card: Dictionary) -> bool:
 	var taken := _taken_card_ids()
+	var card_id := String(card.get("id", ""))
+	if taken.has(card_id):
+		return false
+	var tag_counts := Run.card_tag_counts()
+	for tag: Variant in card.get("requires_tags", {}).keys():
+		if int(tag_counts.get(String(tag), 0)) < int(card["requires_tags"][tag]):
+			return false
 	if card.has("requires_weapon") and String(card["requires_weapon"]) != Run.hero_weapon:
 		return false
 	if bool(card.get("requires_melee", false)):
@@ -2747,9 +2930,9 @@ func _card_available(card: Dictionary) -> bool:
 	if card.has("exclusive_group"):
 		var group := String(card["exclusive_group"])
 		var required := String(card.get("requires_card", ""))
-		for card_id: String in taken:
-			var previous := Content.upgrade(card_id)
-			if String(previous.get("exclusive_group", "")) == group and card_id != required:
+		for taken_id: String in taken:
+			var previous := Content.upgrade(taken_id)
+			if String(previous.get("exclusive_group", "")) == group and taken_id != required:
 				return false
 	var support_id := String(card.get("support", ""))
 	if support_id != "" and Run.support_abilities.has(support_id):
@@ -2795,6 +2978,47 @@ func _offer_upgrade_batch(count: int) -> void:
 		_offer_upgrade()
 
 
+func _cards_with_tags(pool: Array, tags: Array) -> Array:
+	var result: Array = []
+	for entry: Variant in pool:
+		if not (entry is Dictionary):
+			continue
+		for tag: Variant in entry.get("tags", []):
+			if tags.has(String(tag)):
+				result.append(entry)
+				break
+	return result
+
+
+func _rarity_weight(card: Dictionary) -> float:
+	match String(card.get("rarity", "common")):
+		"epic":
+			return 8.0
+		"rare":
+			return 32.0
+		_:
+			return 60.0
+
+
+func _weighted_pick(pool: Array, rng: RandomNumberGenerator) -> Dictionary:
+	if pool.is_empty():
+		return {}
+	var total := 0.0
+	for entry: Variant in pool:
+		if entry is Dictionary:
+			total += _rarity_weight(entry)
+	if total <= 0.0:
+		return pool[0] as Dictionary
+	var roll := rng.randf() * total
+	for entry: Variant in pool:
+		if not (entry is Dictionary):
+			continue
+		roll -= _rarity_weight(entry)
+		if roll <= 0.0:
+			return entry as Dictionary
+	return pool[pool.size() - 1] as Dictionary
+
+
 func _offer_upgrade(consume_threshold: bool = true) -> void:
 	if ended or upgrade_open:
 		return
@@ -2820,10 +3044,40 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 		var spec_index := rng.randi_range(0, specialization.size() - 1)
 		picks.append(specialization[spec_index])
 		remaining.erase(specialization[spec_index])
+	var tag_counts := Run.card_tag_counts()
+	var owned_tags: Array = []
+	for tag: Variant in tag_counts.keys():
+		if int(tag_counts[tag]) > 0:
+			owned_tags.append(String(tag))
+	owned_tags.sort_custom(func(a: String, b: String) -> bool: return int(tag_counts.get(a, 0)) > int(tag_counts.get(b, 0)))
+	# 槽 1 主线：优先已持有的前两个流派。
+	if picks.size() < 1 and not owned_tags.is_empty() and rng.randf() < 0.7:
+		var focused := _cards_with_tags(remaining, owned_tags.slice(0, 2))
+		if not focused.is_empty():
+			var slot1_card := _weighted_pick(focused, rng)
+			picks.append(slot1_card)
+			remaining.erase(slot1_card)
+	# 槽 2 自由：按稀有度随机。
+	if picks.size() < 2 and not remaining.is_empty():
+		var slot2_card := _weighted_pick(remaining, rng)
+		picks.append(slot2_card)
+		remaining.erase(slot2_card)
+	# 槽 3 新方向：优先尚未持有的流派。
+	if picks.size() < 3 and not remaining.is_empty():
+		var fresh: Array = []
+		for entry: Variant in remaining:
+			if entry is Dictionary:
+				for tag: Variant in entry.get("tags", []):
+					if int(tag_counts.get(String(tag), 0)) == 0:
+						fresh.append(entry)
+						break
+		var slot3_card := _weighted_pick(fresh, rng) if not fresh.is_empty() else _weighted_pick(remaining, rng)
+		picks.append(slot3_card)
+		remaining.erase(slot3_card)
 	while picks.size() < 3 and not remaining.is_empty():
-		var index := rng.randi_range(0, remaining.size() - 1)
-		picks.append(remaining[index])
-		remaining.remove_at(index)
+		var extra_card := _weighted_pick(remaining, rng)
+		picks.append(extra_card)
+		remaining.erase(extra_card)
 	upgrade_open = true
 	if _smoke:
 		apply_upgrade(picks[0])
@@ -2892,6 +3146,7 @@ func apply_upgrade(card: Dictionary) -> void:
 		"name": String(card.get("name", "")),
 		"desc": String(card.get("desc", "")),
 	})
+	Run.refresh_bonds()
 	_check_evolutions()
 	_refresh_from_modifiers()
 	if hero_unit != null:
@@ -2935,7 +3190,7 @@ func _refresh_from_modifiers() -> void:
 		if not is_instance_valid(ally) or not ally.alive:
 			continue
 		var hp_ratio_value := ally.hp_ratio()
-		ally.attack_damage = ally.base_damage * (1.0 + Run.modifier("ally_damage"))
+		ally.attack_damage = ally.base_damage * (1.0 + Run.modifier("ally_damage") + (Run.modifier("ally_ranged_damage") if ally.is_ranged else 0.0))
 		ally.max_hp = ally.base_hp * (1.0 + Run.modifier("ally_hp"))
 		ally.hp = maxf(1.0, ally.max_hp * hp_ratio_value)
 	if hero_unit != null:

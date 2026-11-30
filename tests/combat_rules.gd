@@ -43,7 +43,9 @@ func _ready() -> void:
 	await _test_sword_block()
 	await _test_damage_stats()
 	await _test_mouse_facing()
+	await _test_bow_charge()
 	await _test_gemini_cards()
+	await _test_card_v2_effects()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.queue_free()
 	await get_tree().process_frame
@@ -348,7 +350,7 @@ func _test_profiles() -> void:
 			check(projectile.penetration == 3, "英雄贯阵箭 II 命中上限 3")
 		else:
 			check(projectile.is_heavy, "英雄重矢为重型弹体")
-			almost(projectile.damage, 18.0 * 1.38, "重矢伤害 ×1.38", 0.2)
+			almost(projectile.damage, battle.hero_unit.attack_damage * 1.38, "重矢伤害 ×1.38", 0.2)
 			check(projectile.speed < 34.0, "重矢弹速下降")
 			check(battle.hero_unit.attack_cd > battle.hero_unit.attack_interval, "重矢出手间隔变长")
 	# 弩塔重弩矢
@@ -359,7 +361,7 @@ func _test_profiles() -> void:
 	tower._fire()
 	var tower_projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	check(tower_projectile.is_heavy, "重弩矢为重型弹体")
-	almost(tower_projectile.damage, 7.0 * 1.55, "重弩矢伤害 ×1.55", 0.2)
+	almost(tower_projectile.damage, tower.damage_value() * 1.55, "重弩矢伤害 ×1.55", 0.2)
 
 
 func _test_cap() -> void:
@@ -535,6 +537,40 @@ func _test_mouse_facing() -> void:
 	check(not battle.hero_unit.should_face_move_direction(), "鼠标瞄准时基类不再改回移动朝向")
 	battle.hero_unit.think(0.016)
 	check(absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5)) < 0.12, "英雄朝向跟随鼠标")
+
+
+func _test_bow_charge() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	GameClock.reset()
+	battle.ended = false
+	battle.upgrade_open = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.weapon = Content.weapon("bow")
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	Run.grants.clear()
+	Run.hero_bow_tier = 0
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.attack_if_ready(0.0)
+	await get_tree().process_frame
+	var quick: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	var quick_damage := quick.damage
+	var quick_speed := quick.speed
+	_clear_projectiles()
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.attack_if_ready(1.0)
+	await get_tree().process_frame
+	var charged: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	check(charged.damage > quick_damage * 1.5, "弓蓄满伤害明显高于速射")
+	check(charged.speed < quick_speed, "蓄力箭弹速低于速射")
+	check(charged.penetration >= 2, "蓄满弓获得穿透")
+	check(charged.is_heavy, "蓄满弓视为重箭")
+	_clear_projectiles()
+	Run.hero_bow_tier = 0
 
 
 func _test_gemini_cards() -> void:
@@ -732,10 +768,136 @@ func _test_gemini_cards() -> void:
 
 
 func _clear_projectiles() -> void:
-	for projectile: Node in battle.projectiles.duplicate():
+	for projectile: Variant in battle.projectiles.duplicate():
 		if is_instance_valid(projectile):
-			projectile.queue_free()
+			(projectile as Node).queue_free()
 	battle.projectiles.clear()
+
+
+func _test_card_v2_effects() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	GameClock.reset()
+	battle.ended = false
+	battle.upgrade_open = false
+	battle.defense.broken = false
+	battle.defense.damage_multiplier = 1.0
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.weapon = Content.weapon("bow")
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	Run.grants.clear()
+	Run.modifiers.clear()
+	Run.taken_upgrades.clear()
+	Run.bond_levels.clear()
+	Run.taken_upgrades.append({"id": "hunt_mark"})
+	check(not battle._card_available(Content.upgrade("hunt_key")), "斩将核心卡未满 2 张时不可抽")
+	Run.taken_upgrades.append({"id": "hunt_rally"})
+	check(battle._card_available(Content.upgrade("hunt_key")), "斩将 2 张后核心卡进入卡池")
+
+	# 斩将：对精锐 +30%，普通兵不吃。
+	Run.grants["damage_vs_elite"] = 0.30
+	battle.spawn_enemy_at("raider", Vector3(0, 0, 8), 0.0)
+	var raider: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	raider.max_hp = 500.0
+	raider.hp = 500.0
+	battle.spawn_enemy_at("grunt", Vector3(3, 0, 8), 0.0)
+	var grunt: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	grunt.max_hp = 500.0
+	grunt.hp = 500.0
+	var raider_before := raider.hp
+	var grunt_before := grunt.hp
+	battle.apply_damage(battle.hero_unit, raider, 10.0)
+	battle.apply_damage(battle.hero_unit, grunt, 10.0)
+	almost(raider_before - raider.hp, 13.0, "斩将对精锐伤害 +30%", 0.1)
+	almost(grunt_before - grunt.hp, 10.0, "斩将不对普通兵加成", 0.1)
+
+	# 拒敌：对减速目标 +24%。
+	Run.grants.clear()
+	Run.grants["damage_vs_slowed"] = 0.24
+	grunt.hp = 500.0
+	grunt.apply_slow(0.5, 3.0)
+	grunt_before = grunt.hp
+	battle.apply_damage(battle.hero_unit, grunt, 10.0)
+	almost(grunt_before - grunt.hp, 12.4, "迎头痛击对减速目标 +24%", 0.1)
+
+	# 勇：残血主将伤害 +40%。
+	Run.grants.clear()
+	Run.grants["val_lastditch"] = 0.40
+	Run.grants["val_lastditch_threshold"] = 0.5
+	battle.hero_unit.hp = battle.hero_unit.max_hp * 0.4
+	grunt.hp = 500.0
+	grunt.slow_until = -1.0
+	grunt_before = grunt.hp
+	battle.apply_damage(battle.hero_unit, grunt, 10.0)
+	almost(grunt_before - grunt.hp, 14.0, "背水残血伤害 +40%", 0.1)
+
+	# 城：普通伤害 -16%，攻城槌不受金汤保护。
+	Run.grants.clear()
+	Run.grants["bas_solid"] = 0.16
+	battle.defense.max_hp = 10000.0
+	battle.defense.hp = 10000.0
+	var wall_before: float = float(battle.defense.hp)
+	battle.damage_wall(100.0, grunt)
+	almost(wall_before - battle.defense.hp, 84.0, "金汤降低普通攻城伤害 16%", 0.1)
+	Run.grants.clear()
+	Run.grants["ram_wall_reduction"] = 0.40
+	battle.spawn_enemy_at("ram", Vector3(6, 0, 8), 0.0)
+	var ram: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	battle.defense.hp = 10000.0
+	wall_before = battle.defense.hp
+	battle.damage_wall(100.0, ram)
+	almost(wall_before - battle.defense.hp, 60.0, "拒槌降低攻城槌伤害 40%", 0.1)
+
+	# 爆：精炼火药提高爆炸伤害。
+	Run.grants.clear()
+	Run.grants["blast_powder"] = 0.30
+	grunt.hp = 500.0
+	grunt_before = grunt.hp
+	battle.aoe_damage(CombatUnit.Team.ALLY, grunt.global_position, 10.0, 1.0, battle.hero_unit)
+	almost(grunt_before - grunt.hp, 13.0, "精炼火药爆炸伤害 +30%", 0.1)
+
+	# 阵：定时救护回复友军。
+	Run.grants.clear()
+	Run.grants["frm_medic"] = true
+	Run.grants["frm_medic_every"] = 6.0
+	Run.grants["frm_medic_pct"] = 0.16
+	battle._spawn_ally("spear", Vector3(0, 0, -8))
+	await get_tree().process_frame
+	var ally: CombatUnit = battle.allies[battle.allies.size() - 1]
+	ally.hp = ally.max_hp * 0.5
+	var ally_before := ally.hp
+	battle._tick_card_timers(6.0)
+	check(ally.hp > ally_before, "救护定时回复友军生命")
+
+	# 城：滚木礌石定时砸城墙前敌军。
+	Run.grants.clear()
+	Run.grants["bas_logs"] = true
+	Run.grants["bas_logs_every"] = 5.0
+	Run.grants["bas_logs_dmg"] = 60.0
+	Run.grants["bas_logs_depth"] = 4.0
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, FortBuilder.WALL_Z + 2.0), 0.0)
+	var wall_enemy: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	wall_enemy.max_hp = 500.0
+	wall_enemy.hp = 500.0
+	var wall_enemy_before := wall_enemy.hp
+	battle._tick_card_timers(5.0)
+	check(wall_enemy.hp < wall_enemy_before, "滚木礌石砸伤城墙前敌军")
+
+	for enemy: CombatUnit in battle.enemies.duplicate():
+		enemy.queue_free()
+	battle.enemies.clear()
+	for ally_unit: CombatUnit in battle.allies.duplicate():
+		ally_unit.queue_free()
+	battle.allies.clear()
+	await get_tree().process_frame
+	Run.grants.clear()
+	Run.modifiers.clear()
+	Run.taken_upgrades.clear()
+	Run.bond_levels.clear()
+	GameClock.reset()
 
 
 func _test_hero_death() -> void:

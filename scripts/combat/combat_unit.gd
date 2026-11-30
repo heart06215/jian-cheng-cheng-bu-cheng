@@ -166,7 +166,9 @@ func set_collision_size(radius: float, height: float) -> void:
 
 
 func apply_slow(factor: float, duration: float) -> void:
-	slow_factor = minf(slow_factor, clampf(factor, 0.1, 1.0))
+	factor = maxf(0.1, clampf(factor, 0.1, 1.0) - Run.modifier("slow_strength"))
+	duration += Run.modifier("slow_duration")
+	slow_factor = minf(slow_factor, factor)
 	slow_until = maxf(slow_until, GameClock.game_seconds + duration)
 
 

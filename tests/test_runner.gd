@@ -50,6 +50,7 @@ func _ready() -> void:
 	_test_art014_assets()
 	_test_spear_combo_animations()
 	_test_prep_combat_cards()
+	_test_card_v2_system()
 	_test_time_of_day()
 	_test_short_session_polish()
 	AudioManager.stop_all()
@@ -83,7 +84,7 @@ func _test_content() -> void:
 	check(not Content.tower("bow_tower").is_empty(), "弓弩塔数据存在")
 	check(not Content.chapter("ch01").is_empty(), "第一章存在")
 	check(Content.list_of("weapons").size() >= 4, "至少 4 种主武器")
-	check(Content.upgrades_for_phase("prep").size() >= 3, "战前卡池至少 3 张")
+	check(Content.prep_combat_cards().size() >= 3, "战前起手卡池至少 3 张")
 	check(Content.upgrades_for_phase("combat").size() >= 3, "战中卡池至少 3 张")
 	var codex: Array = Content.list_of("codex")
 	check(codex.size() >= 20, "图鉴扩展到至少 20 条")
@@ -263,14 +264,14 @@ func _test_tech_tree() -> void:
 	for entry: Variant in Content.list_of("tech"):
 		if entry is Dictionary:
 			total_cost += int(entry.get("cost", 0))
-	check(total_cost >= 1000, "武库总成本提高到多局门槛")
+	check(total_cost >= 500 and total_cost <= 700, "武库总成本减半到三章可解锁大半")
 	var saved_points := Meta.growth_points
 	var saved_tech: Array[String] = Meta.unlocked_tech.duplicate()
 	Meta.growth_points = 100
 	# 前置未满足时拒绝
 	check(not Meta.unlock_tech("eco_market"), "前置未满足时拒绝解锁")
 	check(Meta.unlock_tech("eco_farm"), "无前置科技可解锁")
-	check(Meta.growth_points == 72, "解锁扣除发展点数")
+	check(Meta.growth_points == 86, "解锁扣除减半后的发展点数")
 	var bonuses := Meta.tech_bonuses()
 	almost(float(bonuses.get("start_bonus", 0.0)), 0.10, "科技加成汇总：起始资源")
 	check(Meta.unlock_tech("eco_market"), "前置满足后可解锁")
@@ -560,6 +561,8 @@ func _test_chapter_unlock_progression() -> void:
 	var old_cleared: Array[String] = Meta.cleared_chapters.duplicate()
 	var old_cheat := Meta.cheat_mode
 	var old_qa := Meta.qa_mode
+	var old_growth := Meta.growth_points
+	var old_total_growth := Meta.total_growth
 	Meta.qa_mode = true
 	Meta.cheat_mode = false
 	Meta.cleared_chapters.clear()
@@ -584,6 +587,9 @@ func _test_chapter_unlock_progression() -> void:
 	Flow._record_chapter_clear({"victory": true, "chapter_id": "ch02"})
 	check(Meta.is_chapter_unlocked("ch03"), "通关第二章后第三章开放")
 	check(Meta.next_chapter_after("ch03") == "", "最终章不再给出下一关")
+	var bonus_before := Meta.growth_points
+	Flow._record_chapter_clear({"victory": true, "chapter_id": "ch03"})
+	check(Meta.growth_points == bonus_before + 30, "章节首通额外 +30 功勋")
 
 	Meta.cheat_mode = true
 	Meta.cleared_chapters.clear()
@@ -596,6 +602,8 @@ func _test_chapter_unlock_progression() -> void:
 	Meta.cleared_chapters = old_cleared
 	Meta.cheat_mode = old_cheat
 	Meta.qa_mode = old_qa
+	Meta.growth_points = old_growth
+	Meta.total_growth = old_total_growth
 
 
 func _test_tutorial_chapter() -> void:
@@ -873,43 +881,80 @@ func _test_spear_combo_animations() -> void:
 	var model := VoxelModel.new()
 	check(model.setup("res://assets/glb/units/hero_with_spear.glb", "res://assets/glb/units/hero_with_spear_lod1.glb"), "长枪模型可加载")
 	model.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
+	model.inherit_animations("res://assets/glb/units/hero.glb", ["attack_2"], true)
 	check(
 		model.has_animation("attack_1") and model.has_animation("attack_2") and model.has_animation("attack_3"),
 		"长枪复用苗刀三段攻击动作"
 	)
+	var sword_model := VoxelModel.new()
+	if sword_model.setup("res://assets/glb/units/hero.glb", "res://assets/glb/units/hero_lod1.glb"):
+		var spear_len: float = model.animation_player.get_animation("attack_2").length
+		var sword_len: float = sword_model.animation_player.get_animation("attack_2").length
+		almost(spear_len, sword_len, "长枪第二段混入盾刀动作", 0.001)
+	sword_model.free()
 	model.free()
 
 
 func _test_prep_combat_cards() -> void:
 	var cards: Array = Content.prep_combat_cards("bow", true)
-	check(cards.size() >= 20, "宗祠战法卡池充足")
+	check(cards.size() == 7, "宗祠起手池为七流派各一张")
 	var all_combat := true
 	var has_generic := false
 	var has_bow := false
+	var starter_ids := ["ctl_trip", "frm_rise", "ars_range", "val_harvest", "bas_solid", "blast_martyr", "hunt_mark"]
 	for entry: Variant in cards:
 		if not (entry is Dictionary):
 			continue
 		var card: Dictionary = entry
 		var effects: Dictionary = card.get("effects", {})
 		var id := String(card.get("id", ""))
-		if id == "combat_lifesteal":
+		if id in starter_ids:
 			has_generic = true
 		if String(card.get("requires_weapon", "")) == "bow":
 			has_bow = true
-		if id in ["eco_farm", "eco_store", "eco_market", "eco_recruit", "eco_tower"]:
-			all_combat = false
 		for key: String in ["economy_yield", "reserve_bonus", "recruit_discount", "tower_discount"]:
 			if effects.has(key):
 				all_combat = false
 		if card.has("stock_gain") or String(card.get("requires_card", "")) != "":
 			all_combat = false
-	check(all_combat, "宗祠战法卡池不含生产/库存/进化卡")
-	check(has_generic, "宗祠战法包含通用战斗卡")
-	check(has_bow, "宗祠战法按当前主武器过滤")
+	check(all_combat, "宗祠起手池不含生产/库存/进化卡")
+	check(has_generic, "宗祠起手包含七流派机制卡")
+	check(not has_bow, "起手卡不绑定特定武器")
 	check(
 		Run.rng_tag("upgrade_0_0_0").seed != Run.rng_tag("upgrade_0_0_1").seed,
 		"连续开卡使用不同随机序列"
 	)
+
+
+func _test_card_v2_system() -> void:
+	check(Content.upgrade("hunt_mark").get("tags", []).has("hunt"), "新卡带斩将流派标签")
+	check(Content.upgrade("blast_hero").get("tags", []).has("blast"), "新卡带爆破流派标签")
+	check(Content.upgrade("hunt_key").has("requires_tags"), "斩将核心卡有流派门槛")
+	check(Content.upgrade("eco_farm").is_empty(), "纯数值经济卡已移出卡池")
+	check(Content.upgrade("combat_haste").is_empty(), "纯数值攻速卡已移出卡池")
+	check(Content.upgrade("sword_guard").is_empty(), "纯数值减伤卡已移出卡池")
+	var old_taken: Array = Run.taken_upgrades.duplicate(true)
+	var old_bonds: Dictionary = Run.bond_levels.duplicate(true)
+	var old_mods: Dictionary = Run.modifiers.duplicate(true)
+	Run.taken_upgrades.clear()
+	Run.bond_levels.clear()
+	Run.modifiers.clear()
+	Run.taken_upgrades.append({"id": "hunt_mark"})
+	Run.taken_upgrades.append({"id": "hunt_rally"})
+	var counts := Run.card_tag_counts()
+	check(int(counts.get("hunt", 0)) == 2, "流派标签按不同卡计数")
+	Run.refresh_bonds()
+	check(Run.bond_level("hunt") == 2, "两张斩将触发 2 级羁绊")
+	almost(Run.modifier("damage_vs_elite"), 0.20, "斩将 2 级提供对精锐加成", 0.001)
+	Run.taken_upgrades.append({"id": "hunt_spoils"})
+	Run.refresh_bonds()
+	check(Run.bond_level("hunt") == 3, "三张斩将升到 3 级羁绊")
+	almost(Run.modifier("boss_max_hp_reduction"), 0.20, "斩将 3 级降低敌将生命", 0.001)
+	Run.taken_upgrades.clear()
+	Run.bond_levels.clear()
+	Run.modifiers = old_mods
+	Run.taken_upgrades = old_taken
+	Run.bond_levels = old_bonds
 
 
 func _test_time_of_day() -> void:

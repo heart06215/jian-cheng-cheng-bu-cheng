@@ -66,7 +66,7 @@
     "id": "soul_tide",
     "name": "忠烈血誓 · 英魂怒潮",
     "requires": [
-      "martyr_bomb",
+      "blast_martyr",
       "martyr_frenzy"
     ],
     "desc": "永昌堡宗族死守之气节，前赴后继。每累计阵亡 5 名友军，主将下一次攻击化作全屏震荡烈焰斩。"

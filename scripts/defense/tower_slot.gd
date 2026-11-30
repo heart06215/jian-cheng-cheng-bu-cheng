@@ -158,14 +158,18 @@ func defense_rank() -> int:
 func damage_value() -> float:
 	if type_id == "":
 		return 0.0
-	return float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage"))
+	var damage := float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage"))
+	if Run.grants.has("bas_desperate") and battlefield != null and battlefield.defense != null:
+		var lost: float = 1.0 - float(battlefield.defense.hp_ratio())
+		damage *= 1.0 + float(Run.grants.get("bas_desperate", 0.04)) * floorf(lost / 0.1)
+	return damage
 
 
 func range_value() -> float:
 	if type_id == "":
 		return 0.0
 	# 防御材质越高，塔身越高、视野稍远；攻击类型仍决定火力。
-	return float(cfg.get("range", 18.0)) * (1.0 + 0.06 * float(defense_rank()))
+	return float(cfg.get("range", 18.0)) * (1.0 + 0.06 * float(defense_rank())) * (1.0 + Run.modifier("tower_range"))
 
 
 func is_constructing() -> bool:
@@ -259,7 +263,7 @@ func _fire() -> void:
 				speed *= 0.80
 				interval *= 1.35
 				size_mult = 1.5
-	cooldown = maxf(0.12, interval)
+	cooldown = maxf(0.12, interval * maxf(0.3, 1.0 - Run.modifier("tower_haste")))
 	var origin := global_position + Vector3(0, 5.0, 0)
 	var direction: Vector3 = battlefield.lead_point(enemy, origin, speed) - origin
 	var on_hit: Dictionary = {}

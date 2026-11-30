@@ -110,27 +110,14 @@ func codex_entry(id: String) -> Dictionary:
 	return get_entry("codex", id)
 
 
-const PREP_COMBAT_IDS := ["eco_ally_hp", "eco_ally_dmg", "eco_repair"]
-
-
-## 宗祠议事只出战斗向卡牌：排除生产/库存/招募折扣，以及需要前置卡或特定塔型的进化卡。
+## 宗祠议事只出战斗向起手卡：7 个流派各 1 张，避免开局就塞满纯数值。
 func prep_combat_cards(hero_weapon: String = "", hero_ranged: bool = false) -> Array:
 	var result: Array = []
 	for entry: Variant in list_of("upgrades"):
 		if not (entry is Dictionary):
 			continue
 		var card: Dictionary = entry
-		var card_id := String(card.get("id", ""))
-		var phase := String(card.get("phase", ""))
-		if phase == "prep":
-			if card_id in PREP_COMBAT_IDS:
-				result.append(card)
-			continue
-		if phase != "combat":
-			continue
-		if String(card.get("requires_card", "")) != "":
-			continue
-		if String(card.get("requires_tower", "")) != "":
+		if not bool(card.get("starter", false)):
 			continue
 		var required_weapon := String(card.get("requires_weapon", ""))
 		if required_weapon != "" and required_weapon != hero_weapon:

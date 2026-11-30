@@ -114,7 +114,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 - `base_score = 0.7 × clamp(kills / kill_reference) + 0.3 × clamp(wall_hp / wall_max)`。
 - 发展点：`round(growth_base × score + (胜利 ? victory_bonus : 0))`。
-- 武库成本：26 节点总成本 1190；教程临时科技 9 个；三章打完完成度约 23%–25%，目标 10–12 局点满。
+- 武库成本：26 节点总成本 595（全部减半）；教程临时科技 9 个；章节首通 +30 功勋；三章打完完成度约 61%–66%，目标 6–8 局点满。
 - 余资折算：粮 10:1、材 10:1、金 5:1，单局封顶 40；失败 ×0.6；结算页滚动显示，武库可带 `Flow.pending_next_chapter` 直接继续下一关。
 - 胜利/失败都写一次成绩；`Meta.grant_battle_result()` 只由结算流程调用一次。
 - 存档：`user://meta_progress.json`，含 `version` 与安全默认值。
