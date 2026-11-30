@@ -127,7 +127,8 @@ func _record_chapter_clear(result: Dictionary) -> void:
 	var chapter_id := String(result.get("chapter_id", ""))
 	if chapter_id == "":
 		chapter_id = last_chapter_id
-	Meta.mark_chapter_cleared(chapter_id)
+	if Meta.mark_chapter_cleared(chapter_id):
+		result["chapter_clear_bonus"] = Meta.CHAPTER_CLEAR_MERIT
 
 
 func to_menu() -> void:

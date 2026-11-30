@@ -47,6 +47,9 @@ func _ready() -> void:
 	await _test_gemini_cards()
 	await _test_card_v2_effects()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
+	battle.ended = true
+	battle._end_resolved = true
+	battle._resolution_queued = false
 	battle.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -457,6 +460,13 @@ func _test_wall_runner() -> void:
 func _test_ally_revive() -> void:
 	await _clear_battlefield()
 	battle.ended = false
+	battle._wall_broken_end = false
+	battle._boss_killed_end = false
+	battle._timeout_end = false
+	battle._scripted_defeat_end = false
+	battle._end_resolved = false
+	battle._resolution_queued = false
+	battle.battle_time = 0.0
 	battle._spawn_ally("spear", Vector3(0, 0, -10))
 	var ally: AllyUnit = battle.allies[battle.allies.size() - 1] as AllyUnit
 	ally.hp = 1.0
@@ -470,6 +480,37 @@ func _test_ally_revive() -> void:
 	check(battle.alive_ally_count() == 1, "复活后重新计入存活")
 	ally.queue_free()
 	battle.allies.clear()
+
+	# 鸳鸯阵：前两次复活快速 + 增伤，之后回到基础无限复活节奏。
+	Run.grants.clear()
+	Run.grants["frm_key"] = true
+	Run.grants["frm_key_delay"] = 4.0
+	Run.grants["frm_key_pct"] = 0.3
+	Run.grants["frm_key_dur"] = 8.0
+	battle._spawn_ally("spear", Vector3(0, 0, -10))
+	var fast: AllyUnit = battle.allies[battle.allies.size() - 1] as AllyUnit
+	fast.hp = 1.0
+	battle.apply_damage(null, fast, 999.0)
+	almost(fast.revive_timer, 4.0, "鸳鸯阵第一次复活缩短到 4 秒", 0.01)
+	check(fast.revive_rush_uses == 1, "鸳鸯阵第一次快速复活计数")
+	fast.revive_timer = 0.0
+	fast.tick_revive(0.01)
+	check(Run.modifier("ally_damage") >= 0.29, "鸳鸯阵复活后获得 30% 增伤")
+	fast.invuln_until = -1.0
+	fast.hp = 1.0
+	battle.apply_damage(null, fast, 999.0)
+	almost(fast.revive_timer, 4.0, "鸳鸯阵第二次复活仍为 4 秒", 0.01)
+	check(fast.revive_rush_uses == 2, "鸳鸯阵第二次快速复活计数")
+	fast.revive_timer = 0.0
+	fast.tick_revive(0.01)
+	fast.invuln_until = -1.0
+	fast.hp = 1.0
+	battle.apply_damage(null, fast, 999.0)
+	almost(fast.revive_timer, 14.0, "两次快速复活后回到基础 14 秒", 0.01)
+	fast.queue_free()
+	battle.allies.clear()
+	Run.grants.clear()
+	Run.temp_mods.clear()
 
 
 func _test_sword_block() -> void:
@@ -780,6 +821,13 @@ func _test_card_v2_effects() -> void:
 	GameClock.reset()
 	battle.ended = false
 	battle.upgrade_open = false
+	battle._wall_broken_end = false
+	battle._boss_killed_end = false
+	battle._timeout_end = false
+	battle._scripted_defeat_end = false
+	battle._end_resolved = false
+	battle._resolution_queued = false
+	battle.battle_time = 0.0
 	battle.defense.broken = false
 	battle.defense.damage_multiplier = 1.0
 	battle.hero_unit.revive_full()
@@ -886,6 +934,21 @@ func _test_card_v2_effects() -> void:
 	battle._tick_card_timers(5.0)
 	check(wall_enemy.hp < wall_enemy_before, "滚木礌石砸伤城墙前敌军")
 
+	# 新卡池三选一能正常构建（含流派标签与羁绊进度）。
+	battle.ended = false
+	battle.upgrade_open = false
+	battle._smoke = false
+	GameClock.reset()
+	Run.taken_upgrades.clear()
+	Run.bond_levels.clear()
+	Run.grants.clear()
+	battle._offer_upgrade()
+	check(battle.upgrade_open, "新卡池可打开三选一")
+	check(battle.hud != null and battle.hud.card_box.get_child_count() == 3, "三选一显示三张新卡")
+	battle.hud.hide_upgrade()
+	battle.upgrade_open = false
+	GameClock.set_modal_pause(false)
+
 	for enemy: CombatUnit in battle.enemies.duplicate():
 		enemy.queue_free()
 	battle.enemies.clear()
@@ -898,6 +961,9 @@ func _test_card_v2_effects() -> void:
 	Run.taken_upgrades.clear()
 	Run.bond_levels.clear()
 	GameClock.reset()
+	battle.ended = true
+	battle._end_resolved = true
+	battle._resolution_queued = false
 
 
 func _test_hero_death() -> void:

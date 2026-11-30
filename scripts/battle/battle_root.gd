@@ -739,10 +739,6 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.base_hp = base_hp
 	ally.base_damage = base_damage
 	ally.revive_wait = float(Content.balance_value("battle.ally_revive_wait", 14.0))
-	if Run.grants.has("frm_key"):
-		ally.revive_wait = minf(ally.revive_wait, float(Run.grants.get("frm_key_delay", 4.0)))
-	elif Run.grants.has("frm_rise"):
-		ally.revive_wait = minf(ally.revive_wait, float(Run.grants.get("frm_rise_delay", 8.0)))
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
@@ -1816,8 +1812,10 @@ func _record_damage(source: Node, amount: float) -> void:
 
 
 func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
-	damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
-	radius *= 1.0 + Run.modifier("blast_radius")
+	var player_blast := team == CombatUnit.Team.ALLY
+	if player_blast:
+		damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
+		radius *= 1.0 + Run.modifier("blast_radius")
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
 		var hero_dist := point.distance_to(hero_unit.global_position)
@@ -1830,7 +1828,7 @@ func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source:
 			continue
 		if point.distance_squared_to(unit.global_position) <= radius_sq:
 			apply_damage(source, unit, damage, false, true)
-			if Run.modifier("blast_knockback") > 0.0:
+			if player_blast and Run.modifier("blast_knockback") > 0.0:
 				var push := unit.global_position - point
 				push.y = 0.0
 				if push.length() > 0.05:
@@ -3065,11 +3063,16 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 	# 槽 3 新方向：优先尚未持有的流派。
 	if picks.size() < 3 and not remaining.is_empty():
 		var fresh: Array = []
+		var fresh_seen: Dictionary = {}
 		for entry: Variant in remaining:
 			if entry is Dictionary:
+				var entry_id := String(entry.get("id", ""))
+				if fresh_seen.has(entry_id):
+					continue
 				for tag: Variant in entry.get("tags", []):
 					if int(tag_counts.get(String(tag), 0)) == 0:
 						fresh.append(entry)
+						fresh_seen[entry_id] = true
 						break
 		var slot3_card := _weighted_pick(fresh, rng) if not fresh.is_empty() else _weighted_pick(remaining, rng)
 		picks.append(slot3_card)
@@ -3135,6 +3138,10 @@ func apply_upgrade(card: Dictionary) -> void:
 		Run.grant(key, grants[key])
 	if grants.has("reinforce"):
 		spawn_reinforcements(int(grants["reinforce"]))
+	if Run.grants.has("frm_key") or Run.grants.has("frm_rise"):
+		for ally: CombatUnit in allies:
+			if ally is AllyUnit:
+				(ally as AllyUnit).accelerate_revive()
 	var special: Dictionary = card.get("special", {})
 	if special.has("hero_bow_tier"):
 		Run.hero_bow_tier = int(special["hero_bow_tier"])
@@ -3201,6 +3208,13 @@ func _refresh_from_modifiers() -> void:
 	if defense != null:
 		defense.repair_ratio_bonus = Run.modifier("repair_ratio")
 		defense.repair_discount = Run.modifier("repair_discount")
+		var wall_cfg: Dictionary = Content.balance.get("wall", {})
+		var new_max := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0))) * (1.0 + Run.modifier("wall_max_hp"))
+		if not is_equal_approx(new_max, defense.max_hp):
+			var ratio := defense.hp_ratio()
+			defense.max_hp = new_max
+			defense.hp = clampf(new_max * ratio, 0.0, new_max)
+			defense.hp_changed.emit(defense.hp, defense.max_hp)
 
 
 # ---------------------------------------------------------------- 城防与英雄事件
@@ -3507,5 +3521,5 @@ func end_battle(victory: bool, reason: String) -> void:
 	if hud != null:
 		hud.show_end_notice(victory, reason)
 	await get_tree().create_timer(1.4).timeout
-	if is_inside_tree():
+	if is_inside_tree() and not Meta.qa_mode:
 		Flow.finish_battle(result)

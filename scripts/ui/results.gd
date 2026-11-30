@@ -148,6 +148,9 @@ func _build() -> void:
 			],
 			11, UIKit.COL_FAINT
 		))
+	var chapter_bonus := int(result.get("chapter_clear_bonus", 0))
+	if chapter_bonus > 0:
+		gain_text.add_child(UIKit.label("章节首通 +%d" % chapter_bonus, 13, UIKit.COL_GOLD_BRIGHT))
 	left.add_child(UIKit.label(
 		"累计功勋 %d ｜ 最高战绩 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
 		15, UIKit.COL_MUTED

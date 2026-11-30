@@ -11,6 +11,9 @@ var base_damage: float = 1.0
 ## 友军与英雄同款无限复活：倒地后保留实例，计时结束在城门前归队。
 var revive_wait: float = 14.0
 var revive_timer: float = 0.0
+## 收拢残兵 / 鸳鸯阵：每名友军的快速复活次数与复活后增益。
+var revive_rush_uses: int = 0
+var pending_revive_buff: Dictionary = {}
 
 
 func acquire_target() -> void:
@@ -76,6 +79,19 @@ func die() -> void:
 	velocity = Vector3.ZERO
 	knockback_velocity = Vector3.ZERO
 	revive_timer = revive_wait
+	pending_revive_buff.clear()
+	# 基础规则仍是无限复活；两张阵系卡只提供有限次“快速复活 + 复活后增伤”。
+	if Run.grants.has("frm_key") and revive_rush_uses < 2:
+		revive_timer = float(Run.grants.get("frm_key_delay", 4.0))
+		revive_rush_uses += 1
+		pending_revive_buff = {
+			"pct": float(Run.grants.get("frm_key_pct", 0.3)),
+			"dur": float(Run.grants.get("frm_key_dur", 8.0)),
+		}
+	elif Run.grants.has("frm_rise") and revive_rush_uses < 1:
+		revive_timer = float(Run.grants.get("frm_rise_delay", 8.0))
+		revive_rush_uses += 1
+		pending_revive_buff = {"pct": 0.15, "dur": 4.0}
 	if model_instance != null:
 		model_instance.play("death")
 		var t := create_tween()
@@ -103,18 +119,34 @@ func tick_revive(d: float) -> bool:
 	return false
 
 
+## 卡牌中途到手时，让已经在倒地的友军也吃到快速复活。
+func accelerate_revive() -> void:
+	if not is_dead or not pending_revive_buff.is_empty():
+		return
+	if Run.grants.has("frm_key") and revive_rush_uses < 2:
+		revive_rush_uses += 1
+		revive_timer = minf(revive_timer, float(Run.grants.get("frm_key_delay", 4.0)))
+		pending_revive_buff = {
+			"pct": float(Run.grants.get("frm_key_pct", 0.3)),
+			"dur": float(Run.grants.get("frm_key_dur", 8.0)),
+		}
+	elif Run.grants.has("frm_rise") and revive_rush_uses < 1:
+		revive_rush_uses += 1
+		revive_timer = minf(revive_timer, float(Run.grants.get("frm_rise_delay", 8.0)))
+		pending_revive_buff = {"pct": 0.15, "dur": 4.0}
+
+
 func revive_full() -> void:
 	is_dead = false
 	alive = true
 	hp = max_hp
 	target = null
 	revive_timer = 0.0
-	if Run.grants.has("frm_key"):
-		Run.add_temp_modifier("ally_damage", float(Run.grants.get("frm_key_pct", 0.3)), float(Run.grants.get("frm_key_dur", 8.0)))
-	elif Run.grants.has("frm_rise"):
-		Run.add_temp_modifier("ally_damage", 0.15, 4.0)
-	if battlefield != null and battlefield.has_method("_refresh_from_modifiers"):
-		battlefield._refresh_from_modifiers()
+	if not pending_revive_buff.is_empty():
+		Run.add_temp_modifier("ally_damage", float(pending_revive_buff.get("pct", 0.0)), float(pending_revive_buff.get("dur", 0.0)))
+		pending_revive_buff.clear()
+		if battlefield != null and battlefield.has_method("_refresh_from_modifiers"):
+			battlefield._refresh_from_modifiers()
 	collision_layer = 2
 	collision_mask = 1
 	visible = true

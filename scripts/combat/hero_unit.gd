@@ -275,6 +275,9 @@ func _manual_think() -> void:
 
 
 func _auto_think(d: float) -> void:
+	bow_charging = false
+	bow_charge_start = -1.0
+	buffered_bow_charge = -1.0
 	var enemy: CombatUnit = battlefield.find_nearest_enemy(self, 14.0)
 	if sprint_retreat_time > 0.0:
 		sprint_retreat_time = maxf(0.0, sprint_retreat_time - d)
