@@ -64,6 +64,8 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var chapter_id := String(chapter.get("id", ""))
 	var locked := not Meta.is_chapter_unlocked(chapter_id)
 	var tutorial := bool(chapter.get("tutorial", false))
+	var window_size: Vector2 = Vector2(get_window().size) if get_window() != null else get_viewport_rect().size
+	var compact: bool = window_size.y <= 760.0 or (window_size.y > 0.0 and window_size.x / window_size.y >= 2.0)
 	var accent: Color = UIKit.COL_JADE if tutorial else UIKit.COL_GOLD
 	if locked:
 		accent = Color(0.60, 0.56, 0.50)
@@ -84,7 +86,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	card.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override("panel", hover_style))
 	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", normal_style))
 
-	var box := UIKit.vbox(10)
+	var box := UIKit.vbox(6 if compact else 10)
 	card.add_child(box)
 
 	var banner_path := "res://assets/ui/chapters/%s.png" % chapter_id
@@ -93,7 +95,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		banner.texture = load(banner_path) as Texture2D
 		banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		banner.custom_minimum_size = Vector2(0, clampf(get_viewport_rect().size.y * 0.12, 84.0, 132.0))
+		banner.custom_minimum_size = Vector2(0, 48.0 if compact else clampf(get_viewport_rect().size.y * 0.12, 84.0, 132.0))
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if locked:
 			banner.modulate = Color(0.68, 0.68, 0.72, 0.78)
@@ -102,7 +104,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	# 章序 + 年代
 	var head := UIKit.hbox(14)
 	box.add_child(head)
-	var numeral := UIKit.title("第" + String(NUMERALS[mini(index, NUMERALS.size() - 1)]) + "章", 22, Color(accent.r, accent.g, accent.b, 0.95))
+	var numeral := UIKit.title("第" + String(NUMERALS[mini(index, NUMERALS.size() - 1)]) + "章", 20 if compact else 22, Color(accent.r, accent.g, accent.b, 0.95))
 	head.add_child(numeral)
 	head.add_child(UIKit.hspacer())
 	if tutorial:
@@ -110,7 +112,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	elif locked:
 		head.add_child(UIKit.chip("未解锁", Color(0.60, 0.56, 0.50), 13))
 
-	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 32, UIKit.COL_PAPER)
+	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 26 if compact else 32, UIKit.COL_PAPER)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.max_lines_visible = 1
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -118,7 +120,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var era := String(chapter.get("era", ""))
 	if era.contains("·"):
 		era = era.split("·")[0].strip_edges()
-	box.add_child(UIKit.label(era, 14, Color(0.74, 0.62, 0.44)))
+	box.add_child(UIKit.label(era, 13 if compact else 14, Color(0.74, 0.62, 0.44)))
 
 	# 史实边界徽记
 	var tags := HFlowContainer.new()
@@ -135,19 +137,20 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	elif bool(chapter.get("is_fictional", true)):
 		tags.add_child(UIKit.chip("烽火守城", Color(0.685, 0.622, 0.523), 13))
 
-	box.add_child(UIKit.ornament(240.0, Color(0.536, 0.487, 0.409, 0.6), true))
+	if not compact:
+		box.add_child(UIKit.ornament(240.0, Color(0.536, 0.487, 0.409, 0.6), true))
 
 	var desc := UIKit.label(String(chapter.get("desc", "")), 15, Color(0.901, 0.819, 0.688))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(300, 0)
-	desc.max_lines_visible = 3
+	desc.max_lines_visible = 1 if compact else 3
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
 
 	# 目标：本局最该记住的一句话
 	var objective_text := String(chapter.get("objective", ""))
 	if objective_text != "":
-		var obj_style := UIKit.style(Color(0.62, 0.16, 0.11, 0.14), UIKit.COL_RED, 0, 2, 14, 10)
+		var obj_style := UIKit.style(Color(0.62, 0.16, 0.11, 0.14), UIKit.COL_RED, 0, 2, 10 if compact else 14, 6 if compact else 10)
 		obj_style.border_width_left = 3
 		var obj := PanelContainer.new()
 		obj.add_theme_stylebox_override("panel", obj_style)
@@ -155,49 +158,50 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		var obj_box := UIKit.vbox(2)
 		obj.add_child(obj_box)
 		obj_box.add_child(UIKit.label("本局目标", 12, Color(0.92, 0.52, 0.42)))
-		var obj_label := UIKit.label(objective_text, 15, UIKit.COL_TEXT)
+		var obj_label := UIKit.label(objective_text, 14 if compact else 15, UIKit.COL_TEXT)
 		obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		obj_label.custom_minimum_size = Vector2(280, 0)
-		obj_label.max_lines_visible = 2
+		obj_label.max_lines_visible = 1 if compact else 2
 		obj_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		obj_box.add_child(obj_label)
 
 	# 关键数字
 	var stats := UIKit.hbox(26)
 	box.add_child(stats)
-	stats.add_child(UIKit.stat_block("%.0f 秒" % float(chapter.get("battle_seconds", 240.0)), "决战时长", UIKit.COL_TEXT, 24))
+	stats.add_child(UIKit.stat_block("%.0f 秒" % float(chapter.get("battle_seconds", 240.0)), "决战时长", UIKit.COL_TEXT, 20 if compact else 24))
 	var threshold := int(chapter.get("boss_kill_threshold", 260))
 	var deadline := float(chapter.get("boss_deadline", 165.0))
 	if threshold >= 9999:
-		stats.add_child(UIKit.stat_block("护族撤离", "王沛、王德断后", UIKit.COL_JADE, 24))
+		stats.add_child(UIKit.stat_block("护族撤离", "王沛、王德断后", UIKit.COL_JADE, 20 if compact else 24))
 	else:
-		stats.add_child(UIKit.stat_block("%d 斩" % threshold, "敌将现身", UIKit.COL_TEXT, 24))
+		stats.add_child(UIKit.stat_block("%d 斩" % threshold, "敌将现身", UIKit.COL_TEXT, 20 if compact else 24))
 	if deadline < 9999.0:
-		stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "最晚现身", UIKit.COL_TEXT, 24))
+		stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "最晚现身", UIKit.COL_TEXT, 20 if compact else 24))
 
-	# 史料注记（默认收起）
-	var notes := UIKit.vbox(4)
-	notes.visible = false
-	var season_note := String(chapter.get("season_note", ""))
-	if season_note != "":
-		var n := UIKit.label(season_note, 13, Color(0.652, 0.593, 0.498))
-		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		n.custom_minimum_size = Vector2(280, 0)
-		notes.add_child(n)
-	if String(chapter.get("source", "")) != "":
-		var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.544, 0.494, 0.415))
-		source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		source.custom_minimum_size = Vector2(280, 0)
-		notes.add_child(source)
-	if notes.get_child_count() > 0:
-		var toggle := UIKit.ghost_button("▸ 史料注记", Callable(), 0, 14)
-		toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		toggle.pressed.connect(func() -> void:
-			notes.visible = not notes.visible
-			toggle.text = ("▾ 史料注记" if notes.visible else "▸ 史料注记")
-		)
-		box.add_child(toggle)
-		box.add_child(notes)
+	# 史料注记（默认收起；短屏/手机不构建，避免卡片过高与未挂树节点泄漏）
+	if not compact:
+		var notes := UIKit.vbox(4)
+		notes.visible = false
+		var season_note := String(chapter.get("season_note", ""))
+		if season_note != "":
+			var n := UIKit.label(season_note, 13, Color(0.652, 0.593, 0.498))
+			n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			n.custom_minimum_size = Vector2(280, 0)
+			notes.add_child(n)
+		if String(chapter.get("source", "")) != "":
+			var source := UIKit.label("出处：" + String(chapter.get("source", "")), 12, Color(0.544, 0.494, 0.415))
+			source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			source.custom_minimum_size = Vector2(280, 0)
+			notes.add_child(source)
+		if notes.get_child_count() > 0:
+			var toggle := UIKit.ghost_button("▸ 史料注记", Callable(), 0, 14)
+			toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			toggle.pressed.connect(func() -> void:
+				notes.visible = not notes.visible
+				toggle.text = ("▾ 史料注记" if notes.visible else "▸ 史料注记")
+			)
+			box.add_child(toggle)
+			box.add_child(notes)
 
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL

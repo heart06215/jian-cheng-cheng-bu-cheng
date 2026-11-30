@@ -39,6 +39,8 @@ func _build() -> void:
 	if type_id == "" or cfg.is_empty():
 		_build_empty_base()
 		_add_label(2.0)
+		# 决战中已不能建塔，空塔基不再显示，避免误导玩家还有塔位可操作。
+		visible = false
 		return
 	var model_path := String(cfg.get("model_path", ""))
 	# 塔的防御材质独立于城墙：土/木/石。
@@ -331,6 +333,8 @@ func _add_label(height: float) -> void:
 	label.modulate = Color(0.95, 0.9, 0.72)
 	label.outline_size = 10
 	label.outline_modulate = Color(0.08, 0.07, 0.05, 0.9)
+	# 决战中不显示塔位名称/状态；塔本身仍保留。
+	label.visible = false
 	body.add_child(label)
 	var ring := MeshInstance3D.new()
 	var ring_mesh := CylinderMesh.new()

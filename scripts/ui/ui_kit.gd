@@ -810,7 +810,19 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 	body.add_theme_constant_override("margin_bottom", 24)
 	outer.add_child(body)
 	var content := vbox(12)
-	body.add_child(content)
+	if Platform != null and Platform.is_mobile():
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var view_height := host.get_viewport_rect().size.y
+		var scroll_height := minf(560.0, view_height - 160.0) if view_height > 240.0 else 420.0
+		scroll.custom_minimum_size = Vector2(0, scroll_height)
+		body.add_child(scroll)
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(content)
+	else:
+		body.add_child(content)
 	pop_in(panel_node, 0.0, 0.25)
 	return content
 

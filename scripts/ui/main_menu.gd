@@ -169,6 +169,16 @@ func _on_help() -> void:
 		["Tab", "切换 战略 / 英雄 模式"],
 		["Esc", "战况 / 暂停"],
 	]
+	if Platform.is_mobile():
+		keys = [
+			["左摇杆", "移动"],
+			["攻击", "按住攻击 / 弓蓄力"],
+			["技能", "释放武器技能"],
+			["闪避", "闪避 / 调整站位"],
+			["火油", "投掷火油"],
+			["格挡", "盾刀正面减伤"],
+			["战略", "切换 战略 / 英雄 模式"],
+		]
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 18)

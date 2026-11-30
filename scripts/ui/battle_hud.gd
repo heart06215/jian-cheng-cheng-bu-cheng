@@ -224,7 +224,7 @@ func _build() -> void:
 	mode_row.add_child(menu_btn)
 	var btn_row := UIKit.hbox(6)
 	mode_box.add_child(btn_row)
-	strategy_button = _small(UIKit.button("战略模式  Tab", _toggle_strategy), 13)
+	strategy_button = _small(UIKit.button("战略模式" if Platform.is_mobile() else "战略模式  Tab", _toggle_strategy), 13)
 	strategy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(strategy_button)
 	repair_button = _small(UIKit.button("修城", _repair_wall), 13)
@@ -312,9 +312,9 @@ func _build() -> void:
 	command.add_theme_stylebox_override("panel", UIKit.skin_or("panel_heavy", bar_style))
 	command.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	command.offset_left = 14
-	command.offset_right = -14
-	command.offset_top = -150
-	command.offset_bottom = -10
+	command.offset_right = -360 if Platform.is_mobile() else -14
+	command.offset_top = -120 if Platform.is_mobile() else -150
+	command.offset_bottom = -8 if Platform.is_mobile() else -10
 	command.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(command)
 	var cmd_row := UIKit.hbox(18)
@@ -357,21 +357,24 @@ func _build() -> void:
 	skill_col.add_child(_section_title("技能"))
 	var tiles := UIKit.hbox(8)
 	skill_col.add_child(tiles)
-	skill_tile = _ability_tile("技", "E", "武器技能")
+	skill_tile = _ability_tile("技", "技" if Platform.is_mobile() else "E", "武器技能")
 	tiles.add_child(skill_tile)
 	skill_label = skill_tile.get_meta("value_label")
-	sprint_tile = _ability_tile("闪", "Shift", "短按闪避 / 长按疾跑")
+	sprint_tile = _ability_tile("闪", "闪" if Platform.is_mobile() else "Shift", "点击闪避 / 疾跑开关" if Platform.is_mobile() else "短按闪避 / 长按疾跑")
 	tiles.add_child(sprint_tile)
 	sprint_label = sprint_tile.get_meta("value_label")
-	secondary_tile = _ability_tile("副", "R", "副技能")
+	secondary_tile = _ability_tile("副", "火" if Platform.is_mobile() else "R", "投掷火油" if Platform.is_mobile() else "副技能")
 	tiles.add_child(secondary_tile)
 	secondary_label = secondary_tile.get_meta("value_label")
 	secondary_box = secondary_tile
 
-	cmd_row.add_child(_vline())
+	var tower_divider := _vline()
+	tower_divider.visible = false
+	cmd_row.add_child(tower_divider)
 
-	# 右：塔位卡片（帝国时代式指挥卡，始终可见）
+	# 决战中不再显示塔位：开战后不能建塔，塔位卡只会占用操作栏。
 	var tower_col := UIKit.vbox(4)
+	tower_col.visible = false
 	tower_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tower_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cmd_row.add_child(tower_col)
@@ -898,7 +901,7 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 
 	var action_row := UIKit.hbox(10)
 	copy.add_child(action_row)
-	var hint := UIKit.label("点击继续　Esc 跳过", 13, UIKit.COL_FAINT)
+	var hint := UIKit.label("点击继续 / 跳过" if Platform.is_mobile() else "点击继续　Esc 跳过", 13, UIKit.COL_FAINT)
 	action_row.add_child(hint)
 	action_row.add_child(UIKit.hspacer())
 	# 用字典持有回调，避免 lambda 在 finish/advance 赋值前捕获到空 Callable；
@@ -1136,7 +1139,10 @@ func open_info() -> void:
 	# 按键
 	var keys := UIKit.hbox(14)
 	content.add_child(keys)
-	for pair: Array in [["WASD", "移动"], ["左键", "攻击"], ["Shift", "短按闪避 / 长按疾跑"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]:
+	var key_pairs: Array = [["WASD", "移动"], ["左键", "攻击"], ["Shift", "短按闪避 / 长按疾跑"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]
+	if Platform.is_mobile():
+		key_pairs = [["左摇杆", "移动"], ["攻击", "按住攻击 / 蓄力"], ["技能", "武器技能"], ["闪避", "闪避"], ["火油", "火油"], ["战略", "模式切换"]]
+	for pair: Array in key_pairs:
 		var k := UIKit.hbox(5)
 		k.add_child(UIKit.key_cap(String(pair[0]), 12))
 		k.add_child(UIKit.label(String(pair[1]), 13, UIKit.COL_MUTED))

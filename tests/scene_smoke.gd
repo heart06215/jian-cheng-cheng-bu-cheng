@@ -480,9 +480,11 @@ func _test_mobile_controls() -> void:
 	battle.mobile_controls.attack_button.emit_signal("button_up")
 	check(not battle.hero_unit.touch_attack, "攻击按钮松开清除按住状态")
 	battle.hero_unit.set_touch_move(Vector2.ZERO)
-	battle.queue_free()
+	battle.free()
+	await get_tree().process_frame
 	await get_tree().process_frame
 	Platform.force_mobile = false
+	check(not is_instance_valid(battle), "移动端战斗已释放")
 
 
 func _test_results() -> void:

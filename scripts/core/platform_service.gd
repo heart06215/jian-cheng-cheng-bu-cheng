@@ -53,4 +53,4 @@ func apply_safe_area(control: Control) -> void:
 
 
 func mobile_ui_scale() -> float:
-	return 1.15 if is_mobile() else 1.0
+	return 1.0

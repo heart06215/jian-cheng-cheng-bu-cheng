@@ -33,14 +33,14 @@ func _build() -> void:
 	joystick.name = "MoveStick"
 	add_child(joystick)
 	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick.offset_left = 28
-	joystick.offset_top = -210
-	joystick.offset_right = 188
-	joystick.offset_bottom = -50
+	joystick.offset_left = 30
+	joystick.offset_top = -340
+	joystick.offset_right = 210
+	joystick.offset_bottom = -160
 	joystick.changed.connect(_on_move)
 
-	attack_button = _make_round_button("攻击", 112, UIKit.COL_RED, 22)
-	_place_bottom_right(attack_button, 112, 28, 210)
+	attack_button = _make_round_button("攻", 116, Color(0.95, 0.45, 0.34), 32)
+	_place_bottom_right(attack_button, 116, 28, 30)
 	attack_button.button_down.connect(func() -> void:
 		if hero != null:
 			hero.set_touch_attack(true)
@@ -50,37 +50,29 @@ func _build() -> void:
 			hero.set_touch_attack(false)
 	)
 
-	skill_button = _make_round_button("技能", 84, UIKit.COL_GOLD, 16)
-	_place_bottom_right(skill_button, 84, 150, 210)
+	skill_button = _make_round_button("技", 86, Color(0.55, 0.78, 0.95), 24)
+	_place_bottom_right(skill_button, 86, 158, 30)
 	skill_button.pressed.connect(func() -> void:
 		if hero != null:
 			hero.try_skill()
 	)
 
-	secondary_button = _make_round_button("火油", 84, UIKit.COL_EMBER, 15)
-	_place_bottom_right(secondary_button, 84, 244, 210)
-	secondary_button.pressed.connect(func() -> void:
-		if hero != null:
-			hero.try_secondary()
-	)
-
-	dash_button = _make_round_button("闪避", 84, UIKit.COL_JADE, 16)
-	_place_bottom_right(dash_button, 84, 150, 304)
+	dash_button = _make_round_button("闪", 74, Color(0.68, 0.78, 0.62), 22)
+	_place_bottom_right(dash_button, 74, 250, 30)
 	dash_button.pressed.connect(func() -> void:
 		if hero != null:
 			hero.try_dash()
 	)
 
-	sprint_button = _make_round_button("疾跑", 84, UIKit.COL_BLUE, 16)
-	_place_bottom_right(sprint_button, 84, 244, 304)
-	sprint_button.toggle_mode = true
-	sprint_button.toggled.connect(func(pressed: bool) -> void:
+	secondary_button = _make_round_button("火", 74, Color(0.95, 0.62, 0.32), 22)
+	_place_bottom_right(secondary_button, 74, 164, 128)
+	secondary_button.pressed.connect(func() -> void:
 		if hero != null:
-			hero.set_touch_sprint(pressed)
+			hero.try_secondary()
 	)
 
-	block_button = _make_round_button("格挡", 76, UIKit.COL_BRONZE, 15)
-	_place_bottom_right(block_button, 76, 28, 332)
+	block_button = _make_round_button("盾", 64, Color(0.78, 0.68, 0.48), 20)
+	_place_bottom_right(block_button, 64, 254, 118)
 	block_button.button_down.connect(func() -> void:
 		if hero != null:
 			hero.set_touch_block(true)
@@ -90,8 +82,16 @@ func _build() -> void:
 			hero.set_touch_block(false)
 	)
 
-	strategy_button = _make_round_button("战略", 76, UIKit.COL_LINE, 15)
-	_place_bottom_right(strategy_button, 76, 28, 420)
+	sprint_button = _make_round_button("跑", 64, Color(0.62, 0.72, 0.86), 20)
+	_place_bottom_right(sprint_button, 64, 28, 158)
+	sprint_button.toggle_mode = true
+	sprint_button.toggled.connect(func(pressed: bool) -> void:
+		if hero != null:
+			hero.set_touch_sprint(pressed)
+	)
+
+	strategy_button = _make_round_button("战", 64, Color(0.74, 0.70, 0.62), 20)
+	_place_bottom_right(strategy_button, 64, 24, 238)
 	strategy_button.pressed.connect(func() -> void:
 		if battle != null and battle.has_method("toggle_strategy"):
 			battle.toggle_strategy()
@@ -114,29 +114,35 @@ func _place_bottom_right(control: Control, side: float, right: float, bottom: fl
 func _make_round_button(text: String, side: float, accent: Color, font_size: int) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.set_meta("glyph", text)
 	button.custom_minimum_size = Vector2(side, side)
 	button.size = Vector2(side, side)
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", font_size)
-	button.add_theme_color_override("font_color", Color(0.96, 0.90, 0.76))
-	button.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.82))
-	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.90, 0.62))
-	button.add_theme_color_override("font_disabled_color", Color(0.48, 0.46, 0.42))
+	button.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0, 0.96))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.96, 0.86))
+	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.56, 0.58, 0.62))
+	button.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.035, 0.85))
+	button.add_theme_constant_override("outline_size", 4)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.075, 0.068, 0.056, 0.82)
-	normal.border_color = Color(accent.r, accent.g, accent.b, 0.85)
-	normal.set_border_width_all(2)
+	normal.bg_color = Color(0.035, 0.040, 0.055, 0.48)
+	normal.border_color = Color(0.88, 0.92, 1.0, 0.58)
+	normal.set_border_width_all(1)
 	normal.set_corner_radius_all(int(side * 0.5))
+	normal.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
+	normal.shadow_size = 7
 	normal.content_margin_left = 2
 	normal.content_margin_right = 2
 	normal.content_margin_top = 2
 	normal.content_margin_bottom = 2
 	var pressed_style: StyleBoxFlat = normal.duplicate()
-	pressed_style.bg_color = Color(accent.r, accent.g, accent.b, 0.34)
-	pressed_style.border_color = Color(accent.r, accent.g, accent.b, 1.0)
+	pressed_style.bg_color = Color(accent.r, accent.g, accent.b, 0.32)
+	pressed_style.border_color = Color(1.0, 1.0, 1.0, 0.92)
 	var disabled_style: StyleBoxFlat = normal.duplicate()
-	disabled_style.bg_color = Color(0.05, 0.048, 0.042, 0.55)
-	disabled_style.border_color = Color(0.35, 0.33, 0.30, 0.45)
+	disabled_style.bg_color = Color(0.03, 0.034, 0.045, 0.26)
+	disabled_style.border_color = Color(0.65, 0.68, 0.72, 0.22)
+	disabled_style.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", normal)
 	button.add_theme_stylebox_override("pressed", pressed_style)
@@ -164,10 +170,21 @@ func _process(_delta: float) -> void:
 	sprint_button.disabled = hero.dead
 	if sprint_button.button_pressed != hero.touch_sprint:
 		sprint_button.set_pressed_no_signal(hero.touch_sprint)
-	skill_button.text = "技能\n%.0f" % ceil(hero.skill_cd) if hero.skill_cd > 0.0 else "技能"
-	secondary_button.text = "火油\n%.0f" % ceil(hero.secondary_cd) if hero.secondary_cd > 0.0 else "火油"
-	dash_button.text = "闪避\n%.0f" % ceil(maxf(0.0, hero.dash_cd_until - GameClock.game_seconds)) if GameClock.game_seconds < hero.dash_cd_until else "闪避"
-	strategy_button.text = "战略\n返回" if GameClock.is_strategy() else "战略"
+	_set_glyph(attack_button)
+	_set_glyph(skill_button, hero.skill_cd)
+	_set_glyph(secondary_button, hero.secondary_cd)
+	_set_glyph(dash_button, maxf(0.0, hero.dash_cd_until - GameClock.game_seconds))
+	_set_glyph(sprint_button)
+	_set_glyph(block_button)
+	strategy_button.text = "回" if GameClock.is_strategy() else "战"
+
+
+func _set_glyph(button: Button, cooldown: float = -1.0) -> void:
+	var glyph := String(button.get_meta("glyph", button.text))
+	if cooldown > 0.01:
+		button.text = "%s\n%d" % [glyph, int(ceil(cooldown))]
+	else:
+		button.text = glyph
 
 
 class TouchStick extends Control:
@@ -177,7 +194,7 @@ class TouchStick extends Control:
 	var touch_index: int = -1
 	var value: Vector2 = Vector2.ZERO
 	var knob: Vector2 = Vector2.ZERO
-	var radius: float = 64.0
+	var radius: float = 72.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -235,8 +252,13 @@ class TouchStick extends Control:
 
 	func _draw() -> void:
 		var center := size * 0.5
-		draw_circle(center, radius + 8.0, Color(0.0, 0.0, 0.0, 0.24))
-		draw_circle(center, radius, Color(0.10, 0.095, 0.078, 0.58))
-		draw_arc(center, radius, 0.0, TAU, 48, Color(0.78, 0.64, 0.36, 0.60), 2.0)
-		draw_circle(center + knob, 24.0, Color(0.95, 0.82, 0.45, 0.78))
-		draw_arc(center + knob, 24.0, 0.0, TAU, 32, Color(1.0, 0.92, 0.68, 0.9), 2.0)
+		var ring_alpha := 0.62 if active else 0.34
+		draw_circle(center, radius + 6.0, Color(0.75, 0.84, 1.0, 0.035))
+		draw_arc(center, radius, 0.0, TAU, 64, Color(0.88, 0.94, 1.0, ring_alpha), 2.0)
+		# 四向刻度，模仿移动端摇杆的方向提示。
+		for angle: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+			var dir := Vector2(cos(angle), sin(angle))
+			draw_line(center + dir * (radius - 15.0), center + dir * (radius - 4.0), Color(0.90, 0.95, 1.0, ring_alpha * 0.9), 2.0)
+		draw_circle(center + knob, 30.0, Color(0.72, 0.82, 1.0, 0.20))
+		draw_circle(center + knob, 24.0, Color(0.88, 0.93, 1.0, 0.42))
+		draw_arc(center + knob, 24.0, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, 0.82), 2.0)

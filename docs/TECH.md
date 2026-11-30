@@ -193,10 +193,12 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 ## 11.1 手机端底层与 UI 适配（2026-11-30）
 
 - 平台识别：`Platform` 自动单例；Android/iOS 或 `--mobile` 时启用移动层，桌面保持键鼠。
-- 显示：横屏、`stretch/aspect=expand`、安全区内缩、移动端默认 1.15× UI 缩放；Android 覆盖渲染后端为 `gl_compatibility`，并启用 ETC2/ASTC 导入。
-- 战斗输入：左下虚拟摇杆写 `HeroUnit.touch_move`；右下攻击（按住蓄力）、技能、闪避、火油、格挡、疾跑开关、战略按钮直接调用主将/战场接口。
+- 显示：横屏、`stretch/aspect=expand`、安全区内缩、默认 1.0× UI（设置可调）；Android 覆盖渲染后端为 `gl_compatibility`，并启用 ETC2/ASTC 导入。
+- 战斗输入：左下透明虚拟摇杆写 `HeroUnit.touch_move`；右下弧形按钮（攻击、技能、闪避、火油、格挡、疾跑开关、战略）直接调用主将/战场接口；按钮采用深色半透明圆形 + 单字图标 + 冷却数字。
+- 决战 HUD：隐藏塔位卡、塔位名称/状态 3D 标签与空塔基；底部指挥栏收窄到左侧主将/技能区，右侧留给触摸按钮。
 - 自动瞄准：移动端 `_update_aim()` 锁定射程内最近敌人，无敌人时朝移动/当前朝向；蓄力弓仍按按住/松开触发。
 - 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。
+- 短屏/安全区：章节卡在高度 ≤760 或宽高比 ≥2 时压缩横幅/描述/目标行；设置/图鉴/操作指南等长面板使用可滚动 `modal_frame`；桌面窗口选项在手机端隐藏。
 - 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。
 
 ## 12. 规则不变式清单（代码审查用）

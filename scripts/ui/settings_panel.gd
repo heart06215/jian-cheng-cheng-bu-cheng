@@ -22,6 +22,8 @@ func _build() -> void:
 
 	content.add_child(UIKit.spacer(2))
 	content.add_child(UIKit.section("画面"))
+	if Platform.is_mobile():
+		content.add_child(UIKit.label("手机端自动横屏并适配安全区；分辨率与窗口选项仅桌面生效。", 12, UIKit.COL_MUTED))
 	var quality := OptionButton.new()
 	quality.add_item("高画质（光影与远景全开）", 0)
 	quality.add_item("流畅画质（精简光影，帧率优先）", 1)
@@ -49,7 +51,9 @@ func _build() -> void:
 		_sync_display_checks(display_checks)
 		Meta.apply_window_mode()
 	)
-	content.add_child(_field_row("窗口分辨率", "选择后切到窗口模式，按所选尺寸显示", resolution))
+	var resolution_row := _field_row("窗口分辨率", "选择后切到窗口模式，按所选尺寸显示", resolution)
+	resolution_row.visible = not Platform.is_mobile()
+	content.add_child(resolution_row)
 
 	var ui_scale := OptionButton.new()
 	var scales := [1.0, 1.15, 1.3]
@@ -75,7 +79,9 @@ func _build() -> void:
 		_sync_display_checks(display_checks)
 		Meta.apply_window_mode()
 	)
-	content.add_child(_field_row("全屏显示", "按显示器原生分辨率铺满", fullscreen))
+	var fullscreen_row := _field_row("全屏显示", "按显示器原生分辨率铺满", fullscreen)
+	fullscreen_row.visible = not Platform.is_mobile()
+	content.add_child(fullscreen_row)
 
 	var borderless := CheckButton.new()
 	display_checks["borderless"] = borderless
@@ -88,7 +94,9 @@ func _build() -> void:
 		_sync_display_checks(display_checks)
 		Meta.apply_window_mode()
 	)
-	content.add_child(_field_row("无边框窗口", "铺满屏幕，避免鼠标移出窗口", borderless))
+	var borderless_row := _field_row("无边框窗口", "铺满屏幕，避免鼠标移出窗口", borderless)
+	borderless_row.visible = not Platform.is_mobile()
+	content.add_child(borderless_row)
 
 	content.add_child(UIKit.spacer(2))
 	content.add_child(UIKit.section("体验"))
@@ -125,7 +133,7 @@ func _build() -> void:
 	content.add_child(_field_row("演武模式", "无限粮材金与功勋，畅快试阵（不计入最佳战绩）", cheat))
 
 	content.add_child(UIKit.spacer(2))
-	content.add_child(UIKit.section("键位"))
+	content.add_child(UIKit.section("键位（外接键盘）" if Platform.is_mobile() else "键位"))
 	var keys := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT,
 		KEY_E, KEY_R, KEY_Q, KEY_F, KEY_SHIFT, KEY_SPACE, KEY_TAB, KEY_1, KEY_2]
 	var bindings := [
