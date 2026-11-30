@@ -22,7 +22,7 @@ func acquire_target() -> void:
 		if provoked_by != null and is_instance_valid(provoked_by) and provoked_by.alive and now < provoked_until:
 			target = provoked_by
 			return
-		if hero != null and is_instance_valid(hero) and hero.alive and _flat_distance_to(hero.position) <= 2.5:
+		if hero != null and is_instance_valid(hero) and hero.alive and _flat_distance_to(hero.position) <= 5.0:
 			target = hero
 			return
 		target = null

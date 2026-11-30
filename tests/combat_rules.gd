@@ -444,6 +444,18 @@ func _test_arena_and_los() -> void:
 	check(battle.ARENA_Z_MAX >= 59.0, "战场 Z 向远程扩到 30% 以上")
 	await get_tree().physics_frame
 	check(not battle.has_line_of_sight(Vector3(0, 0, 10), Vector3(0, 0, -30)), "城墙阻挡 Boss 视线")
+	# 扩宽后检查正面与两翼没有缺口。
+	for x: float in [-43.5, -40.0, -36.0, 0.0, 36.0, 40.0, 43.5]:
+		check(not battle.has_line_of_sight(Vector3(x, 0, 10), Vector3(x, 0, -30)), "城墙正面无缺口 x=%.1f" % x)
+	check(not battle.has_line_of_sight(Vector3(44.2, 0, 0), Vector3(44.2, 0, -30)), "右侧墙封闭")
+	check(not battle.has_line_of_sight(Vector3(-44.2, 0, 0), Vector3(-44.2, 0, -30)), "左侧墙封闭")
+	almost(float(FortBuilder.WALL_HALF_WIDTH), battle.ARENA_X, "城墙宽度与战场 X 边界一致", 0.01)
+	var min_wall_x := INF
+	var max_wall_x := -INF
+	for pos: Vector3 in battle.fort.wall_segment_positions:
+		min_wall_x = minf(min_wall_x, pos.x)
+		max_wall_x = maxf(max_wall_x, pos.x)
+	check(min_wall_x <= -36.0 and max_wall_x >= 36.0, "左右翼墙段已覆盖扩展区")
 
 
 func _test_wall_runner() -> void:
@@ -460,6 +472,12 @@ func _test_wall_runner() -> void:
 	enemy.think(0.1)
 	check(enemy.target == null, "攻墙兵默认不被英雄吸走")
 	check(enemy._desired_dir.z < 0.0, "攻墙兵朝城门方向移动")
+	battle.hero_unit.global_position = enemy.global_position + Vector3(0, 0, 4.5)
+	enemy.acquire_target()
+	check(enemy.target == battle.hero_unit, "英雄进入 5 米内时攻墙兵转火")
+	battle.hero_unit.global_position = enemy.global_position + Vector3(0, 0, 7.0)
+	enemy.acquire_target()
+	check(enemy.target == null, "英雄离开 5 米后攻墙兵回城门目标")
 	enemy.provoked_until = GameClock.game_seconds + 3.0
 	enemy.provoked_by = battle.hero_unit
 	enemy.acquire_target()
