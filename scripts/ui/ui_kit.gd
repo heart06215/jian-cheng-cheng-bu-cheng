@@ -251,6 +251,11 @@ static func frame_panel(top: Color = COL_PANEL_LIGHT, bottom: Color = COL_PANEL,
 
 static func apply(root: Control) -> void:
 	root.theme = theme()
+	# 移动端把全屏根控件收进安全区；弹窗/卡片等局部面板不动。
+	if Platform != null and Platform.is_mobile():
+		var tree := root.get_tree()
+		if tree != null and (root == tree.current_scene or root.get_parent() is CanvasLayer):
+			Platform.apply_safe_area(root)
 
 
 static func full_rect(control: Control) -> void:

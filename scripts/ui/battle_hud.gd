@@ -1293,6 +1293,10 @@ func _toggle_strategy() -> void:
 	GameClock.set_strategy(not GameClock.is_strategy())
 
 
+func toggle_strategy() -> void:
+	_toggle_strategy()
+
+
 func _use_rolling_logs() -> void:
 	if battle == null or info_open or bool(battle.upgrade_open):
 		return

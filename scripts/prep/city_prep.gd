@@ -678,6 +678,19 @@ func _pick(screen_pos: Vector2) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if modal_open:
 		return
+	if event is InputEventScreenTouch and event.pressed:
+		var touch := event as InputEventScreenTouch
+		var picked_touch := _pick(touch.position)
+		if picked_touch != "":
+			AudioManager.play_sfx("ui_click", -18.0)
+			if picked_touch.begins_with("tower_"):
+				_focus_on(picked_touch)
+			else:
+				_open_context(picked_touch)
+			get_viewport().set_input_as_handled()
+		elif _context_open():
+			_close_context()
+		return
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
 		if motion.button_mask & MOUSE_BUTTON_MASK_RIGHT:

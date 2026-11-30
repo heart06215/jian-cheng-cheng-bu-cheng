@@ -49,6 +49,7 @@ var fort: FortBuilder
 var hero_unit: HeroUnit
 var camera: Camera3D
 var hud: BattleHUD
+var mobile_controls: Control = null
 var wave_director: WaveDirector
 var boss_director: BossDirector
 var boss: BossUnit = null
@@ -793,6 +794,16 @@ func _setup_hud() -> void:
 	hud.battle = self
 	camera_layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Platform.apply_safe_area(hud)
+	if Platform.is_mobile():
+		mobile_controls = load("res://scripts/ui/mobile_controls.gd").new()
+		camera_layer.add_child(mobile_controls)
+		mobile_controls.setup(self)
+
+
+func toggle_strategy() -> void:
+	if hud != null:
+		hud.toggle_strategy()
 
 
 func _preload_telegraph_assets() -> void:

@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _test_weather()
 	await _test_city_prep()
 	await _test_endless_entry()
+	await _test_mobile_controls()
 	AudioManager.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
@@ -459,6 +460,29 @@ func _test_endless_entry() -> void:
 	check(prep.get("fort") != null, "无尽备战城池可加载")
 	prep.queue_free()
 	await get_tree().process_frame
+
+
+func _test_mobile_controls() -> void:
+	Platform.force_mobile = true
+	Run.start(Content.chapter("ch01"), 4244)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await get_tree().process_frame
+	check(battle.mobile_controls != null, "移动端战斗创建触摸控件")
+	check(battle.hero_unit.mobile_controls, "移动端主将启用触摸输入")
+	check(battle.mobile_controls.visible, "移动端控件默认可见")
+	battle.mobile_controls.joystick.changed.emit(Vector2(1.0, 0.0))
+	check(battle.hero_unit.touch_move.x > 0.9, "虚拟摇杆写入移动向量")
+	battle.mobile_controls.attack_button.emit_signal("button_down")
+	check(battle.hero_unit.touch_attack, "攻击按钮按下写入按住状态")
+	battle.mobile_controls.attack_button.emit_signal("button_up")
+	check(not battle.hero_unit.touch_attack, "攻击按钮松开清除按住状态")
+	battle.hero_unit.set_touch_move(Vector2.ZERO)
+	battle.queue_free()
+	await get_tree().process_frame
+	Platform.force_mobile = false
 
 
 func _test_results() -> void:

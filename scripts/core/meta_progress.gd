@@ -48,12 +48,15 @@ var save_path_override: String = ""
 func _ready() -> void:
 	load_meta()
 	if get_window() != null:
-		get_window().content_scale_factor = ui_scale
-	apply_window_mode()
+		var target_scale := maxf(ui_scale, Platform.mobile_ui_scale())
+		get_window().content_scale_factor = clampf(target_scale, 1.0, 1.3)
+		apply_window_mode()
 
 
 ## 启动即无边框窗口（铺满当前屏幕），避免鼠标移出窗口后丢失攻击方向。
 func apply_window_mode() -> void:
+	if OS.has_feature("mobile") or Platform.is_mobile():
+		return
 	if DisplayServer.get_name() == "headless":
 		return
 	var has_cli_resolution := "--resolution" in OS.get_cmdline_args()

@@ -190,6 +190,15 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 伤害数字固定池、远景人群降频、`projectile_limit` 并发上限、自动画质降档。
 - 目标：150 个真实敌人 + 4 塔 + 36 友军稳定 60 FPS；历史实测见 `docs/qa/performance_results.md`。本轮新增结构优化未重跑基准，提交前需在窗口环境复测。
 
+## 11.1 手机端底层与 UI 适配（2026-11-30）
+
+- 平台识别：`Platform` 自动单例；Android/iOS 或 `--mobile` 时启用移动层，桌面保持键鼠。
+- 显示：横屏、`stretch/aspect=expand`、安全区内缩、移动端默认 1.15× UI 缩放；Android 覆盖渲染后端为 `gl_compatibility`，并启用 ETC2/ASTC 导入。
+- 战斗输入：左下虚拟摇杆写 `HeroUnit.touch_move`；右下攻击（按住蓄力）、技能、闪避、火油、格挡、疾跑开关、战略按钮直接调用主将/战场接口。
+- 自动瞄准：移动端 `_update_aim()` 锁定射程内最近敌人，无敌人时朝移动/当前朝向；蓄力弓仍按按住/松开触发。
+- 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。
+- 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。
+
 ## 12. 规则不变式清单（代码审查用）
 
 1. 开战只能由玩家在准备界面点击；不存在经营倒计时。

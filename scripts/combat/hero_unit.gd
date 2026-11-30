@@ -56,6 +56,13 @@ var bow_charging: bool = false
 var bow_charge_start: float = -1.0
 var buffered_bow_charge: float = -1.0
 var undying_uses: int = 0
+## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
+var mobile_controls: bool = false
+var touch_move: Vector2 = Vector2.ZERO
+var touch_attack: bool = false
+var touch_block: bool = false
+var touch_sprint: bool = false
+var _touch_attack_prev: bool = false
 var aim_indicator: Node3D = null
 var aim_reticle: MeshInstance3D = null
 
@@ -108,6 +115,12 @@ func setup_hero(weapon_key: String) -> void:
 	undying_uses = 0
 	poise_mult = 1.0
 	poise_mult_until = -1.0
+	mobile_controls = false
+	touch_move = Vector2.ZERO
+	touch_attack = false
+	touch_block = false
+	touch_sprint = false
+	_touch_attack_prev = false
 
 
 func _attach_weapon() -> void:
@@ -215,8 +228,29 @@ func should_face_move_direction() -> bool:
 	return auto_mode or not (_mouse_seen and aim_dir.length() > 0.1)
 
 
+func enable_mobile_controls() -> void:
+	mobile_controls = true
+	_touch_attack_prev = touch_attack
+
+
+func set_touch_move(value: Vector2) -> void:
+	touch_move = value.limit_length(1.0)
+
+
+func set_touch_attack(pressed: bool) -> void:
+	touch_attack = pressed
+
+
+func set_touch_block(pressed: bool) -> void:
+	touch_block = pressed
+
+
+func set_touch_sprint(pressed: bool) -> void:
+	touch_sprint = pressed
+
+
 func _manual_think() -> void:
-	var mv := InputAdapter.get_move_vector()
+	var mv := touch_move if mobile_controls else InputAdapter.get_move_vector()
 	var basis := Basis.IDENTITY
 	if camera != null:
 		basis = camera.global_transform.basis
@@ -224,43 +258,52 @@ func _manual_think() -> void:
 	if _desired_dir.length() > 1.0:
 		_desired_dir = _desired_dir.normalized()
 	var now := GameClock.game_seconds
-	# 鼠标模式始终朝鼠标；只有没有鼠标输入（手柄/纯键盘）时才朝移动方向。
-	# 触摸板用户不必先大幅移动鼠标，3 px 即可进入瞄准。
-	blocking = weapon_id == "sword" and InputAdapter.action_pressed("block") and not dead
-	if _mouse_seen and aim_dir.length() > 0.1:
+	var touch_attack_pressed := mobile_controls and touch_attack and not _touch_attack_prev
+	var touch_attack_released := mobile_controls and not touch_attack and _touch_attack_prev
+	_touch_attack_prev = touch_attack if mobile_controls else false
+	# 鼠标模式始终朝鼠标；触摸模式朝自动锁定的最近敌人/移动方向。
+	blocking = weapon_id == "sword" and ((mobile_controls and touch_block) if mobile_controls else InputAdapter.action_pressed("block")) and not dead
+	if (_mouse_seen or mobile_controls) and aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
 	elif _desired_dir.length() > 0.1:
 		_face_toward(position + _desired_dir)
-	# Shift 短按闪避、长按疾跑；0.22 秒为分界。
-	var shift_held := InputAdapter.action_pressed("sprint")
-	if InputAdapter.action_just_pressed("sprint"):
-		shift_started_at = now
-	if shift_held and shift_started_at >= 0.0 and now - shift_started_at >= 0.22:
-		sprinting = true
-	if InputMap.has_action("sprint") and Input.is_action_just_released("sprint") and shift_started_at >= 0.0:
-		if now - shift_started_at <= 0.22:
-			try_dash()
+	# 桌面 Shift 短按闪避、长按疾跑；移动端用独立按钮。
+	if mobile_controls:
+		sprinting = touch_sprint
 		shift_started_at = -1.0
+	else:
+		var shift_held := InputAdapter.action_pressed("sprint")
+		if InputAdapter.action_just_pressed("sprint"):
+			shift_started_at = now
+		if shift_held and shift_started_at >= 0.0 and now - shift_started_at >= 0.22:
+			sprinting = true
+		if InputMap.has_action("sprint") and Input.is_action_just_released("sprint") and shift_started_at >= 0.0:
+			if now - shift_started_at <= 0.22:
+				try_dash()
+			shift_started_at = -1.0
 	var can_act := true
 	if battlefield != null and battlefield.has_method("can_accept_combat_input"):
 		can_act = battlefield.can_accept_combat_input()
 	if not can_act:
 		return
+	var attack_pressed := touch_attack_pressed if mobile_controls else InputAdapter.attack_pressed()
+	var attack_held := (mobile_controls and touch_attack) if mobile_controls else InputAdapter.attack_held()
+	var attack_released := touch_attack_released if mobile_controls else InputAdapter.attack_released()
 	# 0.18 秒预输入：冷却将结束时按下不吞键。举盾时不能攻击/放技能。
 	if not blocking:
 		if weapon_id == "bow":
-			if InputAdapter.attack_pressed():
+			if attack_pressed:
 				_start_bow_charge()
-			if InputAdapter.attack_released():
+			if attack_released:
 				_release_bow_charge()
 			if buffered_bow_charge >= 0.0 and attack_cd <= 0.0:
 				var ratio := buffered_bow_charge
 				buffered_bow_charge = -1.0
 				attack_if_ready(ratio)
 		else:
-			if InputAdapter.attack_pressed():
+			if attack_pressed:
 				buffered_attack_until = now + 0.18
-			if InputAdapter.attack_held() or now < buffered_attack_until:
+			if attack_held or now < buffered_attack_until:
 				attack_if_ready()
 				if attack_cd <= 0.0:
 					buffered_attack_until = -1.0
@@ -331,12 +374,33 @@ func _auto_think(d: float) -> void:
 
 
 func _update_aim() -> void:
+	if mobile_controls:
+		if battlefield != null and hero_unit_alive():
+			var auto_target: CombatUnit = battlefield.find_nearest_enemy(self, maxf(attack_range + 4.0, 8.0))
+			if auto_target != null and is_instance_valid(auto_target):
+				var to_target := auto_target.global_position - position
+				to_target.y = 0.0
+				if to_target.length() > 0.05:
+					aim_dir = to_target.normalized()
+				aim_point = auto_target.global_position + Vector3(0, 0.9, 0)
+				return
+			if _desired_dir.length() > 0.05:
+				aim_dir = _desired_dir.normalized()
+				aim_point = position + aim_dir * minf(attack_range, 8.0)
+			else:
+				aim_dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+				aim_point = position + aim_dir * minf(attack_range, 8.0)
+		return
 	var viewport := get_viewport()
 	if viewport == null:
 		return
 	var mouse := viewport.get_mouse_position()
 	if _accept_mouse_motion(mouse):
 		_aim_at_screen(mouse)
+
+
+func hero_unit_alive() -> bool:
+	return alive and not dead
 
 
 func reset_default_facing() -> void:
@@ -669,7 +733,7 @@ func _animate_walk(d: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dead or auto_mode:
+	if dead or auto_mode or mobile_controls:
 		return
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
@@ -926,6 +990,9 @@ func _die() -> void:
 	dead = true
 	alive = false
 	bow_charging = false
+	touch_attack = false
+	touch_block = false
+	touch_sprint = false
 	visible = false
 	collision_layer = 0
 	collision_mask = 0
