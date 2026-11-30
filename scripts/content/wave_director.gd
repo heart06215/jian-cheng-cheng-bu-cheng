@@ -71,6 +71,6 @@ func _spawn(bf: Node, progress: float) -> void:
 		if pick <= 0.0:
 			chosen = entry
 			break
-	var x := rng.randf_range(-20.0, 20.0)
-	var z := rng.randf_range(32.0, 38.0)
+	var x := rng.randf_range(-26.0, 26.0)
+	var z := rng.randf_range(42.0, 50.0)
 	bf.spawn_enemy_at(String(chosen.get("id", "grunt")), Vector3(x, 0.0, z), progress)

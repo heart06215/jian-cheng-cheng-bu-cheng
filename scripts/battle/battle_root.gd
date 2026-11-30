@@ -1,9 +1,9 @@
 extends Node3D
 ## 决战场：共享城防、英雄、友军、敌潮、Boss、塔位、强化与结算都在这里统一调度。
 
-const ARENA_X := 34.0
+const ARENA_X := 44.2
 const ARENA_Z_MIN := -18.0
-const ARENA_Z_MAX := 46.0
+const ARENA_Z_MAX := 59.8
 const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
 const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
 ## 普通倭兵模型约 1.8 m；Boss 统一归一到 1.5 倍身高（2.7 m）。
@@ -1138,9 +1138,9 @@ func _update_camera(delta: float) -> void:
 	if GameClock.is_strategy():
 		# 等距/斜俯视，接近参考图的体素沙盘感；英雄模式仍为跟随透视。
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		camera.size = 62.0
-		target_pos = Vector3(26, 30, -48)
-		look = Vector3(0, 0, 0)
+		camera.size = 80.0
+		target_pos = Vector3(32, 36, -54)
+		look = Vector3(0, 0, 10)
 	else:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 		camera.fov = 48.0
@@ -1677,7 +1677,9 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 	var before := target.hp
 	var adjusted_amount := amount
 	if target is EnemyUnit and (source is HeroUnit or source is AllyUnit):
-		(target as EnemyUnit).provoked_until = GameClock.game_seconds + 3.0
+		var enemy_target := target as EnemyUnit
+		enemy_target.provoked_until = GameClock.game_seconds + 3.0
+		enemy_target.provoked_by = source as CombatUnit
 	if _last_stand_active and source != null and (source is HeroUnit or source is AllyUnit):
 		adjusted_amount *= 1.35
 	if Run.grants.has("tower_sacrifice") and source != null and (source is HeroUnit or source is AllyUnit):
@@ -2825,9 +2827,9 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.siege = bool(cfg.get("siege", false))
 	enemy.special = bool(cfg.get("special", false))
 	enemy.loot = cfg.get("loot", {})
-	# 约 28% 的近战杂兵绕过英雄直扑城墙；攻城锤永远攻墙。
-	enemy.wall_runner = enemy.siege or (not bool(cfg.get("ranged", false)) and rng.randf() < 0.28)
-	enemy.wall_point = fort.wall_attack_point(world_pos.x)
+	# 所有普通敌军以城门为唯一目标；只有被英雄/友军贴脸或攻击后才短暂反击。
+	enemy.wall_runner = true
+	enemy.wall_point = fort.wall_attack_point(0.0)
 	enemy.speed_mult = rng.randf_range(0.94, 1.06)
 	enemy.combat_offset = Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
 	# 精英（劫掠者）模型本身比普通倭兵高约 9.5%，接近 10%；不再叠加随机体型抖动。
@@ -2870,7 +2872,7 @@ func spawn_boss(cfg: Dictionary) -> void:
 	boss.set_collision_size(0.55, 2.4)
 	boss.wall_point = fort.wall_attack_point(0.0)
 	enemies_root.add_child(boss)
-	boss.global_position = Vector3(0, 0, 26)
+	boss.global_position = Vector3(0, 0, 34)
 	enemies.append(boss)
 	AudioManager.play_sfx("boss_enter", -8.0)
 	AudioManager.play_music("boss")

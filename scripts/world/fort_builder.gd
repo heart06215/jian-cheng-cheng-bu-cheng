@@ -5,7 +5,7 @@ extends Node3D
 
 const WALL_Z := -20.0
 const WALL_HEIGHT := 6.0
-const WALL_HALF_WIDTH := 32.0
+const WALL_HALF_WIDTH := 44.2
 const TOWER_X := [-25.0, -10.0, 10.0, 25.0]
 const TOWER_Z := -16.2
 
@@ -361,6 +361,17 @@ func _build_wall() -> void:
 			wall_segment_positions.append(Vector3(x, 0, WALL_Z))
 			segment_hidden.append(false)
 			loaded += 1
+	# X 轴扩到 ±44.2 后，两侧各补两段翼墙，堵住侧翼缺口。
+	for x: float in [-40.0, -36.0, 36.0, 40.0]:
+		var wing := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
+		if wing != null:
+			wall_segments.append(wing)
+			occlusion_nodes.append(wing)
+			wall_segment_positions.append(Vector3(x, 0, WALL_Z))
+			segment_hidden.append(false)
+			loaded += 1
+		else:
+			_box(Vector3(8.0, WALL_HEIGHT, 2.2), Vector3(x, WALL_HEIGHT * 0.5, WALL_Z), _wall_base)
 	# 城门宽 10.4m，正常墙段宽 8m；补两段 2.8m 的翼墙，堵住门楼两侧空隙。
 	for x: float in [-6.6, 6.6]:
 		var flank := _spawn_model(wall_path, Vector3(x, 0, WALL_Z))
@@ -411,7 +422,7 @@ func _build_wall_boxes() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = merlon_mesh
-	var count := 30
+	var count := int(ceil(WALL_HALF_WIDTH * 2.0 / 2.1)) + 1
 	mm.instance_count = count
 	for i in count:
 		var x := -WALL_HALF_WIDTH + 2.0 + i * 2.1
@@ -1041,7 +1052,7 @@ func _build_field_decor() -> void:
 
 
 func wall_attack_point(x: float) -> Vector3:
-	return Vector3(clampf(x, -30.0, 30.0), 0, WALL_Z + 1.7)
+	return Vector3(clampf(x, -WALL_HALF_WIDTH, WALL_HALF_WIDTH), 0, WALL_Z + 1.7)
 
 
 func set_damage_ratio(ratio: float) -> void:

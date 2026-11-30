@@ -32,7 +32,7 @@ func setup(instance_count: int, seed_value: int) -> void:
 		Color(0.28, 0.16, 0.15), Color(0.45, 0.26, 0.20),
 	]
 	for i in count:
-		var position := Vector3(rng.randf_range(-38.0, 38.0), 0.0, rng.randf_range(48.0, 82.0))
+		var position := Vector3(rng.randf_range(-50.0, 50.0), 0.0, rng.randf_range(62.0, 96.0))
 		positions.append(position)
 		speeds.append(rng.randf_range(1.0, 2.2))
 		multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, position))
@@ -88,8 +88,8 @@ func _process(delta: float) -> void:
 	for i in count:
 		var position: Vector3 = positions[i]
 		position.z -= speeds[i] * step
-		if position.z < 46.0:
-			position.z = rng.randf_range(70.0, 84.0)
-			position.x = rng.randf_range(-36.0, 36.0)
+		if position.z < 62.0:
+			position.z = rng.randf_range(82.0, 96.0)
+			position.x = rng.randf_range(-50.0, 50.0)
 		positions[i] = position
 		multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, position))

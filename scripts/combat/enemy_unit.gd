@@ -9,20 +9,22 @@ var special: bool = false
 var loot: Dictionary = {}
 var wall_point: Vector3 = Vector3.ZERO
 var spawn_side: float = 0.0
-## 攻墙兵：默认绕过英雄/友军直扑城墙；被防守者攻击后短暂反击。
+## 攻墙兵：默认绕过英雄/友军直扑城门；被防守者攻击后短暂反击。
 var wall_runner: bool = false
 var provoked_until: float = -1.0
+var provoked_by: CombatUnit = null
 
 
 func acquire_target() -> void:
 	var now := GameClock.game_seconds
 	var hero: Node3D = battlefield.hero_unit
 	if wall_runner:
-		if hero != null and is_instance_valid(hero) and hero.alive:
-			var hero_dist := _flat_distance_to(hero.position)
-			if now < provoked_until or hero_dist <= 2.5:
-				target = hero
-				return
+		if provoked_by != null and is_instance_valid(provoked_by) and provoked_by.alive and now < provoked_until:
+			target = provoked_by
+			return
+		if hero != null and is_instance_valid(hero) and hero.alive and _flat_distance_to(hero.position) <= 2.5:
+			target = hero
+			return
 		target = null
 		return
 	var nearest_ally: CombatUnit = battlefield.find_nearest_ally(self, 999.0)
@@ -63,7 +65,7 @@ func think(d: float) -> void:
 
 
 func _advance_to_wall() -> void:
-	var at_wall: bool = position.z <= battlefield.wall_plane_z() + attack_range + 0.45 and absf(position.x) <= 31.0
+	var at_wall: bool = _flat_distance_to(wall_point) <= attack_range + 0.45
 	if at_wall:
 		_desired_dir = Vector3.ZERO
 		_face_toward(wall_point)

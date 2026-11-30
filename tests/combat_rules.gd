@@ -418,11 +418,14 @@ func _test_zero_ally_and_resources() -> void:
 	enemy.move_speed = 0.0
 	battle.hero_unit.global_position = Vector3(0, 0, -120)
 	enemy.acquire_target()
-	check(enemy.target == battle.hero_unit, "零友军时敌人先追存活的英雄")
+	check(enemy.target == null, "攻城门敌军默认不追远处英雄")
+	battle.hero_unit.global_position = enemy.global_position + Vector3(0, 0, 2.0)
+	enemy.acquire_target()
+	check(enemy.target == battle.hero_unit, "英雄贴脸时敌军才短暂转火")
 	battle.hero_unit.alive = false
 	battle.hero_unit.is_dead = true
 	enemy.acquire_target()
-	check(enemy.target == null, "英雄倒地且无友军后敌人才放弃单位目标")
+	check(enemy.target == null, "英雄倒地后敌军继续回城门目标")
 	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	check(not battle.try_repair_wall(), "零资源时修复被拒绝")
 	check(absf(battle.defense.hp - 100.0) < 0.01, "零资源修复失败不扣城防")
@@ -437,6 +440,8 @@ func _test_arena_and_los() -> void:
 	var clamped: Vector3 = battle.arena_clamp_point(Vector3(999.0, 0.0, 999.0))
 	check(absf(clamped.x - battle.ARENA_X) < 0.01, "战场 X 边界夹取")
 	check(absf(clamped.z - battle.ARENA_Z_MAX) < 0.01, "战场 Z 边界夹取")
+	check(battle.ARENA_X >= 44.0, "战场 X 扩到 30% 以上")
+	check(battle.ARENA_Z_MAX >= 59.0, "战场 Z 向远程扩到 30% 以上")
 	await get_tree().physics_frame
 	check(not battle.has_line_of_sight(Vector3(0, 0, 10), Vector3(0, 0, -30)), "城墙阻挡 Boss 视线")
 
@@ -446,14 +451,17 @@ func _test_wall_runner() -> void:
 	battle.ended = false
 	battle.hero_unit.revive_full()
 	battle.hero_unit.global_position = Vector3(0, 0, 0)
-	battle.spawn_enemy_at("grunt", Vector3(0, 0, 10), 0.0)
+	battle.spawn_enemy_at("grunt", Vector3(20, 0, 30), 0.0)
 	var enemy: EnemyUnit = battle.enemies[battle.enemies.size() - 1] as EnemyUnit
+	check(enemy.wall_runner, "普通敌军默认以城门为唯一目标")
+	check(absf(enemy.wall_point.x) < 0.01, "敌军攻墙点固定在城门中心")
 	enemy.wall_runner = true
 	enemy.target = null
 	enemy.think(0.1)
 	check(enemy.target == null, "攻墙兵默认不被英雄吸走")
 	check(enemy._desired_dir.z < 0.0, "攻墙兵朝城门方向移动")
 	enemy.provoked_until = GameClock.game_seconds + 3.0
+	enemy.provoked_by = battle.hero_unit
 	enemy.acquire_target()
 	check(enemy.target == battle.hero_unit, "被英雄攻击后攻墙兵短暂转火")
 
