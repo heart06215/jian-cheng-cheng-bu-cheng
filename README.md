@@ -198,8 +198,8 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
    ```bash
    Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
    ```
-4. 已验证输出：`builds/windows/yongchang.exe`（约 172 MB，单文件）；同内容别名为 `builds/windows/永昌堡.exe`，可直接双击游玩。
-5. 冒烟：`yongchang.exe --headless --quit-after 200` 返回 0；双击可进入主菜单并完成一局。
+4. 导出命令会生成单文件包 `builds/windows/yongchang.exe`；本轮仓库不附带 exe 试玩包，后续统一打包。
+5. 冒烟：`yongchang.exe --headless --quit-after 200` 应返回 0（打包后执行）。
 
 ### Android / 手机端
 
@@ -253,7 +253,7 @@ Godot_v4.7.2-stable_win64.exe --path . --resolution 640x480 --shot-res=640x480 -
 
 已完成：完整单局循环（章节 → 备战 → 决战 → 结算 → 局外成长）、双模式时间系统、共享城防、经济与有限储量、兵种三档、塔位建造/双路线改造、章节主将、战前/战中三选一、83 卡 + 8 进化、26 节点武库、24 条图鉴、自动画质/色盲友好、存档迁移、逻辑/场景/战斗规则/无尽测试（576 / 117 / 161 / 17）。
 
-已完成（2026-11-28）：Windows 单文件发行包可导出并启动（`builds/windows/yongchang.exe`，172 MB）；字体子集化与战斗 HUD/LOD 降频优化，150 敌人实战约 125 FPS。
+已完成（2026-11-28）：Windows 单文件发行包可导出并启动；字体子集化与战斗 HUD/LOD 降频优化，150 敌人实战约 125 FPS。本轮不附带 exe 试玩包，后续统一打包。
 
 已完成（2026-12-01）：Dora 掌机（吉祥机）适配——640×480 / 800×600 逻辑分辨率、1.15 倍字号、手柄键位与自动瞄准、各界面单列/滚动重排、`Dora Handheld (Android)` 导出预设；战场两侧新增水乡村落、望楼、稻田、树林、芦苇与海滩外的倭船/海面，全部复用既有体素环境资产。详见 `docs/DORA.md`。
 
