@@ -21,6 +21,34 @@ func _ready() -> void:
 		print("[截图] 完成")
 		get_tree().quit(0)
 		return
+	if "--tactics-shot" in OS.get_cmdline_args():
+		Run.start(Content.chapter("ch01"), 20261121)
+		Economy.setup(Run.chapter, 0.0, 0.0)
+		Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+		Meta.reduced_vfx = "--reduced" in OS.get_cmdline_args()
+		var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+		add_child(battle)
+		battle.waves_enabled = false
+		battle.enemy_alive_cap = 0
+		battle.hero_unit.auto_mode = true
+		await _frames(8)
+		battle.hud.visible = false
+		battle.use_rolling_logs()
+		await _frames(3)
+		await _capture("30_rolling_logs_a.png")
+		await _frames(8)
+		await _capture("30_rolling_logs_b.png")
+		battle.use_fire_barrel()
+		await _frames(3)
+		await _capture("31_fire_barrel_a.png")
+		await _frames(8)
+		await _capture("31_fire_barrel_b.png")
+		Meta.reduced_vfx = false
+		battle.queue_free()
+		AudioManager.shutdown()
+		await get_tree().create_timer(0.15).timeout
+		get_tree().quit(0)
+		return
 	if "--scenery-shot" in OS.get_cmdline_args():
 		Run.start(Content.chapter("ch01"), 20261121)
 		Economy.setup(Run.chapter, 0.0, 0.0)

@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _test_endless_entry()
 	await _test_mobile_controls()
 	await _test_handheld_mode()
+	await _test_tactics_vfx()
 	AudioManager.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
@@ -522,6 +523,23 @@ func _test_handheld_mode() -> void:
 	await get_tree().process_frame
 	Platform.force_handheld = false
 	check(not Platform.is_handheld() or Platform.force_handheld, "掌机标记可复位")
+
+
+func _test_tactics_vfx() -> void:
+	# 用户反馈：低特效/掌机档位下滚木、火油看不见。关键战法必须始终有可见反馈。
+	Meta.reduced_vfx = true
+	Run.start(Content.chapter("ch01"), 4246)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await get_tree().process_frame
+	battle.spawn_rolling_logs(Vector3(0, 0, -10))
+	battle.spawn_fire_barrel(Vector3(0, 0, -8), 5.0)
+	check(battle.find_child("LogRollFX", true, false) != null, "低特效下滚木仍有可见表现")
+	check(battle.find_child("FireBarrelFX", true, false) != null, "低特效下火油仍有可见表现")
+	Meta.reduced_vfx = false
+	battle.free()
+	await get_tree().process_frame
 
 
 func _test_results() -> void:

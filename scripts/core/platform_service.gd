@@ -98,9 +98,9 @@ func default_quality() -> String:
 	return "auto" if is_handheld() else "high"
 
 
-## 掌机建议默认精简特效。
+## 掌机不默认砍掉战法反馈（滚木/火油等必须可见）；性能交给自动画质。
 func prefers_reduced_vfx() -> bool:
-	return is_handheld()
+	return false
 
 
 ## 返回当前屏幕安全区的四边内缩量（逻辑像素）。

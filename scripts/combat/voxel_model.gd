@@ -152,9 +152,15 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 		lock_until = 1e20
 		locked_state = state
 	elif state in ["attack", "attack_1", "attack_2", "attack_3", "dash", "hit", "skill_a", "skill_b", "fire"]:
-		# 连击/闪避也是完整动作；否则行走动画会在下一物理帧把它们顶掉，表现为“只有特效没有动作”。
-		lock_until = now + maxf(0.12, length)
+		# 连击/闪避也是完整动作；按实际倍速缩放锁定时长，避免高攻速下动作播完仍卡住移动。
+		lock_until = now + maxf(0.10, length / maxf(speed_mult, 0.1))
 		locked_state = state
+
+
+func clear_attack_lock() -> void:
+	if locked_state in ["attack", "attack_1", "attack_2", "attack_3"]:
+		lock_until = -1.0
+		locked_state = ""
 
 
 static func apply_vertex_colors(root: Node) -> void:

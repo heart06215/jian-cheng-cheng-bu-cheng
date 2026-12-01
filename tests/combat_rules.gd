@@ -47,6 +47,7 @@ func _ready() -> void:
 	await _test_gemini_cards()
 	await _test_card_v2_effects()
 	await _test_team_buff_separation()
+	await _test_combat_feel()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
 	battle.ended = true
 	battle._end_resolved = true
@@ -602,9 +603,15 @@ func _test_mouse_facing() -> void:
 	battle.hero_unit.aim_dir = Vector3(1, 0, 0)
 	battle.hero_unit.rotation.y = 0.0
 	battle.hero_unit._desired_dir = Vector3(0, 0, 1)
-	check(not battle.hero_unit.should_face_move_direction(), "鼠标瞄准时基类不再改回移动朝向")
+	battle.hero_unit._aim_snap_until = -1.0
+	check(not battle.hero_unit.should_face_move_direction(), "英雄手动处理朝向，基类不抢方向")
+	Input.action_press("move_forward")
+	battle.hero_unit.think(0.05)
+	Input.action_release("move_forward")
+	check(absf(angle_difference(battle.hero_unit.rotation.y, 0.0)) < 0.25, "非攻击移动时英雄朝移动方向")
+	battle.hero_unit._aim_snap_until = GameClock.game_seconds + 0.3
 	battle.hero_unit.think(0.016)
-	check(absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5)) < 0.12, "英雄朝向跟随鼠标")
+	check(absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5)) < 0.12, "出手时锁向鼠标瞄准")
 
 
 func _test_bow_charge() -> void:
@@ -615,6 +622,8 @@ func _test_bow_charge() -> void:
 	battle.upgrade_open = false
 	battle.hero_unit.revive_full()
 	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.pending_melee.clear()
+	battle.hero_unit.knockback_velocity = Vector3.ZERO
 	battle.hero_unit.auto_mode = false
 	battle.hero_unit.weapon_id = "bow"
 	battle.hero_unit.weapon = Content.weapon("bow")
@@ -650,6 +659,8 @@ func _test_gemini_cards() -> void:
 	GameClock.set_modal_pause(false)
 	battle.hero_unit.revive_full()
 	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.pending_melee.clear()
+	battle.hero_unit.knockback_velocity = Vector3.ZERO
 	battle.hero_unit.auto_mode = false
 	battle.hero_unit.global_position = Vector3(0, 0, 0)
 	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
@@ -1101,3 +1112,66 @@ func _test_hero_death() -> void:
 	battle.apply_damage(null, battle.hero_unit, 99999.0)
 	await get_tree().process_frame
 	check(battle.hero_deaths == before + 2, "复活后再次倒地正常计数")
+
+
+func _test_combat_feel() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	GameClock.reset()
+	battle.ended = false
+	battle.upgrade_open = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.pending_melee.clear()
+	battle.hero_unit.knockback_velocity = Vector3.ZERO
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.weapon = Content.weapon("sword")
+	battle.hero_unit.refresh_modifiers()
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	battle.hero_unit._mouse_seen = true
+	battle.hero_unit._aim_gate_until_ms = Time.get_ticks_msec() + 10000
+	battle.hero_unit.rotation.y = PI
+	battle.hero_unit.aim_dir = Vector3(0, 0, -1)
+	battle.hero_unit.combo_count = 0
+	battle.hero_unit.attack_cd = 0.0
+
+	# 1. 右键与 Q 均已绑定到举盾动作 block。
+	var has_right_block := false
+	for ev: InputEvent in InputMap.action_get_events("block"):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			has_right_block = true
+			break
+	check(has_right_block, "右键已绑定盾刀举盾动作 block")
+
+	# 2. 近战挥砍在 0.12s 生效帧实时采样：起手背对敌人，生效前鼠标转向敌军仍能命中并产生微击退。
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 2.0), 0.0)
+	var foe: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	foe.max_hp = 500.0
+	foe.hp = 500.0
+	foe.move_speed = 0.0
+	foe.attack_cd = 9999.0
+	var hp_before := foe.hp
+	battle.hero_unit.attack_if_ready()
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	battle.hero_unit.rotation.y = 0.0
+	await get_tree().create_timer(0.18).timeout
+	check(foe.hp < hp_before, "近战生效帧实时采样命中转向后的敌军")
+	check(foe.knockback_velocity.z > 0.05, "英雄近战命中产生向外微击退")
+
+	# 3. 闪避设置 dash_until，且不报错。
+	battle.hero_unit.dash_cd_until = -1.0
+	battle.hero_unit.try_dash()
+	check(battle.hero_unit.dash_until > GameClock.game_seconds, "闪避激活瞬时冲刺窗口")
+
+	# 4. VoxelModel.clear_attack_lock() 解除攻击动作锁定。
+	if battle.hero_unit.model_instance != null:
+		battle.hero_unit.model_instance.lock_until = GameClock.game_seconds + 5.0
+		battle.hero_unit.model_instance.locked_state = "attack_1"
+		battle.hero_unit.model_instance.clear_attack_lock()
+		check(battle.hero_unit.model_instance.lock_until < 0.0, "移动取消后摇清除攻击锁定")
+
+	for unit: CombatUnit in battle.enemies.duplicate():
+		unit.queue_free()
+	battle.enemies.clear()
+	await get_tree().process_frame

@@ -43,6 +43,12 @@ func _register_actions() -> void:
 		InputMap.action_add_event("attack", mouse)
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")
+	var has_right_block := false
+	for ev: InputEvent in InputMap.action_get_events("block"):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			has_right_block = true
+			break
+	if not has_right_block:
 		var right_mouse := InputEventMouseButton.new()
 		right_mouse.button_index = MOUSE_BUTTON_RIGHT
 		InputMap.action_add_event("block", right_mouse)

@@ -938,13 +938,16 @@ func use_rolling_logs() -> bool:
 			hud.show_toast("建材不足：需要 " + UIKit.cost_text(ROLLING_LOG_COST))
 		return false
 	rolling_log_uses -= 1
-	var point := Vector3(0, 0, FortBuilder.WALL_Z + 5.0)
-	aoe_damage(CombatUnit.Team.ALLY, point, 210.0, 8.0, self)
+	# 落点必须在英雄镜头内：城墙正下方（WALL_Z+5）在 16:9 画面底边之外，
+	# 玩家只听到提示却看不到滚木。把杀伤区前移到城门前 10 m，仍覆盖墙根敌群。
+	var point := Vector3(0, 0, FortBuilder.WALL_Z + 10.0)
+	aoe_damage(CombatUnit.Team.ALLY, point, 210.0, 9.0, self)
 	for unit: CombatUnit in enemies.duplicate():
-		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 9.0:
+		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 10.0:
 			unit.apply_knockback(Vector3(0, 0, -1), 1.1)
-	spawn_aoe_effect(point, 8.0, Color(0.72, 0.52, 0.25))
-	spawn_rolling_logs(Vector3(0, 0, FortBuilder.WALL_Z + 0.2))
+	spawn_aoe_effect(point, 9.0, Color(0.72, 0.52, 0.25))
+	# 落点取伤害中心（城门前 5 m），不要生成在城墙背后、被城门与镜头挡掉。
+	spawn_rolling_logs(point)
 	add_shake(0.2)
 	if hud != null:
 		hud.show_toast("城头滚木轰然压下，敌阵人仰马翻！")
@@ -969,8 +972,8 @@ func use_fire_barrel() -> bool:
 		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 5.0:
 			unit.apply_burn(8.0, 4.0)
 	spawn_aoe_effect(point, 5.0, Color(1.0, 0.42, 0.12))
-	spawn_fire_barrel(point, 5.0)
-	spawn_scorch_effect(point, 5.0)
+	spawn_fire_barrel(point + Vector3(0, 0.15, 0), 5.0)
+	spawn_scorch_effect(point, 5.0, true)
 	add_shake(0.24)
 	if hud != null:
 		hud.show_toast("火油桶凌空炸裂，城门前化作一片火海！")
@@ -1162,8 +1165,11 @@ func _update_camera(delta: float) -> void:
 		var focus: Vector3 = hero_unit.global_position
 		if hero_unit.dead:
 			focus = Vector3(0, 0, -10)
-		target_pos = focus + Vector3(0, 17, -15)
-		look = focus + Vector3(0, 2.0, 3.5)
+		var aim_offset := Vector3.ZERO
+		if not hero_unit.dead and not hero_unit.auto_mode and hero_unit.aim_dir.length() > 0.1:
+			aim_offset = hero_unit.aim_dir * 2.2
+		target_pos = focus + Vector3(0, 17, -15) + aim_offset * 0.55
+		look = focus + Vector3(0, 2.0, 3.5) + aim_offset
 	var weight := 1.0 - exp(-7.0 * delta)
 	camera.global_position = camera.global_position.lerp(target_pos, weight)
 	_look_point = _look_point.lerp(look, weight)
@@ -2091,11 +2097,122 @@ func spawn_soul_tide(point: Vector3, facing: float) -> void:
 
 
 func spawn_rolling_logs(point: Vector3) -> void:
-	_spawn_glb_vfx(VFX_ROLLING_LOGS, point, 1.0, "play", 0.8)
+	# 原 GLB 是 24 m 长的一整排原木，俯视时只剩一排黑端面，玩家反馈“看不见/像黑箱子”；
+	# 直接改用可读的程序化滚木（两端带浅色木茬），保证任何画质档都清楚。
+	_spawn_log_roll_fx(point)
 
 
 func spawn_fire_barrel(point: Vector3, radius: float = 5.0) -> void:
-	_spawn_glb_vfx(VFX_FIRE_BARREL, point, clampf(radius / 5.0, 0.5, 1.3), "play", 0.6)
+	_spawn_glb_vfx(VFX_FIRE_BARREL, point, clampf(radius / 5.0, 0.5, 1.3), "play", 0.6, true)
+	_spawn_fire_barrel_fx(point, radius)
+
+
+## 滚木保底表现：一排原木从城门坡道滚入敌阵，附尘土；不依赖 GLB。
+func _spawn_log_roll_fx(point: Vector3) -> void:
+	var root := Node3D.new()
+	root.name = "LogRollFX"
+	root.position = point
+	add_child(root)
+	var wood_a := _fx_material(Color(0.54, 0.35, 0.17), 1.0, false)
+	var wood_b := _fx_material(Color(0.40, 0.25, 0.12), 1.0, false)
+	var cut := _fx_material(Color(0.76, 0.60, 0.34), 1.0, false)
+	for i in 6:
+		var holder := Node3D.new()
+		holder.position = Vector3(-6.4 + i * 2.58, 0.50 + float(i % 2) * 0.10, -1.0 + float(i % 3) * 0.22)
+		root.add_child(holder)
+		var log := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.46
+		cyl.bottom_radius = 0.50
+		cyl.height = 4.0
+		cyl.radial_segments = 8
+		cyl.rings = 1
+		log.mesh = cyl
+		log.material_override = wood_a if i % 2 == 0 else wood_b
+		log.rotation.z = PI * 0.5
+		holder.add_child(log)
+		# 两端的新鲜木茬：俯视时能把原木和“黑箱子”区分开。
+		for side: float in [-1.0, 1.0]:
+			var cap := MeshInstance3D.new()
+			var cap_mesh := CylinderMesh.new()
+			cap_mesh.top_radius = 0.44
+			cap_mesh.bottom_radius = 0.44
+			cap_mesh.height = 0.06
+			cap_mesh.radial_segments = 8
+			cap_mesh.rings = 1
+			cap.mesh = cap_mesh
+			cap.material_override = cut
+			cap.position.y = side * 2.02
+			log.add_child(cap)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(holder, "position:z", 12.5 + randf_range(0.0, 2.0), 1.05).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(holder, "rotation:x", -18.0, 1.05)
+	# 尘土：撞地后扬起的土雾。
+	for i in 8:
+		var dust := MeshInstance3D.new()
+		dust.mesh = _fx_box()
+		var dust_material := _fx_material(Color(0.56, 0.45, 0.30), 0.32, false)
+		dust.material_override = dust_material
+		dust.position = Vector3(randf_range(-6.2, 6.2), 0.2, randf_range(-3.5, 3.0))
+		dust.scale = Vector3(0.35, 0.16, 0.35)
+		root.add_child(dust)
+		var dust_tween := create_tween()
+		dust_tween.tween_property(dust, "scale", Vector3(1.2, 0.75, 1.2), 0.42)
+		dust_tween.parallel().tween_property(dust_material, "albedo_color:a", 0.0, 0.5)
+		dust_tween.tween_callback(dust.queue_free)
+	var kill := create_tween()
+	kill.tween_interval(1.15)
+	kill.tween_callback(root.queue_free)
+
+
+## 火油保底表现：无光照自发光的火球 + 火舌 + 火油罐。保证夜里/低特效下也能看见。
+func _spawn_fire_barrel_fx(point: Vector3, radius: float) -> void:
+	var root := Node3D.new()
+	root.name = "FireBarrelFX"
+	root.position = point
+	add_child(root)
+	var fire_material := _fx_material(Color(1.0, 0.44, 0.10), 0.82, true)
+	var ball := MeshInstance3D.new()
+	ball.mesh = _fx_sphere()
+	ball.material_override = fire_material
+	ball.position.y = 0.9
+	ball.scale = Vector3.ONE * 0.5
+	root.add_child(ball)
+	var ball_tween := create_tween()
+	ball_tween.tween_property(ball, "scale", Vector3.ONE * clampf(radius * 0.40, 1.3, 2.8), 0.16).set_ease(Tween.EASE_OUT)
+	ball_tween.parallel().tween_property(ball, "position:y", 1.5, 0.16)
+	ball_tween.tween_property(fire_material, "albedo_color:a", 0.0, 0.28)
+	ball_tween.parallel().tween_property(ball, "scale", Vector3.ONE * 0.25, 0.3)
+	for i in 10:
+		var flame := MeshInstance3D.new()
+		flame.mesh = _fx_box()
+		var flame_material := _fx_material(Color(1.0, 0.50, 0.10) if i % 2 == 0 else Color(1.0, 0.76, 0.26), 0.85, true)
+		flame.material_override = flame_material
+		var angle := TAU * float(i) / 10.0
+		var spread := randf_range(0.6, radius * 0.72)
+		flame.position = Vector3(cos(angle) * spread, 0.25, sin(angle) * spread)
+		flame.scale = Vector3(0.32, 0.75, 0.32)
+		root.add_child(flame)
+		var flame_tween := create_tween()
+		flame_tween.tween_property(flame, "scale", Vector3(0.58, 2.1, 0.58), 0.3)
+		flame_tween.parallel().tween_property(flame, "position:y", 1.25, 0.3)
+		flame_tween.parallel().tween_property(flame_material, "albedo_color:a", 0.0, 0.36)
+	# 浓烟：向上飘散的深色方块，白天也能读出爆点。
+	for i in 5:
+		var smoke := MeshInstance3D.new()
+		smoke.mesh = _fx_box()
+		var smoke_material := _fx_material(Color(0.16, 0.14, 0.12), 0.42, false)
+		smoke.material_override = smoke_material
+		smoke.position = Vector3(randf_range(-1.2, 1.2), 0.8 + randf_range(0.0, 0.6), randf_range(-1.2, 1.2))
+		smoke.scale = Vector3.ONE * randf_range(0.35, 0.6)
+		root.add_child(smoke)
+		var smoke_tween := create_tween()
+		smoke_tween.tween_property(smoke, "position:y", 2.6, 0.7)
+		smoke_tween.parallel().tween_property(smoke, "scale", Vector3.ONE * 1.4, 0.7)
+		smoke_tween.parallel().tween_property(smoke_material, "albedo_color:a", 0.0, 0.7)
+	var kill := create_tween()
+	kill.tween_interval(0.85)
+	kill.tween_callback(root.queue_free)
 
 
 func spawn_bounce_hit(point: Vector3) -> void:
@@ -2370,8 +2487,9 @@ func spawn_death_burst(point: Vector3, effect_color: Color, boss: bool = false) 
 	kill.tween_callback(root.queue_free)
 
 
-func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name: String = "play", fallback_life: float = 0.9) -> Node3D:
-	if Meta.reduced_vfx or vfx_budget <= 0 or not ResourceLoader.exists(path):
+func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name: String = "play", fallback_life: float = 0.9, critical: bool = false) -> Node3D:
+	# critical：滚木/火油等主动战法的反馈，低特效模式下也必须看得见。
+	if (Meta.reduced_vfx and not critical) or vfx_budget <= 0 or not ResourceLoader.exists(path):
 		return null
 	vfx_budget -= 1
 	var packed: Resource = _effect_scene_cache.get(path)
@@ -2408,13 +2526,14 @@ func spawn_shield_block(point: Vector3, facing: float) -> void:
 		node.rotation.y = facing
 
 
-func spawn_scorch_effect(point: Vector3, radius: float) -> void:
+func spawn_scorch_effect(point: Vector3, radius: float, critical: bool = false) -> void:
 	_spawn_glb_vfx(
 		VFX_BLAST_SCORCH,
 		point + Vector3(0, 0.025, 0),
 		clampf(radius / 3.2, 0.6, 1.45),
 		"",
 		8.0,
+		critical,
 	)
 
 

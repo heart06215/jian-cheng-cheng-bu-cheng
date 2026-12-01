@@ -47,6 +47,7 @@ var burn_until: float = -1.0
 var burn_accum: float = 0.0
 var burn_stacks: int = 0
 var knockback_velocity: Vector3 = Vector3.ZERO
+var dash_until: float = -1.0
 var pending_melee: Array = []
 
 var _beat_phase: float = 0.0
@@ -273,10 +274,7 @@ func _physics_process(delta: float) -> void:
 		for entry: Dictionary in pending_melee:
 			entry["time"] = float(entry["time"]) - d
 			if float(entry["time"]) <= 0.0:
-				for victim: Variant in entry["targets"]:
-					if is_instance_valid(victim) and victim is CombatUnit and victim.alive:
-						if global_position.distance_to(victim.global_position) <= attack_range + 1.2:
-							battlefield.apply_damage(self, victim, float(entry["damage"]))
+				_resolve_melee_entry(entry)
 			else:
 				remaining.append(entry)
 		pending_melee = remaining
@@ -296,11 +294,14 @@ func _physics_process(delta: float) -> void:
 
 	var move_scale := GameClock.time_scale()
 	var slow := slow_factor if GameClock.game_seconds < slow_until else 1.0
-	var velocity_target := (_desired_dir * move_speed * speed_mult * slow + sep_vector + knockback_velocity) * move_scale
+	var dashing := GameClock.game_seconds < dash_until
+	var effective_sep := Vector3.ZERO if dashing else sep_vector
+	var velocity_target := (_desired_dir * move_speed * speed_mult * slow + effective_sep + knockback_velocity) * move_scale
 	velocity.x = velocity_target.x
 	velocity.z = velocity_target.z
 	velocity.y = 0.0
-	knockback_velocity = knockback_velocity.lerp(Vector3.ZERO, minf(1.0, 6.0 * d))
+	var kb_decay := 9.0 if dashing else 6.0
+	knockback_velocity = knockback_velocity.lerp(Vector3.ZERO, minf(1.0, kb_decay * d))
 	if burn_until > GameClock.game_seconds and burn_dps > 0.0:
 		burn_accum += d
 		if burn_accum >= 0.5:
@@ -329,6 +330,45 @@ func _physics_process(delta: float) -> void:
 ## 英雄用鼠标瞄准时由 HeroUnit 覆盖，避免基类每帧把朝向改回移动方向。
 func should_face_move_direction() -> bool:
 	return true
+
+
+func _resolve_melee_entry(entry: Dictionary) -> void:
+	if battlefield == null:
+		return
+	if bool(entry.get("arc_query", false)):
+		var reach := float(entry.get("reach", attack_range))
+		var arc := float(entry.get("arc", 90.0))
+		var hits: Array = battlefield.enemies_in_arc(global_position, reach, rotation.y, arc)
+		var line_reach := float(entry.get("spear_line_reach", 0.0))
+		if line_reach > 0.0:
+			var extra: Array = battlefield.enemies_in_arc(global_position, line_reach, rotation.y, 45.0)
+			for candidate: Variant in extra:
+				if candidate is CombatUnit and not hits.has(candidate):
+					battlefield.apply_damage(self, candidate as CombatUnit, float(entry.get("spear_line_damage", attack_damage * 0.55)))
+					break
+		var push_force := float(entry.get("push_force", 0.0))
+		var apply_trip := bool(entry.get("ctl_trip", false))
+		for victim: Variant in hits:
+			if is_instance_valid(victim) and victim is CombatUnit and victim.alive:
+				var target_unit := victim as CombatUnit
+				battlefield.apply_damage(self, target_unit, float(entry.get("damage", attack_damage)))
+				if apply_trip and target_unit.alive:
+					target_unit.apply_slow(float(Run.grants.get("ctl_trip_slow", 0.44)), float(Run.grants.get("ctl_trip_dur", 3.0)))
+				if push_force > 0.0 and target_unit.alive:
+					var push_dir := target_unit.global_position - global_position
+					push_dir.y = 0.0
+					if push_dir.length() < 0.05:
+						push_dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+					target_unit.apply_knockback(push_dir, push_force * (0.2 if target_unit is BossUnit else 1.0))
+		if int(entry.get("combo_hit", 1)) == 3 and not hits.is_empty() and not GameClock.is_strategy():
+			GameClock.hitstop(0.038)
+			if battlefield.has_method("add_shake"):
+				battlefield.add_shake(0.06)
+		return
+	for victim: Variant in entry.get("targets", []):
+		if is_instance_valid(victim) and victim is CombatUnit and victim.alive:
+			if global_position.distance_to(victim.global_position) <= attack_range + 1.2:
+				battlefield.apply_damage(self, victim, float(entry["damage"]))
 
 
 func think(_d: float) -> void:

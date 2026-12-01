@@ -45,6 +45,14 @@ const RATE_LIMITS := {
 	"tower_fire": 0.32,
 	"ui_click": 0.08,
 }
+const COMBAT_PITCH_SFX := {
+	"hit_melee": true,
+	"hit_ranged": true,
+	"attack_swing": true,
+	"attack_bow": true,
+	"attack_gun": true,
+	"tower_fire": true,
+}
 # 全局音效再压低一档；用户可继续在设置里调低。
 const SFX_MASTER_DB := -5.0
 
@@ -101,7 +109,7 @@ func _stream(path: String, loop_music: bool = false) -> AudioStream:
 	return stream
 
 
-func play_sfx(sound_name: String, volume_db: float = 0.0) -> void:
+func play_sfx(sound_name: String, volume_db: float = 0.0, pitch_override: float = -1.0) -> void:
 	if sfx_volume <= 0.001 or not SFX_PATHS.has(sound_name):
 		return
 	var now := Time.get_ticks_msec()
@@ -117,6 +125,12 @@ func play_sfx(sound_name: String, volume_db: float = 0.0) -> void:
 	_next_player = (_next_player + 1) % sfx_players.size()
 	player.stream = stream
 	player.volume_db = linear_to_db(maxf(sfx_volume, 0.0001)) + volume_db + SFX_MASTER_DB
+	if pitch_override > 0.0:
+		player.pitch_scale = pitch_override
+	elif COMBAT_PITCH_SFX.has(sound_name):
+		player.pitch_scale = randf_range(0.93, 1.07)
+	else:
+		player.pitch_scale = 1.0
 	player.play()
 
 

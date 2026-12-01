@@ -55,6 +55,7 @@ var buffered_secondary_until: float = -1.0
 var bow_charging: bool = false
 var bow_charge_start: float = -1.0
 var buffered_bow_charge: float = -1.0
+var _bow_full_cued: bool = false
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
@@ -67,6 +68,9 @@ var touch_sprint: bool = false
 var _touch_attack_prev: bool = false
 var aim_indicator: Node3D = null
 var aim_reticle: MeshInstance3D = null
+## 攻击/技能后短暂锁向鼠标，其余时间朝移动方向平滑转身（Gemini 手感建议 §八.5）。
+var _aim_snap_until: float = -1.0
+var block_indicator: MeshInstance3D = null
 
 
 func setup_hero(weapon_key: String) -> void:
@@ -103,6 +107,7 @@ func setup_hero(weapon_key: String) -> void:
 		model_instance.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
 		model_instance.inherit_animations("res://assets/glb/units/hero.glb", ["attack_2"], true)
 	_build_aim_indicator()
+	_build_block_indicator()
 	collision_layer = 2
 	collision_mask = 1
 	sprint_speed_mult = float(hero_cfg.get("sprint_speed_mult", 1.6))
@@ -110,10 +115,12 @@ func setup_hero(weapon_key: String) -> void:
 	skill_cd_total = float(weapon.get("skill", {}).get("cooldown", 9.0))
 	# 开局 0.6 秒内忽略窗口初始化产生的鼠标事件，主将先保持模型 +Z 朝向敌潮。
 	_aim_gate_until_ms = Time.get_ticks_msec() + 600
+	_aim_snap_until = -1.0
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	bow_charging = false
 	bow_charge_start = -1.0
 	buffered_bow_charge = -1.0
+	_bow_full_cued = false
 	undying_uses = 0
 	poise_mult = 1.0
 	poise_mult_until = -1.0
@@ -200,9 +207,11 @@ func think(d: float) -> void:
 	sprinting = false
 	if auto_mode:
 		blocking = false
+		if block_indicator != null:
+			block_indicator.visible = false
 		_auto_think(d)
 	else:
-		_manual_think()
+		_manual_think(d)
 	# 疾跑是按住加速：攻击动作期间回到基础移动速度；举盾时减速。
 	var attacking := GameClock.game_seconds - last_attack_time < 0.22
 	speed_mult = sprint_speed_mult if sprinting and not attacking else 1.0
@@ -227,7 +236,9 @@ static func camera_relative_dir(mv: Vector2, cam_basis: Basis) -> Vector3:
 
 
 func should_face_move_direction() -> bool:
-	return auto_mode or auto_aim_input or not (_mouse_seen and aim_dir.length() > 0.1)
+	# 手动模式由 _manual_think 统一处理“跑图朝移动、出手锁瞄准”，基类不再抢朝向。
+	# 自动模式交给基类朝移动方向，保持原有 AI 观感。
+	return auto_mode
 
 
 ## 掌机（Dora 吉祥机）：实体手柄操作，攻击方向自动锁定最近敌人。
@@ -257,7 +268,7 @@ func set_touch_sprint(pressed: bool) -> void:
 	touch_sprint = pressed
 
 
-func _manual_think() -> void:
+func _manual_think(d: float) -> void:
 	var mv := touch_move if mobile_controls else InputAdapter.get_move_vector()
 	var basis := Basis.IDENTITY
 	if camera != null:
@@ -269,12 +280,21 @@ func _manual_think() -> void:
 	var touch_attack_pressed := mobile_controls and touch_attack and not _touch_attack_prev
 	var touch_attack_released := mobile_controls and not touch_attack and _touch_attack_prev
 	_touch_attack_prev = touch_attack if mobile_controls else false
-	# 鼠标模式始终朝鼠标；触摸模式朝自动锁定的最近敌人/移动方向。
+	var held_now := (mobile_controls and touch_attack) if mobile_controls else InputAdapter.attack_held()
+	var pressed_now := touch_attack_pressed if mobile_controls else InputAdapter.attack_pressed()
+	# 有出手意图时锁向瞄准方向；否则跑图朝移动方向平滑转身，站立时仍可瞄准。
+	if pressed_now or held_now or InputAdapter.action_just_pressed("skill") or InputAdapter.action_just_pressed("secondary"):
+		_aim_snap_until = maxf(_aim_snap_until, now + 0.24)
 	blocking = weapon_id == "sword" and ((mobile_controls and touch_block) if mobile_controls else InputAdapter.action_pressed("block")) and not dead
-	if (_mouse_seen or mobile_controls or auto_aim_input) and aim_dir.length() > 0.1:
+	if block_indicator != null:
+		block_indicator.visible = blocking
+	var snapping := mobile_controls or auto_aim_input or blocking or bow_charging or now < _aim_snap_until
+	if snapping and aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
-	elif _desired_dir.length() > 0.1:
-		_face_toward(position + _desired_dir)
+	elif _desired_dir.length() > 0.05:
+		_turn_toward(position + _desired_dir, d, 15.0)
+	elif aim_dir.length() > 0.1:
+		_face_toward(position + aim_dir)
 	# 桌面 Shift 短按闪避、长按疾跑；移动端用独立按钮。
 	if mobile_controls:
 		sprinting = touch_sprint
@@ -297,8 +317,8 @@ func _manual_think() -> void:
 		can_act = battlefield.can_accept_combat_input()
 	if not can_act:
 		return
-	var attack_pressed := touch_attack_pressed if mobile_controls else InputAdapter.attack_pressed()
-	var attack_held := (mobile_controls and touch_attack) if mobile_controls else InputAdapter.attack_held()
+	var attack_pressed := pressed_now
+	var attack_held := held_now
 	var attack_released := touch_attack_released if mobile_controls else InputAdapter.attack_released()
 	# 0.18 秒预输入：冷却将结束时按下不吞键。举盾时不能攻击/放技能。
 	if not blocking:
@@ -482,6 +502,7 @@ func _start_bow_charge() -> void:
 		return
 	bow_charging = true
 	bow_charge_start = GameClock.game_seconds
+	_bow_full_cued = false
 
 
 func _release_bow_charge() -> void:
@@ -510,11 +531,11 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			attack_cd *= 0.5
 		last_attack_time = GameClock.game_seconds
 		battlefield.notify_hero_attack()
-		AudioManager.play_sfx("attack_swing", -10.0)
 		var now := GameClock.game_seconds
 		combo_count = combo_count + 1 if now - combo_last_time <= 1.2 else 1
 		combo_last_time = now
 		var combo_hit := ((combo_count - 1) % 3) + 1
+		AudioManager.play_sfx("attack_swing", -8.0 if combo_hit == 3 else -10.5, 0.86 if combo_hit == 3 else -1.0)
 		if model_instance != null:
 			var combo_anim := "attack_%d" % combo_hit
 			model_instance.play(combo_anim if model_instance.has_animation(combo_anim) else "attack", true, 1.45)
@@ -554,23 +575,6 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			reach = attack_range * 1.35
 			damage_value = attack_damage * 1.4
 			battlefield.spawn_aoe_effect(position, reach, Color(0.95, 0.75, 0.35))
-		var hits: Array = battlefield.enemies_in_arc(position, reach, rotation.y, arc)
-		if Run.grants.has("ctl_trip") and randf() < float(Run.grants.get("ctl_trip", 0.3)):
-			for hit: Variant in hits:
-				if hit is CombatUnit:
-					(hit as CombatUnit).apply_slow(float(Run.grants.get("ctl_trip_slow", 0.44)), float(Run.grants.get("ctl_trip_dur", 3.0)))
-		if weapon_id == "spear" and Run.grants.has("spear_sweep"):
-			var push_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-			for hit: Variant in hits:
-				if hit is CombatUnit:
-					(hit as CombatUnit).apply_knockback(push_dir, 2.0)
-		if bool(Run.grants.get("spear_line", false)) and weapon_id == "spear":
-			var extra: Array = battlefield.enemies_in_arc(position, attack_range * 1.5, rotation.y, 45.0)
-			for candidate: Variant in extra:
-				if candidate is CombatUnit and not hits.has(candidate):
-					hits.append(candidate)
-					pending_melee.append({"targets": [candidate], "damage": attack_damage * 0.55, "time": 0.12})
-					break
 		poise_mult = 1.0
 		if combo_hit == 3:
 			poise_mult = 1.8
@@ -579,14 +583,31 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		elif weapon_id == "spear":
 			poise_mult = 1.3
 		poise_mult_until = now + 0.35
-		pending_melee.append({"targets": hits, "damage": damage_value, "time": 0.12})
+		var push_force := 1.65 if combo_hit == 3 else 0.55
+		if weapon_id == "spear" and Run.grants.has("spear_sweep"):
+			push_force += 2.0
+		var apply_trip := Run.grants.has("ctl_trip") and randf() < float(Run.grants.get("ctl_trip", 0.3))
+		var line_reach := attack_range * 1.5 if bool(Run.grants.get("spear_line", false)) and weapon_id == "spear" else 0.0
+		pending_melee.append({
+			"arc_query": true,
+			"reach": reach,
+			"arc": arc,
+			"damage": damage_value,
+			"combo_hit": combo_hit,
+			"push_force": push_force,
+			"ctl_trip": apply_trip,
+			"spear_line_reach": line_reach,
+			"spear_line_damage": attack_damage * 0.55,
+			"time": 0.12,
+		})
+		var fx_reach := reach * (1.12 if combo_hit == 3 else 1.0)
 		if weapon_id == "spear":
-			battlefield.spawn_spear_thrust(position, rotation.y, reach)
+			battlefield.spawn_spear_thrust(position, rotation.y, fx_reach)
 		elif weapon_id == "miaodao":
-			battlefield.spawn_miaodao_slash(position, rotation.y, reach)
+			battlefield.spawn_miaodao_slash(position, rotation.y, fx_reach)
 		else:
-			battlefield.spawn_slash(position, rotation.y, reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
-		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(1.0, 0.62, 0.24), 0.12)
+			battlefield.spawn_slash(position, rotation.y, fx_reach, Color(1.0, 0.66, 0.2), 8 if arc >= 350.0 else 5, arc)
+		battlefield.spawn_impact(position + Vector3(sin(rotation.y), 0.6, cos(rotation.y)) * 1.6, Color(1.0, 0.62, 0.24), 0.16 if combo_hit == 3 else 0.12)
 		if weapon_id == "sword" and (Run.grants.has("shura_slash") or (Run.grants.has("sword_qi") and combo_count % 2 == 0)):
 			var qi_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			battlefield.spawn_projectile_ray(
@@ -601,9 +622,6 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 				attack_damage * 0.9, 30.0, 17.0, 0.45, 3, 0.0,
 				Color(0.92, 0.84, 0.62), 1.2
 			)
-		if combo_hit == 3 and hits.size() >= 2:
-			GameClock.hitstop(0.04)
-			battlefield.add_shake(0.07)
 		if weapon_id == "spear" and Run.grants.has("dragon_charge"):
 			var dragon_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			battlefield.spawn_projectile_ray(
@@ -611,7 +629,7 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 				attack_damage * 1.15, 34.0, 20.0, 0.4, 3, 0.0,
 				Color(0.62, 0.82, 0.95), 1.2, [], false, {"knockback": 3.0}
 			)
-		var lunge := 2.2 if weapon_id == "miaodao" else 1.35
+		var lunge := 3.0 if weapon_id == "miaodao" else 2.0
 		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * lunge
 		_attack_animation()
 		return
@@ -728,6 +746,8 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
 			size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
 		)
+	if not auto_mode and not GameClock.is_strategy() and (weapon_id == "firelance" or (charged and charge_ratio >= 0.95)):
+		battlefield.add_shake(0.035)
 	_attack_animation()
 
 
@@ -736,14 +756,17 @@ func _animate_walk(d: float) -> void:
 		return
 	if model_instance != null:
 		var moving := _desired_dir.length() > 0.05
-		var attacking := GameClock.game_seconds - last_attack_time < 0.45
-		# 攻击/连击期间不要让 idle/walk 顶掉动作；这是 ART-011 attack_1/2/3 必须的保护。
-		if attacking:
+		var since_attack := GameClock.game_seconds - last_attack_time
+		var attack_lock_window := 0.20 if moving else 0.38
+		# 攻击生效窗口（0.12s）内保护挥砍动画；移动时在 0.20s 后允许取消后摇直接切入跑动。
+		if since_attack < attack_lock_window:
 			return
-		if sprinting and moving and not attacking and model_instance.has_animation("run"):
+		if moving:
+			model_instance.clear_attack_lock()
+		if sprinting and moving and model_instance.has_animation("run"):
 			var speed_ratio := clampf(velocity.length() / 5.0, 0.75, 1.8)
 			model_instance.play("run", false, speed_ratio)
-		elif sprinting and moving and not attacking:
+		elif sprinting and moving:
 			model_instance.play("walk", false, 1.4)
 		else:
 			model_instance.play("walk" if moving else "idle")
@@ -783,6 +806,7 @@ func has_secondary() -> bool:
 
 
 func try_secondary() -> void:
+	_aim_snap_until = maxf(_aim_snap_until, GameClock.game_seconds + 0.3)
 	if not has_secondary() or secondary_cd > 0.0 or dead:
 		return
 	secondary_cd = secondary_cd_total
@@ -802,6 +826,16 @@ func try_secondary() -> void:
 		model_instance.play("attack", true)
 
 
+## 朝目标方向平滑转身（run 状态），避免“侧身/倒退跑”的僵硬感。
+func _turn_toward(point: Vector3, d: float, speed: float) -> void:
+	var dir := _dir_to(point)
+	if dir.length() < 0.01:
+		return
+	var target := atan2(dir.x, dir.z)
+	rotation.y = lerp_angle(rotation.y, target, clampf(speed * d, 0.0, 1.0))
+	_facing = rotation.y
+
+
 func try_dash() -> void:
 	var now := GameClock.game_seconds
 	if dead or now < dash_cd_until:
@@ -812,13 +846,34 @@ func try_dash() -> void:
 	dash_dir = dash_dir.normalized()
 	dash_cd_until = now + 1.8
 	invuln_until = now + 0.25
-	knockback_velocity = dash_dir * 26.0
-	if model_instance != null and model_instance.has_animation("dash"):
-		model_instance.play("dash", true, 1.4)
+	dash_until = now + 0.20
+	knockback_velocity = dash_dir * 30.0
+	if model_instance != null:
+		model_instance.clear_attack_lock()
+		if model_instance.has_animation("dash"):
+			model_instance.play("dash", true, 1.4)
 	if battlefield != null:
 		battlefield.spawn_dash_afterimage(global_position, dash_dir)
 		battlefield.add_shake(0.05)
 	AudioManager.play_sfx("skill", -14.0)
+
+
+func _build_block_indicator() -> void:
+	block_indicator = MeshInstance3D.new()
+	var shield_mesh := BoxMesh.new()
+	shield_mesh.size = Vector3(1.05, 0.92, 0.08)
+	block_indicator.mesh = shield_mesh
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.45, 0.80, 0.96, 0.34)
+	block_indicator.material_override = mat
+	block_indicator.position = Vector3(0.0, 1.05, 0.72)
+	block_indicator.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	block_indicator.visible = false
+	add_child(block_indicator)
 
 
 func _build_aim_indicator() -> void:
@@ -885,7 +940,11 @@ func _update_aim_indicator() -> void:
 		var charge_ratio := 0.0
 		if bow_charging:
 			charge_ratio = clampf((GameClock.game_seconds - bow_charge_start) / 1.1, 0.0, 1.0)
-		aim_reticle.scale = Vector3.ONE * (1.0 + charge_ratio * 0.55)
+			if charge_ratio >= 0.99 and not _bow_full_cued:
+				_bow_full_cued = true
+				AudioManager.play_sfx("ui_click", -12.0, 1.45)
+		var pulse := 0.12 * sin(Time.get_ticks_msec() * 0.018) if charge_ratio >= 0.99 else 0.0
+		aim_reticle.scale = Vector3.ONE * (1.0 + charge_ratio * 0.55 + pulse)
 		var ring_mat := aim_reticle.material_override as StandardMaterial3D
 		if ring_mat != null:
 			ring_mat.albedo_color = Color(0.50 + charge_ratio * 0.45, 0.88 - charge_ratio * 0.25, 0.98 - charge_ratio * 0.55, 0.72)
@@ -915,6 +974,7 @@ func _cast_point(max_range: float) -> Vector3:
 
 
 func try_skill() -> void:
+	_aim_snap_until = maxf(_aim_snap_until, GameClock.game_seconds + 0.3)
 	if skill_cd > 0.0 or dead:
 		return
 	var skill: Dictionary = weapon.get("skill", {})
@@ -1007,7 +1067,11 @@ func receive_damage(amount: float, source: Node = null) -> void:
 
 func _die() -> void:
 	dead = true
+	is_dead = true
 	alive = false
+	blocking = false
+	if block_indicator != null:
+		block_indicator.visible = false
 	bow_charging = false
 	touch_attack = false
 	touch_block = false
@@ -1022,6 +1086,7 @@ func _die() -> void:
 
 func revive_full() -> void:
 	dead = false
+	is_dead = false
 	alive = true
 	visible = true
 	collision_layer = 2
