@@ -58,6 +58,8 @@ var buffered_bow_charge: float = -1.0
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
+## 掌机/手柄：没有鼠标指针，但保留键盘式按键输入；瞄准走自动锁定。
+var auto_aim_input: bool = false
 var touch_move: Vector2 = Vector2.ZERO
 var touch_attack: bool = false
 var touch_block: bool = false
@@ -225,7 +227,13 @@ static func camera_relative_dir(mv: Vector2, cam_basis: Basis) -> Vector3:
 
 
 func should_face_move_direction() -> bool:
-	return auto_mode or not (_mouse_seen and aim_dir.length() > 0.1)
+	return auto_mode or auto_aim_input or not (_mouse_seen and aim_dir.length() > 0.1)
+
+
+## 掌机（Dora 吉祥机）：实体手柄操作，攻击方向自动锁定最近敌人。
+func enable_handheld_aim() -> void:
+	auto_aim_input = true
+	reset_default_facing()
 
 
 func enable_mobile_controls() -> void:
@@ -263,7 +271,7 @@ func _manual_think() -> void:
 	_touch_attack_prev = touch_attack if mobile_controls else false
 	# 鼠标模式始终朝鼠标；触摸模式朝自动锁定的最近敌人/移动方向。
 	blocking = weapon_id == "sword" and ((mobile_controls and touch_block) if mobile_controls else InputAdapter.action_pressed("block")) and not dead
-	if (_mouse_seen or mobile_controls) and aim_dir.length() > 0.1:
+	if (_mouse_seen or mobile_controls or auto_aim_input) and aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
 	elif _desired_dir.length() > 0.1:
 		_face_toward(position + _desired_dir)
@@ -281,6 +289,9 @@ func _manual_think() -> void:
 			if now - shift_started_at <= 0.22:
 				try_dash()
 			shift_started_at = -1.0
+		# 掌机 RB 独立闪避；RT 短按复用上面的“短按闪避”。
+		if InputAdapter.action_just_pressed("dash"):
+			try_dash()
 	var can_act := true
 	if battlefield != null and battlefield.has_method("can_accept_combat_input"):
 		can_act = battlefield.can_accept_combat_input()
@@ -375,21 +386,7 @@ func _auto_think(d: float) -> void:
 
 func _update_aim() -> void:
 	if mobile_controls:
-		if battlefield != null and hero_unit_alive():
-			var auto_target: CombatUnit = battlefield.find_nearest_enemy(self, maxf(attack_range + 4.0, 8.0))
-			if auto_target != null and is_instance_valid(auto_target):
-				var to_target := auto_target.global_position - position
-				to_target.y = 0.0
-				if to_target.length() > 0.05:
-					aim_dir = to_target.normalized()
-				aim_point = auto_target.global_position + Vector3(0, 0.9, 0)
-				return
-			if _desired_dir.length() > 0.05:
-				aim_dir = _desired_dir.normalized()
-				aim_point = position + aim_dir * minf(attack_range, 8.0)
-			else:
-				aim_dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-				aim_point = position + aim_dir * minf(attack_range, 8.0)
+		_auto_aim_at_enemy()
 		return
 	var viewport := get_viewport()
 	if viewport == null:
@@ -397,6 +394,28 @@ func _update_aim() -> void:
 	var mouse := viewport.get_mouse_position()
 	if _accept_mouse_motion(mouse):
 		_aim_at_screen(mouse)
+	elif auto_aim_input:
+		# 掌机没有鼠标（吉祥机轨迹球未动）时自动锁定最近敌人。
+		_auto_aim_at_enemy()
+
+
+## 无鼠标模式的自动瞄准：最近敌人 → 移动方向 → 当前朝向。
+func _auto_aim_at_enemy() -> void:
+	if battlefield != null and hero_unit_alive():
+		var auto_target: CombatUnit = battlefield.find_nearest_enemy(self, maxf(attack_range + 4.0, 8.0))
+		if auto_target != null and is_instance_valid(auto_target):
+			var to_target := auto_target.global_position - position
+			to_target.y = 0.0
+			if to_target.length() > 0.05:
+				aim_dir = to_target.normalized()
+			aim_point = auto_target.global_position + Vector3(0, 0.9, 0)
+			return
+		if _desired_dir.length() > 0.05:
+			aim_dir = _desired_dir.normalized()
+			aim_point = position + aim_dir * minf(attack_range, 8.0)
+		else:
+			aim_dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+			aim_point = position + aim_dir * minf(attack_range, 8.0)
 
 
 func hero_unit_alive() -> bool:

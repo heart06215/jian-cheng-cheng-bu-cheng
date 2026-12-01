@@ -18,7 +18,7 @@ const HEADER_H := 76.0
 
 var points_label: Label
 var tree_box: Control
-var tab_box: VBoxContainer
+var tab_box: BoxContainer
 var detail_box: VBoxContainer
 var toast_panel: PanelContainer
 var toast_label: Label
@@ -141,6 +141,7 @@ func _pick_start_branch() -> String:
 # ---------------------------------------------------------------- 构建
 
 func _build() -> void:
+	var handheld := Platform.is_handheld()
 	UIKit.background(self, UIKit.COL_BG)
 	var backdrop := TechBackdrop.new()
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,28 +149,29 @@ func _build() -> void:
 	UIKit.full_rect(backdrop)
 	UIKit.frame(self, 16)
 
-	var margin := UIKit.margin(40)
+	var margin := UIKit.margin(14 if handheld else 40)
 	add_child(margin)
 	UIKit.full_rect(margin)
-	var root := UIKit.vbox(12)
+	var root := UIKit.vbox(6 if handheld else 12)
 	margin.add_child(root)
 
 	var header := UIKit.hbox(16)
 	root.add_child(header)
 	var head_text := UIKit.vbox(2)
 	header.add_child(head_text)
-	head_text.add_child(UIKit.title("永昌武库", 40, UIKit.COL_GOLD))
-	head_text.add_child(UIKit.label("以每战所获功勋，永久研习兵法、加固城防，惠及日后每一场守城之战。", 14, UIKit.COL_MUTED))
+	head_text.add_child(UIKit.title("永昌武库", 26 if handheld else 40, UIKit.COL_GOLD))
+	if not handheld:
+		head_text.add_child(UIKit.label("以每战所获功勋，永久研习兵法、加固城防，惠及日后每一场守城之战。", 14, UIKit.COL_MUTED))
 	header.add_child(UIKit.hspacer())
 	var points := UIKit.styled_panel(Color(0.85, 0.68, 0.35, 0.10), Color(0.85, 0.68, 0.35, 0.7), 1, 4, 18, 6)
 	points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(points)
 	var points_row := UIKit.hbox(10)
 	points.add_child(points_row)
-	var cap := UIKit.label("可用功勋", 14, UIKit.COL_MUTED)
+	var cap := UIKit.label("可用功勋", 11 if handheld else 14, UIKit.COL_MUTED)
 	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	points_row.add_child(cap)
-	points_label = UIKit.label("", 30, UIKit.COL_GOLD)
+	points_label = UIKit.label("", 20 if handheld else 30, UIKit.COL_GOLD)
 	points_row.add_child(points_label)
 	if Flow.pending_next_chapter != "":
 		var next_id := Flow.pending_next_chapter
@@ -191,30 +193,52 @@ func _build() -> void:
 	legend_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	legend.add_child(legend_note)
 
-	var body := UIKit.hbox(20)
+	var body: BoxContainer = UIKit.vbox(6) if handheld else UIKit.hbox(20)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
 
-	tab_box = UIKit.vbox(8)
-	tab_box.custom_minimum_size = Vector2(230, 0)
+	tab_box = UIKit.hbox(4) if handheld else UIKit.vbox(8)
+	if not handheld:
+		tab_box.custom_minimum_size = Vector2(230, 0)
 	body.add_child(tab_box)
 
 	var canvas_panel := UIKit.styled_panel(Color(0.046, 0.042, 0.035, 0.92), Color(0.472, 0.429, 0.36, 0.55), 1, 4, 0, 0)
 	canvas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(canvas_panel)
-	var canvas_center := CenterContainer.new()
-	canvas_panel.add_child(canvas_center)
-	tree_box = Control.new()
-	tree_box.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
-	canvas_center.add_child(tree_box)
+	if handheld:
+		var canvas_scroll := ScrollContainer.new()
+		canvas_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		canvas_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		canvas_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		canvas_panel.add_child(canvas_scroll)
+		tree_box = VBoxContainer.new()
+		tree_box.add_theme_constant_override("separation", 6)
+		tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		canvas_scroll.add_child(tree_box)
+	else:
+		var canvas_center := CenterContainer.new()
+		canvas_panel.add_child(canvas_center)
+		tree_box = Control.new()
+		tree_box.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
+		canvas_center.add_child(tree_box)
 
-	var detail_panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.516, 0.469, 0.394, 0.7), 1, 4, 24, 20)
-	detail_panel.custom_minimum_size = Vector2(380, 0)
-	detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(detail_panel)
-	detail_box = UIKit.vbox(10)
-	detail_panel.add_child(detail_box)
+	var detail_panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.516, 0.469, 0.394, 0.7), 1, 4, 12 if handheld else 24, 8 if handheld else 20)
+	if handheld:
+		detail_panel.custom_minimum_size = Vector2(0, 196)
+		body.add_child(detail_panel)
+		var detail_scroll := ScrollContainer.new()
+		detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		detail_panel.add_child(detail_scroll)
+		detail_box = UIKit.vbox(4)
+		detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail_scroll.add_child(detail_box)
+	else:
+		detail_panel.custom_minimum_size = Vector2(380, 0)
+		detail_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.add_child(detail_panel)
+		detail_box = UIKit.vbox(10)
+		detail_panel.add_child(detail_box)
 
 	toast_panel = UIKit.styled_panel(Color(0.081, 0.074, 0.062, 0.94), UIKit.COL_GOLD, 1, 16, 22, 8)
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -259,7 +283,9 @@ func _clear(node: Node) -> void:
 
 func _build_tabs() -> void:
 	_clear(tab_box)
-	tab_box.add_child(UIKit.label("分支", 13, UIKit.COL_FAINT))
+	var handheld := Platform.is_handheld()
+	if not handheld:
+		tab_box.add_child(UIKit.label("分支", 13, UIKit.COL_FAINT))
 	for branch: Dictionary in BRANCHES:
 		tab_box.add_child(_make_tab(branch))
 	var total := 0
@@ -269,6 +295,10 @@ func _build_tabs() -> void:
 			total += 1
 			if Meta.has_tech(String(entry.get("id", ""))):
 				done += 1
+	if handheld:
+		tab_box.add_child(UIKit.hspacer())
+		tab_box.add_child(UIKit.label("%d/%d" % [done, total], 11, UIKit.COL_MUTED))
+		return
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tab_box.add_child(fill)
@@ -293,8 +323,9 @@ func _make_tab(branch: Dictionary) -> Button:
 		elif st == "available" and _affordable(node):
 			has_ready = true
 
+	var handheld := Platform.is_handheld()
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(230, 74)
+	b.custom_minimum_size = Vector2(132, 38) if handheld else Vector2(230, 74)
 	b.focus_mode = Control.FOCUS_NONE
 	var normal := UIKit.style(
 		Color(c.r, c.g, c.b, 0.15) if active else Color(0.069, 0.062, 0.052, 0.92),
@@ -318,21 +349,21 @@ func _make_tab(branch: Dictionary) -> Button:
 	)
 
 	var m := MarginContainer.new()
-	m.add_theme_constant_override("margin_left", 18)
-	m.add_theme_constant_override("margin_right", 14)
-	m.add_theme_constant_override("margin_top", 10)
-	m.add_theme_constant_override("margin_bottom", 10)
+	m.add_theme_constant_override("margin_left", 8 if handheld else 18)
+	m.add_theme_constant_override("margin_right", 8 if handheld else 14)
+	m.add_theme_constant_override("margin_top", 3 if handheld else 10)
+	m.add_theme_constant_override("margin_bottom", 3 if handheld else 10)
 	b.add_child(m)
 	UIKit.full_rect(m)
 	var v := UIKit.vbox(6)
 	m.add_child(v)
 	var row := UIKit.hbox(8)
 	v.add_child(row)
-	row.add_child(UIKit.title(String(branch["name"]), 24, c if active else c.darkened(0.2)))
+	row.add_child(UIKit.title(String(branch["name"]), 15 if handheld else 24, c if active else c.darkened(0.2)))
 	row.add_child(UIKit.hspacer())
-	if has_ready:
+	if has_ready and not handheld:
 		row.add_child(UIKit.chip("可解锁", UIKit.COL_JADE, 11))
-	var count := UIKit.label("%d/%d" % [done, nodes.size()], 14, UIKit.COL_TEXT if active else UIKit.COL_MUTED)
+	var count := UIKit.label("%d/%d" % [done, nodes.size()], 11 if handheld else 14, UIKit.COL_TEXT if active else UIKit.COL_MUTED)
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(count)
 	var bar := UIKit.bar(c, 5.0)
@@ -349,6 +380,9 @@ func _make_tab(branch: Dictionary) -> Button:
 func _build_canvas() -> void:
 	_clear(tree_box)
 	_pulse.clear()
+	if Platform.is_handheld():
+		_build_handheld_list()
+		return
 	var graph := TechGraph.new()
 	graph.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
 	graph.size = graph.custom_minimum_size
@@ -431,6 +465,37 @@ func _build_canvas() -> void:
 					"arrow": true,
 				})
 	graph.set_edges(edges)
+
+
+## 掌机：不用 850×600 连线画布，改为单列节点列表（可滚动、可用方向键聚焦）。
+func _build_handheld_list() -> void:
+	var branch := _branch(current_branch)
+	var c: Color = branch["color"]
+	var head := UIKit.hbox(8)
+	tree_box.add_child(head)
+	head.add_child(UIKit.title(String(branch["name"]), 16, c))
+	var desc := UIKit.label(String(branch.get("desc", "")), 11, UIKit.COL_MUTED)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(desc)
+	var chains := _chains(current_branch)
+	if chains.is_empty():
+		tree_box.add_child(UIKit.label("该分支暂无科技。", 14, UIKit.COL_MUTED))
+		return
+	for chain: Array in chains:
+		var row_name := ""
+		var first_name := String((chain[0] as Dictionary).get("name", ""))
+		if first_name.contains("·"):
+			row_name = first_name.split("·")[0]
+		if row_name != "":
+			tree_box.add_child(UIKit.label(row_name, 11, c.lightened(0.2)))
+		for entry: Variant in chain:
+			if not (entry is Dictionary):
+				continue
+			var card := _make_node(entry, Vector2(700, 66), c, true)
+			card.custom_minimum_size = Vector2(0, 56)
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tree_box.add_child(card)
 
 
 func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -> Button:
@@ -537,6 +602,8 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		desc.clip_text = false
 	desc.clip_text = true if compact else desc.clip_text
+	# 掌机列表行更矮：说明文字放右侧详情，不在行内挤一行半。
+	desc.visible = not (Platform.is_handheld() and compact and node_size.y <= 80.0)
 	box.add_child(desc)
 	if not compact and state == "available":
 		var fill := Control.new()
@@ -555,6 +622,7 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 
 func _build_detail() -> void:
 	_clear(detail_box)
+	var handheld := Platform.is_handheld()
 	var node: Dictionary = Content.tech(selected_id)
 	if node.is_empty():
 		detail_box.add_child(UIKit.label("选择一个节点查看详情。", 16, UIKit.COL_MUTED))
@@ -566,9 +634,9 @@ func _build_detail() -> void:
 	var depth := _depth(node)
 
 	detail_box.add_child(UIKit.label("%s  ·  第%s阶" % [String(branch["name"]), String(TIERS[mini(depth, TIERS.size() - 1)])], 14, c))
-	var name_label := UIKit.title(String(node.get("name", selected_id)), 36, UIKit.COL_PAPER)
+	var name_label := UIKit.title(String(node.get("name", selected_id)), 22 if handheld else 36, UIKit.COL_PAPER)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.custom_minimum_size = Vector2(330, 0)
+	name_label.custom_minimum_size = Vector2(0 if handheld else 330, 0)
 	detail_box.add_child(name_label)
 	match state:
 		"unlocked":
@@ -577,11 +645,11 @@ func _build_detail() -> void:
 			detail_box.add_child(UIKit.chip("● 可解锁", UIKit.COL_JADE, 13))
 		_:
 			detail_box.add_child(UIKit.chip("未满足前置", Color(0.575, 0.584, 0.594), 13))
-	detail_box.add_child(UIKit.ornament(330.0, Color(c.r, c.g, c.b, 0.55), true))
+	detail_box.add_child(UIKit.ornament(640.0 if handheld else 330.0, Color(c.r, c.g, c.b, 0.55), true))
 
-	var desc := UIKit.label(String(node.get("desc", "")), 18, UIKit.COL_TEXT)
+	var desc := UIKit.label(String(node.get("desc", "")), 13 if handheld else 18, UIKit.COL_TEXT)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(330, 0)
+	desc.custom_minimum_size = Vector2(0 if handheld else 330, 0)
 	detail_box.add_child(desc)
 	detail_box.add_child(UIKit.spacer(6))
 
@@ -617,9 +685,9 @@ func _build_detail() -> void:
 	if state != "unlocked":
 		var stats := UIKit.hbox(34)
 		detail_box.add_child(stats)
-		stats.add_child(UIKit.stat_block("%d" % cost, "所需功勋", UIKit.COL_GOLD, 30))
+		stats.add_child(UIKit.stat_block("%d" % cost, "所需功勋", UIKit.COL_GOLD, 20 if handheld else 30))
 		var hold_color: Color = UIKit.COL_TEXT if Meta.growth_points >= cost else Color(0.92, 0.52, 0.42)
-		stats.add_child(UIKit.stat_block("%d" % Meta.growth_points, "当前持有", hold_color, 30))
+		stats.add_child(UIKit.stat_block("%d" % Meta.growth_points, "当前持有", hold_color, 20 if handheld else 30))
 
 	var button_text := "研习"
 	var enabled := false
@@ -633,8 +701,8 @@ func _build_detail() -> void:
 				enabled = true
 			else:
 				button_text = "功勋不足（还差 %d）" % (cost - Meta.growth_points)
-	var unlock := UIKit.primary_button(button_text, func() -> void: _unlock(selected_id), 0, 20)
-	unlock.custom_minimum_size = Vector2(0, 54)
+	var unlock := UIKit.primary_button(button_text, func() -> void: _unlock(selected_id), 0, 15 if handheld else 20)
+	unlock.custom_minimum_size = Vector2(0, 40 if handheld else 54)
 	unlock.disabled = not enabled
 	detail_box.add_child(unlock)
 	if state == "available" and not enabled:
@@ -687,6 +755,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
 			Flow.to_menu()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
+		Flow.to_menu()
 
 
 class TechBackdrop extends Control:

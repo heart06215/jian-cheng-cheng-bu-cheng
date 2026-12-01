@@ -45,6 +45,7 @@ func _ready() -> void:
 	_test_miaodao_and_boss_skills()
 	_test_colorblind_colors()
 	_test_keybinds_and_ui_scale()
+	_test_handheld_platform()
 	_test_sol_delivery_assets()
 	_test_art013_assets()
 	_test_art014_assets()
@@ -60,6 +61,20 @@ func _ready() -> void:
 	await get_tree().create_timer(0.15).timeout
 	print("测试结果：%d 通过，%d 失败" % [passed, failed])
 	get_tree().quit(1 if failed > 0 else 0)
+
+
+func _test_handheld_platform() -> void:
+	Platform.force_handheld = true
+	check(Platform.is_handheld(), "Dora 掌机可通过 force_handheld 识别")
+	check(Platform.base_viewport_size() == Vector2i(800, 600), "掌机逻辑分辨率为 800×600")
+	check(Platform.ui_font_scale() > 1.0, "掌机字号倍率大于 1")
+	check(UIKit.fs(17) == 20, "掌机 17 号字放大到 20")
+	check(not Platform.prefers_touch_controls(), "掌机不启用触屏摇杆")
+	check(Platform.default_quality() == "auto", "掌机默认自动画质")
+	Platform.force_handheld = false
+	check(not Platform.is_handheld(), "掌机标记复位")
+	check(Platform.base_viewport_size() == Vector2i(1600, 900), "桌面逻辑分辨率保持 1600×900")
+	check(UIKit.fs(17) == 17, "桌面字号不放大")
 
 
 func check(condition: bool, message: String) -> void:

@@ -58,6 +58,18 @@ static var _theme: Theme
 
 ## 统一使用 SIL OFL 授权的 Noto Sans CJK SC（思源黑体同源）。
 ## 字体文件与许可证在 assets/fonts/；不再依赖 Windows 系统字体。
+## 掌机（Dora）12.5% 字号放大；其他平台 1.0，排版完全不变。
+static func font_scale() -> float:
+	if Platform == null:
+		return 1.0
+	return Platform.ui_font_scale()
+
+
+## 所有正文/标题字号统一走这里，掌机上自动放大。
+static func fs(size: int) -> int:
+	return maxi(8, int(round(float(size) * font_scale())))
+
+
 static func font() -> Font:
 	if _font == null:
 		if ResourceLoader.exists(FONT_PATH):
@@ -155,7 +167,7 @@ static func theme() -> Theme:
 	if _theme == null:
 		var t := Theme.new()
 		t.default_font = font()
-		t.default_font_size = 17
+		t.default_font_size = fs(17)
 
 		t.set_stylebox("panel", "PanelContainer", skin_or("panel_plain", frame_style(COL_PANEL_LIGHT, COL_PANEL, COL_LINE, 14, 12, false)))
 
@@ -295,7 +307,7 @@ static func hbox(separation: int = 8) -> HBoxContainer:
 static func label(text: String, size: int = 17, color: Color = COL_TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", color)
 	return l
 
@@ -306,7 +318,7 @@ static func rich(text: String, size: int = 17, color: Color = COL_TEXT) -> RichT
 	r.fit_content = true
 	r.scroll_active = false
 	r.text = text
-	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("normal_font_size", fs(size))
 	r.add_theme_color_override("default_color", color)
 	return r
 
@@ -751,6 +763,12 @@ static func card_glyph(card: Dictionary) -> String:
 ## host 为全屏 Control（通常就是弹层自身）；close_cb 有效时右上角出现 ✕，并支持 Esc。
 static func modal_frame(host: Control, title_text: String, subtitle: String = "", width: float = 720.0, close_cb: Callable = Callable(), accent: Color = COL_GOLD) -> VBoxContainer:
 	host.mouse_filter = Control.MOUSE_FILTER_STOP
+	var compact_ui := Platform != null and (Platform.is_mobile() or Platform.is_handheld())
+	# 掌机/手机：弹窗宽度不超过屏幕，避免 720/980 宽的固定面板被裁掉。
+	if compact_ui:
+		var view_w := host.get_viewport_rect().size.x
+		if view_w > 0.0:
+			width = minf(width, view_w - 32.0)
 	var dim := ColorRect.new()
 	dim.color = Color(0.021, 0.019, 0.016, 0.78)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -810,13 +828,14 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 	body.add_theme_constant_override("margin_bottom", 24)
 	outer.add_child(body)
 	var content := vbox(12)
-	if Platform != null and Platform.is_mobile():
+	if compact_ui:
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var view_height := host.get_viewport_rect().size.y
-		var scroll_height := minf(560.0, view_height - 160.0) if view_height > 240.0 else 420.0
+		var reserve := 200.0 if Platform != null and Platform.is_handheld() else 160.0
+		var scroll_height := minf(560.0, view_height - reserve) if view_height > 240.0 else 420.0
 		scroll.custom_minimum_size = Vector2(0, scroll_height)
 		body.add_child(scroll)
 		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -877,13 +896,14 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 		hover_sb = hover
 	var ink := Color(0.16, 0.12, 0.08) if parchment else COL_TEXT
 	var ink_soft := Color(0.28, 0.22, 0.16) if parchment else Color(0.84, 0.80, 0.71)
+	var handheld := Platform != null and Platform.is_handheld()
 	var panel_node := PanelContainer.new()
 	panel_node.add_theme_stylebox_override("panel", normal_sb)
-	panel_node.custom_minimum_size = Vector2(300, 360)
+	panel_node.custom_minimum_size = Vector2(212, 292) if handheld else Vector2(300, 360)
 	panel_node.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel_node.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover_sb))
 	panel_node.mouse_exited.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", normal_sb))
-	var box := vbox(10)
+	var box := vbox(6 if handheld else 10)
 	panel_node.add_child(box)
 	var hotkey := "%d" % (index + 1)
 	var top := hbox(6)
@@ -898,9 +918,11 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 	var icon_path := "res://assets/ui/icons/cards/%s.png" % icon_key
 	if not ResourceLoader.exists(icon_path):
 		icon_path = "res://assets/ui/icons/cards/default.png"
-	box.add_child(icon_tile(card_glyph(card), rc, 84, icon_path))
+	box.add_child(icon_tile(card_glyph(card), rc, 62 if handheld else 84, icon_path))
 	var card_name := String(card.get("name", ""))
 	var name_size := 26 if card_name.length() <= 6 else (22 if card_name.length() <= 9 else 19)
+	if handheld:
+		name_size = 21 if card_name.length() <= 6 else (18 if card_name.length() <= 9 else 16)
 	var name_label := title(card_name, name_size, ink)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -933,19 +955,19 @@ static func upgrade_card(card: Dictionary, on_pick: Callable, index: int = 0) ->
 			var tag_label := label("　".join(progress), 12, COL_GOLD if will_link else (ink_soft.darkened(0.08) if parchment else COL_MUTED))
 			tag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			box.add_child(tag_label)
-	var desc := label(String(card.get("desc", "")), 15, ink_soft)
+	var desc := label(String(card.get("desc", "")), 13 if handheld else 15, ink_soft)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.max_lines_visible = 4
+	desc.max_lines_visible = 5 if handheld else 4
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	desc.custom_minimum_size = Vector2(260, 76)
+	desc.custom_minimum_size = Vector2(180 if handheld else 260, 68 if handheld else 76)
 	box.add_child(desc)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(fill)
-	var pick := primary_button("选择", on_pick, 0, 19)
-	pick.custom_minimum_size = Vector2(0, 44)
+	var pick := primary_button("选择", on_pick, 0, 17 if handheld else 19)
+	pick.custom_minimum_size = Vector2(0, 38 if handheld else 44)
 	pick.focus_mode = Control.FOCUS_ALL
 	pick.tooltip_text = "快捷键 " + hotkey
 	pick.mouse_entered.connect(func() -> void: panel_node.add_theme_stylebox_override("panel", hover_sb))
@@ -967,11 +989,12 @@ class EscCatcher extends Node:
 	var callback: Callable
 
 	func _unhandled_input(event: InputEvent) -> void:
-		if event is InputEventKey:
-			var key := event as InputEventKey
-			if key.pressed and not key.echo and key.keycode == KEY_ESCAPE and callback.is_valid():
-				get_viewport().set_input_as_handled()
-				callback.call()
+		var pressed := event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_ESCAPE
+		if event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B:
+			pressed = true
+		if pressed and callback.is_valid():
+			get_viewport().set_input_as_handled()
+			callback.call()
 
 
 class NumberKeys extends Node:

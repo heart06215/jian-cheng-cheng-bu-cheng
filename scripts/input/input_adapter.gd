@@ -12,6 +12,8 @@ const ACTIONS := {
 	"block": [KEY_Q],
 	"toggle_strategy": [KEY_TAB],
 	"cancel": [KEY_ESCAPE],
+	"dash": [KEY_SPACE],
+	"pause": [KEY_ESCAPE],
 }
 
 
@@ -44,12 +46,16 @@ func _register_actions() -> void:
 		var right_mouse := InputEventMouseButton.new()
 		right_mouse.button_index = MOUSE_BUTTON_RIGHT
 		InputMap.action_add_event("block", right_mouse)
+	# Dora 掌机 / 通用手柄：A 攻击、X 技能、Y 火油、LB 格挡、RB 闪避、RT 疾跑、Back 战略、Start 战况。
 	_add_joy_button("attack", JOY_BUTTON_A)
 	_add_joy_button("block", JOY_BUTTON_LEFT_SHOULDER)
 	_add_joy_button("sprint", JOY_BUTTON_LEFT_STICK)
 	_add_joy_button("skill", JOY_BUTTON_X)
 	_add_joy_button("secondary", JOY_BUTTON_Y)
 	_add_joy_button("toggle_strategy", JOY_BUTTON_BACK)
+	_add_joy_button("dash", JOY_BUTTON_RIGHT_SHOULDER)
+	_add_joy_button("pause", JOY_BUTTON_START)
+	_add_joy_axis("sprint", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_add_joy_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
 	_add_joy_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_add_joy_axis("move_forward", JOY_AXIS_LEFT_Y, -1.0)

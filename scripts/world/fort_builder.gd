@@ -79,6 +79,7 @@ func build() -> void:
 	_build_city()
 	_build_flags()
 	_build_field_decor()
+	_build_flank_scenery()
 
 
 func _mat(color_value: Color) -> StandardMaterial3D:
@@ -1005,30 +1006,32 @@ func _build_field_decor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1559
 	var loaded := 0
+	# 2026-11-30：战场扩到 ±44.2 后，原 38–46 m 的树会站在战区里；
+	# 全部移到翼墙之外，战区两侧改由低矮草丛/苇丛铺底。
 	for i in 8:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := side * rng.randf_range(38.0, 46.0)
-		var z := rng.randf_range(-8.0, 30.0)
+		var x := side * rng.randf_range(50.0, 58.0)
+		var z := rng.randf_range(-14.0, 30.0)
 		var tree_path: String = TREE_MODELS[i % TREE_MODELS.size()]
 		if _spawn_model(tree_path, Vector3(x, 0, z), 0.0, 1.15) != null:
 			loaded += 1
 	for i in 11:
-		var x := -60.0 + i * 12.0
-		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 0, 88.0 + (i % 2) * 4.0), 0.0, 1.5) != null:
+		var x := -120.0 + i * 24.0 + rng.randf_range(-7.0, 7.0)
+		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 1.45, 180.0 + rng.randf_range(-6.0, 12.0)), rng.randf_range(0.0, TAU), rng.randf_range(1.25, 1.8)) != null:
 			loaded += 1
 	for i in 14:
-		var x := -90.0 + i * 13.0
-		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 0, 122.0 + (i % 3) * 8.0), 0.0, 1.6) != null:
+		var x := -160.0 + i * 24.0 + rng.randf_range(-8.0, 8.0)
+		if _spawn_model(TREE_MODELS[(i + 1) % TREE_MODELS.size()], Vector3(x, 1.45, 198.0 + rng.randf_range(-8.0, 16.0)), rng.randf_range(0.0, TAU), rng.randf_range(1.3, 1.9)) != null:
 			loaded += 1
 	for i in 4:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := side * rng.randf_range(36.0, 42.0)
+		var x := side * rng.randf_range(48.0, 56.0)
 		var z := rng.randf_range(-4.0, 18.0)
 		if _spawn_model("res://assets/glb/props/rock_a.glb", Vector3(x, 0, z)) != null:
 			loaded += 1
-	# 战场边缘的花树，强化参考图的粉花/绿地层次。
-	_spawn_model(TREE_MODELS[0], Vector3(21.5, 0, -10.0), 0.0, 1.0)
-	_spawn_model(TREE_MODELS[0], Vector3(-21.5, 0, 18.0), 0.0, 1.0)
+	# 战场边缘的树：站在翼墙外，只露出树冠给场内做框景。
+	_spawn_model(TREE_MODELS[0], Vector3(47.5, 0, -10.0), 0.0, 1.0)
+	_spawn_model(TREE_MODELS[0], Vector3(-47.5, 0, 18.0), 0.0, 1.0)
 	# 城门外的拒马
 	for x: float in [-16.0, 16.0]:
 		if _spawn_model("res://assets/glb/props/barricade.glb", Vector3(x, 0, -12.5)) != null:
@@ -1037,7 +1040,7 @@ func _build_field_decor() -> void:
 		return
 	for i in 9:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := side * rng.randf_range(27.0, 34.0)
+		var x := side * rng.randf_range(48.0, 56.0)
 		var z := rng.randf_range(-8.0, 30.0)
 		_box(Vector3(0.5, 2.2, 0.5), Vector3(x, 1.1, z), Color(0.28, 0.20, 0.13))
 		_box(Vector3(2.2, 2.0, 2.2), Vector3(x, 3.0, z), Color(0.18, 0.30, 0.17))
@@ -1094,3 +1097,282 @@ func set_damage_ratio(ratio: float) -> void:
 				Color(0.36, 0.34, 0.30)
 			)
 			rubble.rotation.y = rng.randf_range(0.0, 3.14)
+
+
+# ---------------------------------------------------------------- 战场两侧布景（2026-11-30）
+## 用户反馈：战场外只有一块模糊的远景地面。这里用已交付的体素环境资产
+## （树林、民居、草棚、望楼、田块、苇丛、礁石、倭船）把两侧与海滩外延补齐；
+## 战区外的高物件全部放在翼墙 |x| > 47 之外，不挡住战斗。
+
+func _build_flank_scenery() -> void:
+	var handheld := Platform.is_handheld()
+	_build_sea_and_far_shore()
+	_build_flank_grass_mesh()
+	_build_flank_village(handheld)
+	_build_flank_ground_tiles(handheld)
+	_build_flank_fields(handheld)
+	_build_flank_groves(handheld)
+	_build_flank_ground_cover(handheld)
+
+
+## 海滩之外的水面与对岸林带：让战场远端是一条海线，而不是草地一直铺到天边。
+func _build_sea_and_far_shore() -> void:
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color(0.055, 0.20, 0.255)
+	water.roughness = 0.16
+	water.metallic = 0.30
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(340.0, 96.0)
+	var sea := MeshInstance3D.new()
+	sea.name = "Sea"
+	sea.mesh = plane
+	sea.material_override = water
+	# 远景人群（FarHorde）站在 z 62–96 的陆地上，海面必须从它后面开始。
+	sea.position = Vector3(0, 0.02, 145.0)
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+
+	# 对岸低丘：顶面 1.45 m，承接远处的树列。
+	_box(Vector3(340, 2.4, 64), Vector3(0, 0.35, 196), Color(0.15, 0.22, 0.14), self)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1559
+	# 近岸礁石：把沙滩与水面交界打散。
+	for i in 12:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(24.0, 46.0)
+		var z := rng.randf_range(46.0, 58.0)
+		_spawn_model("res://assets/glb/props/rock_cluster.glb", Vector3(x, 0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.7))
+	# 三艘倭船压在海面上（船首朝 −Z，即朝城门）。
+	_spawn_model("res://assets/glb/props/wokou_ship.glb", Vector3(-38.0, 0, 112.0), 0.22, 1.0)
+	_spawn_model("res://assets/glb/props/wokou_ship.glb", Vector3(4.0, 0, 124.0), -0.16, 1.1)
+	_spawn_model("res://assets/glb/props/wokou_ship.glb", Vector3(46.0, 0, 110.0), 0.32, 0.95)
+
+
+## 翼墙外的水乡村落：民居、草棚、望楼、水井、板车、稻畦与灯笼。
+func _build_flank_village(handheld: bool) -> void:
+	for side: float in [-1.0, 1.0]:
+		_spawn_model("res://assets/glb/fort/watchtower.glb", Vector3(side * 70.0, 0, 0.0), side * PI * 0.5)
+		_spawn_model("res://assets/glb/fort/house_a.glb", Vector3(side * 60.0, 0, 6.0), side * -0.25)
+		_spawn_model("res://assets/glb/fort/house_b.glb", Vector3(side * 64.0, 0, 18.0), side * 0.35)
+		if not handheld:
+			_spawn_model("res://assets/glb/fort/house_c.glb", Vector3(side * 56.0, 0, 27.0), side * -0.10)
+		_spawn_model("res://assets/glb/fort/straw_hut.glb", Vector3(side * 53.0, 0, -9.0), side * 0.20)
+		_spawn_model("res://assets/glb/props/well.glb", Vector3(side * 57.5, 0, 13.0), 0.0)
+		_spawn_model("res://assets/glb/props/cart.glb", Vector3(side * 63.0, 0, 9.5), side * 0.70)
+		# 田畦：靠水岸的两排稻田，边上压苇丛。
+		for row in 2:
+			for col in 2:
+				if handheld and row == 1 and col == 1:
+					continue
+				var px := side * (74.0 + col * 9.0)
+				var pz := 34.0 + row * 9.0
+				_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(px, 0, pz), 0.0, 2.0)
+				_spawn_model("res://assets/glb/props/reed_patch.glb", Vector3(px - side * 4.2, 0, pz + 2.6), side * 0.3, 1.2)
+		# 沿官道外侧的灯笼，给夜景一条引导线。
+		for z: float in [2.0, 20.0, 38.0]:
+			_spawn_model("res://assets/glb/props/lantern_post.glb", Vector3(side * 47.6, 0, z), 0.0)
+
+
+## 战区两翼的草地：ground_v2 只有 38 m 宽，±19–44 m 原本是一整块放大的纯色 Shader。
+## 这里按地面资产的 2 m 体素粒度生成一层顶点色草地（单 Mesh、一次绘制），
+## 让英雄视角两侧有可读的草色块，而不是模糊色带。
+func _build_flank_grass_mesh() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1559
+	var palette := [
+		Color(0.150, 0.205, 0.075), Color(0.180, 0.245, 0.090),
+		Color(0.120, 0.170, 0.062), Color(0.205, 0.255, 0.105),
+		Color(0.165, 0.190, 0.085),
+	]
+	var y := 0.03
+	for side: float in [-1.0, 1.0]:
+		var x := 19.0
+		while x < 43.4:
+			var z := -18.0
+			while z < 58.0:
+				var x0 := minf(side * x, side * (x + 2.0))
+				var x1 := maxf(side * x, side * (x + 2.0))
+				var z0 := z
+				var z1 := z + 2.0
+				var color: Color = palette[rng.randi_range(0, palette.size() - 1)]
+				# 偶尔一块裸土，模仿被踩秃的田埂。
+				if rng.randf() < 0.06:
+					color = Color(0.30, 0.24, 0.13)
+				st.set_color(color)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(x0, y, z0))
+				st.set_color(color)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(x1, y, z0))
+				st.set_color(color)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(x1, y, z1))
+				st.set_color(color)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(x0, y, z0))
+				st.set_color(color)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(x1, y, z1))
+				st.set_color(color)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(x0, y, z1))
+				z += 2.0
+			x += 2.0
+	var mesh := st.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	var node := MeshInstance3D.new()
+	node.name = "FlankGrass"
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## 战区两侧的草地铺装：用 4×4 m 的 ground_tile 把 38 m 宽的战场地面接到 44 m 的实际战区，
+## 避免英雄视角两侧只剩一块放大的纯色 Shader 地面。MultiMesh 一次绘制，掌机也负担得起。
+func _build_flank_ground_tiles(handheld: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1559
+	var tiles: Array[Transform3D] = []
+	var side_limit := 78.0 if handheld else 106.0
+	var x := 48.0
+	while x <= side_limit:
+		for side: float in [-1.0, 1.0]:
+			var z := -24.0
+			while z <= 68.0:
+				# 只铺翼墙之外；战区内保持干净的平地，不和田块抢视线。
+				if rng.randf() < 0.72:
+					var yaw := float(rng.randi_range(0, 1)) * PI
+					var grow := rng.randf_range(1.5, 1.8)
+					tiles.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(grow, 1.0, grow)), Vector3(side * x, 0.0, z)))
+				z += 6.4
+		x += 6.4
+	_scatter_multimesh("res://assets/glb/fort/ground_tile.glb", tiles, Color(0.52, 0.60, 0.48))
+
+
+## 田野拼布：翼墙外用 field_patch 铺出 8–12 m 的稻畦，和草地铺装形成层次。
+func _build_flank_fields(handheld: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1559
+	var patches: Array[Transform3D] = []
+	var outer := 14 if handheld else 44
+	for i in outer:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(50.0, 108.0)
+		var z := rng.randf_range(-26.0, 68.0)
+		var s := rng.randf_range(2.0, 3.0)
+		var yaw := 0.0 if i % 2 == 0 else PI * 0.5
+		patches.append(Transform3D(Basis(Vector3.UP, yaw + rng.randf_range(-0.06, 0.06)).scaled(Vector3(s, 1.0, s)), Vector3(x, 0.0, z)))
+	_scatter_multimesh("res://assets/glb/props/field_patch.glb", patches, Color(0.60, 0.70, 0.56))
+
+
+## 两侧树带：近处 14 组（掌机减半），远处交给对岸林带。
+func _build_flank_groves(handheld: bool) -> void:
+	var spots := [
+		Vector2(52.0, -14.0), Vector2(58.0, -20.0), Vector2(66.0, -13.0), Vector2(78.0, -18.0),
+		Vector2(92.0, -10.0), Vector2(97.0, 4.0), Vector2(88.0, 15.0), Vector2(98.0, 27.0),
+		Vector2(90.0, 40.0), Vector2(82.0, 52.0), Vector2(72.0, 60.0), Vector2(64.0, 50.0),
+		Vector2(56.0, 38.0), Vector2(51.0, 22.0),
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1559
+	var index := 0
+	for spot: Vector2 in spots:
+		if handheld and index % 2 == 1:
+			index += 1
+			continue
+		for side: float in [-1.0, 1.0]:
+			var tree_path: String = TREE_MODELS[index % TREE_MODELS.size()]
+			_spawn_model(tree_path, Vector3(side * (spot.x + rng.randf_range(-1.5, 1.5)), 0, spot.y + rng.randf_range(-1.5, 1.5)), rng.randf_range(0.0, TAU), rng.randf_range(1.0, 1.35))
+		index += 1
+	# 贴战区的树列：从英雄视角看，左右两侧有树冠框住战场，而不是空地。
+	for side: float in [-1.0, 1.0]:
+		# 战区四角的望楼与渔棚：最靠近战场的竖向地标。
+		_spawn_model("res://assets/glb/fort/watchtower.glb", Vector3(side * 46.6, 0, 6.0), side * PI * 0.5)
+		_spawn_model("res://assets/glb/fort/watchtower.glb", Vector3(side * 46.6, 0, 44.0), side * PI * 0.5)
+		_spawn_model("res://assets/glb/fort/straw_hut.glb", Vector3(side * 48.5, 0, 52.0), side * 0.4)
+		for k in 7:
+			var z := -14.0 + k * 11.0
+			var tree_path: String = TREE_MODELS[(k + (0 if side < 0.0 else 1)) % TREE_MODELS.size()]
+			_spawn_model(tree_path, Vector3(side * rng.randf_range(47.0, 50.5), 0, z + rng.randf_range(-1.0, 1.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.95, 1.2))
+	# 竹丛贴水岸，呼应江南水乡。
+	for side: float in [-1.0, 1.0]:
+		_spawn_model(TREE_MODELS[2], Vector3(side * 50.5, 0, 42.0), 0.0, 1.2)
+		_spawn_model(TREE_MODELS[2], Vector3(side * 54.0, 0, 47.0), 0.8, 1.05)
+
+
+## 战区两侧的草地/苇丛：MultiMesh 铺底，掌机减量，避免 640×480 上白占绘制。
+func _build_flank_ground_cover(handheld: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 260127
+	var grass: Array[Transform3D] = []
+	var grass_count := 150 if handheld else 420
+	for i in grass_count:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(20.5, 43.5)
+		var z := rng.randf_range(-16.0, 57.0)
+		# 城门正面的冲锋通道保持干净，不挡视线。
+		if absf(x) < 14.0 and z < 10.0:
+			continue
+		var s := rng.randf_range(1.0, 1.9)
+		grass.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, 0.0, z)))
+	_scatter_multimesh("res://assets/glb/props/grass_tuft.glb", grass)
+
+	var reeds: Array[Transform3D] = []
+	var reed_count := 52 if handheld else 160
+	for i in reed_count:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(20.0, 43.0)
+		var z := rng.randf_range(44.0, 58.0)
+		var s := rng.randf_range(0.8, 1.35)
+		reeds.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, 0.0, z)))
+	_scatter_multimesh("res://assets/glb/props/reed_patch.glb", reeds)
+
+
+## 把模型里的每个 MeshInstance3D 做成一个 MultiMesh；适合草/苇这类重复小件。
+func _scatter_multimesh(path: String, placements: Array[Transform3D], tint: Color = Color(1, 1, 1, 1)) -> void:
+	if placements.is_empty() or not ResourceLoader.exists(path):
+		return
+	var packed: Resource = load(path)
+	if not (packed is PackedScene):
+		return
+	var root := (packed as PackedScene).instantiate() as Node3D
+	if root == null:
+		return
+	VoxelModel.apply_vertex_colors(root)
+	var meshes: Array[MeshInstance3D] = []
+	for child: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance.mesh != null:
+			meshes.append(mesh_instance)
+	for mesh_instance: MeshInstance3D in meshes:
+		var local := Transform3D.IDENTITY
+		var node: Node = mesh_instance
+		while node != null and node != root:
+			if node is Node3D:
+				local = (node as Node3D).transform * local
+			node = node.get_parent()
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = mesh_instance.mesh
+		multi.instance_count = placements.size()
+		for i in placements.size():
+			multi.set_instance_transform(i, placements[i] * local)
+		var node_3d := MultiMeshInstance3D.new()
+		node_3d.multimesh = multi
+		if tint != Color(1, 1, 1, 1):
+			var tint_material := StandardMaterial3D.new()
+			tint_material.albedo_color = tint
+			tint_material.vertex_color_use_as_albedo = true
+			tint_material.roughness = 1.0
+			node_3d.material_override = tint_material
+		else:
+			node_3d.material_override = mesh_instance.material_override
+		node_3d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node_3d)
+	root.free()

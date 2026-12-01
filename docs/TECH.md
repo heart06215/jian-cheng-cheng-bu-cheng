@@ -201,6 +201,24 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 短屏/安全区：章节卡在高度 ≤760 或宽高比 ≥2 时压缩横幅/描述/目标行；设置/图鉴/操作指南等长面板使用可滚动 `modal_frame`；桌面窗口选项在手机端隐藏。
 - 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。
 
+## 11.2 Dora 掌机（吉祥机）适配（2026-12-01）
+
+- 识别：`Platform.is_handheld()` 命中 `--dora`/`--handheld`、`force_handheld`、设备型号关键字（dora/auspice/jixiang/吉祥）或移动端小屏（≤1024×768）。
+- 显示：掌机把 `Window.content_scale_size` 覆盖为 800×600（4:3），640×480 物理屏等效 0.8 倍缩放；`UIKit.fs()` 统一字号 ×1.15。
+- 输入：`InputAdapter` 增加 `dash`（Space / RB）、`pause`（Esc / Start）、RT 轴映射到 `sprint`；菜单依赖 Godot `ui_*` 焦点导航，弹窗 EscCatcher 同时接受 B。
+- 战斗：掌机不创建 `MobileControls`；`HeroUnit.auto_aim_input` 在无鼠标移动时自动锁定最近敌人，轨迹球移动则恢复鼠标瞄准。
+- UI：主菜单/章节/备战/战斗 HUD/战况/结算/武库/设置均有掌机分支；公共 `modal_frame` 在掌机上强制滚动并把宽度夹到视口内。
+- 画质：掌机首次启动默认 `quality=auto`、`reduced_vfx=true`，有存档时尊重玩家设置。
+- 导出：`export_presets.cfg` 新增 `Dora Handheld (Android)`（arm64-v8a，`builds/dora/yongchang-dora.apk`）。
+
+## 11.3 战场两侧布景（2026-12-01）
+
+- 战场 ±44.2 m 扩宽后，原 38 m 宽 `battlefield_ground_v2` 两侧只剩纯色地面；`FortBuilder._build_flank_grass_mesh()` 用 2 m 顶点色草块把 ±19–44 m 补齐（单 Mesh、无碰撞、不投影）。
+- 翼墙外新增水乡村落：`house_a/b/c`、`straw_hut`、`watchtower`、`well`、`cart`、`lantern_post`、稻田 `field_patch`、竹丛与树林（`tree_a/b/c`，沿用现有 LOD1）。
+- 草/苇/田块用 `MultiMeshInstance3D` 批量绘制；掌机实例数减半，装饰不投影。
+- 海滩外延：`wokou_ship` 三艘压在水面，远端低丘 + 树列；远景人群仍站在 z 62–96 的陆地上，海面从其后开始。
+- 装饰物全部位于 `|x| > 47` 或 `z > 96`，不进入可行走战区；`_build_field_decor()` 中原本落在新战区里的树已外移。
+
 ## 12. 规则不变式清单（代码审查用）
 
 1. 开战只能由玩家在准备界面点击；不存在经营倒计时。

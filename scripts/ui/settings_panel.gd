@@ -12,6 +12,7 @@ static func open(parent: Control) -> SettingsPanel:
 
 
 func _build() -> void:
+	var handheld := Platform.is_handheld()
 	var content := UIKit.modal_frame(self, "设置", "偏好会自动保存", 640.0, func() -> void: queue_free())
 
 	content.add_child(UIKit.section("声音"))
@@ -22,7 +23,9 @@ func _build() -> void:
 
 	content.add_child(UIKit.spacer(2))
 	content.add_child(UIKit.section("画面"))
-	if Platform.is_mobile():
+	if handheld:
+		content.add_child(UIKit.label("Dora 掌机：640×480 横屏 + 实体手柄；分辨率与窗口选项仅桌面生效。", 12, UIKit.COL_MUTED))
+	elif Platform.is_mobile():
 		content.add_child(UIKit.label("手机端自动横屏并适配安全区；分辨率与窗口选项仅桌面生效。", 12, UIKit.COL_MUTED))
 	var quality := OptionButton.new()
 	quality.add_item("高画质（光影与远景全开）", 0)
@@ -52,7 +55,7 @@ func _build() -> void:
 		Meta.apply_window_mode()
 	)
 	var resolution_row := _field_row("窗口分辨率", "选择后切到窗口模式，按所选尺寸显示", resolution)
-	resolution_row.visible = not Platform.is_mobile()
+	resolution_row.visible = not (Platform.is_mobile() or handheld)
 	content.add_child(resolution_row)
 
 	var ui_scale := OptionButton.new()
@@ -66,7 +69,9 @@ func _build() -> void:
 		if get_window() != null:
 			get_window().content_scale_factor = Meta.ui_scale
 	)
-	content.add_child(_field_row("界面缩放", "放大文字与控件", ui_scale))
+	var ui_scale_row := _field_row("界面缩放", "放大文字与控件", ui_scale)
+	ui_scale_row.visible = not handheld
+	content.add_child(ui_scale_row)
 
 	var fullscreen := CheckButton.new()
 	display_checks["fullscreen"] = fullscreen
@@ -80,7 +85,7 @@ func _build() -> void:
 		Meta.apply_window_mode()
 	)
 	var fullscreen_row := _field_row("全屏显示", "按显示器原生分辨率铺满", fullscreen)
-	fullscreen_row.visible = not Platform.is_mobile()
+	fullscreen_row.visible = not (Platform.is_mobile() or handheld)
 	content.add_child(fullscreen_row)
 
 	var borderless := CheckButton.new()
@@ -95,7 +100,7 @@ func _build() -> void:
 		Meta.apply_window_mode()
 	)
 	var borderless_row := _field_row("无边框窗口", "铺满屏幕，避免鼠标移出窗口", borderless)
-	borderless_row.visible = not Platform.is_mobile()
+	borderless_row.visible = not (Platform.is_mobile() or handheld)
 	content.add_child(borderless_row)
 
 	content.add_child(UIKit.spacer(2))

@@ -10,6 +10,7 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	var handheld := Platform.is_handheld()
 	UIKit.background(self, UIKit.COL_BG)
 	# 首页背景：有 Sol 渲染的 menu_backdrop.png 就用图，否则用代码绘制的城门夜景
 	var bg_path := "res://assets/ui/menu_backdrop_1080.png"
@@ -41,24 +42,24 @@ func _build() -> void:
 	board.anchor_right = 0.0
 	board.anchor_top = 0.0
 	board.anchor_bottom = 1.0
-	board.offset_left = 64
-	board.offset_right = 64 + 470
+	board.offset_left = 20 if handheld else 64
+	board.offset_right = board.offset_left + (400 if handheld else 470)
 	board.offset_top = 0
-	board.offset_bottom = -48
+	board.offset_bottom = -12 if handheld else -48
 
-	var margin := UIKit.margin(44)
+	var margin := UIKit.margin(24 if handheld else 44)
 	board.add_child(margin)
 	var root := UIKit.vbox(10)
 	margin.add_child(root)
 
 
-	root.add_child(UIKit.spacer(48))
-	var kicker := UIKit.label("嘉靖三十八年　温州永嘉", 16, Color(0.74, 0.68, 0.56))
+	root.add_child(UIKit.spacer(14 if handheld else 48))
+	var kicker := UIKit.label("嘉靖三十八年　温州永嘉", 13 if handheld else 16, Color(0.74, 0.68, 0.56))
 	root.add_child(kicker)
 
 	var title_row := UIKit.hbox(22)
 	root.add_child(title_row)
-	var title_label := UIKit.title("永昌堡", 100, Color(0.93, 0.78, 0.44))
+	var title_label := UIKit.title("永昌堡", 44 if handheld else 100, Color(0.93, 0.78, 0.44))
 	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	title_label.add_theme_constant_override("shadow_offset_x", 0)
 	title_label.add_theme_constant_override("shadow_offset_y", 5)
@@ -67,21 +68,21 @@ func _build() -> void:
 	title_label.add_theme_constant_override("outline_size", 4)
 	title_row.add_child(title_label)
 
-	var subtitle := UIKit.title("抗倭守城", 26, Color(0.88, 0.84, 0.74))
+	var subtitle := UIKit.title("抗倭守城", 20 if handheld else 26, Color(0.88, 0.84, 0.74))
 	subtitle.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	subtitle.add_theme_constant_override("shadow_offset_y", 2)
 	root.add_child(subtitle)
 
-	root.add_child(UIKit.spacer(46))
-	var start := UIKit.primary_button("开始游戏", _on_start, 380, 24)
-	start.custom_minimum_size = Vector2(380, 60)
+	root.add_child(UIKit.spacer(10 if handheld else 46))
+	var start := UIKit.primary_button("开始游戏", _on_start, 320 if handheld else 380, 19 if handheld else 24)
+	start.custom_minimum_size = Vector2(320 if handheld else 380, 42 if handheld else 60)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	root.add_child(start)
 	root.add_child(UIKit.spacer(10))
 
 	var menu := UIKit.vbox(2)
 	menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	menu.custom_minimum_size = Vector2(380, 0)
+	menu.custom_minimum_size = Vector2(320 if handheld else 380, 0)
 	root.add_child(menu)
 	var entries := [
 		["无尽守城", func() -> void: Flow.start_endless()],
@@ -93,10 +94,10 @@ func _build() -> void:
 	]
 	var index := 0
 	for entry: Array in entries:
-		var b := UIKit.button(String(entry[0]), entry[1], 380)
-		b.custom_minimum_size = Vector2(380, 44)
+		var b := UIKit.button(String(entry[0]), entry[1], 320 if handheld else 380)
+		b.custom_minimum_size = Vector2(320 if handheld else 380, 34 if handheld else 44)
 		b.add_theme_font_override("font", UIKit.title_font())
-		b.add_theme_font_size_override("font_size", 19)
+		b.add_theme_font_size_override("font_size", UIKit.fs(17 if handheld else 19))
 		UIKit.press_feedback(b)
 		menu.add_child(b)
 		UIKit.pop_in(b, 0.35 + index * 0.06)
@@ -108,13 +109,14 @@ func _build() -> void:
 	root.add_child(fill)
 
 	var footer := UIKit.hbox(10)
+	footer.visible = not handheld
 	root.add_child(footer)
-	var stats := UIKit.label("功勋 %d　　最高战绩 %d%%　　出战 %d　胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 13, Color(0.70, 0.65, 0.55))
+	var stats := UIKit.label("功勋 %d　　最高战绩 %d%%　　出战 %d　胜 %d" % [Meta.growth_points, int(round(Meta.best_score * 100.0)), Meta.battles_played, Meta.victories], 11 if handheld else 13, Color(0.70, 0.65, 0.55))
 	stats.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	stats.add_theme_constant_override("shadow_offset_y", 1)
 	footer.add_child(stats)
 	footer.add_child(UIKit.hspacer())
-	footer.add_child(UIKit.label("v0.3.3", 13, Color(0.56, 0.52, 0.45)))
+	footer.add_child(UIKit.label("v0.3.3", 11 if handheld else 13, Color(0.56, 0.52, 0.45)))
 
 	UIKit.pop_in(kicker, 0.0)
 	UIKit.pop_in(title_row, 0.05, 0.6)
@@ -145,6 +147,7 @@ func _on_settings() -> void:
 
 
 func _on_help() -> void:
+	var handheld := Platform.is_handheld()
 	var overlay := Control.new()
 	add_child(overlay)
 	UIKit.full_rect(overlay)
@@ -153,12 +156,13 @@ func _on_help() -> void:
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	UIKit.full_rect(center)
-	var panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.70, 0.53, 0.28, 0.9), 1, 4, 32, 26)
+	var panel := UIKit.styled_panel(UIKit.COL_LACQUER, Color(0.70, 0.53, 0.28, 0.9), 1, 4, 18 if handheld else 32, 12 if handheld else 26)
 	center.add_child(panel)
-	var box := UIKit.vbox(12)
+	var box := UIKit.vbox(6 if handheld else 12)
 	panel.add_child(box)
-	box.add_child(UIKit.title("操作指南", 34, UIKit.COL_GOLD))
-	box.add_child(UIKit.ornament(560.0, Color(0.399, 0.499, 0.659, 0.7), true))
+	box.add_child(UIKit.title("操作指南", 22 if handheld else 34, UIKit.COL_GOLD))
+	if not handheld:
+		box.add_child(UIKit.ornament(560.0, Color(0.399, 0.499, 0.659, 0.7), true))
 
 	var keys := [
 		["W A S D", "移动"],
@@ -169,7 +173,18 @@ func _on_help() -> void:
 		["Tab", "切换 战略 / 英雄 模式"],
 		["Esc", "战况 / 暂停"],
 	]
-	if Platform.is_mobile():
+	if handheld:
+		keys = [
+			["左摇杆", "移动"],
+			["A", "攻击 / 弓蓄力"],
+			["X", "释放武器技能"],
+			["Y", "投掷火油"],
+			["LB", "盾刀格挡"],
+			["RB / RT", "闪避 / 按住疾跑"],
+			["Back", "切换 战略 / 英雄 模式"],
+			["Start", "战况 / 暂停"],
+		]
+	elif Platform.is_mobile():
 		keys = [
 			["左摇杆", "移动"],
 			["攻击", "按住攻击 / 弓蓄力"],
@@ -185,10 +200,10 @@ func _on_help() -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(grid)
 	for pair: Array in keys:
-		var cap := UIKit.key_cap(String(pair[0]), 15)
+		var cap := UIKit.key_cap(String(pair[0]), 12 if handheld else 15)
 		cap.size_flags_horizontal = Control.SIZE_SHRINK_END
 		grid.add_child(cap)
-		grid.add_child(UIKit.label(String(pair[1]), 17))
+		grid.add_child(UIKit.label(String(pair[1]), 13 if handheld else 17))
 
 	box.add_child(UIKit.spacer(4))
 	var text := UIKit.label(
@@ -199,7 +214,7 @@ func _on_help() -> void:
 		UIKit.COL_MUTED
 	)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(600, 0)
+	text.custom_minimum_size = Vector2(600 if not handheld else 560, 0)
 	box.add_child(text)
 	var close := UIKit.primary_button("知道了", func() -> void: overlay.queue_free(), 200, 18)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END

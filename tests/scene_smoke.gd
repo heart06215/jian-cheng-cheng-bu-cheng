@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _test_city_prep()
 	await _test_endless_entry()
 	await _test_mobile_controls()
+	await _test_handheld_mode()
 	AudioManager.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	AudioManager.shutdown()
@@ -485,6 +486,42 @@ func _test_mobile_controls() -> void:
 	await get_tree().process_frame
 	Platform.force_mobile = false
 	check(not is_instance_valid(battle), "移动端战斗已释放")
+
+
+func _test_handheld_mode() -> void:
+	Platform.force_mobile = false
+	Platform.force_handheld = true
+	Run.start(Content.chapter("ch01"), 4245)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(battle)
+	await get_tree().process_frame
+	check(battle.mobile_controls == null, "掌机不创建虚拟摇杆浮层")
+	check(battle.hero_unit.auto_aim_input, "掌机主将启用自动瞄准")
+	check(not battle.hud.tower_cards.is_empty() and not battle.hud.tower_cards[0].is_visible_in_tree(), "掌机战斗隐藏塔位栏")
+	battle.free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var menu: Control = load("res://scenes/menus/main_menu.tscn").instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	check(menu.get_child_count() > 0, "掌机主菜单构建完成")
+	menu.queue_free()
+	await get_tree().process_frame
+	var chapters: Control = load("res://scenes/menus/chapter_select.tscn").instantiate()
+	add_child(chapters)
+	await get_tree().process_frame
+	var vertical := false
+	for node: Node in chapters.find_children("*", "ScrollContainer", true, false):
+		for child: Node in node.get_children():
+			if child is VBoxContainer:
+				vertical = true
+	check(vertical, "掌机章节列表改为单列滚动")
+	chapters.queue_free()
+	await get_tree().process_frame
+	Platform.force_handheld = false
+	check(not Platform.is_handheld() or Platform.force_handheld, "掌机标记可复位")
 
 
 func _test_results() -> void:

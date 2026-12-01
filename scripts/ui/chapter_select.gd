@@ -12,13 +12,14 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	var handheld := Platform.is_handheld()
 	UIKit.background(self, UIKit.COL_BG)
 	var glow := ChapterBackdrop.new()
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glow)
 	UIKit.full_rect(glow)
-	UIKit.frame(self, 18)
-	var margin := UIKit.margin(52)
+	UIKit.frame(self, 10 if handheld else 18)
+	var margin := UIKit.margin(20 if handheld else 52)
 	add_child(margin)
 	UIKit.full_rect(margin)
 	var root := UIKit.vbox(10)
@@ -28,8 +29,12 @@ func _build() -> void:
 	root.add_child(header)
 	var head_text := UIKit.vbox(4)
 	header.add_child(head_text)
-	head_text.add_child(UIKit.title("征战纪略", 42, UIKit.COL_GOLD))
-	head_text.add_child(UIKit.label("三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。通关前一章后，下一章才会在卷轴上开启；演武模式可自由选关。", 15, UIKit.COL_MUTED))
+	head_text.add_child(UIKit.title("征战纪略", 30 if handheld else 42, UIKit.COL_GOLD))
+	var intro_text := "通关前一章解锁下一章 · 演武自由选关" if handheld else "三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。通关前一章后，下一章才会在卷轴上开启；演武模式可自由选关。"
+	var intro := UIKit.label(intro_text, 11 if handheld else 15, UIKit.COL_MUTED)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not handheld:
+		head_text.add_child(intro)
 	header.add_child(UIKit.hspacer())
 	if Meta.cheat_mode:
 		var cheat_chip := UIKit.chip("演武模式 · 全章开放", UIKit.COL_GOLD, 13)
@@ -39,33 +44,43 @@ func _build() -> void:
 	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	header.add_child(back)
 
-	root.add_child(UIKit.ornament(1496.0, Color(0.536, 0.487, 0.409, 0.45)))
-	root.add_child(UIKit.spacer(6))
+	if handheld:
+		root.add_child(intro)
+	root.add_child(UIKit.ornament(maxf(240.0, get_viewport_rect().size.x - (40.0 if handheld else 104.0)), Color(0.536, 0.487, 0.409, 0.45)))
+	root.add_child(UIKit.spacer(2 if handheld else 6))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
-	var list := UIKit.hbox(20)
+	var list: BoxContainer = UIKit.vbox(8) if handheld else UIKit.hbox(20)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 
 	var index := 0
+	var first_action: Button = null
 	for entry: Variant in Content.list_of("chapters"):
 		if entry is Dictionary:
 			var card := _make_card(entry, index)
 			list.add_child(card)
 			UIKit.pop_in(card, 0.08 + index * 0.09)
+			var action := card.find_child("StartButton", true, false) as Button
+			if first_action == null and action != null and not action.disabled:
+				first_action = action
 			index += 1
+	# 掌机/手柄：进入选关后直接把焦点放在首个可出征按钮，A 键即可确认。
+	if first_action != null and Platform.is_gamepad_mode():
+		first_action.grab_focus.call_deferred()
 
 
 func _make_card(chapter: Dictionary, index: int) -> Control:
+	var handheld := Platform.is_handheld()
 	var chapter_id := String(chapter.get("id", ""))
 	var locked := not Meta.is_chapter_unlocked(chapter_id)
 	var tutorial := bool(chapter.get("tutorial", false))
-	var window_size: Vector2 = Vector2(get_window().size) if get_window() != null else get_viewport_rect().size
-	var compact: bool = window_size.y <= 760.0 or (window_size.y > 0.0 and window_size.x / window_size.y >= 2.0)
+	var window_size: Vector2 = get_viewport_rect().size
+	var compact: bool = Platform.is_handheld() or window_size.y <= 760.0 or (window_size.y > 0.0 and window_size.x / window_size.y >= 2.0)
 	var accent: Color = UIKit.COL_JADE if tutorial else UIKit.COL_GOLD
 	if locked:
 		accent = Color(0.60, 0.56, 0.50)
@@ -86,7 +101,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	card.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override("panel", hover_style))
 	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", normal_style))
 
-	var box := UIKit.vbox(6 if compact else 10)
+	var box := UIKit.vbox(4 if handheld else (6 if compact else 10))
 	card.add_child(box)
 
 	var banner_path := "res://assets/ui/chapters/%s.png" % chapter_id
@@ -95,7 +110,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		banner.texture = load(banner_path) as Texture2D
 		banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		banner.custom_minimum_size = Vector2(0, 48.0 if compact else clampf(get_viewport_rect().size.y * 0.12, 84.0, 132.0))
+		banner.custom_minimum_size = Vector2(0, 40.0 if handheld else (48.0 if compact else clampf(get_viewport_rect().size.y * 0.12, 84.0, 132.0)))
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if locked:
 			banner.modulate = Color(0.68, 0.68, 0.72, 0.78)
@@ -112,7 +127,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	elif locked:
 		head.add_child(UIKit.chip("未解锁", Color(0.60, 0.56, 0.50), 13))
 
-	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 26 if compact else 32, UIKit.COL_PAPER)
+	var name_label := UIKit.title(String(chapter.get("name", "未命名章节")), 22 if handheld else (26 if compact else 32), UIKit.COL_PAPER)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.max_lines_visible = 1
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -120,7 +135,8 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var era := String(chapter.get("era", ""))
 	if era.contains("·"):
 		era = era.split("·")[0].strip_edges()
-	box.add_child(UIKit.label(era, 13 if compact else 14, Color(0.74, 0.62, 0.44)))
+	if not handheld:
+		box.add_child(UIKit.label(era, 13 if compact else 14, Color(0.74, 0.62, 0.44)))
 
 	# 史实边界徽记
 	var tags := HFlowContainer.new()
@@ -217,9 +233,10 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 			lock_reason = "通关「%s」后解锁" % String(Content.chapter(prev_id).get("name", prev_id))
 	var action := UIKit.hbox(10)
 	box.add_child(action)
-	var start_btn := UIKit.primary_button("尚未解锁" if locked else "进入备战", Callable(), 0, 19)
-	start_btn.custom_minimum_size = Vector2(0, 44)
+	var start_btn := UIKit.primary_button("尚未解锁" if locked else "进入备战", Callable(), 0, 17 if handheld else 19)
+	start_btn.custom_minimum_size = Vector2(0, 38 if handheld else 44)
 	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	start_btn.name = "StartButton"
 	start_btn.disabled = locked
 	if not locked:
 		start_btn.pressed.connect(func() -> void: Flow.start_chapter(chapter_id))

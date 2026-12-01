@@ -795,10 +795,14 @@ func _setup_hud() -> void:
 	camera_layer.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Platform.apply_safe_area(hud)
-	if Platform.is_mobile():
+	if Platform.prefers_touch_controls():
 		mobile_controls = load("res://scripts/ui/mobile_controls.gd").new()
 		camera_layer.add_child(mobile_controls)
 		mobile_controls.setup(self)
+	elif Platform.is_handheld():
+		# Dora 掌机：实体手柄 + 自动瞄准，不铺虚拟摇杆（640×480 屏太小）。
+		if hero_unit != null:
+			hero_unit.enable_handheld_aim()
 
 
 func toggle_strategy() -> void:
@@ -1486,7 +1490,7 @@ func _on_clock_mode_changed(mode: int, _scale_value: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if ended or upgrade_open:
 		return
-	if event.is_action_pressed("cancel"):
+	if event.is_action_pressed("cancel") or event.is_action_pressed("pause"):
 		hud.toggle_info_panel()
 		return
 	if hud.is_info_open():

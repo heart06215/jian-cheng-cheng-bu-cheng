@@ -21,6 +21,47 @@ func _ready() -> void:
 		print("[截图] 完成")
 		get_tree().quit(0)
 		return
+	if "--scenery-shot" in OS.get_cmdline_args():
+		Run.start(Content.chapter("ch01"), 20261121)
+		Economy.setup(Run.chapter, 0.0, 0.0)
+		var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+		add_child(battle)
+		battle.hud.visible = false
+		battle.waves_enabled = false
+		battle.enemy_alive_cap = 0
+		await _frames(8)
+		var cam := Camera3D.new()
+		cam.fov = 55.0
+		battle.add_child(cam)
+		cam.current = true
+		cam.position = Vector3(-8, 16, 20)
+		cam.look_at(Vector3(58, 2, 34), Vector3.UP)
+		await _frames(6)
+		await _capture("20_flank_right.png")
+		cam.position = Vector3(8, 16, 20)
+		cam.look_at(Vector3(-58, 2, 34), Vector3.UP)
+		await _frames(4)
+		await _capture("21_flank_left.png")
+		cam.position = Vector3(0, 22, 40)
+		cam.look_at(Vector3(0, 0, 120), Vector3.UP)
+		await _frames(4)
+		await _capture("22_far_shore.png")
+		battle.queue_free()
+		AudioManager.shutdown()
+		await get_tree().create_timer(0.15).timeout
+		get_tree().quit(0)
+		return
+	if "--battle-only" in OS.get_cmdline_args():
+		Run.start(Content.chapter("ch01"), 20261121)
+		Economy.setup(Run.chapter, 0.0, 0.0)
+		Run.roster["spear"] = {"count": 12, "route": "horde"}
+		Run.roster["archer"] = {"count": 10, "route": "elite"}
+		await _shot_battle()
+		AudioManager.shutdown()
+		await get_tree().create_timer(0.15).timeout
+		print("[截图] 完成")
+		get_tree().quit(0)
+		return
 	await _shot_menu()
 	await _shot_chapters()
 	await _shot_codex()

@@ -46,10 +46,16 @@ var save_path_override: String = ""
 
 
 func _ready() -> void:
+	# 掌机首次启动（无存档）默认自动画质 + 精简特效；有存档时尊重玩家设置。
+	quality = Platform.default_quality()
+	reduced_vfx = Platform.prefers_reduced_vfx()
 	load_meta()
 	if get_window() != null:
+		# 掌机先用 800×600 逻辑分辨率覆盖工程默认；字号由 UIKit 统一放大。
+		Platform.apply_display_profile(get_window())
 		var target_scale := maxf(ui_scale, Platform.mobile_ui_scale())
-		get_window().content_scale_factor = clampf(target_scale, 1.0, 1.3)
+		if not Platform.is_handheld():
+			get_window().content_scale_factor = clampf(target_scale, 1.0, 1.3)
 		apply_window_mode()
 
 

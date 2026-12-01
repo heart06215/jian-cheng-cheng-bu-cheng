@@ -123,13 +123,14 @@ func _section_title(text: String) -> Label:
 ##   主将血条在正中悬旗下方独占一行
 ##   底部一整条指挥栏：[主将头像 + 生命] | [技能格 E / Shift 疾跑 / R] | [4 个塔位卡片，含改造按钮]
 func _build() -> void:
+	var handheld := Platform.is_handheld()
 	danger_edge = DangerEdge.new()
 	danger_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(danger_edge)
 	UIKit.full_rect(danger_edge)
 	danger_hint = UIKit.label("", 17, Color(1.0, 0.62, 0.46))
 	danger_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	danger_hint.offset_top = 150
+	danger_hint.offset_top = 118 if handheld else 150
 	danger_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	danger_hint.visible = false
 	add_child(danger_hint)
@@ -137,23 +138,26 @@ func _build() -> void:
 	# ---------- 左上：资源条 ----------
 	var res_panel := UIKit.frame_panel(Color(0.112, 0.102, 0.085, 0.90), Color(0.062, 0.056, 0.047, 0.90), UIKit.COL_LINE, 14, 7, false)
 	res_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	res_panel.offset_left = 14
-	res_panel.offset_top = 14
+	res_panel.offset_left = 8 if handheld else 14
+	res_panel.offset_top = 6 if handheld else 14
 	res_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(res_panel)
 	var res_box := UIKit.vbox(2)
 	res_panel.add_child(res_box)
-	var res_row := UIKit.hbox(16)
+	var res_row := UIKit.hbox(8 if handheld else 16)
 	res_box.add_child(res_row)
 	for key: String in ["food", "materials", "gold"]:
-		var badge := UIKit.res_badge(key, 19)
+		var badge := UIKit.res_badge(key, 14 if handheld else 19)
 		res_row.add_child(badge)
 		res_values[key] = badge.get_meta("value_label")
-	res_row.add_child(_vline(24.0))
+	var res_divider := _vline(18.0 if handheld else 24.0)
+	res_divider.visible = not handheld
+	res_row.add_child(res_divider)
 	var troop := UIKit.hbox(6)
+	troop.visible = not handheld
 	res_row.add_child(troop)
-	troop.add_child(UIKit.res_icon("troops", 27))
-	var troop_value := UIKit.label("0", 19)
+	troop.add_child(UIKit.res_icon("troops", 20 if handheld else 27))
+	var troop_value := UIKit.label("0", 14 if handheld else 19)
 	troop.add_child(troop_value)
 	res_values["troops"] = troop_value
 
@@ -163,41 +167,42 @@ func _build() -> void:
 	banner_style.top_accent_h = 2.0
 	var wall_panel := PanelContainer.new()
 	wall_panel.add_theme_stylebox_override("panel", banner_style)
-	wall_panel.custom_minimum_size = Vector2(640, 0)
+	wall_panel.custom_minimum_size = Vector2(318, 0) if handheld else Vector2(640, 0)
 	wall_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	wall_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	wall_panel.offset_top = 10
+	wall_panel.offset_top = 5 if handheld else 10
 	wall_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(wall_panel)
 	var wall_box := UIKit.vbox(4)
 	wall_panel.add_child(wall_box)
 	var wall_row := UIKit.hbox(10)
 	wall_box.add_child(wall_row)
-	wall_title = UIKit.title("城防", 22, UIKit.COL_GOLD)
+	wall_title = UIKit.title("城防", 15 if handheld else 22, UIKit.COL_GOLD)
 	wall_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(wall_title)
-	wall_label = UIKit.label("城防耐久", 18, UIKit.COL_TEXT)
+	wall_label = UIKit.label("城防耐久", 11 if handheld else 18, UIKit.COL_TEXT)
 	wall_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(wall_label)
 	wall_row.add_child(UIKit.hspacer())
-	timer_caption = UIKit.label("决战剩余", 12, UIKit.COL_MUTED)
+	timer_caption = UIKit.label("决战剩余", 10, UIKit.COL_MUTED)
+	timer_caption.visible = not handheld
 	timer_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(timer_caption)
-	timer_label = UIKit.title("", 34, UIKit.COL_GOLD)
+	timer_label = UIKit.title("", 20 if handheld else 34, UIKit.COL_GOLD)
 	wall_row.add_child(timer_label)
-	var sec := UIKit.label("秒", 12, UIKit.COL_MUTED)
+	var sec := UIKit.label("秒", 10 if handheld else 12, UIKit.COL_MUTED)
 	sec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(sec)
 	wall_bar = ProgressBar.new()
 	wall_bar.show_percentage = false
-	wall_bar.custom_minimum_size = Vector2(0, 24)
+	wall_bar.custom_minimum_size = Vector2(0, 12 if handheld else 24)
 	wall_bar.max_value = 100.0
 	wall_bar.value = 100.0
 	wall_fill = StyleBoxFlat.new()
 	wall_fill.bg_color = UIKit.COL_RED
 	wall_bar.add_theme_stylebox_override("fill", wall_fill)
 	wall_box.add_child(wall_bar)
-	stats_label = UIKit.label("", 12, UIKit.COL_MUTED)
+	stats_label = UIKit.label("", 10 if handheld else 12, UIKit.COL_MUTED)
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wall_box.add_child(stats_label)
 
@@ -207,35 +212,36 @@ func _build() -> void:
 	mode_panel.add_theme_stylebox_override("panel", mode_panel_style)
 	mode_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	mode_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	mode_panel.offset_right = -14
-	mode_panel.offset_top = 14
-	mode_panel.custom_minimum_size = Vector2(300, 0)
+	mode_panel.offset_right = -8 if handheld else -14
+	mode_panel.offset_top = 5 if handheld else 14
+	mode_panel.custom_minimum_size = Vector2(186, 0) if handheld else Vector2(300, 0)
 	add_child(mode_panel)
 	var mode_box := UIKit.vbox(6)
 	mode_panel.add_child(mode_box)
 	var mode_row := UIKit.hbox(8)
 	mode_box.add_child(mode_row)
-	mode_label = UIKit.title("英雄模式", 18, UIKit.COL_GOLD)
+	mode_label = UIKit.title("英雄模式", 13 if handheld else 18, UIKit.COL_GOLD)
 	mode_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mode_row.add_child(mode_label)
 	mode_row.add_child(UIKit.hspacer())
-	var menu_btn := _small(UIKit.ghost_button("≡ 菜单", toggle_info_panel, 0, 14), 14)
+	var menu_btn := _small(UIKit.ghost_button("≡ 菜单", toggle_info_panel, 0, 11 if handheld else 14), 11 if handheld else 14)
 	menu_btn.tooltip_text = "战况 / 暂停（Esc）"
 	mode_row.add_child(menu_btn)
 	var btn_row := UIKit.hbox(6)
 	mode_box.add_child(btn_row)
-	strategy_button = _small(UIKit.button("战略模式" if Platform.is_mobile() else "战略模式  Tab", _toggle_strategy), 13)
+	var strategy_text := "战略" if handheld else ("战略模式" if Platform.is_mobile() else "战略模式  Tab")
+	strategy_button = _small(UIKit.button(strategy_text, _toggle_strategy), 10 if handheld else 13)
 	strategy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(strategy_button)
-	repair_button = _small(UIKit.button("修城", _repair_wall), 13)
+	repair_button = _small(UIKit.button("修城", _repair_wall), 10 if handheld else 13)
 	repair_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(repair_button)
 	var tactic_row := UIKit.hbox(6)
 	mode_box.add_child(tactic_row)
-	rolling_log_button = _small(UIKit.button("滚木 ×2", _use_rolling_logs, 0), 13)
+	rolling_log_button = _small(UIKit.button("滚木 ×2", _use_rolling_logs, 0), 10 if handheld else 13)
 	rolling_log_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tactic_row.add_child(rolling_log_button)
-	fire_barrel_button = _small(UIKit.button("火油 ×2", _use_fire_barrel, 0), 13)
+	fire_barrel_button = _small(UIKit.button("火油 ×2", _use_fire_barrel, 0), 10 if handheld else 13)
 	fire_barrel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tactic_row.add_child(fire_barrel_button)
 
@@ -246,7 +252,7 @@ func _build() -> void:
 	for order_id: String in ["hold", "assault", "retreat"]:
 		var captured_order := order_id
 		var label := String(ALLY_ORDER_LABELS.get(order_id, order_id))
-		var button := _small(UIKit.button(label, func() -> void: battle.use_ally_order(captured_order), 0), 12)
+		var button := _small(UIKit.button(label, func() -> void: battle.use_ally_order(captured_order), 0), 10 if handheld else 12)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = {
 			"hold": "友军收缩到当前位置附近，只迎击近身敌人（8 秒）",
@@ -311,22 +317,23 @@ func _build() -> void:
 	var command := PanelContainer.new()
 	command.add_theme_stylebox_override("panel", UIKit.skin_or("panel_heavy", bar_style))
 	command.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	command.offset_left = 14
-	command.offset_right = -360 if Platform.is_mobile() else -14
-	command.offset_top = -120 if Platform.is_mobile() else -150
-	command.offset_bottom = -8 if Platform.is_mobile() else -10
+	command.offset_left = 8 if handheld else 14
+	command.offset_right = -8 if handheld else (-360 if Platform.is_mobile() else -14)
+	command.offset_top = -96 if handheld else (-120 if Platform.is_mobile() else -150)
+	command.offset_bottom = -4 if handheld else -8
 	command.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(command)
-	var cmd_row := UIKit.hbox(18)
+	var cmd_row := UIKit.hbox(10 if handheld else 18)
 	command.add_child(cmd_row)
 
 	# 左：主将
 	var hero_col := UIKit.hbox(12)
-	hero_col.custom_minimum_size = Vector2(380, 0)
+	hero_col.custom_minimum_size = Vector2(232, 0) if handheld else Vector2(380, 0)
 	cmd_row.add_child(hero_col)
 	var weapon_name := String(Content.weapon(String(Run.hero_weapon)).get("name", "主将"))
 	var portrait_path := "res://assets/ui/icons/weapons/%s.png" % String(Run.hero_weapon)
-	var portrait: Control = UIKit.icon_tile("", UIKit.COL_GOLD, 74, portrait_path) if ResourceLoader.exists(portrait_path) else UIKit.seal(_weapon_glyph(String(Run.hero_weapon)), 74)
+	var portrait_size := 50 if handheld else 74
+	var portrait: Control = UIKit.icon_tile("", UIKit.COL_GOLD, portrait_size, portrait_path) if ResourceLoader.exists(portrait_path) else UIKit.seal(_weapon_glyph(String(Run.hero_weapon)), portrait_size)
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hero_col.add_child(portrait)
 	var hero_box := UIKit.vbox(5)
@@ -335,16 +342,16 @@ func _build() -> void:
 	hero_col.add_child(hero_box)
 	var hero_row := UIKit.hbox(8)
 	hero_box.add_child(hero_row)
-	hero_row.add_child(UIKit.title("主将", 20, UIKit.COL_GOLD))
-	var wtag := UIKit.chip(weapon_name, UIKit.COL_BLUE, 12)
+	hero_row.add_child(UIKit.title("主将", 14 if handheld else 20, UIKit.COL_GOLD))
+	var wtag := UIKit.chip(weapon_name, UIKit.COL_BLUE, 9 if handheld else 12)
 	hero_row.add_child(wtag)
 	hero_row.add_child(UIKit.hspacer())
-	hero_label = UIKit.label("主将", 14)
+	hero_label = UIKit.label("主将", 10 if handheld else 14)
 	hero_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hero_row.add_child(hero_label)
-	hero_bar = UIKit.bar(UIKit.COL_GREEN, 14.0)
+	hero_bar = UIKit.bar(UIKit.COL_GREEN, 9.0 if handheld else 14.0)
 	hero_box.add_child(hero_bar)
-	revive_button = UIKit.primary_button("快速复活", _revive_hero, 0, 15)
+	revive_button = UIKit.primary_button("快速复活", _revive_hero, 0, 12 if handheld else 15)
 	revive_button.visible = false
 	hero_box.add_child(revive_button)
 
@@ -357,13 +364,13 @@ func _build() -> void:
 	skill_col.add_child(_section_title("技能"))
 	var tiles := UIKit.hbox(8)
 	skill_col.add_child(tiles)
-	skill_tile = _ability_tile("技", "技" if Platform.is_mobile() else "E", "武器技能")
+	skill_tile = _ability_tile("技", "X" if handheld else ("技" if Platform.is_mobile() else "E"), "武器技能")
 	tiles.add_child(skill_tile)
 	skill_label = skill_tile.get_meta("value_label")
-	sprint_tile = _ability_tile("闪", "闪" if Platform.is_mobile() else "Shift", "点击闪避 / 疾跑开关" if Platform.is_mobile() else "短按闪避 / 长按疾跑")
+	sprint_tile = _ability_tile("闪", "RT" if handheld else ("闪" if Platform.is_mobile() else "Shift"), "短按闪避 / 长按疾跑" if handheld else ("点击闪避 / 疾跑开关" if Platform.is_mobile() else "短按闪避 / 长按疾跑"))
 	tiles.add_child(sprint_tile)
 	sprint_label = sprint_tile.get_meta("value_label")
-	secondary_tile = _ability_tile("副", "火" if Platform.is_mobile() else "R", "投掷火油" if Platform.is_mobile() else "副技能")
+	secondary_tile = _ability_tile("副", "Y" if handheld else ("火" if Platform.is_mobile() else "R"), "投掷火油" if handheld or Platform.is_mobile() else "副技能")
 	tiles.add_child(secondary_tile)
 	secondary_label = secondary_tile.get_meta("value_label")
 	secondary_box = secondary_tile
@@ -490,26 +497,26 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	UIKit.full_rect(center)
-	var up_style := UIKit.frame_style(Color(0.112, 0.102, 0.085, 0.98), Color(0.062, 0.056, 0.047, 0.98), UIKit.COL_LINE, 26, 22, true)
+	var up_style := UIKit.frame_style(Color(0.112, 0.102, 0.085, 0.98), Color(0.062, 0.056, 0.047, 0.98), UIKit.COL_LINE, 14 if handheld else 26, 12 if handheld else 22, true)
 	up_style.heavy = true
 	up_style.top_accent = UIKit.COL_GOLD
 	up_style.top_accent_h = 2.0
 	var up_panel := PanelContainer.new()
 	up_panel.add_theme_stylebox_override("panel", up_style)
 	center.add_child(up_panel)
-	var up_box := UIKit.vbox(12)
+	var up_box := UIKit.vbox(6 if handheld else 12)
 	up_panel.add_child(up_box)
-	upgrade_title = UIKit.title("阵前悟道", 30, UIKit.COL_GOLD)
+	upgrade_title = UIKit.title("阵前悟道", 22 if handheld else 30, UIKit.COL_GOLD)
 	upgrade_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	up_box.add_child(upgrade_title)
 	var up_sub := UIKit.label("", 14, UIKit.COL_MUTED)
 	up_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	up_sub.visible = false
 	up_box.add_child(up_sub)
-	var orn := UIKit.ornament(900.0, Color(0.90, 0.75, 0.45, 0.55))
+	var orn := UIKit.ornament(640.0 if handheld else 900.0, Color(0.90, 0.75, 0.45, 0.55))
 	orn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	up_box.add_child(orn)
-	card_box = UIKit.hbox(18)
+	card_box = UIKit.hbox(8 if handheld else 18)
 	card_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	up_box.add_child(card_box)
 	reroll_button = UIKit.ghost_button("换一批", func() -> void:
@@ -526,12 +533,12 @@ func _ability_tile(glyph: String, key: String, caption: String) -> AbilityTile:
 	var t := AbilityTile.new()
 	t.glyph = glyph
 	t.key = key
-	var icon_id := String({"E": "skill", "Shift": "sprint", "R": "secondary"}.get(key, ""))
+	var icon_id := String({"E": "skill", "X": "skill", "Shift": "sprint", "RT": "sprint", "R": "secondary", "Y": "secondary"}.get(key, ""))
 	t.icon = UIKit.icon_texture("res://assets/ui/icons/skills/%s.png" % icon_id)
-	t.custom_minimum_size = Vector2(72, 72)
+	t.custom_minimum_size = Vector2(54, 54) if Platform.is_handheld() else Vector2(72, 72)
 	t.tooltip_text = "%s（%s）" % [caption, key]
 	t.mouse_filter = Control.MOUSE_FILTER_PASS
-	var v := UIKit.label("", 12, UIKit.COL_MUTED)
+	var v := UIKit.label("", 9 if Platform.is_handheld() else 12, UIKit.COL_MUTED)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	v.offset_top = -18
@@ -629,14 +636,14 @@ func refresh() -> void:
 		mode_panel_style.border = Color(0.36, 0.62, 0.95, 0.95)
 		mode_panel_style.top_accent = UIKit.COL_BLUE
 		mode_panel_style.top_accent_h = 2.0
-		strategy_button.text = "英雄模式  Tab"
+		strategy_button.text = "英雄" if Platform.is_handheld() else "英雄模式  Tab"
 	else:
 		mode_label.text = "英雄模式 · 常速"
 		mode_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
 		mode_panel_style.border = UIKit.COL_LINE
 		mode_panel_style.top_accent = UIKit.COL_GOLD
 		mode_panel_style.top_accent_h = 2.0
-		strategy_button.text = "战略模式  Tab"
+		strategy_button.text = "战略" if Platform.is_handheld() else "战略模式  Tab"
 
 	var strategy_now := GameClock.is_strategy()
 	if order_row != null:
@@ -650,7 +657,7 @@ func refresh() -> void:
 			button.add_theme_color_override("font_color", UIKit.COL_GOLD_BRIGHT if battle.ally_order == order_id else UIKit.COL_TEXT)
 
 	var cost: Dictionary = defense.repair_cost()
-	repair_button.text = "修城 +%d%%" % int(round(defense.repair_amount() / maxf(1.0, defense.max_hp) * 100.0))
+	repair_button.text = "修城" if Platform.is_handheld() else "修城 +%d%%" % int(round(defense.repair_amount() / maxf(1.0, defense.max_hp) * 100.0))
 	repair_button.tooltip_text = "修复城防：" + UIKit.cost_text(cost)
 	repair_button.disabled = defense.broken or defense.hp >= defense.max_hp or not Economy.can_afford(cost)
 	if rolling_log_button != null:
@@ -806,6 +813,7 @@ func has_hint_open() -> bool:
 
 
 func show_cutscene(lines: Array, on_done: Callable) -> void:
+	var handheld := Platform.is_handheld()
 	var overlay := Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
@@ -850,8 +858,8 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	panel.anchor_right = 0.965
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_top = -292.0
-	panel.offset_bottom = -28.0
+	panel.offset_top = -206.0 if handheld else -292.0
+	panel.offset_bottom = -10.0 if handheld else -28.0
 	var panel_style := UIKit.frame_style(Color(0.046, 0.042, 0.035, 0.96), Color(0.029, 0.026, 0.022, 0.97), Color(0.62, 0.53, 0.34, 0.95), 24, 18, true)
 	panel_style.top_accent = UIKit.COL_GOLD
 	panel_style.top_accent_h = 2.0
@@ -862,7 +870,8 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	panel.add_child(row)
 
 	var portrait_frame := PanelContainer.new()
-	portrait_frame.custom_minimum_size = Vector2(176, 176)
+	var portrait_size := 104.0 if handheld else 176.0
+	portrait_frame.custom_minimum_size = Vector2(portrait_size, portrait_size)
 	portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var portrait_style := UIKit.frame_style(Color(0.10, 0.075, 0.050, 0.98), Color(0.035, 0.028, 0.020, 0.98), Color(0.76, 0.60, 0.34, 0.95), 4, 4, false)
 	portrait_frame.add_theme_stylebox_override("panel", portrait_style)
@@ -886,22 +895,22 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	row.add_child(copy)
 	var title_row := UIKit.hbox(10)
 	copy.add_child(title_row)
-	var speaker := UIKit.title("", 24, UIKit.COL_GOLD)
+	var speaker := UIKit.title("", 16 if handheld else 24, UIKit.COL_GOLD)
 	title_row.add_child(speaker)
 	var progress := UIKit.label("", 13, UIKit.COL_FAINT)
 	progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(progress)
 	title_row.add_child(UIKit.hspacer())
-	var text := UIKit.label("", 26, UIKit.COL_PAPER)
+	var text := UIKit.label("", 16 if handheld else 26, UIKit.COL_PAPER)
 	text.add_theme_font_override("font", UIKit.flavor_font())
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(720, 82)
+	text.custom_minimum_size = Vector2(560, 82) if handheld else Vector2(720, 82)
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	copy.add_child(text)
 
 	var action_row := UIKit.hbox(10)
 	copy.add_child(action_row)
-	var hint := UIKit.label("点击继续 / 跳过" if Platform.is_mobile() else "点击继续　Esc 跳过", 13, UIKit.COL_FAINT)
+	var hint := UIKit.label("A 继续 / B 跳过" if handheld else ("点击继续 / 跳过" if Platform.is_mobile() else "点击继续　Esc 跳过"), 13, UIKit.COL_FAINT)
 	action_row.add_child(hint)
 	action_row.add_child(UIKit.hspacer())
 	# 用字典持有回调，避免 lambda 在 finish/advance 赋值前捕获到空 Callable；
@@ -1010,7 +1019,10 @@ func _schedule_cutscene_timer(overlay: Control, advance: Callable, seconds: floa
 func _input(event: InputEvent) -> void:
 	if not _cutscene_skip.is_valid():
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	var skip_pressed: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		skip_pressed = true
+	if skip_pressed:
 		_cutscene_skip.call()
 		_cutscene_skip = Callable()
 		get_viewport().set_input_as_handled()
@@ -1040,8 +1052,9 @@ func open_info() -> void:
 	UIKit.full_rect(info)
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
 	var subtitle := String(battle.chapter.get("name", ""))
+	var handheld := Platform.is_handheld()
 	var content := UIKit.modal_frame(
-		info, "战况", subtitle, 980.0
+		info, "战况", subtitle, 740.0 if handheld else 980.0
 	)
 
 	var objective := String(battle.chapter.get("objective", ""))
@@ -1059,7 +1072,13 @@ func open_info() -> void:
 		obj_box.add_child(objective_label)
 
 	# 关键数字
-	var stats := UIKit.hbox(14)
+	var stats: Container = UIKit.hbox(14)
+	if handheld:
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		stats = grid
 	content.add_child(stats)
 	var ratio: float = battle.defense.hp_ratio()
 	stats.add_child(_info_tile("%d%%" % int(round(ratio * 100.0)), "城防  %d / %d" % [int(round(battle.defense.hp)), int(round(battle.defense.max_hp))], _wall_color(ratio).lightened(0.2)))
@@ -1068,12 +1087,13 @@ func open_info() -> void:
 	stats.add_child(_info_tile("%d/%d : %d" % [battle.alive_ally_count(), battle.allies.size(), battle.enemies.size()], "友军存活/总数 : 敌军", UIKit.COL_TEXT))
 	stats.add_child(_info_tile("战略" if strategy_before_pause else "英雄", "×0.25" if strategy_before_pause else "×1.0", UIKit.COL_BLUE if strategy_before_pause else UIKit.COL_GOLD))
 
-	var cols := UIKit.hbox(20)
+	var cols: BoxContainer = UIKit.vbox(10) if handheld else UIKit.hbox(20)
 	content.add_child(cols)
 
 	# 左：构筑倍率
 	var left := UIKit.vbox(8)
-	left.custom_minimum_size = Vector2(400, 0)
+	if not handheld:
+		left.custom_minimum_size = Vector2(400, 0)
 	cols.add_child(left)
 	left.add_child(UIKit.section("军阵战力"))
 	var mods := [
@@ -1115,7 +1135,7 @@ func open_info() -> void:
 	cols.add_child(right)
 	right.add_child(UIKit.section("已习战法  %d" % Run.taken_upgrades.size()))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 190)
+	scroll.custom_minimum_size = Vector2(0, 140 if handheld else 190)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(scroll)
 	var list := UIKit.vbox(4)
@@ -1140,7 +1160,9 @@ func open_info() -> void:
 	var keys := UIKit.hbox(14)
 	content.add_child(keys)
 	var key_pairs: Array = [["WASD", "移动"], ["左键", "攻击"], ["Shift", "短按闪避 / 长按疾跑"], ["E", "技能"], ["Tab", "战略模式"], ["Esc", "继续"]]
-	if Platform.is_mobile():
+	if handheld:
+		key_pairs = [["左摇杆", "移动"], ["A", "攻击"], ["X", "技能"], ["Y", "火油"], ["LB", "格挡"], ["RB/RT", "闪避 / 疾跑"], ["Back", "战略模式"], ["Start", "战况"]]
+	elif Platform.is_mobile():
 		key_pairs = [["左摇杆", "移动"], ["攻击", "按住攻击 / 蓄力"], ["技能", "武器技能"], ["闪避", "闪避"], ["火油", "火油"], ["战略", "模式切换"]]
 	for pair: Array in key_pairs:
 		var k := UIKit.hbox(5)
@@ -1162,12 +1184,13 @@ func open_info() -> void:
 
 
 func _info_tile(value: String, caption: String, color: Color) -> PanelContainer:
-	var p := UIKit.styled_panel(Color(0.093, 0.085, 0.071, 0.92), Color(0.361, 0.328, 0.276, 0.8), 1, 4, 14, 10)
+	var handheld := Platform.is_handheld()
+	var p := UIKit.styled_panel(Color(0.093, 0.085, 0.071, 0.92), Color(0.361, 0.328, 0.276, 0.8), 1, 4, 14 if handheld else 14, 6 if handheld else 10)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := UIKit.vbox(2)
 	p.add_child(box)
-	box.add_child(UIKit.label(value, 26, color))
-	box.add_child(UIKit.label(caption, 12, UIKit.COL_MUTED))
+	box.add_child(UIKit.label(value, 20 if handheld else 26, color))
+	box.add_child(UIKit.label(caption, 10 if handheld else 12, UIKit.COL_MUTED))
 	return p
 
 
@@ -1403,7 +1426,7 @@ class AbilityTile extends Control:
 			draw_texture_rect(icon, Rect2((size - Vector2(isz, isz)) * 0.5 - Vector2(0, 4), Vector2(isz, isz)), false, Color.WHITE if is_ready else Color(0.6, 0.6, 0.6))
 		else:
 			var f := UIKit.title_font()
-			var fs := 30
+			var fs := UIKit.fs(30)
 			var tw := f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(f, Vector2((size.x - tw) * 0.5, size.y * 0.5 + fs * 0.30), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gc)
 		if not is_ready:
@@ -1412,7 +1435,7 @@ class AbilityTile extends Control:
 		var border := UIKit.COL_GOLD if is_ready else UIKit.COL_LINE
 		draw_rect(r, border, false, 2.0 if is_ready else 1.0)
 		var kf := UIKit.font()
-		var kfs := 11
+		var kfs := UIKit.fs(11)
 		var kw := kf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x + 8.0
 		var kr := Rect2(Vector2(size.x - kw - 2.0, 2.0), Vector2(kw, 15.0))
 		draw_rect(kr, Color(0.048, 0.043, 0.036, 0.95))

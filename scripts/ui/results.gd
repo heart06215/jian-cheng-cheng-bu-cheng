@@ -66,19 +66,33 @@ func _build() -> void:
 		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(backdrop)
 		UIKit.full_rect(backdrop)
-	UIKit.frame(self, 20)
+	UIKit.frame(self, 10 if Platform.is_handheld() else 20)
 
-	var margin := UIKit.margin(68)
+	var handheld := Platform.is_handheld()
+	var margin := UIKit.margin(16 if handheld else 68)
 	add_child(margin)
 	UIKit.full_rect(margin)
-	var root := UIKit.hbox(56)
-	margin.add_child(root)
+	var root: BoxContainer
+	if handheld:
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		var sheet := UIKit.styled_panel(Color(0.055, 0.050, 0.043, 0.94), Color(0.42, 0.37, 0.30, 0.72), 1, 4, 12, 8)
+		margin.add_child(sheet)
+		sheet.add_child(scroll)
+		root = UIKit.vbox(14)
+		root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(root)
+	else:
+		root = UIKit.hbox(56)
+		margin.add_child(root)
 
 	# ---------- 左：情绪与收获 ----------
-	var left := UIKit.vbox(10)
-	left.custom_minimum_size = Vector2(600, 0)
+	var left := UIKit.vbox(8 if handheld else 10)
+	if not handheld:
+		left.custom_minimum_size = Vector2(600, 0)
 	root.add_child(left)
-	left.add_child(UIKit.spacer(18))
+	left.add_child(UIKit.spacer(6 if handheld else 18))
 	var chapter_name := ""
 	if endless:
 		chapter_name = "无尽守城"
@@ -88,29 +102,29 @@ func _build() -> void:
 
 	var title_row := UIKit.hbox(20)
 	left.add_child(title_row)
-	var title_label := UIKit.title(title, 78, accent)
+	var title_label := UIKit.title(title, 44 if handheld else 78, accent)
 	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	title_label.add_theme_constant_override("shadow_offset_y", 4)
 	title_row.add_child(title_label)
 	var seal_box := UIKit.vbox(0)
-	seal_box.add_child(UIKit.spacer(18))
-	seal_box.add_child(UIKit.seal(seal_text, 60))
+	seal_box.add_child(UIKit.spacer(8 if handheld else 18))
+	seal_box.add_child(UIKit.seal(seal_text, 40 if handheld else 60))
 	title_row.add_child(seal_box)
 
-	left.add_child(UIKit.label(reason, 20, Color(0.901, 0.819, 0.688)))
-	left.add_child(UIKit.ornament(460.0, Color(accent.r, accent.g, accent.b, 0.7), true))
-	left.add_child(UIKit.spacer(8))
+	left.add_child(UIKit.label(reason, 14 if handheld else 20, Color(0.901, 0.819, 0.688)))
+	left.add_child(UIKit.ornament(320.0 if handheld else 460.0, Color(accent.r, accent.g, accent.b, 0.7), true))
+	left.add_child(UIKit.spacer(2 if handheld else 8))
 
 	# 评分大字
 	var score := int(round(float(result.get("base_score", 0.0)) * 100.0))
 	var score_row := UIKit.hbox(14)
 	left.add_child(score_row)
-	_score_label = UIKit.label(str(score), 112, UIKit.COL_PAPER)
+	_score_label = UIKit.label(str(score), 64 if handheld else 112, UIKit.COL_PAPER)
 	score_row.add_child(_score_label)
 	var score_side := UIKit.vbox(2)
-	score_side.add_child(UIKit.spacer(34))
-	score_side.add_child(UIKit.label("%", 40, UIKit.COL_PAPER))
-	score_side.add_child(UIKit.label("本局评分", 15, UIKit.COL_MUTED))
+	score_side.add_child(UIKit.spacer(12 if handheld else 34))
+	score_side.add_child(UIKit.label("%", 24 if handheld else 40, UIKit.COL_PAPER))
+	score_side.add_child(UIKit.label("本局评分", 12 if handheld else 15, UIKit.COL_MUTED))
 	score_side.add_child(UIKit.label("击杀 70% · 城防 30%", 13, UIKit.COL_FAINT))
 	score_row.add_child(score_side)
 
@@ -121,12 +135,12 @@ func _build() -> void:
 	left.add_child(gain)
 	var gain_row := UIKit.hbox(16)
 	gain.add_child(gain_row)
-	_growth_label = UIKit.label("+%d" % growth, 40, UIKit.COL_GOLD)
+	_growth_label = UIKit.label("+%d" % growth, 30 if handheld else 40, UIKit.COL_GOLD)
 	gain_row.add_child(_growth_label)
 	var gain_text := UIKit.vbox(2)
 	gain_row.add_child(gain_text)
 	gain_text.add_child(UIKit.spacer(4))
-	gain_text.add_child(UIKit.label("获颁功勋", 17, UIKit.COL_TEXT))
+	gain_text.add_child(UIKit.label("获颁功勋", 13 if handheld else 17, UIKit.COL_TEXT))
 	var bonus := int(Content.balance_value("score.victory_bonus", 25))
 	gain_text.add_child(UIKit.label(
 		("含大捷嘉奖 +%d" % bonus) if victory else "虽败犹荣，仍按战绩授勋",
@@ -151,10 +165,11 @@ func _build() -> void:
 	var chapter_bonus := int(result.get("chapter_clear_bonus", 0))
 	if chapter_bonus > 0:
 		gain_text.add_child(UIKit.label("章节首通 +%d" % chapter_bonus, 13, UIKit.COL_GOLD_BRIGHT))
-	left.add_child(UIKit.label(
-		"累计功勋 %d ｜ 最高战绩 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
-		15, UIKit.COL_MUTED
-	))
+	if not handheld:
+		left.add_child(UIKit.label(
+			"累计功勋 %d ｜ 最高战绩 %d%%" % [Meta.growth_points, int(round(Meta.best_score * 100.0))],
+			15, UIKit.COL_MUTED
+		))
 	if Meta.cheat_mode:
 		left.add_child(UIKit.label("演武模式 · 本局不计入最佳战绩", 13, Color(0.92, 0.68, 0.38)))
 
@@ -219,17 +234,18 @@ func _build() -> void:
 	var menu_btn := UIKit.ghost_button("返回主菜单", func() -> void: Flow.to_menu(), 0, 18)
 	menu_btn.custom_minimum_size = Vector2(0, 52)
 	buttons.add_child(menu_btn)
-	left.add_child(UIKit.label(
-		"功勋可用于永昌武库，提升后续战局的初始物资",
-		13, Color(0.446, 0.452, 0.46)
-	))
+	if not handheld:
+		left.add_child(UIKit.label(
+			"功勋可用于永昌武库，提升后续战局的初始物资",
+			13, Color(0.446, 0.452, 0.46)
+		))
 
 	# ---------- 右：战况明细 ----------
-	var right := UIKit.vbox(14)
+	var right := UIKit.vbox(10 if handheld else 14)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(right)
-	right.add_child(UIKit.spacer(26))
-	right.add_child(UIKit.label("战况", 15, UIKit.COL_GOLD))
+	right.add_child(UIKit.spacer(4 if handheld else 26))
+	right.add_child(UIKit.label("战况", 13 if handheld else 15, UIKit.COL_GOLD))
 
 	var tiles := GridContainer.new()
 	tiles.columns = 2
