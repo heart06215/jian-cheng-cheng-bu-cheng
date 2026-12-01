@@ -92,12 +92,9 @@ func _run() -> void:
 		scene.call("_open_context", "barracks")
 		await _wait(0.8)
 		await _shot("08_barracks")
-		await _click_text("募 5")
-		await _wait(0.4)
-		await _click_text("募 5")
-		await _wait(0.4)
-		await _click_text("募 5")
-		await _wait(0.5)
+		for i in 4:
+			await _click_text("募 5")
+			await _wait(0.4)
 		await _shot("09_barracks_after_recruit")
 		if scene.has_method("_close_context"):
 			scene.call("_close_context")

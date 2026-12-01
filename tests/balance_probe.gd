@@ -6,41 +6,69 @@ extends Node
 const CHAPTER := "ch01"
 const SCENARIOS := [
 	{
-		"name": "空手（0 兵 0 塔）",
+		"name": "ch01 空手（0 兵 0 塔）",
 		"roster": {},
 		"towers": [],
 		"seed": 7101,
 	},
 	{
-		"name": "5 长枪（低于教学要求）",
+		"name": "ch01 5 长枪（低于教学要求）",
 		"roster": {"spear": 5},
 		"towers": [],
 		"seed": 7102,
 	},
 	{
-		"name": "15 人 + 木墙 + 2 塔（教学目标）",
-		"roster": {"spear": 10, "archer": 5},
+		"name": "ch01 18 人 + 木墙 + 2 塔（教学目标）",
+		"roster": {"spear": 12, "archer": 6},
 		"towers": ["spear_tower", "bow_tower"],
 		"wall": "wood",
 		"seed": 7103,
 	},
 	{
-		"name": "15 人 + 土墙 + 2 塔（不升墙）",
-		"roster": {"spear": 10, "archer": 5},
-		"towers": ["spear_tower", "bow_tower"],
-		"seed": 7104,
-	},
-	{
-		"name": "24 混编 + 4 塔（上限）",
+		"name": "ch01 24 混编 + 4 塔（上限）",
 		"roster": {"spear": 12, "sword": 6, "archer": 6},
 		"towers": ["bow_tower", "cannon_tower", "firelance_tower", "spear_tower"],
 		"seed": 7105,
+	},
+	{
+		"name": "ch02 继承：20 人 + 木墙 + 3 廉价塔（主动）",
+		"chapter": "ch02",
+		"progress": true,
+		"growth": 57,
+		"total_growth": 127,
+		"cleared": ["ch01"],
+		"techs": ["eco_farm", "def_mason", "mil_drill", "hero_blade", "weapon_sword_1"],
+		"roster": {"spear": 12, "archer": 8},
+		"towers": ["spear_tower", "bow_tower", "spear_tower"],
+		"wall": "wood",
+		"active": true,
+		"seed": 7201,
+	},
+	{
+		"name": "ch03 继承：20 人 + 木墙 + 3 廉价塔（主动）",
+		"chapter": "ch03",
+		"progress": true,
+		"growth": 130,
+		"total_growth": 300,
+		"cleared": ["ch01", "ch02"],
+		"techs": ["eco_farm", "def_mason", "mil_drill", "hero_blade", "weapon_sword_1", "eco_market", "def_repair", "mil_armor", "weapon_bow_1"],
+		"city": {
+			"levels": {"farm": 2, "logging": 2, "trade": 2},
+			"wall_material": "wood",
+			"tower_attacks": ["", "", "", ""],
+			"tower_defenses": ["earth", "earth", "earth", "earth"],
+		},
+		"roster": {"spear": 10, "sword": 4, "archer": 6},
+		"towers": ["spear_tower", "bow_tower", "spear_tower"],
+		"wall": "wood",
+		"active": true,
+		"seed": 7301,
 	},
 ]
 
 
 func _ready() -> void:
-	Engine.time_scale = 7.0
+	Engine.time_scale = 6.0
 	Meta.qa_mode = true
 	Meta.cheat_mode = false
 	Meta.reduced_vfx = true
@@ -55,12 +83,32 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
+func _apply_meta(scenario: Dictionary) -> void:
+	Meta.growth_points = int(scenario.get("growth", 0))
+	Meta.total_growth = int(scenario.get("total_growth", 0))
+	Meta.cleared_chapters.clear()
+	for id: Variant in scenario.get("cleared", []):
+		Meta.cleared_chapters.append(String(id))
+	var techs: Array = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
+	for id: Variant in scenario.get("techs", []):
+		techs.append(String(id))
+	Meta.unlocked_tech = techs
+	if scenario.has("city"):
+		Meta.city_progress = (scenario["city"] as Dictionary).duplicate(true)
+	else:
+		Meta.city_progress = Meta._default_city_progress()
+
+
 func _run_scenario(scenario: Dictionary) -> void:
 	var chapter: Dictionary = Content.chapter(String(scenario.get("chapter", CHAPTER)))
+	_apply_meta(scenario)
 	Run.start(chapter, int(scenario["seed"]))
-	Economy.setup(chapter, 0.0, 0.0)
-	if chapter.has("wall_damage_reduction"):
-		Run.add_modifier("wall_damage_reduction", float(chapter.get("wall_damage_reduction")))
+	if bool(scenario.get("progress", false)):
+		Flow.apply_run_bonuses(chapter)
+	else:
+		Economy.setup(chapter, 0.0, 0.0)
+		if chapter.has("wall_damage_reduction"):
+			Run.add_modifier("wall_damage_reduction", float(chapter.get("wall_damage_reduction")))
 	Run.roster.clear()
 	for entry: Variant in Content.list_of("units"):
 		if entry is Dictionary:
@@ -104,10 +152,19 @@ func _run_scenario(scenario: Dictionary) -> void:
 	battle.hero_unit.auto_mode = true
 	battle.hero_unit.revive_wait = 25.0
 	var next_log := 0.0
+	var next_action := 20.0
+	var active := bool(scenario.get("active", false))
 	var wall_max := float(battle.defense.max_hp)
 	var started := Time.get_ticks_msec()
 	while not battle.ended and battle.battle_time < float(battle.battle_duration) + 5.0:
 		await get_tree().process_frame
+		if active and battle.battle_time >= next_action:
+			next_action += 25.0
+			if battle.defense.hp_ratio() < 0.62:
+				battle.try_repair_wall()
+			if battle.enemies_in_wall_zone(10.0).size() >= 5:
+				battle.use_rolling_logs()
+				battle.use_fire_barrel()
 		if battle.battle_time >= next_log:
 			next_log += 20.0
 			print("[数值] t=%3.0fs 敌%3d 友%2d 城防%3d%% 击杀%3d 主将%s 英雄%3d%%" % [

@@ -41,7 +41,7 @@ var modal_open: bool = false
 var _recruited_this_run: bool = false
 ## 新手教学要求的最低招募数；5 人阵容在 ch01 会守不住（数值试玩验证）。
 var _recruited_this_run_count: int = 0
-const TUTORIAL_MIN_RECRUITS := 15
+const TUTORIAL_MIN_RECRUITS := 18
 var markers: Array[Area3D] = []
 var selected_id: String = ""
 var hovered_id: String = ""
@@ -1567,7 +1567,7 @@ func _refresh_guide() -> void:
 	if guide_labels.is_empty():
 		return
 	var states := _guide_states()
-	var texts := ["选定趁手兵器", "征收三处产业物资", "招募 15 名守军", "建满 2 座塔", "开始决战"]
+	var texts := ["选定趁手兵器", "征收三处产业物资", "招募 18 名守军", "建满 2 座塔", "开始决战"]
 	var next_index := states.find(false)
 	for i in mini(states.size(), guide_labels.size()):
 		var line := guide_labels[i]
@@ -1577,7 +1577,7 @@ func _refresh_guide() -> void:
 		var hints := [
 			"点左侧「去选武器」，在本局主武器里选一把。",
 			"点左侧「一键收取」，收齐农田、伐木场、市集的物资。",
-			"点左侧「去兵营」，招募 15 名守军（约 10 长枪 + 5 弓箭）；开战后无法补兵。",
+			"点左侧「去兵营」，招募 18 名守军（约 12 长枪 + 6 弓箭）；开战后无法补兵。",
 			"点左侧「去城门/塔位」，先建满 2 座塔；有余力再升木墙。",
 			"整备完成，点「开始决战」。",
 		]
@@ -2031,7 +2031,7 @@ func _show_tutorial_panel() -> void:
 	box.add_child(UIKit.ornament(620.0, Color(0.72, 0.56, 0.30, 0.8), true))
 	var steps := [
 		["选武器", "去铁匠铺选一把本局主武器。第一次玩推荐盾刀，容错最高。"],
-		["收物资 + 招兵", "一键收取三处产业，再去兵营招募 15 名守军（约 10 长枪 + 5 弓箭）。"],
+		["收物资 + 招兵", "一键收取三处产业，再去兵营招募 18 名守军（约 12 长枪 + 6 弓箭）。"],
 		["加固防线", "建 2 座塔（推荐弓箭塔 + 弩箭塔），有余力再升木墙，然后开始决战。"],
 	]
 	for i in steps.size():
