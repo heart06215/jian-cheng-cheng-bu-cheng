@@ -21,6 +21,35 @@ func _ready() -> void:
 		print("[截图] 完成")
 		get_tree().quit(0)
 		return
+	if "--tactics-gif" in OS.get_cmdline_args():
+		Run.start(Content.chapter("ch01"), 20261121)
+		Economy.setup(Run.chapter, 0.0, 0.0)
+		Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+		Run.hero_weapon = "bow"
+		Meta.reduced_vfx = true
+		var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+		add_child(battle)
+		battle.waves_enabled = false
+		battle.enemy_alive_cap = 0
+		battle.hero_unit.auto_mode = true
+		await _frames(8)
+		battle.hud.visible = false
+		battle.use_rolling_logs()
+		for i in 26:
+			await _frames(2)
+			await _capture("seq_logs_%02d.png" % i)
+		await _frames(30)
+		battle.use_fire_barrel()
+		for i in 26:
+			await _frames(2)
+			await _capture("seq_fire_%02d.png" % i)
+		Meta.reduced_vfx = false
+		battle.queue_free()
+		AudioManager.shutdown()
+		await get_tree().create_timer(0.15).timeout
+		print("[截图] GIF 帧序列完成")
+		get_tree().quit(0)
+		return
 	if "--tactics-shot" in OS.get_cmdline_args():
 		Run.start(Content.chapter("ch01"), 20261121)
 		Economy.setup(Run.chapter, 0.0, 0.0)
@@ -34,15 +63,19 @@ func _ready() -> void:
 		await _frames(8)
 		battle.hud.visible = false
 		battle.use_rolling_logs()
-		await _frames(3)
+		await _frames(2)
 		await _capture("30_rolling_logs_a.png")
-		await _frames(8)
+		await _frames(6)
 		await _capture("30_rolling_logs_b.png")
+		await _frames(10)
+		await _capture("30_rolling_logs_c.png")
 		battle.use_fire_barrel()
-		await _frames(3)
+		await _frames(2)
 		await _capture("31_fire_barrel_a.png")
-		await _frames(8)
+		await _frames(7)
 		await _capture("31_fire_barrel_b.png")
+		await _frames(8)
+		await _capture("31_fire_barrel_c.png")
 		Meta.reduced_vfx = false
 		battle.queue_free()
 		AudioManager.shutdown()

@@ -605,13 +605,17 @@ func _test_mouse_facing() -> void:
 	battle.hero_unit._desired_dir = Vector3(0, 0, 1)
 	battle.hero_unit._aim_snap_until = -1.0
 	check(not battle.hero_unit.should_face_move_direction(), "英雄手动处理朝向，基类不抢方向")
+	battle.hero_unit.rotation.y = PI * 0.5
 	Input.action_press("move_forward")
 	battle.hero_unit.think(0.05)
 	Input.action_release("move_forward")
-	check(absf(angle_difference(battle.hero_unit.rotation.y, 0.0)) < 0.25, "非攻击移动时英雄朝移动方向")
+	var move_err := absf(angle_difference(battle.hero_unit.rotation.y, 0.0))
+	check(move_err > 0.1 and move_err < 1.2, "非攻击时平滑转向移动方向（不是瞬间锁瞄准）")
 	battle.hero_unit._aim_snap_until = GameClock.game_seconds + 0.3
 	battle.hero_unit.think(0.016)
-	check(absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5)) < 0.12, "出手时锁向鼠标瞄准")
+	var snap_err := absf(angle_difference(battle.hero_unit.rotation.y, PI * 0.5))
+	check(snap_err < 0.12, "出手时锁向鼠标瞄准")
+	print("[手感] 移动朝向误差=%.2f rad 出手转向误差=%.2f rad" % [move_err, snap_err])
 
 
 func _test_bow_charge() -> void:
@@ -1170,6 +1174,73 @@ func _test_combat_feel() -> void:
 		battle.hero_unit.model_instance.locked_state = "attack_1"
 		battle.hero_unit.model_instance.clear_attack_lock()
 		check(battle.hero_unit.model_instance.lock_until < 0.0, "移动取消后摇清除攻击锁定")
+
+	# 5. 盾刀举盾：右键动作生效时显示身前护盾。
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.weapon = Content.weapon("sword")
+	battle.hero_unit.refresh_modifiers()
+	battle.hero_unit.attack_cd = 0.0
+	Input.action_press("block")
+	battle.hero_unit.think(0.016)
+	check(battle.hero_unit.blocking and battle.hero_unit.block_indicator.visible, "举盾时显示身前护盾")
+	Input.action_release("block")
+	battle.hero_unit.think(0.016)
+	check(not battle.hero_unit.block_indicator.visible, "松开举盾隐藏护盾")
+
+	# 6. 弓满蓄：高音提示 + 准星脉冲放大。
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.weapon = Content.weapon("bow")
+	battle.hero_unit.refresh_modifiers()
+	battle.hero_unit.bow_charging = true
+	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 1.2
+	battle.hero_unit._bow_full_cued = false
+	battle.hero_unit._update_aim_indicator()
+	var reticle_scale: float = battle.hero_unit.aim_reticle.scale.x
+	check(battle.hero_unit._bow_full_cued, "弓满蓄触发提示")
+	check(reticle_scale > 1.4, "满蓄准星放大")
+	battle.hero_unit.bow_charging = false
+
+	# 7. 英雄模式镜头朝瞄准方向前瞻。
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.weapon = Content.weapon("sword")
+	battle.hero_unit.refresh_modifiers()
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.aim_dir = Vector3(1, 0, 0)
+	battle._look_point = battle.hero_unit.global_position + Vector3(0, 2, 3.5)
+	for i in 14:
+		battle._update_camera(0.12)
+	var look_dx: float = battle._look_point.x - battle.hero_unit.global_position.x
+	check(look_dx > 1.8, "镜头朝瞄准方向前瞻约 2.2 m")
+
+	# 8. 命中顿帧：40 ms 内游戏时间压到 8%，随后恢复。
+	GameClock.reset()
+	GameClock.hitstop(0.04)
+	var stop_scale := GameClock.time_scale()
+	check(stop_scale < 0.1, "命中顿帧把游戏时间压到 8%")
+	await get_tree().create_timer(0.12).timeout
+	var restore_scale := GameClock.time_scale()
+	check(restore_scale > 0.9, "顿帧 40 ms 后恢复")
+
+	# 9. 普攻前踏冲量。
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.knockback_velocity = Vector3.ZERO
+	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
+	battle.hero_unit.rotation.y = 0.0
+	battle.hero_unit.attack_if_ready()
+	var lunge_speed: float = battle.hero_unit.knockback_velocity.length()
+	check(lunge_speed > 1.5, "普攻带前踏冲量")
+
+	# 10. 战斗音效随机微音高。
+	AudioManager._last_played_ms.clear()
+	AudioManager.play_sfx("attack_swing", -30.0)
+	var played_index := (AudioManager._next_player - 1 + AudioManager.sfx_players.size()) % AudioManager.sfx_players.size()
+	var played := AudioManager.sfx_players[played_index]
+	var pitch_ok := played.pitch_scale >= 0.93 and played.pitch_scale <= 1.07
+	check(pitch_ok, "战斗音效随机微音高")
+	print("[手感] 护盾=%.2f 满蓄=%.2f 镜头前瞻=%.2f 顿帧=%.2f 前踏=%.2f 音高=%.2f" % [
+		1.0 if battle.hero_unit.block_indicator != null else 0.0,
+		reticle_scale, look_dx, stop_scale, lunge_speed, played.pitch_scale,
+	])
 
 	for unit: CombatUnit in battle.enemies.duplicate():
 		unit.queue_free()

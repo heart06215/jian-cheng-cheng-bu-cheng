@@ -967,17 +967,78 @@ func use_fire_barrel() -> bool:
 	var point := hero_unit.aim_point if hero_unit != null else Vector3(0, 0, -8)
 	if hero_unit == null or point.distance_to(hero_unit.global_position) > 18.0:
 		point = Vector3(0, 0, -9)
-	aoe_damage(CombatUnit.Team.ALLY, point, 150.0, 5.0, self)
-	for unit: CombatUnit in enemies.duplicate():
-		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 5.0:
-			unit.apply_burn(8.0, 4.0)
-	spawn_aoe_effect(point, 5.0, Color(1.0, 0.42, 0.12))
-	spawn_fire_barrel(point + Vector3(0, 0.15, 0), 5.0)
-	spawn_scorch_effect(point, 5.0, true)
-	add_shake(0.24)
+	# 先把火油桶抛出去，命中点再引爆；视觉与伤害落点一致。
+	_throw_fire_barrel(point, 5.0)
 	if hud != null:
 		hud.show_toast("火油桶凌空炸裂，城门前化作一片火海！")
 	return true
+
+
+func _throw_fire_barrel(point: Vector3, radius: float) -> void:
+	var start := Vector3(0, 0, -12)
+	if hero_unit != null and is_instance_valid(hero_unit):
+		start = hero_unit.global_position + Vector3(0, 1.35, 0)
+	var barrel := _spawn_barrel_visual(start)
+	var flight := 0.22
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		if is_instance_valid(barrel):
+			barrel.global_position = start.lerp(point, t) + Vector3(0.0, sin(t * PI) * 2.8, 0.0)
+			barrel.rotation.y += 0.35
+	, 0.0, 1.0, flight)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(barrel):
+			barrel.queue_free()
+		if not ended:
+			_detonate_fire_barrel(point, radius)
+	)
+
+
+func _spawn_barrel_visual(pos: Vector3) -> Node3D:
+	var barrel := Node3D.new()
+	barrel.name = "FireBarrelThrow"
+	barrel.position = pos
+	add_child(barrel)
+	var visual: Node3D = null
+	var path := "res://assets/glb/props/proj_firepot.glb"
+	if ResourceLoader.exists(path):
+		var packed: Resource = load(path)
+		if packed is PackedScene:
+			visual = (packed as PackedScene).instantiate() as Node3D
+	if visual == null:
+		visual = MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.32
+		mesh.bottom_radius = 0.36
+		mesh.height = 0.62
+		mesh.radial_segments = 8
+		(visual as MeshInstance3D).mesh = mesh
+		(visual as MeshInstance3D).material_override = _fx_material(Color(0.34, 0.22, 0.12), 1.0, false)
+	else:
+		VoxelModel.apply_vertex_colors(visual)
+		visual.scale = Vector3.ONE * 1.35
+	barrel.add_child(visual)
+	# 桶身火光，夜间飞行途中也能看见。
+	var glow := MeshInstance3D.new()
+	glow.mesh = _fx_sphere()
+	glow.material_override = _fx_material(Color(1.0, 0.50, 0.12), 0.34, true)
+	glow.scale = Vector3.ONE * 0.45
+	glow.position = Vector3(0, 0.15, 0)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	barrel.add_child(glow)
+	return barrel
+
+
+func _detonate_fire_barrel(point: Vector3, radius: float) -> void:
+	aoe_damage(CombatUnit.Team.ALLY, point, 150.0, radius, self)
+	for unit: CombatUnit in enemies.duplicate():
+		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= radius:
+			unit.apply_burn(8.0, 4.0)
+	# 火油桶用自己的橙色火球做主体，不再叠白色爆炸 GLB，避免夜里爆成一团白。
+	spawn_aoe_effect(point, radius, Color(1.0, 0.42, 0.12), false)
+	spawn_fire_barrel(point + Vector3(0, 0.15, 0), radius)
+	spawn_scorch_effect(point, radius, true)
+	add_shake(0.24)
 
 
 ## 章节专属事件：ch02 的水门侧袭。只触发一次，强度按当前战斗进度成长。
@@ -2107,7 +2168,7 @@ func spawn_fire_barrel(point: Vector3, radius: float = 5.0) -> void:
 	_spawn_fire_barrel_fx(point, radius)
 
 
-## 滚木保底表现：一排原木从城门坡道滚入敌阵，附尘土；不依赖 GLB。
+## 滚木表现：先从城头高度砸到城门前，再向前滚入敌阵；落点扬尘 + 震屏。
 func _spawn_log_roll_fx(point: Vector3) -> void:
 	var root := Node3D.new()
 	root.name = "LogRollFX"
@@ -2115,10 +2176,13 @@ func _spawn_log_roll_fx(point: Vector3) -> void:
 	add_child(root)
 	var wood_a := _fx_material(Color(0.54, 0.35, 0.17), 1.0, false)
 	var wood_b := _fx_material(Color(0.40, 0.25, 0.12), 1.0, false)
-	var cut := _fx_material(Color(0.76, 0.60, 0.34), 1.0, false)
+	var cut := _fx_material(Color(0.78, 0.62, 0.36), 1.0, false)
 	for i in 6:
+		var x := -6.4 + i * 2.58
+		var start_z := -3.0 + float(i % 3) * 0.28
 		var holder := Node3D.new()
-		holder.position = Vector3(-6.4 + i * 2.58, 0.50 + float(i % 2) * 0.10, -1.0 + float(i % 3) * 0.22)
+		holder.position = Vector3(x, 5.4 + float(i % 3) * 0.45, start_z)
+		holder.rotation.y = randf_range(-0.08, 0.08)
 		root.add_child(holder)
 		var log := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
@@ -2144,24 +2208,49 @@ func _spawn_log_roll_fx(point: Vector3) -> void:
 			cap.material_override = cut
 			cap.position.y = side * 2.02
 			log.add_child(cap)
+		# 0.26s 自由落体 → 落地后继续向前滚。
 		var tw := create_tween().set_parallel(true)
-		tw.tween_property(holder, "position:z", 12.5 + randf_range(0.0, 2.0), 1.05).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tw.tween_property(holder, "rotation:x", -18.0, 1.05)
-	# 尘土：撞地后扬起的土雾。
-	for i in 8:
+		tw.tween_property(holder, "position:y", 0.50, 0.26).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(holder, "position:z", start_z + 1.8, 0.26)
+		tw.tween_property(holder, "rotation:x", -5.0, 0.26)
+		tw.chain().tween_property(holder, "position:z", 12.5 + randf_range(0.0, 2.0), 1.0).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(holder, "rotation:x", -22.0, 1.0)
+		# 每根原木落地处的尘团。
 		var dust := MeshInstance3D.new()
 		dust.mesh = _fx_box()
-		var dust_material := _fx_material(Color(0.56, 0.45, 0.30), 0.32, false)
+		var dust_material := _fx_material(Color(0.56, 0.45, 0.30), 0.34, false)
 		dust.material_override = dust_material
-		dust.position = Vector3(randf_range(-6.2, 6.2), 0.2, randf_range(-3.5, 3.0))
-		dust.scale = Vector3(0.35, 0.16, 0.35)
+		dust.position = Vector3(x, 0.18, start_z + 1.8)
+		dust.scale = Vector3(0.2, 0.1, 0.2)
 		root.add_child(dust)
 		var dust_tween := create_tween()
-		dust_tween.tween_property(dust, "scale", Vector3(1.2, 0.75, 1.2), 0.42)
-		dust_tween.parallel().tween_property(dust_material, "albedo_color:a", 0.0, 0.5)
+		dust_tween.tween_interval(0.22)
+		dust_tween.tween_property(dust, "scale", Vector3(1.15, 0.6, 1.15), 0.36)
+		dust_tween.parallel().tween_property(dust_material, "albedo_color:a", 0.0, 0.46)
 		dust_tween.tween_callback(dust.queue_free)
+	# 一排原木砸地的整体震屏与中心土雾：用多团不规则尘块，避免出现一条半透明长条。
+	for k in 7:
+		var clump := MeshInstance3D.new()
+		clump.mesh = _fx_box()
+		var clump_material := _fx_material(Color(0.58, 0.47, 0.32), 0.28, false)
+		clump.material_override = clump_material
+		clump.position = Vector3(-6.0 + k * 2.0 + randf_range(-0.4, 0.4), 0.18 + randf_range(0.0, 0.18), -1.0 + randf_range(-1.4, 1.4))
+		clump.scale = Vector3(randf_range(0.8, 1.5), 0.22, randf_range(0.7, 1.3))
+		root.add_child(clump)
+		var clump_tween := create_tween()
+		clump_tween.tween_interval(0.22)
+		clump_tween.tween_property(clump, "scale", Vector3(randf_range(1.8, 2.8), 1.1, randf_range(1.6, 2.4)), 0.45)
+		clump_tween.parallel().tween_property(clump, "position:y", 0.55, 0.45)
+		clump_tween.parallel().tween_property(clump_material, "albedo_color:a", 0.0, 0.55)
+		clump_tween.tween_callback(clump.queue_free)
+	var impact := create_tween()
+	impact.tween_interval(0.24)
+	impact.tween_callback(func() -> void:
+		if not ended:
+			add_shake(0.16)
+	)
 	var kill := create_tween()
-	kill.tween_interval(1.15)
+	kill.tween_interval(1.55)
 	kill.tween_callback(root.queue_free)
 
 
@@ -2171,22 +2260,27 @@ func _spawn_fire_barrel_fx(point: Vector3, radius: float) -> void:
 	root.name = "FireBarrelFX"
 	root.position = point
 	add_child(root)
-	var fire_material := _fx_material(Color(1.0, 0.44, 0.10), 0.82, true)
-	var ball := MeshInstance3D.new()
-	ball.mesh = _fx_sphere()
-	ball.material_override = fire_material
-	ball.position.y = 0.9
-	ball.scale = Vector3.ONE * 0.5
-	root.add_child(ball)
-	var ball_tween := create_tween()
-	ball_tween.tween_property(ball, "scale", Vector3.ONE * clampf(radius * 0.40, 1.3, 2.8), 0.16).set_ease(Tween.EASE_OUT)
-	ball_tween.parallel().tween_property(ball, "position:y", 1.5, 0.16)
-	ball_tween.tween_property(fire_material, "albedo_color:a", 0.0, 0.28)
-	ball_tween.parallel().tween_property(ball, "scale", Vector3.ONE * 0.25, 0.3)
+	# 体素火团：用几块自发光方块向外炸开，避免出现一个光滑的“发光蛋”。
+	var fire_color := Color(1.0, 0.28, 0.035)
+	for k in 8:
+		var chunk := MeshInstance3D.new()
+		chunk.mesh = _fx_box()
+		var chunk_material := _fx_material(fire_color.lightened(float(k % 3) * 0.06), 0.60, true)
+		chunk.material_override = chunk_material
+		var angle := TAU * float(k) / 8.0
+		var spread := randf_range(0.2, radius * 0.42)
+		chunk.position = Vector3(cos(angle) * spread, 0.7 + randf_range(0.0, 0.5), sin(angle) * spread)
+		chunk.scale = Vector3.ONE * randf_range(0.55, 0.95)
+		root.add_child(chunk)
+		var chunk_tween := create_tween()
+		chunk_tween.tween_property(chunk, "scale", Vector3.ONE * randf_range(1.2, 1.9), 0.18).set_ease(Tween.EASE_OUT)
+		chunk_tween.parallel().tween_property(chunk, "position", chunk.position + Vector3(cos(angle) * radius * 0.35, randf_range(0.4, 1.1), sin(angle) * radius * 0.35), 0.3)
+		chunk_tween.parallel().tween_property(chunk_material, "albedo_color:a", 0.0, 0.36)
+		chunk_tween.tween_callback(chunk.queue_free)
 	for i in 10:
 		var flame := MeshInstance3D.new()
 		flame.mesh = _fx_box()
-		var flame_material := _fx_material(Color(1.0, 0.50, 0.10) if i % 2 == 0 else Color(1.0, 0.76, 0.26), 0.85, true)
+		var flame_material := _fx_material(Color(1.0, 0.42, 0.06) if i % 2 == 0 else Color(1.0, 0.66, 0.18), 0.72, true)
 		flame.material_override = flame_material
 		var angle := TAU * float(i) / 10.0
 		var spread := randf_range(0.6, radius * 0.72)
@@ -2568,8 +2662,8 @@ func spawn_enemy_telegraph(source: CombatUnit) -> void:
 		(child as MeshInstance3D).material_override = _telegraph_material
 
 
-func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color) -> void:
-	if radius >= 2.0 and radius <= 6.5:
+func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color, with_explosion_glb: bool = true) -> void:
+	if with_explosion_glb and radius >= 2.0 and radius <= 6.5:
 		_spawn_glb_vfx(VFX_EXPLOSION, point, clampf(radius / 3.2, 0.55, 1.55), "play", 0.7)
 		spawn_scorch_effect(point, radius)
 	var root := Node3D.new()
