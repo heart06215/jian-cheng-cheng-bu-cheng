@@ -91,11 +91,19 @@ func _test_city_prep() -> void:
 	check(is_equal_approx(float(prep.get("cam_yaw_target")), 0.0), "点选塔位镜头转到正面")
 	prep.call("_open_context", "farm")
 	check(prep.get("context_panel") != null and is_equal_approx(float(prep.context_panel.anchor_top), 1.0), "产能建筑卷宗贴在页面下方")
+	check(not bool(prep.call("_guide_states")[2]), "初始兵力不算完成招募教学")
+	prep.call("_open_context", "barracks")
+	await get_tree().process_frame
+	var context_panel: Control = prep.get("context_panel")
+	check(context_panel != null and not context_panel.find_children("*", "ScrollContainer", true, false).is_empty(), "兵营卷宗使用可滚动容器")
+	if context_panel != null:
+		check(context_panel.get_global_rect().end.y <= prep.get_viewport().get_visible_rect().size.y + 1.0, "兵营卷宗不超出屏幕底边")
 	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
 	var food_before := Economy.amount("food")
 	var spear_cost: Dictionary = Run.unit_cost("spear")
 	prep.call("_recruit", "spear", 5)
 	check(Run.count_of("spear") == 5, "备战可招募 5 名长枪")
+	check(bool(prep.call("_guide_states")[2]), "实际招募后教学步骤打勾")
 	var food_after_buy := Economy.amount("food")
 	prep.call("_refund_recruit", "spear", 2)
 	check(Run.count_of("spear") == 3, "撤回 2 名后剩余 3 名")

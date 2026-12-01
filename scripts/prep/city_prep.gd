@@ -37,6 +37,8 @@ var speed_mult: float = 4.0
 var refresh_timer: float = 0.0
 var prep_cards_taken: int = 0
 var modal_open: bool = false
+## 本局是否真正招过兵：新手教学按“实际招募”打勾，而不是按已有初始兵力。
+var _recruited_this_run: bool = false
 var markers: Array[Area3D] = []
 var selected_id: String = ""
 var hovered_id: String = ""
@@ -358,7 +360,7 @@ func _vline() -> Control:
 func _set_hint_default() -> void:
 	if hint_label != null:
 		if guide_panel != null and bool(Run.chapter.get("tutorial", false)):
-			hint_label.text = "点左侧「下一步」按顺序整备　　右键拖动环视　　滚轮缩放"
+			hint_label.text = "按左侧指引逐项整备　　右键拖动环视　　滚轮缩放"
 		else:
 			hint_label.text = "右键拖动环视　　滚轮缩放　　F 复位"
 
@@ -795,10 +797,13 @@ func _open_context(prep_id: String) -> void:
 		context_panel.custom_minimum_size = Vector2(450, 0) if not context_handheld else Vector2(440, 0)
 	ui_root.add_child(context_panel)
 	context_box = UIKit.vbox(8)
-	if context_handheld:
-		var context_scroll := ScrollContainer.new()
+	var context_scroll: ScrollContainer = null
+	# 桌面 1600×900 下兵营/武库/主城面板会超出屏幕底边；统一放进可滚动容器，
+	# 高度取内容与上限的较小值，短面板不会被拉成大空洞。
+	if prep_id not in ["farm", "logging", "trade"]:
+		context_scroll = ScrollContainer.new()
 		context_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		context_scroll.custom_minimum_size = Vector2(0, 380)
+		context_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		context_panel.add_child(context_scroll)
 		context_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		context_scroll.add_child(context_box)
@@ -835,6 +840,11 @@ func _open_context(prep_id: String) -> void:
 		_make_city_hall_context()
 	elif prep_id.begins_with("tower_"):
 		_make_tower_context(int(prep_id.trim_prefix("tower_")))
+	if context_scroll != null:
+		var view_h := ui_root.get_viewport_rect().size.y if ui_root != null else 900.0
+		var max_h := 380.0 if context_handheld else clampf(view_h - 190.0, 260.0, 618.0)
+		var needed := context_box.get_combined_minimum_size().y + 8.0
+		context_scroll.custom_minimum_size = Vector2(0, minf(maxf(needed, 120.0), max_h))
 
 
 func _close_context() -> void:
@@ -1142,6 +1152,7 @@ func _recruit(unit_id: String, amount: int) -> void:
 		return
 	Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + amount
 	Run.record_recruit(unit_id, amount, per_unit)
+	_recruited_this_run = true
 	_refresh()
 	_open_context("barracks")
 	_celebrate("barracks", "+%d" % amount, amount >= 5)
@@ -1508,7 +1519,7 @@ func _guide_states() -> Array[bool]:
 	return [
 		Run.weapon_picked or Run.hero_weapon != "sword",
 		Economy.collected_count() >= 3,
-		Run.total_units() > 0,
+		_recruited_this_run,
 		Run.tower_built(0) or Run.wall_tier() > 1,
 		false,
 	]
@@ -1529,11 +1540,15 @@ func _guide_next() -> void:
 			_refresh()
 		2:
 			_focus_on("barracks")
+			# 指引按钮直接把建筑卷宗打开，玩家不用再猜“要自己点哪”。
+			_open_context("barracks")
 		3:
 			if Run.tower_built(0):
 				_focus_on("wall")
+				_open_context("wall")
 			else:
 				_focus_on("tower_0")
+				_open_context("tower_0")
 		_:
 			_start_battle()
 
@@ -1550,10 +1565,10 @@ func _refresh_guide() -> void:
 		line.add_theme_color_override("font_color", UIKit.COL_JADE if states[i] else (UIKit.COL_GOLD_BRIGHT if i == next_index else UIKit.COL_MUTED))
 	if guide_hint_label != null:
 		var hints := [
-			"先点「下一步」去铁匠铺，选定本局主武器。",
-			"再点「下一步」一键收取农田、伐木场、市集的物资。",
-			"去兵营招至少一名守军；开战后无法补兵。",
-			"升级城门或空塔基，给防线一个支点。",
+			"点左侧「去选武器」，在本局主武器里选一把。",
+			"点左侧「一键收取」，收齐农田、伐木场、市集的物资。",
+			"点左侧「去兵营」，至少招一名守军；开战后无法补兵。",
+			"点左侧「去城门/塔位」，升级城门或空塔基。",
 			"整备完成，点「开始决战」。",
 		]
 		guide_hint_label.text = hints[clampi(next_index, 0, hints.size() - 1)]
@@ -2002,7 +2017,7 @@ func _show_tutorial_panel() -> void:
 	var box := UIKit.vbox(8)
 	panel.add_child(box)
 	box.add_child(UIKit.title("首战备守 · 跟着做", 34, UIKit.COL_GOLD))
-	box.add_child(UIKit.label("不用背说明。点右侧「下一步」，游戏会带你完成三次关键操作；做过的步骤会自动打勾。", 14, UIKit.COL_MUTED))
+	box.add_child(UIKit.label("不用背说明。按左侧指引逐项完成；游戏会带你找到对应建筑，做过的步骤会自动打勾。", 14, UIKit.COL_MUTED))
 	box.add_child(UIKit.ornament(620.0, Color(0.72, 0.56, 0.30, 0.8), true))
 	var steps := [
 		["选武器", "去铁匠铺选一把本局主武器。第一次玩推荐盾刀，容错最高。"],

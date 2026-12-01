@@ -139,6 +139,8 @@ const UNIT_BAR_HEIGHT := 0.020
 const UNIT_BAR_FILL_WIDTH := 0.21
 const UNIT_BAR_FILL_HEIGHT := 0.013
 var _queued_upgrade_picks: int = 0
+## 首战操作提示：等开场三连抽结束后再弹，避免和过场/选卡叠在一起。
+var _controls_hint_pending: bool = false
 var _opening_cards_started: bool = false
 var _mid_cards_started: bool = false
 var _upgrade_offer_index: int = 0
@@ -207,6 +209,8 @@ func _ready() -> void:
 	_setup_allies()
 	_setup_towers()
 	_setup_hud()
+	if hud != null:
+		hud.refresh()
 	_preload_telegraph_assets()
 	wave_director = WaveDirector.new()
 	wave_director.setup(Run.seed_value)
@@ -225,13 +229,10 @@ func _ready() -> void:
 	GameClock.mode_changed.connect(_on_clock_mode_changed)
 	GameClock.set_strategy(false)
 	if not _smoke and not Meta.qa_mode and not Meta.has_flag("tutorial_controls"):
-		var hint_text := "WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 短按闪避 / 长按疾跑 ｜ E 技能 ｜ Tab 切换战略模式\n"
-		hint_text += "守住下方城门，直到城防归零。" if Run.is_endless() else "守住下方城门：击败敌将，或坚持到决战计时结束。"
-		hud.show_hint_panel(
-			hint_text,
-			"知道了",
-			func() -> void: Meta.set_flag("tutorial_controls", true)
-		)
+		_controls_hint_pending = true
+		# 没有开场连抽的章节（ch02/ch03/无尽）立即提示；ch01 等三连抽结束再提示。
+		if int(chapter.get("opening_card_batch", 0)) <= 0:
+			_show_controls_hint()
 	if _smoke:
 		hero_unit.auto_mode = true
 	if wall_test:
@@ -3338,6 +3339,28 @@ func _reroll_upgrade() -> void:
 	_offer_upgrade(false)
 
 
+func _show_controls_hint() -> void:
+	if not _controls_hint_pending or hud == null:
+		return
+	_controls_hint_pending = false
+	var hint_text := ""
+	if Platform.is_handheld():
+		hint_text = "左摇杆移动 ｜ A 攻击 ｜ X 技能 ｜ Y 火油 ｜ LB 格挡 ｜ RB 闪避 ｜ RT 疾跑 ｜ Back 战略 ｜ Start 战况
+"
+	elif Platform.is_mobile():
+		hint_text = "左摇杆移动 ｜ 右下按钮：攻击 / 技能 / 闪避 / 火油 / 格挡 / 疾跑
+"
+	else:
+		hint_text = "WASD 移动 ｜ 鼠标瞄准 ｜ 左键攻击 ｜ Shift 短按闪避 / 长按疾跑 ｜ E 技能 ｜ Tab 切换战略模式
+"
+	hint_text += "守住下方城门，直到城防归零。" if Run.is_endless() else "守住下方城门：击败敌将，或坚持到决战计时结束。"
+	hud.show_hint_panel(
+		hint_text,
+		"知道了",
+		func() -> void: Meta.set_flag("tutorial_controls", true)
+	)
+
+
 func _on_upgrade_picked(card: Dictionary) -> void:
 	apply_upgrade(card)
 	hud.show_toast("已获得：" + String(card.get("name", "")) + " · " + String(card.get("desc", "")))
@@ -3353,6 +3376,8 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 		_queued_upgrade_picks = 0
 	input_lock_until_ms = Time.get_ticks_msec() + 300
 	GameClock.set_modal_pause(false)
+	if _controls_hint_pending:
+		_show_controls_hint()
 	if _boss_killed_end and not ended:
 		_queue_resolution.call_deferred()
 

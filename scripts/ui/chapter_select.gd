@@ -34,6 +34,9 @@ func _build() -> void:
 	var intro := UIKit.label(intro_text, 11 if handheld else 15, UIKit.COL_MUTED)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not handheld:
+		# 桌面/HUD 版：标题行里的说明必须有最小宽度，否则会被 hspacer 压成一条窄柱，
+		# 把章节卡推到 900p 屏幕折叠线以下（试玩发现“进入备战”按钮不可见）。
+		intro.custom_minimum_size = Vector2(980, 0)
 		head_text.add_child(intro)
 	header.add_child(UIKit.hspacer())
 	if Meta.cheat_mode:
