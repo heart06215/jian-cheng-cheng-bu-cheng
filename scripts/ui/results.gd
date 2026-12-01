@@ -125,7 +125,15 @@ func _build() -> void:
 	score_side.add_child(UIKit.spacer(12 if handheld else 34))
 	score_side.add_child(UIKit.label("%", 24 if handheld else 40, UIKit.COL_PAPER))
 	score_side.add_child(UIKit.label("本局评分", 12 if handheld else 15, UIKit.COL_MUTED))
-	score_side.add_child(UIKit.label("击杀 70% · 城防 30%", 13, UIKit.COL_FAINT))
+	var note := "击杀 70% · 城防 30%"
+	if String(result.get("score_mode", "")) == "escort":
+		var weights: Dictionary = result.get("score_weights", {})
+		note = "护撤 %d%% · 城防 %d%% · 击杀 %d%%" % [
+			int(round(float(weights.get("survive", 0.35)) * 100.0)),
+			int(round(float(weights.get("wall", 0.45)) * 100.0)),
+			int(round(float(weights.get("kill", 0.20)) * 100.0)),
+		]
+	score_side.add_child(UIKit.label(note, 13, UIKit.COL_FAINT))
 	score_row.add_child(score_side)
 
 	# 收获
@@ -309,7 +317,7 @@ func _build() -> void:
 			var other_share := float(stats.get("other", 0.0)) / total
 			box.add_child(UIKit.label("其他/环境  %d  ·  %d%%" % [int(round(float(stats.get("other", 0.0)))), int(round(other_share * 100.0))], 12, UIKit.COL_FAINT))
 
-	if result.has("boss_name"):
+	if result.has("boss_name") and String(result.get("boss_name", "")) != "":
 		var boss := UIKit.styled_panel(Color(0.62, 0.16, 0.11, 0.12), Color(0.62, 0.16, 0.11, 0.6), 1, 4, 18, 12)
 		right.add_child(boss)
 		var boss_row := UIKit.hbox(12)
@@ -376,7 +384,13 @@ func _count_up(target: Label, final_value: int, delay: float, duration: float, f
 	target.text = fmt % 0
 	var tw := create_tween()
 	tw.tween_interval(delay)
-	tw.tween_method(func(v: float) -> void: target.text = fmt % int(round(v)), 0.0, float(final_value), duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	# 用 WeakRef 避免玩家在数字滚动期间点“下一关/武库”时，lambda 捕获已释放的 Label。
+	var ref: WeakRef = weakref(target)
+	tw.tween_method(func(v: float) -> void:
+		var label: Label = ref.get_ref() as Label
+		if label != null:
+			label.text = fmt % int(round(v))
+	, 0.0, float(final_value), duration).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func _add_row(parent: VBoxContainer, title: String, value: String) -> void:
@@ -399,6 +413,8 @@ func _advice(result: Dictionary) -> String:
 		return "城防归零：下一局优先保证一队近战顶在前排，并把建材留给维修；资源紧张时少换塔、多补兵。"
 	if wall_ratio < 0.35:
 		return "城防吃紧：下一局可多带刀盾兵、提前选择“修城良法”，并优先升级火炮塔清理攻城单位。"
+	if String(result.get("chapter_id", "")) == "ch01":
+		return "护撤成功：下一局可尝试多清敌拿额外功勋；若求稳，继续把建材留给城门。"
 	if kills < int(kill_reference * 0.55):
 		return "击杀偏少：试试精兵远程 + 火铳塔，把火力集中在敌军进入塔射程的入口。"
 	return "守得很稳：可以尝试更激进的开局筹措，用功勋强化永昌武库，稳步壮大后再战强敌。"

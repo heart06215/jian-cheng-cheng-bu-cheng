@@ -29,7 +29,10 @@
     "kill_weight": 0.7,
     "wall_weight": 0.3,
     "growth_base": 40,
-    "victory_bonus": 25
+    "victory_bonus": 25,
+    "escort_kill_weight": 0.2,
+    "escort_wall_weight": 0.45,
+    "escort_survive_weight": 0.35
   },
   "routes": {
     "horde": {

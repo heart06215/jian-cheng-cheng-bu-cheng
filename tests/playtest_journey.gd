@@ -169,6 +169,7 @@ func _run() -> void:
 		await _wait(0.8)
 		await _click_text("选择")
 		await _click_text("知道了")
+	await _wait(1.8)
 	await _shot("15_results")
 	_log("结算 scene=" + _scene_name())
 

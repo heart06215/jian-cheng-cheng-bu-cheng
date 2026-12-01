@@ -54,8 +54,8 @@
       "bowman"
     ],
     "boss_kill_no_end": true,
-    "opening_card_batch": 1,
-    "mid_card_batch": 1,
+    "opening_card_batch": 3,
+    "mid_card_batch": 2,
     "prep_cards": 3
   },
   {
@@ -104,7 +104,8 @@
     "flank_event_count": 6,
     "flank_event_text": "水门告急！海盗从侧翼水门摸上来了，回防！",
     "prep_cards": 3,
-    "mid_card_batch": 1
+    "mid_card_batch": 1,
+    "opening_card_batch": 1
   },
   {
     "id": "ch03",
@@ -153,6 +154,7 @@
     "last_stand_text": "围困日久，城外余粮反被敌军抢占！贼寇饱食之后气焰更盛，守军唯有破釜沉舟、背水死战，方有一线生机！",
     "prep_cards": 3,
     "mid_card_batch": 1,
-    "enemy_alive_cap": 120
+    "enemy_alive_cap": 120,
+    "opening_card_batch": 1
   }
 ]

@@ -67,6 +67,8 @@ var hero_aggro_until: float = -1.0
 var upgrade_open: bool = false
 var ended: bool = false
 var boss_name: String = ""
+## 本局敌将是否真的登场过（结算页只在登场后显示主将名）。
+var boss_fought: bool = false
 
 var allies_root: Node3D
 var enemies_root: Node3D
@@ -437,9 +439,11 @@ func _setup_world() -> void:
 	fort.name = "Fort"
 	add_child(fort)
 	fort.build()
+	var fort_ref: WeakRef = weakref(fort)
 	get_tree().create_timer(0.7).timeout.connect(func() -> void:
-		if is_instance_valid(fort) and fort.has_method("open_gate"):
-			fort.open_gate()
+		var fort_node: Node = fort_ref.get_ref() as Node
+		if fort_node != null and is_instance_valid(fort_node) and fort_node.has_method("open_gate"):
+			fort_node.open_gate()
 	)
 
 
@@ -2244,11 +2248,13 @@ func _spawn_log_roll_fx(point: Vector3) -> void:
 		clump_tween.parallel().tween_property(clump, "position:y", 0.55, 0.45)
 		clump_tween.parallel().tween_property(clump_material, "albedo_color:a", 0.0, 0.55)
 		clump_tween.tween_callback(clump.queue_free)
+	var self_ref: WeakRef = weakref(self)
 	var impact := create_tween()
 	impact.tween_interval(0.24)
 	impact.tween_callback(func() -> void:
-		if not ended:
-			add_shake(0.16)
+		var battle_node: Node = self_ref.get_ref() as Node
+		if battle_node != null and is_instance_valid(battle_node):
+			battle_node.add_shake(0.16)
 	)
 	var kill := create_tween()
 	kill.tween_interval(1.55)
@@ -3071,6 +3077,7 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 
 
 func spawn_boss(cfg: Dictionary) -> void:
+	boss_fought = true
 	var scale := float(chapter.get("enemy_scale", 1.0))
 	if Run.is_endless():
 		var params: Dictionary = endless_params()
@@ -3251,6 +3258,7 @@ func _weighted_pick(pool: Array, rng: RandomNumberGenerator) -> Dictionary:
 
 
 func _offer_upgrade(consume_threshold: bool = true) -> void:
+	_dismiss_controls_hint()
 	if ended or upgrade_open:
 		return
 	var pool: Array = Content.upgrades_for_phase("combat")
@@ -3339,6 +3347,12 @@ func _reroll_upgrade() -> void:
 	_offer_upgrade(false)
 
 
+func _dismiss_controls_hint() -> void:
+	if hud != null and is_instance_valid(hud) and hud.has_hint_open():
+		hud.close_hint_panel()
+	Meta.set_flag("tutorial_controls", true)
+
+
 func _show_controls_hint() -> void:
 	if not _controls_hint_pending or hud == null:
 		return
@@ -3359,6 +3373,8 @@ func _show_controls_hint() -> void:
 		"知道了",
 		func() -> void: Meta.set_flag("tutorial_controls", true)
 	)
+	# 8 秒后自动收起，避免玩家不理它时和半程选卡叠在一起。
+	get_tree().create_timer(8.0).timeout.connect(_dismiss_controls_hint)
 
 
 func _on_upgrade_picked(card: Dictionary) -> void:
@@ -3722,7 +3738,24 @@ func end_battle(victory: bool, reason: String) -> void:
 	_end_resolved = true
 	GameClock.set_modal_pause(false)
 	GameClock.stop()
-	var score := ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
+	var is_escort := String(Run.chapter_id) == "ch01" and not Run.is_endless()
+	var survival_ratio := clampf(battle_time / maxf(1.0, battle_duration), 0.0, 1.0)
+	var score := 0.0
+	var score_mode := "standard"
+	var score_weights := {
+		"kill": float(Content.balance.get("score", {}).get("kill_weight", 0.7)),
+		"wall": float(Content.balance.get("score", {}).get("wall_weight", 0.3)),
+	}
+	if is_escort:
+		score = ScoringService.escort_score(kills, kill_reference, defense.hp, defense.max_hp, survival_ratio)
+		score_mode = "escort"
+		score_weights = {
+			"survive": float(Content.balance.get("score", {}).get("escort_survive_weight", 0.35)),
+			"wall": float(Content.balance.get("score", {}).get("escort_wall_weight", 0.45)),
+			"kill": float(Content.balance.get("score", {}).get("escort_kill_weight", 0.20)),
+		}
+	else:
+		score = ScoringService.base_score(kills, kill_reference, defense.hp, defense.max_hp)
 	var base_growth := ScoringService.growth_points(score, victory)
 	var remaining_stock := {
 		"food": int(floor(Economy.amount("food"))),
@@ -3754,6 +3787,9 @@ func end_battle(victory: bool, reason: String) -> void:
 		"wall_max_hp": defense.max_hp,
 		"wall_ratio": defense.hp_ratio(),
 		"base_score": score,
+		"score_mode": score_mode,
+		"score_weights": score_weights,
+		"survival_ratio": survival_ratio,
 		"base_growth": base_growth,
 		"growth_points": growth,
 		"merit_from_resources": merit_from_resources,
@@ -3761,7 +3797,7 @@ func end_battle(victory: bool, reason: String) -> void:
 		"supply": supply,
 		"elapsed": battle_time,
 		"narrative": String(Content.chapter_narrative(Run.chapter_id).get("victory" if victory else "defeat", "")),
-		"boss_name": boss_name,
+		"boss_name": boss_name if boss_fought else "",
 		"chapter_id": Run.chapter_id,
 		"seed": Run.seed_value,
 		"kill_reference": kill_reference,

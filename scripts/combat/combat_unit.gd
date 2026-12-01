@@ -447,9 +447,11 @@ func _update_burn_vfx(burning: bool) -> void:
 			var player := old.find_child("AnimationPlayer", true, false) as AnimationPlayer
 			if player != null and player.has_animation("end"):
 				player.play("end")
+				var old_ref: WeakRef = weakref(old)
 				get_tree().create_timer(0.35).timeout.connect(func() -> void:
-					if is_instance_valid(old):
-						old.queue_free()
+					var node: Node = old_ref.get_ref() as Node
+					if node != null and is_instance_valid(node):
+						node.queue_free()
 				)
 			else:
 				old.queue_free()
@@ -575,9 +577,11 @@ func die() -> void:
 		var delay := 0.9
 		if model_instance.animation_player != null and model_instance.animation_player.has_animation("death"):
 			delay = model_instance.animation_player.get_animation("death").length
+		var self_ref: WeakRef = weakref(self)
 		get_tree().create_timer(delay).timeout.connect(func() -> void:
-			if is_instance_valid(self):
-				queue_free()
+			var unit: Node = self_ref.get_ref() as Node
+			if unit != null and is_instance_valid(unit):
+				unit.queue_free()
 		)
 		return
 	if visual != null:

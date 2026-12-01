@@ -15,6 +15,23 @@ static func base_score(kills: int, kill_reference: int, wall_hp: float, wall_max
 	return kill_weight * kill_part + wall_weight * wall_part
 
 
+## 第一章是“护撤”关：按 生存/护撤 35% + 城防 45% + 击杀 20% 计分，
+## 避免护撤成功但击杀少时只拿到 17 分。其余章节仍用 base_score 的 70/30。
+static func escort_score(kills: int, kill_reference: int, wall_hp: float, wall_max_hp: float, survival_ratio: float) -> float:
+	var kill_part := 0.0
+	if kill_reference > 0:
+		kill_part = clampf(float(kills) / float(kill_reference), 0.0, 1.0)
+	var wall_part := 0.0
+	if wall_max_hp > 0.0:
+		wall_part = clampf(wall_hp / wall_max_hp, 0.0, 1.0)
+	var survive_part := clampf(survival_ratio, 0.0, 1.0)
+	var balance: Dictionary = Content.balance.get("score", {})
+	var kill_weight := float(balance.get("escort_kill_weight", 0.20))
+	var wall_weight := float(balance.get("escort_wall_weight", 0.45))
+	var survive_weight := float(balance.get("escort_survive_weight", 0.35))
+	return kill_weight * kill_part + wall_weight * wall_part + survive_weight * survive_part
+
+
 static func growth_points(score: float, victory: bool) -> int:
 	var balance: Dictionary = Content.balance.get("score", {})
 	var base := float(balance.get("growth_base", 40))

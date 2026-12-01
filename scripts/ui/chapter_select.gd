@@ -13,13 +13,14 @@ func _ready() -> void:
 
 func _build() -> void:
 	var handheld := Platform.is_handheld()
+	var short_screen := get_viewport_rect().size.y <= 760.0
 	UIKit.background(self, UIKit.COL_BG)
 	var glow := ChapterBackdrop.new()
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glow)
 	UIKit.full_rect(glow)
 	UIKit.frame(self, 10 if handheld else 18)
-	var margin := UIKit.margin(20 if handheld else 52)
+	var margin := UIKit.margin(20 if handheld else (30 if short_screen else 52))
 	add_child(margin)
 	UIKit.full_rect(margin)
 	var root := UIKit.vbox(10)
@@ -29,9 +30,9 @@ func _build() -> void:
 	root.add_child(header)
 	var head_text := UIKit.vbox(4)
 	header.add_child(head_text)
-	head_text.add_child(UIKit.title("征战纪略", 30 if handheld else 42, UIKit.COL_GOLD))
+	head_text.add_child(UIKit.title("征战纪略", 30 if handheld else (34 if short_screen else 42), UIKit.COL_GOLD))
 	var intro_text := "通关前一章解锁下一章 · 演武自由选关" if handheld else "三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。通关前一章后，下一章才会在卷轴上开启；演武模式可自由选关。"
-	var intro := UIKit.label(intro_text, 11 if handheld else 15, UIKit.COL_MUTED)
+	var intro := UIKit.label(intro_text, 11 if handheld else (13 if short_screen else 15), UIKit.COL_MUTED)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not handheld:
 		# 桌面/HUD 版：标题行里的说明必须有最小宽度，否则会被 hspacer 压成一条窄柱，

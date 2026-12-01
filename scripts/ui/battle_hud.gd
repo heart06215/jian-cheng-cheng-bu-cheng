@@ -812,6 +812,13 @@ func has_hint_open() -> bool:
 	return hint_panel != null and is_instance_valid(hint_panel)
 
 
+## 外部（自动收起/选卡）关闭首战操作提示；标记由调用方负责。
+func close_hint_panel() -> void:
+	if hint_panel != null and is_instance_valid(hint_panel):
+		hint_panel.queue_free()
+	hint_panel = null
+
+
 func show_cutscene(lines: Array, on_done: Callable) -> void:
 	var handheld := Platform.is_handheld()
 	var overlay := Control.new()
@@ -1231,10 +1238,12 @@ func show_narrative(title: String, text: String) -> void:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(body)
 	narrative_panel = panel
+	var panel_ref: WeakRef = weakref(panel)
 	var timer := get_tree().create_timer(7.0)
 	timer.timeout.connect(func() -> void:
-		if is_instance_valid(panel):
-			panel.queue_free()
+		var alive: Node = panel_ref.get_ref() as Node
+		if alive != null and is_instance_valid(alive):
+			alive.queue_free()
 	)
 
 
