@@ -992,6 +992,9 @@ func _test_short_session_polish() -> void:
 	check(bool(ch01.get("boss_kill_no_end", false)), "ch01 击退 Boss 不提前结束")
 	check(int(ch01.get("opening_card_batch", 0)) == 3, "ch01 开局 3 次三选一")
 	check(int(ch01.get("mid_card_batch", 0)) == 2, "ch01 半程 2 次三选一")
+	check(int(ch01.get("enemy_alive_cap", 0)) == 80, "ch01 同屏敌军上限 80（教学关最轻）")
+	check(is_equal_approx(float(ch01.get("wall_hp", 0.0)), 36000.0), "ch01 城墙耐久 36000")
+	check(is_equal_approx(float(ch01.get("wall_damage_reduction", 0.0)), 0.10), "ch01 城墙减伤 10%")
 	for chapter_id: String in ["ch02", "ch03"]:
 		var other := Content.chapter(chapter_id)
 		check(int(other.get("opening_card_batch", 0)) == 1, "%s 开局 1 次三选一" % chapter_id)

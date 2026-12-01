@@ -230,6 +230,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 战法观感：滚木先从城头高度（y≈5.4）砸下 0.26 s，再向前滚 1.0 s；火油先抛桶 0.22 s 再引爆，火团改为体素自发光方块。证据：`.screenshots/32_rolling_logs.gif`、`33_fire_barrel.gif`、`34_tactics_sheet.png`。
 - ch01 护撤计分：`ScoringService.escort_score()` 使用 护撤 35% + 城防 45% + 击杀 20%，其余章节仍为击杀 70% + 城防 30%；结算页读取 `score_mode/score_weights` 显示权重。
 - 卡牌节奏：ch01 `opening_card_batch=3`、`mid_card_batch=2`；ch02/ch03 均为 1/1（`content/chapters/chapters.json`）。
+- ch01 数值：`enemy_alive_cap=80`、`wall_hp=36000`、`wall_damage_reduction=0.10`；教学要求 15 人 + 2 座塔。试玩数据见 `docs/qa/balance_20261201.md`。
+- 章节级城墙减伤：`Flow.apply_run_bonuses()` 读取 `chapter.wall_damage_reduction` 写入 `Run.modifier("wall_damage_reduction")`。
 
 ## 12. 规则不变式清单（代码审查用）
 

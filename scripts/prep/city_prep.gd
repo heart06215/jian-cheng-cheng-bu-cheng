@@ -39,6 +39,9 @@ var prep_cards_taken: int = 0
 var modal_open: bool = false
 ## 本局是否真正招过兵：新手教学按“实际招募”打勾，而不是按已有初始兵力。
 var _recruited_this_run: bool = false
+## 新手教学要求的最低招募数；5 人阵容在 ch01 会守不住（数值试玩验证）。
+var _recruited_this_run_count: int = 0
+const TUTORIAL_MIN_RECRUITS := 15
 var markers: Array[Area3D] = []
 var selected_id: String = ""
 var hovered_id: String = ""
@@ -1153,6 +1156,7 @@ func _recruit(unit_id: String, amount: int) -> void:
 	Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + amount
 	Run.record_recruit(unit_id, amount, per_unit)
 	_recruited_this_run = true
+	_recruited_this_run_count += amount
 	_refresh()
 	_open_context("barracks")
 	_celebrate("barracks", "+%d" % amount, amount >= 5)
@@ -1386,10 +1390,12 @@ func _start_warnings() -> Array[String]:
 		var resource_id := String(entry[1])
 		if Economy.has_uncollected_resource(resource_id):
 			warnings.append("「%s」还没收取本关物资" % String(BUILDINGS.get(industry_id, {}).get("name", industry_id)))
-	if Run.total_units() <= 0 and _can_afford_any_recruit():
+	if bool(Run.chapter.get("tutorial", false)) and Run.total_units() < TUTORIAL_MIN_RECRUITS and _can_afford_any_recruit():
+		warnings.append("守军偏少：教学建议至少 %d 名（当前 %d）" % [TUTORIAL_MIN_RECRUITS, Run.total_units()])
+	elif Run.total_units() <= 0 and _can_afford_any_recruit():
 		warnings.append("兵营还没招募守军")
-	if not (Run.tower_built(0) or Run.wall_tier() > 1) and _can_afford_fortify():
-		warnings.append("城门 / 塔位还没加固")
+	if not (Run.tower_built(0) and Run.tower_built(1)) and _can_afford_fortify():
+		warnings.append("塔位还没建满两座（推荐弓箭塔 + 弩箭塔）")
 	return warnings
 
 
@@ -1519,8 +1525,8 @@ func _guide_states() -> Array[bool]:
 	return [
 		Run.weapon_picked or Run.hero_weapon != "sword",
 		Economy.collected_count() >= 3,
-		_recruited_this_run,
-		Run.tower_built(0) or Run.wall_tier() > 1,
+		_recruited_this_run_count >= TUTORIAL_MIN_RECRUITS,
+		Run.tower_built(0) and Run.tower_built(1),
 		false,
 	]
 
@@ -1543,12 +1549,16 @@ func _guide_next() -> void:
 			# 指引按钮直接把建筑卷宗打开，玩家不用再猜“要自己点哪”。
 			_open_context("barracks")
 		3:
-			if Run.tower_built(0):
-				_focus_on("wall")
-				_open_context("wall")
-			else:
+			# 教学数值验证：15 人 + 两座廉价塔才能稳定守住；先引导建第二座塔，木墙作可选项。
+			if not Run.tower_built(0):
 				_focus_on("tower_0")
 				_open_context("tower_0")
+			elif not Run.tower_built(1):
+				_focus_on("tower_1")
+				_open_context("tower_1")
+			else:
+				_focus_on("wall")
+				_open_context("wall")
 		_:
 			_start_battle()
 
@@ -1557,7 +1567,7 @@ func _refresh_guide() -> void:
 	if guide_labels.is_empty():
 		return
 	var states := _guide_states()
-	var texts := ["选定趁手兵器", "征收三处产业物资", "招募前排与弓铳", "加固城门或塔位", "开始决战"]
+	var texts := ["选定趁手兵器", "征收三处产业物资", "招募 15 名守军", "建满 2 座塔", "开始决战"]
 	var next_index := states.find(false)
 	for i in mini(states.size(), guide_labels.size()):
 		var line := guide_labels[i]
@@ -1567,13 +1577,13 @@ func _refresh_guide() -> void:
 		var hints := [
 			"点左侧「去选武器」，在本局主武器里选一把。",
 			"点左侧「一键收取」，收齐农田、伐木场、市集的物资。",
-			"点左侧「去兵营」，至少招一名守军；开战后无法补兵。",
-			"点左侧「去城门/塔位」，升级城门或空塔基。",
+			"点左侧「去兵营」，招募 15 名守军（约 10 长枪 + 5 弓箭）；开战后无法补兵。",
+			"点左侧「去城门/塔位」，先建满 2 座塔；有余力再升木墙。",
 			"整备完成，点「开始决战」。",
 		]
 		guide_hint_label.text = hints[clampi(next_index, 0, hints.size() - 1)]
 	if guide_action_button != null:
-		var labels := ["去选武器", "一键收取", "去兵营", "去城门/塔位", "开始决战"]
+		var labels := ["去选武器", "一键收取", "去兵营", "去塔位", "开始决战"]
 		guide_action_button.text = labels[clampi(next_index, 0, labels.size() - 1)]
 		guide_action_button.disabled = false
 
@@ -2021,8 +2031,8 @@ func _show_tutorial_panel() -> void:
 	box.add_child(UIKit.ornament(620.0, Color(0.72, 0.56, 0.30, 0.8), true))
 	var steps := [
 		["选武器", "去铁匠铺选一把本局主武器。第一次玩推荐盾刀，容错最高。"],
-		["收物资 + 招兵", "一键收取三处产业，再去兵营至少招一名守军。"],
-		["加固防线", "升级城门或空塔基，然后开始决战。"],
+		["收物资 + 招兵", "一键收取三处产业，再去兵营招募 15 名守军（约 10 长枪 + 5 弓箭）。"],
+		["加固防线", "建 2 座塔（推荐弓箭塔 + 弩箭塔），有余力再升木墙，然后开始决战。"],
 	]
 	for i in steps.size():
 		var row := UIKit.hbox(12)

@@ -535,23 +535,28 @@ func _update_unit_rings() -> void:
 	var index := 0
 	var strategy_scale := 1.35 if GameClock.is_strategy() else 1.0
 	for unit: CombatUnit in allies:
-		index = _write_unit_ring(index, unit, strategy_scale)
+		if is_instance_valid(unit):
+			index = _write_unit_ring(index, unit, strategy_scale)
 	for unit: CombatUnit in enemies:
-		index = _write_unit_ring(index, unit, strategy_scale)
+		if is_instance_valid(unit):
+			index = _write_unit_ring(index, unit, strategy_scale)
 	if hero_unit != null:
 		index = _write_unit_ring(index, hero_unit, strategy_scale)
 	unit_rings_mm.visible_instance_count = index
 
 
-func _write_unit_ring(index: int, unit: CombatUnit, strategy_scale: float) -> int:
+func _write_unit_ring(index: int, unit: Object, strategy_scale: float) -> int:
 	if index >= UNIT_RING_MAX:
 		return index
-	if unit == null or not is_instance_valid(unit) or unit.is_dead or not unit.alive:
+	if unit == null or not is_instance_valid(unit):
 		return index
-	var radius := maxf(0.05, unit.body_radius * 0.75 * strategy_scale)
+	var combat := unit as CombatUnit
+	if combat == null or combat.is_dead or not combat.alive:
+		return index
+	var radius := maxf(0.05, combat.body_radius * 0.75 * strategy_scale)
 	var basis := Basis().scaled(Vector3(radius, 1.0, radius))
-	unit_rings_mm.set_instance_transform(index, Transform3D(basis, unit.global_position + Vector3(0, 0.055, 0)))
-	unit_rings_mm.set_instance_color(index, unit.faction_color())
+	unit_rings_mm.set_instance_transform(index, Transform3D(basis, combat.global_position + Vector3(0, 0.055, 0)))
+	unit_rings_mm.set_instance_color(index, combat.faction_color())
 	return index + 1
 
 

@@ -93,14 +93,26 @@ func _run() -> void:
 		await _wait(0.8)
 		await _shot("08_barracks")
 		await _click_text("募 5")
+		await _wait(0.4)
+		await _click_text("募 5")
+		await _wait(0.4)
+		await _click_text("募 5")
 		await _wait(0.5)
 		await _shot("09_barracks_after_recruit")
 		if scene.has_method("_close_context"):
 			scene.call("_close_context")
 		await _wait(0.4)
 
-	# 打开城门面板看看升级入口，不强行升级。
+	# 建两座塔（教学要求），再打开城门面板看看升级入口。
 	if scene != null and scene.has_method("_open_context"):
+		for i in 2:
+			scene.call("_open_context", "tower_%d" % i)
+			await _wait(0.6)
+			await _click_text("建造")
+			await _wait(0.5)
+			if scene.has_method("_close_context"):
+				scene.call("_close_context")
+			await _wait(0.3)
 		scene.call("_open_context", "wall")
 		await _wait(0.8)
 		await _shot("10_wall_panel")

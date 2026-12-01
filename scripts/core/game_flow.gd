@@ -73,6 +73,10 @@ func apply_run_bonuses(chapter: Dictionary) -> void:
 	for key: String in ["ally_hp", "ally_damage", "ally_haste", "ally_melee_reduction", "tower_damage", "hero_damage", "hero_max_hp", "hero_speed", "hero_kill_heal", "skill_cooldown", "boss_poise_damage", "wall_max_hp", "repair_discount", "economy_yield"]:
 		if tech.has(key):
 			Run.add_modifier(key, float(tech[key]))
+	# 章节级守城宽容：ch01 新手关可配置 10% 城墙减伤（数据在 chapters.json）。
+	var chapter_wall_reduction := float(chapter.get("wall_damage_reduction", 0.0))
+	if chapter_wall_reduction > 0.0:
+		Run.add_modifier("wall_damage_reduction", chapter_wall_reduction)
 	for stat: String in ["damage", "interval", "range", "penetration", "arc"]:
 		var bucket: Variant = tech.get("weapon_" + stat, {})
 		if bucket is Dictionary:
