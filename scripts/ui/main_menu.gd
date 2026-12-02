@@ -59,7 +59,7 @@ func _build() -> void:
 
 	var title_row := UIKit.hbox(22)
 	root.add_child(title_row)
-	var title_label := UIKit.title("永昌堡", 44 if handheld else 100, Color(0.93, 0.78, 0.44))
+	var title_label := UIKit.title("建城成不成", 44 if handheld else 70, Color(0.93, 0.78, 0.44))
 	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
 	title_label.add_theme_constant_override("shadow_offset_x", 0)
 	title_label.add_theme_constant_override("shadow_offset_y", 5)

@@ -76,7 +76,7 @@
 Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Dora Handheld (Android)" builds/dora/yongchang-dora.apk
 ```
 
-- 预设：`export_presets.cfg` 的 `Dora Handheld (Android)`，仅 `arm64-v8a`，包名 `com.yongchang.dora`，APK 输出到 `builds/dora/`。
+- 预设：`export_presets.cfg` 的 `Dora Handheld (Android)`，应用名「建城成不成（Dora掌机）」，仅 `arm64-v8a`，包名 `com.yongchang.dora`，APK 输出到 `builds/dora/`。
 - Debug 包使用 Godot 默认 debug keystore，可直接侧载；发布包仍需自备 release keystore。
 - 桌面无手柄调试：
 

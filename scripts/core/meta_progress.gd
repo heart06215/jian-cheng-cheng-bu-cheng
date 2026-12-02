@@ -6,6 +6,8 @@ signal changed
 
 const SAVE_PATH := "user://meta_progress.json"
 const SAVE_VERSION := 2
+## 改名前的 Windows 用户数据目录；首次启动时自动搬运主存档。
+const LEGACY_USER_DIR_NAMES := ["永昌堡：守城 Roguelite", "永昌堡"]
 ## 战役章节顺序：必须按序通关，后一章才在选关界面开放。
 const CHAPTER_ORDER := ["ch01", "ch02", "ch03"]
 ## 章节首通额外功勋：配合武库成本减半，三章打完可解锁大半节点。
@@ -90,6 +92,23 @@ func apply_window_mode() -> void:
 				DisplayServer.window_set_position((screen - target) / 2)
 
 
+func _migrate_legacy_save(path: String) -> void:
+	if save_path_override != "" or FileAccess.file_exists(path):
+		return
+	var parent := OS.get_user_data_dir().get_base_dir()
+	for legacy_name: String in LEGACY_USER_DIR_NAMES:
+		var legacy_path := parent.path_join(legacy_name).path_join("meta_progress.json")
+		if not FileAccess.file_exists(legacy_path):
+			continue
+		var text := FileAccess.get_file_as_string(legacy_path)
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_string(text)
+			file.close()
+			push_warning("已迁移旧版存档：%s" % legacy_path)
+		return
+
+
 func _default_city_progress() -> Dictionary:
 	return {
 		"levels": {"farm": 1, "logging": 1, "trade": 1},
@@ -102,6 +121,7 @@ func _default_city_progress() -> Dictionary:
 func load_meta() -> void:
 	city_progress = _default_city_progress()
 	var path := save_path_override if save_path_override != "" else SAVE_PATH
+	_migrate_legacy_save(path)
 	var text := ""
 	if FileAccess.file_exists(path):
 		text = FileAccess.get_file_as_string(path)

@@ -1,11 +1,11 @@
 ; Engine configuration file.
-; 永昌堡：守城 Roguelite — Godot 4 工程
+; 建城成不成 — Godot 4 工程
 config_version=5
 
 [application]
 
-config/name="永昌堡：守城 Roguelite"
-config/description="明代永昌堡题材的守城 Roguelite：有限资源经营 + 双模式决战。"
+config/name="建城成不成"
+config/description="建城成不成：明代永昌堡题材的守城 Roguelite，有限资源经营 + 双模式决战。"
 config/icon="res://assets/icon.png"
 run/main_scene="res://scenes/menus/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

@@ -86,10 +86,10 @@
 ### 启动
 
 ```text
-yongchang.exe
+建城成不成.exe
 ```
 
-存档目录：`%APPDATA%\Godot\app_userdata\永昌堡：守城 Roguelite\`
+存档目录：`%APPDATA%\Godot\app_userdata\建城成不成`（旧版 `永昌堡：守城 Roguelite` 存档会自动迁移一次）
 
 ### 已知限制
 

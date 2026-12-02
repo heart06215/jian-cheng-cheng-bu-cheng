@@ -2,7 +2,8 @@
 
 <p align="center"><span style="font-size: 96px;">🏯</span></p>
 
-<h1 align="center">永昌堡：守城 Roguelite</h1>
+<h1 align="center">建城成不成</h1>
+<p align="center">明代永昌堡守城 Roguelite</p>
 
 ---
 
@@ -210,7 +211,7 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
   ```bash
   Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Android" builds/android/yongchang.apk
   ```
-  已验证输出：`builds/android/yongchang.apk`（约 123 MB）与 `builds/android/永昌堡-debug.apk`。
+  已验证输出：`builds/android/yongchang.apk`（约 123 MB，应用名「建城成不成」）。
 - Release APK 需要配置自己的发布 keystore（当前只有 debug keystore）；`export-release` 会在缺少发布签名时失败，这是预期的安全行为。
 - 桌面调试可用 `--mobile` 强制走手机控件：
 
