@@ -70,12 +70,17 @@ func _test_handheld_platform() -> void:
 	check(Platform.ui_font_scale() > 1.0, "掌机字号倍率大于 1")
 	check(UIKit.fs(17) == 20, "掌机 17 号字放大到 20")
 	check(not Platform.prefers_touch_controls(), "掌机不启用触屏摇杆")
-	check(Platform.default_quality() == "low", "掌机默认流畅画质")
+	check(Platform.detect_quality_tier() == "low", "掌机自动检测为低画质")
+	check(Platform.default_quality() == "low", "掌机默认低画质")
 	Platform.force_handheld = false
 	check(not Platform.is_handheld(), "掌机标记复位")
 	Platform.force_mobile = true
 	check(Platform.is_mobile(), "手机端可通过 force_mobile 识别")
-	check(Platform.default_quality() == "low", "手机默认流畅画质")
+	check(Platform.QUALITY_TIERS.has(Platform.detect_quality_tier()), "手机自动检测返回低/中/高")
+	check(Platform.default_quality() == Platform.detect_quality_tier(), "手机默认采用检测结果")
+	check(Platform.mobile_base_size("low") == Vector2i(1280, 720), "低画质逻辑分辨率 1280×720")
+	check(Platform.mobile_base_size("medium") == Vector2i(1440, 810), "中画质逻辑分辨率 1440×810")
+	check(Platform.mobile_base_size("high") == Vector2i(1600, 900), "高画质逻辑分辨率 1600×900")
 	check(not Platform.prefers_reduced_vfx(), "手机默认保留战斗反馈特效")
 	Platform.force_mobile = false
 	check(Platform.base_viewport_size() == Vector2i(1600, 900), "桌面逻辑分辨率保持 1600×900")
@@ -1064,7 +1069,7 @@ func _test_save_migration() -> void:
 	Meta.load_meta()
 	check(Meta.growth_points == 7, "旧存档保留发展点数")
 	check(Meta.victories == 4, "旧存档胜场不超过总场次")
-	check(Meta.quality == "high", "非法画质档回退高画质")
+	check(Platform.QUALITY_TIERS.has(Meta.quality), "非法画质档回退到自动检测档")
 	check(Meta.resolution == "1600x900", "非法分辨率回退默认值")
 	check(Meta.RESOLUTION_MODES.has("1366x768"), "分辨率选项覆盖 1366x768 老笔记本")
 	check(int(Meta.carry_stock.get("food", -1)) == 0, "旧存档负补给归零")

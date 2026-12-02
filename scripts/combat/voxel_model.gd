@@ -21,9 +21,9 @@ var _last_speed: float = -999.0
 func setup(model_path: String, lod1_path: String = "") -> bool:
 	if model_path == "" or not ResourceLoader.exists(model_path):
 		return false
-	# 手机/掌机更早切到低模，减少远处敌潮的三角面与材质开销。
-	if Platform != null and Platform.is_mobile():
-		lod_switch_distance = 34.0
+	# 手机/掌机按画质档更早切到低模，减少远处敌潮的三角面与材质开销。
+	if Platform != null:
+		lod_switch_distance = Platform.lod_switch_distance(Meta.quality)
 	var packed: Resource = load(model_path)
 	if not (packed is PackedScene):
 		return false

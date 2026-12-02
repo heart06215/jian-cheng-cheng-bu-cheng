@@ -16,7 +16,7 @@ var update_interval: float = 0.24
 
 func setup(instance_count: int, seed_value: int) -> void:
 	count = instance_count
-	update_interval = 0.24 if Meta.quality != "low" else 0.36
+	update_interval = 0.36 if Meta.quality == "low" else (0.3 if Meta.quality == "medium" else 0.24)
 	rng.seed = hash(str(seed_value) + "|far_horde")
 	var mesh := _build_mesh()
 	var material := StandardMaterial3D.new()

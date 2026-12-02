@@ -120,7 +120,7 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = preset.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = preset.exposure
-	var low_quality := Meta.quality == "low" or (Meta.quality == "auto" and Platform.is_mobile())
+	var low_quality := Meta.quality == "low"
 	env.glow_enabled = not low_quality
 	env.glow_intensity = preset.glow_intensity
 	env.glow_bloom = 0.04
@@ -133,14 +133,14 @@ func _setup_environment() -> void:
 	env.adjustment_contrast = preset.contrast
 	world_env.environment = env
 	add_child(world_env)
-	if not low_quality and not Platform.is_mobile():
+	if Meta.quality == "high" and not Platform.is_mobile():
 		get_viewport().msaa_3d = Viewport.MSAA_2X
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = preset.sun_rotation
 	sun.light_color = preset.sun_color
 	sun.light_energy = preset.sun_energy
-	sun.shadow_enabled = not low_quality
+	sun.shadow_enabled = Meta.quality == "high"
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30.0, 140.0, 0.0)

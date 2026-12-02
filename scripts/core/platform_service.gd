@@ -7,8 +7,11 @@ extends Node
 
 ## 掌机逻辑分辨率（4:3，对应 640×480 物理屏的 0.8 倍缩放）。
 const HANDHELD_BASE_SIZE := Vector2i(800, 600)
-## 手机逻辑分辨率：低于桌面的 1600×900，减少 GPU 填充压力。
-const MOBILE_BASE_SIZE := Vector2i(1280, 720)
+## 手机逻辑分辨率：按低/中/高画质分别降到 720p / 810p / 900p。
+const MOBILE_LOW_SIZE := Vector2i(1280, 720)
+const MOBILE_MEDIUM_SIZE := Vector2i(1440, 810)
+const MOBILE_HIGH_SIZE := Vector2i(1600, 900)
+const QUALITY_TIERS := ["low", "medium", "high"]
 ## 掌机字号倍率（配合 800×600 逻辑分辨率，正文约 15-16 物理像素）。
 const HANDHELD_FONT_SCALE := 1.15
 ## 自动识别掌机的屏幕上限：640×480 / 800×600 等小屏设备。
@@ -85,7 +88,7 @@ func ui_font_scale() -> float:
 
 
 ## 启动时应用显示配置：掌机覆盖逻辑分辨率（4:3），其余沿用 project.godot。
-func apply_display_profile(window: Window) -> void:
+func apply_display_profile(window: Window, quality_tier: String = "") -> void:
 	if window == null:
 		return
 	if is_handheld():
@@ -94,18 +97,90 @@ func apply_display_profile(window: Window) -> void:
 		window.content_scale_size = HANDHELD_BASE_SIZE
 		window.content_scale_factor = 1.0
 	elif is_mobile():
+		var tier := quality_tier if QUALITY_TIERS.has(quality_tier) else detect_quality_tier()
 		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-		window.content_scale_size = MOBILE_BASE_SIZE
+		window.content_scale_size = mobile_base_size(tier)
 		window.content_scale_factor = 1.0
 
 
-## 移动端默认流畅画质：先保证帧率，玩家可在设置里改自动/高画质。
+func mobile_base_size(tier: String) -> Vector2i:
+	match tier:
+		"low":
+			return MOBILE_LOW_SIZE
+		"medium":
+			return MOBILE_MEDIUM_SIZE
+		_:
+			return MOBILE_HIGH_SIZE
+
+
+func quality_label(tier: String) -> String:
+	match tier:
+		"low":
+			return "低画质"
+		"medium":
+			return "中画质"
+		_:
+			return "高画质"
+
+
+## 按 CPU 核心、物理内存、GPU 和屏幕像素自动选择低/中/高。
+## 掌机固定低画质；桌面默认高画质。移动端评分不足时降档。
+func detect_quality_tier() -> String:
+	if is_handheld():
+		return "low"
+	if not is_mobile():
+		return "high"
+	var cores := OS.get_processor_count()
+	var total_mem_gb := 0.0
+	var memory: Variant = OS.get_memory_info()
+	if memory is Dictionary:
+		total_mem_gb = float(memory.get("physical", 0)) / 1073741824.0
+	var screen := DisplayServer.screen_get_size()
+	var pixels := maxi(1, screen.x) * maxi(1, screen.y)
+	var gpu := String(RenderingServer.get_video_adapter_name()).to_lower()
+	var score := 0
+	if cores >= 8:
+		score += 2
+	elif cores >= 6:
+		score += 1
+	if total_mem_gb >= 6.0:
+		score += 2
+	elif total_mem_gb >= 4.0:
+		score += 1
+	if pixels >= 2073600:
+		score += 1
+	if gpu.contains("mali-g7") or gpu.contains("mali-g6") or gpu.contains("adreno 6") or gpu.contains("adreno 7") or gpu.contains("apple gpu"):
+		score += 1
+	elif gpu.contains("mali-g5") or gpu.contains("adreno 5") or gpu.contains("powervr") or gpu.contains("swiftshader"):
+		score -= 1
+	if screen.x <= 1280 or screen.y <= 720:
+		score -= 1
+	if score >= 6:
+		return "high"
+	if score >= 3:
+		return "medium"
+	return "low"
+
+
+func lod_switch_distance(tier: String) -> float:
+	if not (is_mobile() or is_handheld()):
+		return 52.0
+	match tier:
+		"low":
+			return 34.0
+		"medium":
+			return 42.0
+		_:
+			return 52.0
+
+
+## 首次启动/未手动选择时使用硬件检测结果。
 func default_quality() -> String:
-	return "low" if (is_mobile() or is_handheld()) else "high"
+	return detect_quality_tier()
 
 
-## 是否默认精简非关键特效；移动端先靠低画质档控帧，保留伤害数字等战斗反馈。
+## 是否默认精简非关键特效；先靠低/中画质档控帧，保留伤害数字等战斗反馈。
 func prefers_reduced_vfx() -> bool:
 	return false
 

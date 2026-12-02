@@ -27,17 +27,28 @@ func _build() -> void:
 		content.add_child(UIKit.label("Dora 掌机：640×480 横屏 + 实体手柄；分辨率与窗口选项仅桌面生效。", 12, UIKit.COL_MUTED))
 	elif Platform.is_mobile():
 		content.add_child(UIKit.label("手机端自动横屏并适配安全区；分辨率与窗口选项仅桌面生效。", 12, UIKit.COL_MUTED))
+	var quality_keys := ["low", "medium", "high"]
 	var quality := OptionButton.new()
-	quality.add_item("高画质（光影与远景全开）", 0)
-	quality.add_item("流畅画质（精简光影，帧率优先）", 1)
-	quality.add_item("自动（低于 50 帧自动降档）", 2)
-	quality.selected = int({"high": 0, "low": 1, "auto": 2}.get(Meta.quality, 0))
+	quality.add_item("低画质（帧率优先）", 0)
+	quality.add_item("中画质（平衡）", 1)
+	quality.add_item("高画质（光影全开）", 2)
+	quality.selected = maxi(0, quality_keys.find(Meta.quality))
 	quality.item_selected.connect(func(index: int) -> void:
-		Meta.quality = ["high", "low", "auto"][index]
+		Meta.quality = quality_keys[index]
 		Meta.quality_explicit = true
 		Meta.save_meta()
 	)
-	content.add_child(_field_row("画质档", "下局战场生效", quality))
+	content.add_child(_field_row("画质档", "首次启动自动识别；手动选择后固定", quality))
+
+	var detect := UIKit.button("重新检测硬件（推荐：%s）" % Platform.quality_label(Platform.detect_quality_tier()), func() -> void:
+		var tier := Platform.detect_quality_tier()
+		Meta.quality = tier
+		Meta.quality_explicit = false
+		Meta.save_meta()
+		quality.selected = maxi(0, quality_keys.find(tier))
+	, 0)
+	detect.custom_minimum_size = Vector2(300, 36)
+	content.add_child(_field_row("自动检测", "按 CPU / 内存 / GPU / 屏幕重新选择", detect))
 
 	var display_checks: Dictionary = {}
 	var resolution := OptionButton.new()

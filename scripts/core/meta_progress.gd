@@ -50,13 +50,17 @@ var save_path_override: String = ""
 
 
 func _ready() -> void:
-	# 掌机首次启动（无存档）默认自动画质 + 精简特效；有存档时尊重玩家设置。
-	quality = Platform.default_quality()
+	# 首次启动按硬件自动选择低/中/高；玩家手动改过后沿用其选择。
+	quality = Platform.detect_quality_tier()
 	reduced_vfx = Platform.prefers_reduced_vfx()
 	load_meta()
+	if OS.is_debug_build():
+		print("[画质] 自动检测=%s 当前=%s 手动固定=%s" % [
+			Platform.detect_quality_tier(), quality, str(quality_explicit),
+		])
 	if get_window() != null:
-		# 掌机先用 800×600 逻辑分辨率覆盖工程默认；字号由 UIKit 统一放大。
-		Platform.apply_display_profile(get_window())
+		# 掌机 800×600；手机按画质档切换 720p/810p/900p。
+		Platform.apply_display_profile(get_window(), quality)
 		var target_scale := maxf(ui_scale, Platform.mobile_ui_scale())
 		if not Platform.is_handheld():
 			get_window().content_scale_factor = clampf(target_scale, 1.0, 1.3)
@@ -148,10 +152,13 @@ func load_meta() -> void:
 	music_volume = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
 	sfx_volume = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(save.get("fullscreen", false))
-	quality = String(save.get("quality", Platform.default_quality()))
+	quality = String(save.get("quality", Platform.detect_quality_tier()))
 	quality_explicit = bool(save.get("quality_explicit", false))
-	if Platform.is_mobile() and not quality_explicit:
-		quality = Platform.default_quality()
+	if quality == "auto" or not Platform.QUALITY_TIERS.has(quality):
+		quality = Platform.detect_quality_tier()
+		quality_explicit = false
+	if not quality_explicit:
+		quality = Platform.detect_quality_tier()
 	cheat_mode = bool(save.get("cheat_mode", false))
 	screen_shake = bool(save.get("screen_shake", true))
 	reduced_vfx = bool(save.get("reduced_vfx", Platform.prefers_reduced_vfx()))
@@ -216,9 +223,9 @@ func _migrate_save(raw: Dictionary) -> Dictionary:
 			save["city_progress"] = _default_city_progress()
 		if not (save.get("flags", null) is Dictionary):
 			save["flags"] = {}
-	var quality := String(save.get("quality", "high"))
-	if not ["high", "low", "auto"].has(quality):
-		save["quality"] = "high"
+	var quality := String(save.get("quality", Platform.detect_quality_tier()))
+	if not Platform.QUALITY_TIERS.has(quality):
+		save["quality"] = Platform.detect_quality_tier()
 	var resolution := String(save.get("resolution", "1600x900"))
 	if not RESOLUTION_MODES.has(resolution):
 		save["resolution"] = "1600x900"
