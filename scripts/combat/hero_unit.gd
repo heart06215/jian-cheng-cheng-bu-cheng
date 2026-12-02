@@ -58,6 +58,8 @@ var buffered_bow_charge: float = -1.0
 var _bow_full_cued: bool = false
 ## 弓的最短蓄力时间；低于此值松开视为取消，不再有“点按速射”。
 const BOW_MIN_CHARGE_SECONDS := 0.35
+## 弓的满蓄时间：伤害随按住时长线性提升，2 秒封顶。
+const BOW_MAX_CHARGE_SECONDS := 2.0
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
@@ -518,7 +520,7 @@ func _release_bow_charge() -> void:
 		buffered_bow_charge = -1.0
 		_bow_full_cued = false
 		return
-	var ratio := clampf(held / 1.1, 0.0, 1.0)
+	var ratio := clampf(held / BOW_MAX_CHARGE_SECONDS, 0.0, 1.0)
 	if attack_cd > 0.0:
 		buffered_bow_charge = ratio
 		return
@@ -954,7 +956,7 @@ func _update_aim_indicator() -> void:
 		aim_reticle.visible = show_reticle
 		var charge_ratio := 0.0
 		if bow_charging:
-			charge_ratio = clampf((GameClock.game_seconds - bow_charge_start) / 1.1, 0.0, 1.0)
+			charge_ratio = clampf((GameClock.game_seconds - bow_charge_start) / BOW_MAX_CHARGE_SECONDS, 0.0, 1.0)
 			if charge_ratio >= 0.99 and not _bow_full_cued:
 				_bow_full_cued = true
 				AudioManager.play_sfx("ui_click", -12.0, 1.45)

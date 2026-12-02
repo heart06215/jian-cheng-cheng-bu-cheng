@@ -231,7 +231,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 自动模式与掌机自动瞄准不受朝向改动影响：仍保持朝敌人/瞄准方向。
 - 自动验证（`tests/combat_rules.gd::_test_combat_feel`）：移动朝向误差 0.39 rad（平滑过渡、非瞬移）、出手转向误差 0.00 rad、护盾可见、满蓄准星 1.44×、镜头前瞻 2.20 m、顿帧 0.08×、前踏冲量 2.00、音效音高 0.93–1.07 随机。
 - 战法观感：滚木先从城头高度（y≈5.4）砸下 0.26 s，再向前滚 1.0 s；火油先抛桶 0.22 s 再引爆，火团改为体素自发光方块。证据：`.screenshots/32_rolling_logs.gif`、`33_fire_barrel.gif`、`34_tactics_sheet.png`。
-- 弓：只能蓄力攻击。按住开始蓄力，至少 0.35 s 后松开才射箭；点按或不足 0.35 s 松开取消，不再有速射。自动战斗的弓 AI 按 0.85 蓄力处理。
+- 弓：只能蓄力攻击。按住开始蓄力，至少 0.35 s 后松开才射箭；点按或不足 0.35 s 松开取消，不再有速射。伤害随蓄力时长线性提升，**2 s 满蓄封顶**（约 0.9×→1.9× 伤害，满蓄额外获得穿透/重箭）。自动战斗的弓 AI 按 0.85 蓄力处理。
 - ch01 护撤计分：`ScoringService.escort_score()` 使用 护撤 35% + 城防 45% + 击杀 20%，其余章节仍为击杀 70% + 城防 30%；结算页读取 `score_mode/score_weights` 显示权重。
 - 卡牌节奏：ch01 `opening_card_batch=3`、`mid_card_batch=2`；ch02/ch03 均为 1/1（`content/chapters/chapters.json`）。
 - ch01 数值：`enemy_alive_cap=80`、`wall_hp=36000`、`wall_damage_reduction=0.10`；教学要求 18 人 + 2 座塔。试玩数据见 `docs/qa/balance_20261201.md`。

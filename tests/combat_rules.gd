@@ -774,6 +774,34 @@ func _test_bow_charge() -> void:
 	check(charged.speed < mid_speed, "蓄满箭弹速低于半蓄力")
 	check(charged.penetration >= 2, "蓄满弓获得穿透")
 	check(charged.is_heavy, "蓄满弓视为重箭")
+
+	# 伤害随蓄力时长提升，2 秒封顶。
+	_clear_projectiles()
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.bow_charging = true
+	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 1.0
+	battle.hero_unit._release_bow_charge()
+	await get_tree().process_frame
+	var one_sec: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	var one_sec_damage := one_sec.damage
+	_clear_projectiles()
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.bow_charging = true
+	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 2.0
+	battle.hero_unit._release_bow_charge()
+	await get_tree().process_frame
+	var two_sec: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	var two_sec_damage := two_sec.damage
+	_clear_projectiles()
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.bow_charging = true
+	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 3.0
+	battle.hero_unit._release_bow_charge()
+	await get_tree().process_frame
+	var three_sec: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	var three_sec_damage := three_sec.damage
+	check(two_sec_damage > one_sec_damage * 1.2, "蓄力 2 秒伤害明显高于 1 秒")
+	almost(two_sec_damage, three_sec_damage, "蓄力超过 2 秒伤害封顶", 0.01)
 	_clear_projectiles()
 	Run.hero_bow_tier = 0
 
@@ -1332,7 +1360,7 @@ func _test_combat_feel() -> void:
 	battle.hero_unit.weapon = Content.weapon("bow")
 	battle.hero_unit.refresh_modifiers()
 	battle.hero_unit.bow_charging = true
-	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 1.2
+	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 2.05
 	battle.hero_unit._bow_full_cued = false
 	battle.hero_unit._update_aim_indicator()
 	var reticle_scale: float = battle.hero_unit.aim_reticle.scale.x
