@@ -247,7 +247,10 @@ func _make_industry_row(entry: Dictionary) -> Control:
 
 func _refresh_wall_material() -> void:
 	if wall_material_label != null:
+		var bonus := int(round(Run.wall_hp_bonus() * 100.0))
 		wall_material_label.text = "城墙等级：%s" % Run.wall_material_label()
+		if bonus > 0:
+			wall_material_label.text += "（耐久 +%d%%）" % bonus
 	var next := Run.wall_next_material()
 	for key: String in wall_material_buttons.keys():
 		var button: Button = wall_material_buttons[key]

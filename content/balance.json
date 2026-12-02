@@ -4,6 +4,11 @@
   "enemy_alive_cap": 150,
   "wall": {
     "max_hp": 42000,
+    "tier_hp_bonus": {
+      "earth": 0.0,
+      "wood": 0.12,
+      "stone": 0.3
+    },
     "repair_ratio": 0.25,
     "repair_cost": {
       "materials": 140,

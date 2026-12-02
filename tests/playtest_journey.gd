@@ -179,6 +179,15 @@ func _run() -> void:
 		await _click_text("选择")
 		await _click_text("知道了")
 	await _wait(1.8)
+	var taken_names: Array[String] = []
+	for entry: Variant in Run.taken_upgrades:
+		if entry is Dictionary:
+			taken_names.append("%s[%s]" % [String(entry.get("name", entry.get("id", ""))), String(entry.get("phase", "?"))])
+	print("[试玩卡牌] prep_cards_taken=%d / limit=%d" % [Run.prep_cards_taken, Run.prep_card_limit])
+	print("[试玩卡牌] 已选 %d 张：%s ｜ 标签 %s ｜ 羁绊 %s ｜ 关键 grants %s" % [
+		taken_names.size(), "、".join(taken_names), str(Run.card_tag_counts()),
+		str(Run.bond_levels), str(Run.grants.keys()),
+	])
 	await _shot("15_results")
 	_log("结算 scene=" + _scene_name())
 

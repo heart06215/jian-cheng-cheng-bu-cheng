@@ -402,6 +402,13 @@ func wall_tier() -> int:
 	return int(WALL_TIER.get(wall_material, 1))
 
 
+## 城墙材质档位提供的最大耐久加成；数值集中在 balance.wall.tier_hp_bonus。
+func wall_hp_bonus(material: String = "") -> float:
+	var key := material if material != "" else wall_material
+	var table: Dictionary = Content.balance.get("wall", {}).get("tier_hp_bonus", {})
+	return float(table.get(key, 0.0))
+
+
 func wall_material_label() -> String:
 	return String(WALL_LABEL.get(wall_material, WALL_LABEL["earth"]))
 

@@ -26,6 +26,11 @@ const VFX_BOSS_POISON := "res://assets/glb/vfx/vfx_boss_poison.glb"
 const VFX_BOSS_CANNON := "res://assets/glb/vfx/vfx_boss_cannon.glb"
 const VFX_BOSS_SLAM := "res://assets/glb/vfx/vfx_boss_slam.glb"
 const VFX_BOSS_BREAK := "res://assets/glb/vfx/vfx_boss_break.glb"
+const VFX_BOSS_TELEGRAPH_POISON := "res://assets/glb/vfx/vfx_boss_telegraph_poison.glb"
+const VFX_BOSS_TELEGRAPH_CANNON := "res://assets/glb/vfx/vfx_boss_telegraph_cannon.glb"
+const VFX_BOSS_TELEGRAPH_SLAM := "res://assets/glb/vfx/vfx_boss_telegraph_slam.glb"
+const VFX_BOSS_TELEGRAPH_VOLLEY := "res://assets/glb/vfx/vfx_boss_telegraph_volley.glb"
+const VFX_BOSS_TELEGRAPH_CHARGE := "res://assets/glb/vfx/vfx_boss_telegraph_charge.glb"
 const VFX_LAST_STAND := "res://assets/glb/vfx/vfx_last_stand.glb"
 const VFX_SKYFIRE := "res://assets/glb/vfx/vfx_skyfire.glb"
 const VFX_SOUL_TIDE := "res://assets/glb/vfx/vfx_soul_tide.glb"
@@ -103,7 +108,7 @@ var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
 var endless_boss_timer: float = 0.0
 var endless_bosses: int = 0
-var charge_warning: MeshInstance3D = null
+var charge_warning: Node3D = null
 var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
 var _wall_shake_cd: float = 0.0
@@ -646,10 +651,17 @@ func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int
 	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_FILL_WIDTH * ratio, UNIT_BAR_FILL_HEIGHT, 1.0)), fill_origin))
 
 
+## 城防上限 = 章节基础耐久 ×（1 + 城墙档位加成 + 卡牌/科技加成）。
+func wall_max_hp_value() -> float:
+	var wall_cfg: Dictionary = Content.balance.get("wall", {})
+	var base := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0)))
+	return base * (1.0 + Run.wall_hp_bonus() + Run.modifier("wall_max_hp"))
+
+
 func _setup_defense() -> void:
 	var wall_cfg: Dictionary = Content.balance.get("wall", {})
 	defense = DefenseService.new()
-	var wall_max := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0))) * (1.0 + Run.modifier("wall_max_hp"))
+	var wall_max := wall_max_hp_value()
 	defense.setup(wall_max, float(wall_cfg.get("repair_ratio", 0.25)), wall_cfg.get("repair_cost", {"materials": 140, "gold": 45}))
 	defense.set_spend_callback(Economy.try_spend)
 	defense.repair_ratio_bonus = Run.modifier("repair_ratio")
@@ -821,7 +833,15 @@ func toggle_strategy() -> void:
 
 
 func _preload_telegraph_assets() -> void:
-	for path: String in [VFX_ENEMY_TELEGRAPH_MELEE, VFX_ENEMY_TELEGRAPH_RANGED]:
+	for path: String in [
+		VFX_ENEMY_TELEGRAPH_MELEE,
+		VFX_ENEMY_TELEGRAPH_RANGED,
+		VFX_BOSS_TELEGRAPH_POISON,
+		VFX_BOSS_TELEGRAPH_CANNON,
+		VFX_BOSS_TELEGRAPH_SLAM,
+		VFX_BOSS_TELEGRAPH_VOLLEY,
+		VFX_BOSS_TELEGRAPH_CHARGE,
+	]:
 		if ResourceLoader.exists(path):
 			_effect_scene_cache[path] = load(path)
 
@@ -1914,20 +1934,61 @@ func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source:
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
 		var hero_dist := point.distance_to(hero_unit.global_position)
-		if hero_dist <= radius + hero_unit.body_radius:
+		if hero_dist <= radius:
 			apply_damage(source, hero_unit, damage, false, true)
-	var radius_sq := radius * radius
 	var snapshot: Array[CombatUnit] = pool.duplicate()
 	for unit: CombatUnit in snapshot:
 		if not is_instance_valid(unit) or not unit.alive or unit == exclude:
 			continue
-		if point.distance_squared_to(unit.global_position) <= radius_sq:
+		# 圆形预警与命中都用同一半径：圆心进入圈内才算命中，边界不额外放宽。
+		if point.distance_to(unit.global_position) <= radius:
 			apply_damage(source, unit, damage, false, true)
 			if player_blast and Run.modifier("blast_knockback") > 0.0:
 				var push := unit.global_position - point
 				push.y = 0.0
 				if push.length() > 0.05:
 					unit.apply_knockback(push.normalized(), Run.modifier("blast_knockback"))
+
+
+## 直线冲锋的扫掠命中：到线段的最短距离进入半径即算命中。
+func aoe_damage_segment(team: int, from: Vector3, to: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
+	var player_blast := team == CombatUnit.Team.ALLY
+	if player_blast:
+		damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
+		radius *= 1.0 + Run.modifier("blast_radius")
+	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
+	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
+		if _flat_distance_to_segment(hero_unit.global_position, from, to) <= radius:
+			apply_damage(source, hero_unit, damage, false, true)
+	var snapshot: Array[CombatUnit] = pool.duplicate()
+	for unit: CombatUnit in snapshot:
+		if not is_instance_valid(unit) or not unit.alive or unit == exclude:
+			continue
+		if _flat_distance_to_segment(unit.global_position, from, to) <= radius:
+			apply_damage(source, unit, damage, false, true)
+			if player_blast and Run.modifier("blast_knockback") > 0.0:
+				var closest := _closest_point_on_segment_xz(unit.global_position, from, to)
+				var push := unit.global_position - closest
+				push.y = 0.0
+				if push.length() > 0.05:
+					unit.apply_knockback(push.normalized(), Run.modifier("blast_knockback"))
+
+
+func _closest_point_on_segment_xz(point: Vector3, from: Vector3, to: Vector3) -> Vector3:
+	var p := Vector3(point.x, 0.0, point.z)
+	var a := Vector3(from.x, 0.0, from.z)
+	var b := Vector3(to.x, 0.0, to.z)
+	var ab := b - a
+	var length_sq := ab.length_squared()
+	if length_sq <= 0.000001:
+		return a
+	var t := clampf((p - a).dot(ab) / length_sq, 0.0, 1.0)
+	return a + ab * t
+
+
+func _flat_distance_to_segment(point: Vector3, from: Vector3, to: Vector3) -> float:
+	var p := Vector3(point.x, 0.0, point.z)
+	return p.distance_to(_closest_point_on_segment_xz(point, from, to))
 
 
 func wall_plane_z() -> float:
@@ -1940,23 +2001,85 @@ func add_shake(amount: float) -> void:
 	shake_amount = maxf(shake_amount, amount)
 
 
+func _boss_telegraph_path(kind: String) -> String:
+	match kind:
+		"poison":
+			return VFX_BOSS_TELEGRAPH_POISON
+		"cannon":
+			return VFX_BOSS_TELEGRAPH_CANNON
+		"slam":
+			return VFX_BOSS_TELEGRAPH_SLAM
+		"volley":
+			return VFX_BOSS_TELEGRAPH_VOLLEY
+		"charge":
+			return VFX_BOSS_TELEGRAPH_CHARGE
+	return ""
+
+
+## Boss 预警属于必读信息：不受 reduced_vfx / 特效预算裁剪，确保范围始终可见。
+func _spawn_boss_telegraph(kind: String, point: Vector3, radius: float) -> Node3D:
+	var path := _boss_telegraph_path(kind)
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var packed: Resource = _effect_scene_cache.get(path)
+	if packed == null:
+		packed = load(path)
+		_effect_scene_cache[path] = packed
+	if not (packed is PackedScene):
+		return null
+	var node := (packed as PackedScene).instantiate() as Node3D
+	if node == null:
+		return null
+	add_child(node)
+	node.position = point + Vector3(0, 0.08, 0)
+	node.scale = Vector3(radius, 1.0, radius)
+	VoxelModel.apply_vertex_colors(node)
+	return node
+
+
+## 冲锋直道：length 是 Boss 实际冲刺距离，特效向起点后方和终点前方各补一个半径，
+## 与沿途扫掠伤害的胶囊范围完全一致。
+func _spawn_charge_telegraph(origin: Vector3, dir: Vector3, radius: float, length: float) -> Node3D:
+	if not ResourceLoader.exists(VFX_BOSS_TELEGRAPH_CHARGE):
+		return null
+	var packed: Resource = _effect_scene_cache.get(VFX_BOSS_TELEGRAPH_CHARGE)
+	if packed == null:
+		packed = load(VFX_BOSS_TELEGRAPH_CHARGE)
+		_effect_scene_cache[VFX_BOSS_TELEGRAPH_CHARGE] = packed
+	if not (packed is PackedScene):
+		return null
+	var node := (packed as PackedScene).instantiate() as Node3D
+	if node == null:
+		return null
+	add_child(node)
+	node.position = origin - dir * radius + Vector3(0, 0.08, 0)
+	node.rotation.y = atan2(dir.x, dir.z)
+	node.scale = Vector3(radius, 1.0, (length + radius * 2.0) / 4.0)
+	VoxelModel.apply_vertex_colors(node)
+	return node
+
+
 func show_charge_warning(origin: Vector3, direction: Vector3, radius: float, length: float) -> void:
 	clear_charge_warning()
-	var node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(radius * 2.0, 0.06, length)
-	node.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.28, 0.2, 0.3)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.no_depth_test = true
-	node.material_override = material
 	var dir := direction
 	dir.y = 0.0
 	if dir.length() < 0.01:
 		dir = Vector3(0, 0, 1)
 	dir = dir.normalized()
+	var node := _spawn_charge_telegraph(origin, dir, radius, length)
+	if node != null:
+		charge_warning = node
+		return
+	node = MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(radius * 2.0, 0.06, length + radius * 2.0)
+	(node as MeshInstance3D).mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.28, 0.2, 0.3)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.no_depth_test = true
+	(node as MeshInstance3D).material_override = material
 	node.position = origin + dir * (length * 0.5)
 	node.position.y = 0.08
 	node.rotation.y = atan2(dir.x, dir.z)
@@ -2771,8 +2894,10 @@ func _warning_ring(point: Vector3, radius: float) -> MeshInstance3D:
 	add_child(ring)
 	return ring
 
-func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, team: int, source: Node) -> void:
-	var warning := _warning_ring(point, radius)
+func delayed_aoe(point: Vector3, radius: float, damage: float, delay: float, team: int, source: Node, kind: String = "") -> void:
+	var warning: Node3D = _spawn_boss_telegraph(kind, point, radius) if kind != "" else null
+	if warning == null:
+		warning = _warning_ring(point, radius)
 	pending_aoe.append({
 		"point": point,
 		"radius": radius,
@@ -3388,8 +3513,10 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 	AudioManager.play_sfx("upgrade", -9.0)
 	hud.hide_upgrade()
 	upgrade_open = false
+	# 队列数包含“当前这张”；先把当前消费掉，再决定是否弹下一张，避免 3 连抽变成 4 张。
 	if _queued_upgrade_picks > 0 and not ended:
 		_queued_upgrade_picks -= 1
+	if _queued_upgrade_picks > 0 and not ended:
 		_offer_upgrade()
 		if upgrade_open:
 			return
@@ -3486,12 +3613,15 @@ func _refresh_from_modifiers() -> void:
 	if defense != null:
 		defense.repair_ratio_bonus = Run.modifier("repair_ratio")
 		defense.repair_discount = Run.modifier("repair_discount")
-		var wall_cfg: Dictionary = Content.balance.get("wall", {})
-		var new_max := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0))) * (1.0 + Run.modifier("wall_max_hp"))
+		var new_max := wall_max_hp_value()
 		if not is_equal_approx(new_max, defense.max_hp):
-			var ratio := defense.hp_ratio()
+			# 上限提升要兑现成当前耐久：补足新增差额，而不是只按比例缩放。
+			var delta := new_max - defense.max_hp
+			if delta > 0.0 and not defense.broken:
+				defense.hp = minf(new_max, defense.hp + delta)
+			else:
+				defense.hp = clampf(defense.hp, 0.0, new_max)
 			defense.max_hp = new_max
-			defense.hp = clampf(new_max * ratio, 0.0, new_max)
 			defense.hp_changed.emit(defense.hp, defense.max_hp)
 
 

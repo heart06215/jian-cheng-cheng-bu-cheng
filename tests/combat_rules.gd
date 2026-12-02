@@ -39,6 +39,9 @@ func _ready() -> void:
 	await _test_zero_ally_and_resources()
 	await _test_arena_and_los()
 	await _test_wall_runner()
+	await _test_wall_durability()
+	await _test_aoe_edges()
+	await _test_boss_telegraphs()
 	await _test_ally_revive()
 	await _test_sword_block()
 	await _test_damage_stats()
@@ -46,6 +49,7 @@ func _ready() -> void:
 	await _test_bow_charge()
 	await _test_gemini_cards()
 	await _test_card_v2_effects()
+	await _test_card_queue()
 	await _test_team_buff_separation()
 	await _test_combat_feel()
 	print("战斗规则回归：%d 通过，%d 失败" % [passed, failed])
@@ -170,7 +174,7 @@ func _test_ai_aim() -> void:
 	battle.hero_unit.auto_mode = true
 	battle.hero_unit.attack_cd = 0.0
 	var count_before: int = battle.projectiles.size()
-	battle.hero_unit.attack_if_ready()
+	battle.hero_unit.attack_if_ready(1.0)
 	await get_tree().process_frame
 	check(battle.projectiles.size() > count_before, "战略 AI 在鼠标反方向仍能出手")
 	if battle.projectiles.size() > count_before:
@@ -270,7 +274,7 @@ func _test_mechanics() -> void:
 	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
 	battle.hero_unit.attack_cd = 0.0
 	var before_count: int = battle.projectiles.size()
-	battle.hero_unit.attack_if_ready()
+	battle.hero_unit.attack_if_ready(1.0)
 	await get_tree().process_frame
 	check(battle.projectiles.size() - before_count == 3, "连珠箭一次射出 3 支箭")
 	for projectile: Node in battle.projectiles.duplicate():
@@ -280,7 +284,7 @@ func _test_mechanics() -> void:
 	Run.grants.clear()
 	Run.grants["explosive"] = true
 	battle.hero_unit.attack_cd = 0.0
-	battle.hero_unit.attack_if_ready()
+	battle.hero_unit.attack_if_ready(1.0)
 	await get_tree().process_frame
 	var explosive_projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	check(explosive_projectile.explosive_radius > 0.0, "爆裂箭带爆炸半径")
@@ -347,7 +351,7 @@ func _test_profiles() -> void:
 	for tier in [1, 2, 3]:
 		Run.hero_bow_tier = tier
 		battle.hero_unit.attack_cd = 0.0
-		battle.hero_unit.attack_if_ready()
+		battle.hero_unit.attack_if_ready(1.0)
 		var projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 		if tier == 1:
 			check(projectile.penetration == 2, "英雄贯阵箭 I 命中上限 2")
@@ -355,7 +359,7 @@ func _test_profiles() -> void:
 			check(projectile.penetration == 3, "英雄贯阵箭 II 命中上限 3")
 		else:
 			check(projectile.is_heavy, "英雄重矢为重型弹体")
-			almost(projectile.damage, battle.hero_unit.attack_damage * 1.38, "重矢伤害 ×1.38", 0.2)
+			almost(projectile.damage, battle.hero_unit.attack_damage * 1.38 * 1.90, "重矢伤害 ×1.38（含满蓄 1.9）", 0.3)
 			check(projectile.speed < 34.0, "重矢弹速下降")
 			check(battle.hero_unit.attack_cd > battle.hero_unit.attack_interval, "重矢出手间隔变长")
 	# 弩塔重弩矢
@@ -457,6 +461,115 @@ func _test_arena_and_los() -> void:
 		min_wall_x = minf(min_wall_x, pos.x)
 		max_wall_x = maxf(max_wall_x, pos.x)
 	check(min_wall_x <= -36.0 and max_wall_x >= 36.0, "左右翼墙段已覆盖扩展区")
+
+
+func _test_wall_durability() -> void:
+	await _clear_battlefield()
+	Run.modifiers.erase("wall_max_hp")
+	Run.wall_material = "earth"
+	var earth_max: float = battle.wall_max_hp_value()
+	Run.wall_material = "wood"
+	var wood_max: float = battle.wall_max_hp_value()
+	Run.wall_material = "stone"
+	var stone_max: float = battle.wall_max_hp_value()
+	check(wood_max > earth_max and stone_max > wood_max, "土→木→石逐级提高城防上限")
+
+	Run.wall_material = "earth"
+	battle.defense.broken = false
+	battle.defense.max_hp = battle.wall_max_hp_value()
+	battle.defense.hp = battle.defense.max_hp * 0.5
+	var before_hp: float = battle.defense.hp
+	var before_max: float = battle.defense.max_hp
+	Run.add_modifier("wall_max_hp", 0.5)
+	battle._refresh_from_modifiers()
+	almost(battle.defense.max_hp, before_max * 1.5, "城防上限按 +50% 提升", 0.5)
+	almost(battle.defense.hp, before_hp + before_max * 0.5, "上限提升同时补足等量当前耐久", 0.5)
+	Run.modifiers.erase("wall_max_hp")
+	battle.defense.max_hp = battle.wall_max_hp_value()
+	battle.defense.hp = battle.defense.max_hp
+	battle.defense.hp_changed.emit(battle.defense.hp, battle.defense.max_hp)
+
+
+func _test_aoe_edges() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	var center := Vector3(0, 0, 20)
+	battle.spawn_enemy_at("grunt", center + Vector3(4.99, 0, 0), 0.0)
+	var edge_in: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	edge_in.max_hp = 500.0
+	edge_in.hp = 500.0
+	edge_in.move_speed = 0.0
+	battle.spawn_enemy_at("grunt", center + Vector3(5.01, 0, 0), 0.0)
+	var edge_out: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	edge_out.max_hp = 500.0
+	edge_out.hp = 500.0
+	edge_out.move_speed = 0.0
+	battle.aoe_damage(CombatUnit.Team.ALLY, center, 10.0, 5.0, null)
+	almost(edge_in.hp, 490.0, "预警圈内侧边缘会被命中", 0.1)
+	almost(edge_out.hp, 500.0, "越过预警圈边缘不会受伤", 0.1)
+
+	await _clear_battlefield()
+	var from := Vector3(0, 0, 20)
+	var to := Vector3(0, 0, 30)
+	battle.spawn_enemy_at("grunt", Vector3(2.99, 0, 25), 0.0)
+	var lane_in: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	lane_in.max_hp = 500.0
+	lane_in.hp = 500.0
+	lane_in.move_speed = 0.0
+	battle.spawn_enemy_at("grunt", Vector3(3.01, 0, 25), 0.0)
+	var lane_out: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	lane_out.max_hp = 500.0
+	lane_out.hp = 500.0
+	lane_out.move_speed = 0.0
+	battle.aoe_damage_segment(CombatUnit.Team.ALLY, from, to, 10.0, 3.0, null)
+	almost(lane_in.hp, 490.0, "冲锋直道内侧边缘会命中", 0.1)
+	almost(lane_out.hp, 500.0, "越过冲锋直道边缘不会命中", 0.1)
+
+
+func _test_boss_telegraphs() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	var point := Vector3(2, 0, 12)
+	var circles := {"poison": 4.2, "cannon": 4.5, "slam": 5.2, "volley": 5.0}
+	for kind: String in circles.keys():
+		var radius := float(circles[kind])
+		battle.clear_pending_aoe(null)
+		battle.delayed_aoe(point, radius, 0.0, 60.0, CombatUnit.Team.ENEMY, null, kind)
+		var warning: Node3D = battle.pending_aoe[battle.pending_aoe.size() - 1].get("node")
+		check(warning != null, "Boss 预警 %s 已接入" % kind)
+		if warning == null:
+			continue
+		check(warning.scale.is_equal_approx(Vector3(radius, 1.0, radius)), "%s 预警按半径缩放" % kind)
+		var mesh := _first_telegraph_mesh(warning)
+		check(mesh != null, "%s 预警包含网格" % kind)
+		if mesh != null:
+			var bounds: AABB = mesh.global_transform * mesh.get_aabb()
+			almost(bounds.size.x, radius * 2.0, "%s 预警直径与命中半径一致" % kind, 0.1)
+			almost(bounds.size.z, radius * 2.0, "%s 预警纵深与命中半径一致" % kind, 0.1)
+	battle.clear_pending_aoe(null)
+
+	var origin := Vector3(8, 0, 8)
+	var radius := 3.0
+	var length := 7.0
+	battle.show_charge_warning(origin, Vector3(0, 0, 1), radius, length)
+	var charge_node: Node3D = battle.charge_warning
+	check(charge_node != null, "冲锋直道预警已接入")
+	if charge_node != null:
+		var mesh := _first_telegraph_mesh(charge_node)
+		check(mesh != null, "冲锋直道包含网格")
+		if mesh != null:
+			var bounds: AABB = mesh.global_transform * mesh.get_aabb()
+			almost(bounds.size.x, radius * 2.0, "冲锋直道宽度与命中宽度一致", 0.1)
+			almost(bounds.size.z, length + radius * 2.0, "冲锋直道长度覆盖起终点两个半径", 0.1)
+			almost(bounds.position.z, origin.z - radius, "冲锋直道从起点后一个半径开始", 0.1)
+	battle.clear_charge_warning()
+
+
+func _first_telegraph_mesh(node: Node3D) -> MeshInstance3D:
+	var found := node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		found.push_front(node)
+	return found[0] as MeshInstance3D if not found.is_empty() else null
 
 
 func _test_wall_runner() -> void:
@@ -636,18 +749,29 @@ func _test_bow_charge() -> void:
 	Run.grants.clear()
 	Run.hero_bow_tier = 0
 	battle.hero_unit.attack_cd = 0.0
-	battle.hero_unit.attack_if_ready(0.0)
+	var before_shot: int = battle.projectiles.size()
+	battle.hero_unit.attack_if_ready()
 	await get_tree().process_frame
-	var quick: Projectile = battle.projectiles[battle.projectiles.size() - 1]
-	var quick_damage := quick.damage
-	var quick_speed := quick.speed
+	check(battle.projectiles.size() == before_shot, "无蓄力参数时弓不发射（取消点按速射）")
+	battle.hero_unit.bow_charging = true
+	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 0.1
+	battle.hero_unit._release_bow_charge()
+	await get_tree().process_frame
+	check(battle.projectiles.size() == before_shot, "蓄力不足 0.35 秒松开不发射")
+	_clear_projectiles()
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.attack_if_ready(0.5)
+	await get_tree().process_frame
+	var mid: Projectile = battle.projectiles[battle.projectiles.size() - 1]
+	var mid_damage := mid.damage
+	var mid_speed := mid.speed
 	_clear_projectiles()
 	battle.hero_unit.attack_cd = 0.0
 	battle.hero_unit.attack_if_ready(1.0)
 	await get_tree().process_frame
 	var charged: Projectile = battle.projectiles[battle.projectiles.size() - 1]
-	check(charged.damage > quick_damage * 1.5, "弓蓄满伤害明显高于速射")
-	check(charged.speed < quick_speed, "蓄力箭弹速低于速射")
+	check(charged.damage > mid_damage * 1.25, "蓄满伤害明显高于半蓄力")
+	check(charged.speed < mid_speed, "蓄满箭弹速低于半蓄力")
 	check(charged.penetration >= 2, "蓄满弓获得穿透")
 	check(charged.is_heavy, "蓄满弓视为重箭")
 	_clear_projectiles()
@@ -675,7 +799,7 @@ func _test_gemini_cards() -> void:
 	battle.hero_unit.weapon_id = "bow"
 	battle.hero_unit.attack_cd = 0.0
 	var count_before: int = battle.projectiles.size()
-	battle.hero_unit.attack_if_ready()
+	battle.hero_unit.attack_if_ready(1.0)
 	await get_tree().process_frame
 	var volley: Array = []
 	for i in range(count_before, battle.projectiles.size()):
@@ -685,7 +809,7 @@ func _test_gemini_cards() -> void:
 	Run.grants["multishot"] = 2
 	battle.hero_unit.attack_cd = 0.0
 	count_before = battle.projectiles.size()
-	battle.hero_unit.attack_if_ready()
+	battle.hero_unit.attack_if_ready(1.0)
 	await get_tree().process_frame
 	volley.clear()
 	for i in range(count_before, battle.projectiles.size()):
@@ -696,9 +820,9 @@ func _test_gemini_cards() -> void:
 		for shot: Projectile in volley:
 			damages.append(shot.damage)
 		damages.sort()
-		almost(float(damages[0]), battle.hero_unit.attack_damage * 0.55, "连珠箭额外箭 55%", 0.1)
-		almost(float(damages[1]), battle.hero_unit.attack_damage * 0.55, "连珠箭第二支额外箭 55%", 0.1)
-		almost(float(damages[2]), battle.hero_unit.attack_damage, "连珠箭主箭保持 100%", 0.1)
+		var main_damage := float(damages[2])
+		almost(float(damages[0]), main_damage * 0.55, "连珠箭额外箭 55%", 0.1)
+		almost(float(damages[1]), main_damage * 0.55, "连珠箭第二支额外箭 55%", 0.1)
 	_clear_projectiles()
 
 	# 三眼铳：三道 48% 短铳，同一目标最多中两道。
@@ -863,6 +987,22 @@ func _clear_projectiles() -> void:
 		if is_instance_valid(projectile):
 			(projectile as Node).queue_free()
 	battle.projectiles.clear()
+
+
+func _test_card_queue() -> void:
+	# 3 连抽的队列数包含当前这张；回归 4+3 多送卡问题。
+	battle.ended = false
+	battle.upgrade_open = false
+	battle.hud.hide_upgrade()
+	battle._queued_upgrade_picks = 3
+	battle._upgrade_offer_index = 0
+	var card: Dictionary = Content.upgrade("hunt_mark")
+	for i in 3:
+		battle._on_upgrade_picked(card)
+		battle.upgrade_open = false
+		battle.hud.hide_upgrade()
+	check(battle._upgrade_offer_index == 2, "3 连抽只补弹 2 次（共 3 张，不再多一张）")
+	battle._queued_upgrade_picks = 0
 
 
 func _test_card_v2_effects() -> void:

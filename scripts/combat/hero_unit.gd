@@ -51,11 +51,13 @@ var shift_started_at: float = -1.0
 var buffered_attack_until: float = -1.0
 var buffered_skill_until: float = -1.0
 var buffered_secondary_until: float = -1.0
-## 弓：按住蓄力，松开射出；短按速射。
+## 弓：只能蓄力攻击——按住蓄力，松开射出；点按/不足最短蓄力不发射。
 var bow_charging: bool = false
 var bow_charge_start: float = -1.0
 var buffered_bow_charge: float = -1.0
 var _bow_full_cued: bool = false
+## 弓的最短蓄力时间；低于此值松开视为取消，不再有“点按速射”。
+const BOW_MIN_CHARGE_SECONDS := 0.35
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
@@ -508,9 +510,15 @@ func _start_bow_charge() -> void:
 func _release_bow_charge() -> void:
 	if not bow_charging:
 		return
-	var ratio := clampf((GameClock.game_seconds - bow_charge_start) / 1.1, 0.0, 1.0)
+	var held := GameClock.game_seconds - bow_charge_start
 	bow_charging = false
 	bow_charge_start = -1.0
+	# 点按/蓄力不足：取消本次射击，不再保留“点按速射”。
+	if held < BOW_MIN_CHARGE_SECONDS:
+		buffered_bow_charge = -1.0
+		_bow_full_cued = false
+		return
+	var ratio := clampf(held / 1.1, 0.0, 1.0)
 	if attack_cd > 0.0:
 		buffered_bow_charge = ratio
 		return
@@ -520,6 +528,13 @@ func _release_bow_charge() -> void:
 func attack_if_ready(charge_ratio: float = -1.0) -> void:
 	if attack_cd > 0.0 or dead:
 		return
+	# 玩家操作弓：没有蓄力参数就不出箭（阻止点按/外部误触发速射）；
+	# 自动战斗的主将没有蓄力输入，统一按高蓄力箭处理。
+	if weapon_id == "bow" and charge_ratio <= 0.0:
+		if auto_mode:
+			charge_ratio = 0.85
+		else:
+			return
 	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
 		battlefield.soul_tide_strike(position, rotation.y)
 	if String(weapon.get("type", "melee")) == "melee":

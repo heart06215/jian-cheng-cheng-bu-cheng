@@ -52,6 +52,8 @@ MAIN_MENU → CHAPTER_SELECT → PREPARATION → COMBAT → RESULTS → META(主
 
 - `DefenseService`：`max_hp / hp / repair_ratio / repair_cost / regen_per_sec / damage_multiplier`。
 - 城墙血量按旧值 ×10：ch01 30000、ch02 46000、ch03 52000；`balance.wall.max_hp` 同步为 42000。
+- 城墙档位兑现耐久：`balance.wall.tier_hp_bonus` 土 0% / 木 +12% / 石 +30%，与卡牌/科技 `wall_max_hp` 相加后乘章节基础耐久；城墙升级跨关继承。
+- 上限提升时当前耐久同步补足新增差额（不是只保持百分比）；城破后不再因上限变化回血。
 - 城墙与城门共用一条 HP（视觉局部受损不产生第二条生命值）。
 - 修复：无冷却、固定比例（默认 25%）、固定高昂成本；不递增、不递减。
 - 被动回血：默认 0；只有解锁科技后 `set_regen()` 才会生效；25% 模式下同步变慢；HP 归零后不能复活。
@@ -127,6 +129,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill_a / skill_b`；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
+- Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。回归见 `tests/combat_rules.gd::_test_aoe_edges` / `_test_boss_telegraphs`。
 - 盾刀格挡：按住右键/Q，正面约 120° 内伤害 ×0.65，举盾移速 ×0.6；格挡命中播放 `vfx_shield_block.glb`，HUD 显示“格挡中”。
 - 伤害统计：`BattleRoot.damage_stats` 按英雄/友军/防御塔/其他累计，结算页显示数值与占比。
 - 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
@@ -228,9 +231,11 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 自动模式与掌机自动瞄准不受朝向改动影响：仍保持朝敌人/瞄准方向。
 - 自动验证（`tests/combat_rules.gd::_test_combat_feel`）：移动朝向误差 0.39 rad（平滑过渡、非瞬移）、出手转向误差 0.00 rad、护盾可见、满蓄准星 1.44×、镜头前瞻 2.20 m、顿帧 0.08×、前踏冲量 2.00、音效音高 0.93–1.07 随机。
 - 战法观感：滚木先从城头高度（y≈5.4）砸下 0.26 s，再向前滚 1.0 s；火油先抛桶 0.22 s 再引爆，火团改为体素自发光方块。证据：`.screenshots/32_rolling_logs.gif`、`33_fire_barrel.gif`、`34_tactics_sheet.png`。
+- 弓：只能蓄力攻击。按住开始蓄力，至少 0.35 s 后松开才射箭；点按或不足 0.35 s 松开取消，不再有速射。自动战斗的弓 AI 按 0.85 蓄力处理。
 - ch01 护撤计分：`ScoringService.escort_score()` 使用 护撤 35% + 城防 45% + 击杀 20%，其余章节仍为击杀 70% + 城防 30%；结算页读取 `score_mode/score_weights` 显示权重。
 - 卡牌节奏：ch01 `opening_card_batch=3`、`mid_card_batch=2`；ch02/ch03 均为 1/1（`content/chapters/chapters.json`）。
 - ch01 数值：`enemy_alive_cap=80`、`wall_hp=36000`、`wall_damage_reduction=0.10`；教学要求 18 人 + 2 座塔。试玩数据见 `docs/qa/balance_20261201.md`。
+- 城墙档位与命中边缘复核（2026-12-02）：木墙/石墙分别提供 +12%/+30% 城防上限；Boss 预警与命中半径统一。18 人 + 木墙 + 2 塔在 seed 7103 剩 60% 城防，5 长枪仍在 169 s 破城。
 - 章节级城墙减伤：`Flow.apply_run_bonuses()` 读取 `chapter.wall_damage_reduction` 写入 `Run.modifier("wall_damage_reduction")`。
 
 ## 12. 规则不变式清单（代码审查用）

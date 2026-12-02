@@ -16,6 +16,7 @@ var cannon_cd: float = 7.0
 var mechanics: Array = []
 var charge_dir: Vector3 = Vector3.ZERO
 var _charge_tick: float = 0.0
+var _charge_prev_position: Vector3 = Vector3.ZERO
 var telegraph_node: Node3D = null
 var charge_length: float = 12.0
 ## 韧性：蓄力/冲锋/齐射被重击打断；破防 3 秒，期间受到伤害 +35%。
@@ -84,6 +85,7 @@ func think(d: float) -> void:
 			state_timer = 1.1
 			speed_mult = 2.4
 			_charge_tick = 0.0
+			_charge_prev_position = position
 			# 冲锋方向在前摇开始时已锁定，出招时不再重算
 		return
 
@@ -93,7 +95,14 @@ func think(d: float) -> void:
 		_desired_dir = charge_dir
 		if _charge_tick <= 0.0:
 			_charge_tick = 0.35
-			battlefield.aoe_damage(team, position, float(boss_cfg.get("charge_damage", 40)), float(boss_cfg.get("charge_radius", 3.0)), self)
+			# 按“上一采样点 → 当前位置”的扫掠线段结算，命中范围与直道预警一致。
+			var from := _charge_prev_position
+			var to := position
+			_charge_prev_position = to
+			if battlefield.has_method("aoe_damage_segment"):
+				battlefield.aoe_damage_segment(team, from, to, float(boss_cfg.get("charge_damage", 40)), float(boss_cfg.get("charge_radius", 3.0)), self)
+			else:
+				battlefield.aoe_damage(team, position, float(boss_cfg.get("charge_damage", 40)), float(boss_cfg.get("charge_radius", 3.0)), self)
 			battlefield.add_shake(0.25)
 		if state_timer <= 0.0:
 			state = State.NORMAL
@@ -119,7 +128,7 @@ func think(d: float) -> void:
 			if charge_dir.length() < 0.01:
 				charge_dir = Vector3(0, 0, 1)
 			var warning_radius := float(boss_cfg.get("charge_radius", 3.0))
-			var warning_length := move_speed * 2.4 * 1.1 + warning_radius
+			var warning_length := move_speed * 2.4 * 1.1
 			battlefield.show_charge_warning(position, charge_dir, warning_radius, warning_length)
 			charge_length = warning_length
 			if model_instance != null:
@@ -223,14 +232,14 @@ func _volley() -> void:
 		point = aim.global_position
 	if model_instance != null:
 		model_instance.play("skill_b", true)
-	battlefield.delayed_aoe(point, float(boss_cfg.get("volley_radius", 5.0)), float(boss_cfg.get("volley_damage", 30)), 0.85, team, self)
+	battlefield.delayed_aoe(point, float(boss_cfg.get("volley_radius", 5.0)), float(boss_cfg.get("volley_damage", 30)), 0.85, team, self, "volley")
 
 
 func _slam() -> void:
 	if model_instance != null:
 		model_instance.play("skill_a", true)
 	battlefield.spawn_boss_vfx("slam", global_position, float(boss_cfg.get("slam_radius", 5.0)))
-	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)), 0.65, team, self)
+	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)), 0.65, team, self, "slam")
 	battlefield.add_shake(0.2)
 
 
@@ -244,7 +253,7 @@ func _poison() -> void:
 	if model_instance != null:
 		model_instance.play("skill_a", true)
 	battlefield.spawn_boss_vfx("poison", point, float(boss_cfg.get("poison_radius", 4.2)))
-	battlefield.delayed_aoe(point, float(boss_cfg.get("poison_radius", 4.2)), float(boss_cfg.get("poison_damage", 28)), 0.8, team, self)
+	battlefield.delayed_aoe(point, float(boss_cfg.get("poison_radius", 4.2)), float(boss_cfg.get("poison_damage", 28)), 0.8, team, self, "poison")
 
 
 func _cannon() -> void:
@@ -257,7 +266,7 @@ func _cannon() -> void:
 	if model_instance != null:
 		model_instance.play("skill_a", true)
 	battlefield.spawn_boss_vfx("cannon", point, float(boss_cfg.get("cannon_radius", 4.5)))
-	battlefield.delayed_aoe(point, float(boss_cfg.get("cannon_radius", 4.5)), float(boss_cfg.get("cannon_damage", 60)), 0.85, team, self)
+	battlefield.delayed_aoe(point, float(boss_cfg.get("cannon_radius", 4.5)), float(boss_cfg.get("cannon_damage", 60)), 0.85, team, self, "cannon")
 	battlefield.add_shake(0.18)
 
 

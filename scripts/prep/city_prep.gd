@@ -1220,8 +1220,10 @@ func _make_city_hall_context() -> void:
 
 
 func _make_wall_context() -> void:
-	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池。"))
-	context_box.add_child(UIKit.label("Lv.1 土墙：基础耐久｜Lv.2 木墙：结构加固｜Lv.3 石墙：高耐久石砌，跨关继承。", 12, UIKit.COL_MUTED))
+	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池，并提高开战时的城防上限。"))
+	var wood_bonus := int(round(Run.wall_hp_bonus("wood") * 100.0))
+	var stone_bonus := int(round(Run.wall_hp_bonus("stone") * 100.0))
+	context_box.add_child(UIKit.label("Lv.1 土墙：基础耐久｜Lv.2 木墙：结构加固 +%d%%｜Lv.3 石墙：高耐久石砌 +%d%%，跨关继承。" % [wood_bonus, stone_bonus], 12, UIKit.COL_MUTED))
 	var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
 	var stats := UIKit.hbox(30)
 	context_box.add_child(stats)
@@ -1243,7 +1245,8 @@ func _make_wall_context() -> void:
 			b = UIKit.button("当前：" + label, Callable(), 0)
 			b.disabled = true
 		elif tier == current_tier + 1:
-			b = UIKit.primary_button("升级为 " + label + "  ·  " + UIKit.cost_text(next_cost), _upgrade_wall, 0, 18)
+			var bonus := int(round(Run.wall_hp_bonus(material) * 100.0))
+			b = UIKit.primary_button("升级为 %s（耐久 +%d%%） · %s" % [label, bonus, UIKit.cost_text(next_cost)], _upgrade_wall, 0, 18)
 			b.disabled = not Economy.can_afford(next_cost)
 		elif tier < current_tier:
 			b = UIKit.button("已完成：" + label, Callable(), 0)
