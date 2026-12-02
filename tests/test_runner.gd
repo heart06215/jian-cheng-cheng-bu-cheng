@@ -70,9 +70,14 @@ func _test_handheld_platform() -> void:
 	check(Platform.ui_font_scale() > 1.0, "掌机字号倍率大于 1")
 	check(UIKit.fs(17) == 20, "掌机 17 号字放大到 20")
 	check(not Platform.prefers_touch_controls(), "掌机不启用触屏摇杆")
-	check(Platform.default_quality() == "auto", "掌机默认自动画质")
+	check(Platform.default_quality() == "low", "掌机默认流畅画质")
 	Platform.force_handheld = false
 	check(not Platform.is_handheld(), "掌机标记复位")
+	Platform.force_mobile = true
+	check(Platform.is_mobile(), "手机端可通过 force_mobile 识别")
+	check(Platform.default_quality() == "low", "手机默认流畅画质")
+	check(not Platform.prefers_reduced_vfx(), "手机默认保留战斗反馈特效")
+	Platform.force_mobile = false
 	check(Platform.base_viewport_size() == Vector2i(1600, 900), "桌面逻辑分辨率保持 1600×900")
 	check(UIKit.fs(17) == 17, "桌面字号不放大")
 

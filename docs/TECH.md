@@ -203,6 +203,9 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。
 - 短屏/安全区：章节卡在高度 ≤760 或宽高比 ≥2 时压缩横幅/描述/目标行；设置/图鉴/操作指南等长面板使用可滚动 `modal_frame`；桌面窗口选项在手机端隐藏。
 - 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。
+- 移动端性能（2026-12-02）：手机逻辑分辨率降到 1280×720；默认 `quality=low`，关闭 MSAA/方向光阴影/SSAO/辉光，雨粒子 80，远景人群隐藏；VFX 预算 6、伤害数字 8、光圈 30 Hz、血条 10 Hz、分离网格 5 Hz；单位模型 LOD 切换距离 52→34 m。
+- 旧手机存档若无 `quality_explicit`，首次加载自动回到流畅画质；玩家在设置里手动改画质后才固定其选择。
+- Debug APK 每 2 秒在 logcat 输出 `[性能] fps/draws/prims/quality/reduced`，用于实机回归。MuMu（x86_64 + ARM 转译）实测 ch01 80 敌约 60 FPS、181–266 draw calls、约 15.7 万三角面。
 
 ## 11.2 Dora 掌机（吉祥机）适配（2026-12-01）
 
@@ -212,7 +215,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 战斗：掌机不创建 `MobileControls`；`HeroUnit.auto_aim_input` 在无鼠标移动时自动锁定最近敌人，轨迹球移动则恢复鼠标瞄准。
 - 战法可见性：滚木落点从城墙根（z=-20，16:9 画面之外）前移到城门前 10 m；滚木用一排带浅色木茬的程序化原木滚入敌阵，火油用无光照火球 + 火舌 + 烟，二者都不受 `reduced_vfx` 影响。
 - UI：主菜单/章节/备战/战斗 HUD/战况/结算/武库/设置均有掌机分支；公共 `modal_frame` 在掌机上强制滚动并把宽度夹到视口内。
-- 画质：掌机首次启动默认 `quality=auto`，有存档时尊重玩家设置；不再默认 `reduced_vfx`，滚木/火油等战法特效即使低特效也强制显示（`_spawn_glb_vfx(..., critical=true)` + 程序化保底）。
+- 画质：掌机首次启动默认 `quality=low`（800×600 + 低画质档），有存档时尊重玩家手动改过的画质；不再默认 `reduced_vfx`，滚木/火油等战法特效即使低特效也强制显示（`_spawn_glb_vfx(..., critical=true)` + 程序化保底）。
 - 导出：`export_presets.cfg` 新增 `Dora Handheld (Android)`（arm64-v8a，`builds/dora/yongchang-dora.apk`）。
 
 ## 11.3 战场两侧布景（2026-12-01）

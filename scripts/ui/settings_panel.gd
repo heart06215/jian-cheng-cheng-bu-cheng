@@ -34,6 +34,7 @@ func _build() -> void:
 	quality.selected = int({"high": 0, "low": 1, "auto": 2}.get(Meta.quality, 0))
 	quality.item_selected.connect(func(index: int) -> void:
 		Meta.quality = ["high", "low", "auto"][index]
+		Meta.quality_explicit = true
 		Meta.save_meta()
 	)
 	content.add_child(_field_row("画质档", "下局战场生效", quality))

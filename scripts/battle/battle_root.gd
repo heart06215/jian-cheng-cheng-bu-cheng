@@ -205,7 +205,7 @@ func _ready() -> void:
 			boss_kill_threshold = 400
 			Engine.time_scale = 2.0
 	_quality_auto = Meta.quality == "auto"
-	_quality_low = Meta.quality == "low"
+	_quality_low = Meta.quality == "low" or (_quality_auto and Platform.is_mobile())
 	_setup_environment()
 	_setup_world()
 	_setup_far_horde()
@@ -362,8 +362,10 @@ func _setup_environment() -> void:
 	env.glow_strength = 0.85
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = preset.glow_threshold
-	if _quality_low:
+	if _quality_low or Platform.is_mobile():
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	else:
+		get_viewport().msaa_3d = Viewport.MSAA_2X
 	world_env.environment = env
 	add_child(world_env)
 
@@ -372,7 +374,7 @@ func _setup_environment() -> void:
 	sun.light_color = preset.sun_color
 	sun.light_energy = preset.sun_energy
 	sun.shadow_enabled = not _quality_low
-	sun.directional_shadow_max_distance = 100.0
+	sun.directional_shadow_max_distance = 60.0 if Platform.is_mobile() else 100.0
 	add_child(sun)
 	_sun = sun
 	var cool_fill := DirectionalLight3D.new()
@@ -432,11 +434,17 @@ func _set_runtime_quality(low: bool) -> void:
 	if _sun != null:
 		_sun.shadow_enabled = not low
 	if _rain != null:
-		_rain.amount = 120 if low else 360
+		_rain.amount = _rain_amount(low)
 	if far_horde != null:
 		far_horde.visible = not low
 		far_horde.update_interval = 0.36 if low else 0.24
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if (low or Platform.is_mobile()) else Viewport.MSAA_2X
+
+
+func _rain_amount(low: bool) -> int:
+	if Platform.is_mobile():
+		return 80 if low else 160
+	return 120 if low else 360
 
 
 func _setup_world() -> void:
@@ -456,7 +464,7 @@ func _setup_weather(env: Environment) -> void:
 	var weather := String(chapter.get("weather", "clear"))
 	if weather == "rain":
 		var rain := CPUParticles3D.new()
-		rain.amount = 120 if _quality_low else 360
+		rain.amount = _rain_amount(_quality_low)
 		rain.lifetime = 1.6
 		rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		rain.emission_box_extents = Vector3(45.0, 2.0, 45.0)
@@ -846,26 +854,41 @@ func _preload_telegraph_assets() -> void:
 			_effect_scene_cache[path] = load(path)
 
 
+## 调试包每 2 秒输出帧率与绘制量，方便移动端性能回归；发行包不输出。
+var _perf_log_timer: float = 0.0
+
 func _process(delta: float) -> void:
 	_update_cursor()
 	if ended:
 		return
 	_update_auto_quality(delta)
-	vfx_budget = 10
-	damage_number_budget = 12
+	_perf_log_timer += delta
+	if _perf_log_timer >= 2.0:
+		_perf_log_timer = 0.0
+		if OS.is_debug_build():
+			print("[性能] fps=%d draws=%d prims=%d quality=%s reduced=%s" % [
+				Engine.get_frames_per_second(),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+				Meta.quality,
+				str(Meta.reduced_vfx),
+			])
+	var mobile := Platform.is_mobile()
+	vfx_budget = 6 if mobile else 10
+	damage_number_budget = 8 if mobile else 12
 	_wall_shake_cd = maxf(0.0, _wall_shake_cd - delta)
 	_sep_grid_timer -= delta
 	if _sep_grid_timer <= 0.0:
-		_sep_grid_timer = 0.12
+		_sep_grid_timer = 0.2 if mobile else 0.12
 		_rebuild_separation_grid()
 	_unit_rings_cd -= delta
 	if _unit_rings_cd <= 0.0:
-		# 光圈跟随英雄移动必须接近逐帧；血条仍保持 20 Hz，避免 UI 合批压力。
-		_unit_rings_cd = 0.016
+		# 光圈跟随英雄移动必须接近逐帧；血条仍保持较低频率，避免 UI 合批压力。
+		_unit_rings_cd = 0.033 if mobile else 0.016
 		_update_unit_rings()
 	_unit_bars_cd -= delta
 	if _unit_bars_cd <= 0.0:
-		_unit_bars_cd = 0.05
+		_unit_bars_cd = 0.1 if mobile else 0.05
 		_update_unit_health_bars()
 	var d := GameClock.game_delta(delta)
 	if Run.tick_temp_mods(GameClock.game_seconds):

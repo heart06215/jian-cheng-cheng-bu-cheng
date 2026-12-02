@@ -36,6 +36,8 @@ var music_volume: float = 0.6
 var sfx_volume: float = 0.8
 var fullscreen: bool = false
 var quality: String = "high"
+## 玩家是否亲手改过画质；旧存档没有此标记，移动端首次加载会回到流畅档。
+var quality_explicit: bool = false
 var screen_shake: bool = true
 var reduced_vfx: bool = false
 var colorblind_mode: bool = false
@@ -146,10 +148,13 @@ func load_meta() -> void:
 	music_volume = clampf(float(save.get("music_volume", 0.6)), 0.0, 1.0)
 	sfx_volume = clampf(float(save.get("sfx_volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(save.get("fullscreen", false))
-	quality = String(save.get("quality", "high"))
+	quality = String(save.get("quality", Platform.default_quality()))
+	quality_explicit = bool(save.get("quality_explicit", false))
+	if Platform.is_mobile() and not quality_explicit:
+		quality = Platform.default_quality()
 	cheat_mode = bool(save.get("cheat_mode", false))
 	screen_shake = bool(save.get("screen_shake", true))
-	reduced_vfx = bool(save.get("reduced_vfx", false))
+	reduced_vfx = bool(save.get("reduced_vfx", Platform.prefers_reduced_vfx()))
 	colorblind_mode = bool(save.get("colorblind_mode", false))
 	borderless = bool(save.get("borderless", true))
 	ui_scale = clampf(float(save.get("ui_scale", 1.0)), 1.0, 1.3)
@@ -313,6 +318,7 @@ func save_meta() -> void:
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
 		"quality": quality,
+		"quality_explicit": quality_explicit,
 		"cheat_mode": cheat_mode,
 		"screen_shake": screen_shake,
 		"reduced_vfx": reduced_vfx,

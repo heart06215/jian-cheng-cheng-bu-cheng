@@ -7,6 +7,8 @@ extends Node
 
 ## 掌机逻辑分辨率（4:3，对应 640×480 物理屏的 0.8 倍缩放）。
 const HANDHELD_BASE_SIZE := Vector2i(800, 600)
+## 手机逻辑分辨率：低于桌面的 1600×900，减少 GPU 填充压力。
+const MOBILE_BASE_SIZE := Vector2i(1280, 720)
 ## 掌机字号倍率（配合 800×600 逻辑分辨率，正文约 15-16 物理像素）。
 const HANDHELD_FONT_SCALE := 1.15
 ## 自动识别掌机的屏幕上限：640×480 / 800×600 等小屏设备。
@@ -91,14 +93,19 @@ func apply_display_profile(window: Window) -> void:
 		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 		window.content_scale_size = HANDHELD_BASE_SIZE
 		window.content_scale_factor = 1.0
+	elif is_mobile():
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		window.content_scale_size = MOBILE_BASE_SIZE
+		window.content_scale_factor = 1.0
 
 
-## 掌机/低端设备建议画质：自动降档，避免 Mali-G52 上开高阴影掉帧。
+## 移动端默认流畅画质：先保证帧率，玩家可在设置里改自动/高画质。
 func default_quality() -> String:
-	return "auto" if is_handheld() else "high"
+	return "low" if (is_mobile() or is_handheld()) else "high"
 
 
-## 掌机不默认砍掉战法反馈（滚木/火油等必须可见）；性能交给自动画质。
+## 是否默认精简非关键特效；移动端先靠低画质档控帧，保留伤害数字等战斗反馈。
 func prefers_reduced_vfx() -> bool:
 	return false
 
