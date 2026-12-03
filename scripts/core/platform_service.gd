@@ -7,10 +7,9 @@ extends Node
 
 ## 掌机逻辑分辨率（4:3，对应 640×480 物理屏的 0.8 倍缩放）。
 const HANDHELD_BASE_SIZE := Vector2i(800, 600)
-## 手机逻辑分辨率：按低/中/高画质分别降到 720p / 810p / 900p。
-const MOBILE_LOW_SIZE := Vector2i(1280, 720)
-const MOBILE_MEDIUM_SIZE := Vector2i(1440, 810)
-const MOBILE_HIGH_SIZE := Vector2i(1600, 900)
+## 手机逻辑分辨率：画质档不改变分辨率，避免切换档位时文字忽大忽小。
+const MOBILE_BASE_SIZE := Vector2i(1440, 810)
+const MOBILE_SMALL_SIZE := Vector2i(1280, 720)
 const QUALITY_TIERS := ["low", "medium", "high"]
 ## 掌机字号倍率（配合 800×600 逻辑分辨率，正文约 15-16 物理像素）。
 const HANDHELD_FONT_SCALE := 1.15
@@ -104,14 +103,11 @@ func apply_display_profile(window: Window, quality_tier: String = "") -> void:
 		window.content_scale_factor = 1.0
 
 
-func mobile_base_size(tier: String) -> Vector2i:
-	match tier:
-		"low":
-			return MOBILE_LOW_SIZE
-		"medium":
-			return MOBILE_MEDIUM_SIZE
-		_:
-			return MOBILE_HIGH_SIZE
+func mobile_base_size(_tier: String) -> Vector2i:
+	var screen := DisplayServer.screen_get_size()
+	if screen.x > 0 and screen.x <= 1366:
+		return MOBILE_SMALL_SIZE
+	return MOBILE_BASE_SIZE
 
 
 func quality_label(tier: String) -> String:
@@ -168,9 +164,9 @@ func lod_switch_distance(tier: String) -> float:
 		return 52.0
 	match tier:
 		"low":
-			return 34.0
+			return 38.0
 		"medium":
-			return 42.0
+			return 45.0
 		_:
 			return 52.0
 

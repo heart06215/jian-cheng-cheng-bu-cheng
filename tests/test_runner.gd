@@ -78,9 +78,8 @@ func _test_handheld_platform() -> void:
 	check(Platform.is_mobile(), "手机端可通过 force_mobile 识别")
 	check(Platform.QUALITY_TIERS.has(Platform.detect_quality_tier()), "手机自动检测返回低/中/高")
 	check(Platform.default_quality() == Platform.detect_quality_tier(), "手机默认采用检测结果")
-	check(Platform.mobile_base_size("low") == Vector2i(1280, 720), "低画质逻辑分辨率 1280×720")
-	check(Platform.mobile_base_size("medium") == Vector2i(1440, 810), "中画质逻辑分辨率 1440×810")
-	check(Platform.mobile_base_size("high") == Vector2i(1600, 900), "高画质逻辑分辨率 1600×900")
+	check(Platform.mobile_base_size("low") == Platform.mobile_base_size("high"), "画质档不改变手机逻辑分辨率")
+	check(Platform.mobile_base_size("low") in [Vector2i(1280, 720), Vector2i(1440, 810)], "手机逻辑分辨率按屏幕落到 720p/810p")
 	check(not Platform.prefers_reduced_vfx(), "手机默认保留战斗反馈特效")
 	Platform.force_mobile = false
 	check(Platform.base_viewport_size() == Vector2i(1600, 900), "桌面逻辑分辨率保持 1600×900")

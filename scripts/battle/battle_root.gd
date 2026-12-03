@@ -131,6 +131,8 @@ var _projectile_cleanup: float = 0.0
 var _hud_refresh_cd: float = 0.0
 var unit_rings: MultiMeshInstance3D
 var unit_rings_mm: MultiMesh
+var unit_shadows: MultiMeshInstance3D
+var unit_shadows_mm: MultiMesh
 var _unit_rings_cd: float = 0.0
 var unit_hp_bg: MultiMeshInstance3D
 var unit_hp_fill_ally: MultiMeshInstance3D
@@ -140,6 +142,7 @@ var unit_hp_fill_ally_mm: MultiMesh
 var unit_hp_fill_enemy_mm: MultiMesh
 var _unit_bars_cd: float = 0.0
 const UNIT_RING_MAX := 512
+const UNIT_SHADOW_MAX := 512
 const UNIT_BAR_MAX := 512
 const UNIT_BAR_WIDTH := 0.24
 const UNIT_BAR_HEIGHT := 0.020
@@ -399,7 +402,7 @@ func _setup_environment() -> void:
 
 func _rain_amount() -> int:
 	if Platform.is_mobile():
-		return 80 if _quality_low else (120 if _quality_medium else 160)
+		return 120 if _quality_low else (140 if _quality_medium else 160)
 	return 120 if _quality_low else (240 if _quality_medium else 360)
 
 
@@ -454,7 +457,8 @@ func _setup_far_horde() -> void:
 	far_horde.name = "FarHorde"
 	add_child(far_horde)
 	far_horde.setup(320, Run.seed_value)
-	far_horde.visible = not _quality_low
+	# 远景人群只占 1 个 MultiMesh draw call，三档都保留，避免低画质地平线突然变空。
+	far_horde.visible = true
 
 
 func _setup_roots() -> void:
@@ -468,6 +472,7 @@ func _setup_roots() -> void:
 	projectiles_root.name = "Projectiles"
 	add_child(projectiles_root)
 	_setup_unit_rings()
+	_setup_unit_shadows()
 	_setup_unit_bars()
 
 
@@ -498,20 +503,54 @@ func _setup_unit_rings() -> void:
 	add_child(unit_rings)
 
 
+## 低/中画质不开实时阴影，用一个 MultiMesh 接触阴影保住“脚踩地面”的观感。
+func _setup_unit_shadows() -> void:
+	if _quality_tier == "high":
+		return
+	var shadow_mesh := CylinderMesh.new()
+	shadow_mesh.top_radius = 1.0
+	shadow_mesh.bottom_radius = 1.0
+	shadow_mesh.height = 0.012
+	shadow_mesh.radial_segments = 12
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.02, 0.015, 0.01, 0.30)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	unit_shadows = MultiMeshInstance3D.new()
+	unit_shadows.name = "UnitContactShadows"
+	unit_shadows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	unit_shadows.material_override = material
+	unit_shadows.custom_aabb = AABB(Vector3(-80, -10, -80), Vector3(160, 40, 160))
+	unit_shadows_mm = MultiMesh.new()
+	unit_shadows_mm.transform_format = MultiMesh.TRANSFORM_3D
+	unit_shadows_mm.mesh = shadow_mesh
+	unit_shadows_mm.instance_count = UNIT_SHADOW_MAX
+	unit_shadows_mm.visible_instance_count = 0
+	unit_shadows.multimesh = unit_shadows_mm
+	add_child(unit_shadows)
+
+
 func _update_unit_rings() -> void:
 	if unit_rings_mm == null:
 		return
 	var index := 0
+	var shadow_index := 0
 	var strategy_scale := 1.35 if GameClock.is_strategy() else 1.0
 	for unit: CombatUnit in allies:
 		if is_instance_valid(unit):
 			index = _write_unit_ring(index, unit, strategy_scale)
+			shadow_index = _write_unit_shadow(shadow_index, unit)
 	for unit: CombatUnit in enemies:
 		if is_instance_valid(unit):
 			index = _write_unit_ring(index, unit, strategy_scale)
+			shadow_index = _write_unit_shadow(shadow_index, unit)
 	if hero_unit != null:
 		index = _write_unit_ring(index, hero_unit, strategy_scale)
+		shadow_index = _write_unit_shadow(shadow_index, hero_unit)
 	unit_rings_mm.visible_instance_count = index
+	if unit_shadows_mm != null:
+		unit_shadows_mm.visible_instance_count = shadow_index
 
 
 func _write_unit_ring(index: int, unit: Object, strategy_scale: float) -> int:
@@ -526,6 +565,20 @@ func _write_unit_ring(index: int, unit: Object, strategy_scale: float) -> int:
 	var basis := Basis().scaled(Vector3(radius, 1.0, radius))
 	unit_rings_mm.set_instance_transform(index, Transform3D(basis, combat.global_position + Vector3(0, 0.055, 0)))
 	unit_rings_mm.set_instance_color(index, combat.faction_color())
+	return index + 1
+
+
+func _write_unit_shadow(index: int, unit: Object) -> int:
+	if unit_shadows_mm == null or index >= UNIT_SHADOW_MAX:
+		return index
+	if unit == null or not is_instance_valid(unit):
+		return index
+	var combat := unit as CombatUnit
+	if combat == null or combat.is_dead or not combat.alive:
+		return index
+	var radius := maxf(0.08, combat.body_radius * 1.15)
+	var basis := Basis().scaled(Vector3(radius, 1.0, radius * 0.82))
+	unit_shadows_mm.set_instance_transform(index, Transform3D(basis, combat.global_position + Vector3(0, 0.026, 0)))
 	return index + 1
 
 
@@ -657,6 +710,7 @@ func _setup_hero() -> void:
 	hero_unit.position = HERO_SPAWN
 	hero_unit.rotation.y = 0.0
 	hero_unit.aim_dir = Vector3(0, 0, 1)
+	hero_unit.ai_tick_interval = 0.0
 	hero_unit.hp_changed.connect(_on_hero_hp_changed)
 	hero_unit.died.connect(_on_hero_died)
 	add_child(hero_unit)
@@ -729,6 +783,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
+	ally.ai_tick_interval = 0.05 if Platform.is_mobile() else 0.0
 	if ally.visual != null:
 		# 档次体型固定：民兵/士兵/精英按 10% 阶梯放大，不再随机抖动。
 		ally.visual.scale = Vector3.ONE * tier_visual
@@ -828,12 +883,12 @@ func _process(delta: float) -> void:
 				Meta.quality,
 				str(Meta.reduced_vfx),
 			])
-	vfx_budget = 6 if _quality_low else (8 if _quality_medium else 10)
-	damage_number_budget = 8 if _quality_low else (10 if _quality_medium else 12)
+	vfx_budget = 8 if _quality_low else (9 if _quality_medium else 10)
+	damage_number_budget = 10 if _quality_low else (11 if _quality_medium else 12)
 	_wall_shake_cd = maxf(0.0, _wall_shake_cd - delta)
 	_sep_grid_timer -= delta
 	if _sep_grid_timer <= 0.0:
-		_sep_grid_timer = 0.2 if _quality_low else (0.16 if _quality_medium else 0.12)
+		_sep_grid_timer = 0.18 if _quality_low else (0.15 if _quality_medium else 0.12)
 		_rebuild_separation_grid()
 	_unit_rings_cd -= delta
 	if _unit_rings_cd <= 0.0:
@@ -842,7 +897,7 @@ func _process(delta: float) -> void:
 		_update_unit_rings()
 	_unit_bars_cd -= delta
 	if _unit_bars_cd <= 0.0:
-		_unit_bars_cd = 0.1 if _quality_low else (0.075 if _quality_medium else 0.05)
+		_unit_bars_cd = 0.075 if _quality_low else (0.06 if _quality_medium else 0.05)
 		_update_unit_health_bars()
 	var d := GameClock.game_delta(delta)
 	if Run.tick_temp_mods(GameClock.game_seconds):
@@ -3174,6 +3229,7 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.wall_point = fort.wall_attack_point(0.0)
 	enemy.speed_mult = rng.randf_range(0.94, 1.06)
 	enemy.combat_offset = Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
+	enemy.ai_tick_interval = 0.05 if Platform.is_mobile() else 0.0
 	# 精英（劫掠者）模型本身比普通倭兵高约 9.5%，接近 10%；不再叠加随机体型抖动。
 	if enemy.visual != null:
 		enemy.base_visual_scale = enemy.visual.scale

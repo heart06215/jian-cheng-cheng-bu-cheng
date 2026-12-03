@@ -22,6 +22,9 @@ var projectile_radius: float = 0.36
 var body_radius: float = 0.45
 var attack_cd: float = 0.0
 var retarget_cd: float = 0.0
+## 移动端把普通单位的 AI 决策降到 20Hz；移动/动画仍逐帧，观感几乎不变。
+var ai_tick_interval: float = 0.0
+var _ai_tick_accum: float = 0.0
 var target: CombatUnit = null
 var alive: bool = true
 var is_dead: bool = false
@@ -286,11 +289,20 @@ func _physics_process(delta: float) -> void:
 			sep_vector = battlefield.separation_for(self)
 	_beat_phase += d * 7.0
 
-	if retarget_cd <= 0.0:
-		retarget_cd = 0.35 + randf() * 0.25
-		acquire_target()
-
-	think(d)
+	var think_step := d
+	var run_think := true
+	if ai_tick_interval > 0.0:
+		_ai_tick_accum += d
+		if _ai_tick_accum < ai_tick_interval:
+			run_think = false
+		else:
+			think_step = _ai_tick_accum
+			_ai_tick_accum = 0.0
+	if run_think:
+		if retarget_cd <= 0.0:
+			retarget_cd = 0.35 + randf() * 0.25
+			acquire_target()
+		think(think_step)
 
 	var move_scale := GameClock.time_scale()
 	var slow := slow_factor if GameClock.game_seconds < slow_until else 1.0
