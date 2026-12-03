@@ -9,6 +9,10 @@ static var _material_cache: Dictionary = {}
 
 var battlefield: Node = null
 var team: int = Team.ALLY
+## 低画质普通敌军只加载低模，减少同屏骨骼/节点开销。
+var prefer_low_model: bool = false
+## 普通敌军死亡后回收到对象池，避免反复实例化 GLB 造成帧尖峰。
+var pool_recycle: bool = false
 var display_name: String = ""
 var max_hp: float = 10.0
 var hp: float = 10.0
@@ -203,7 +207,7 @@ func _build_body(stats: Dictionary) -> void:
 		var lod1_path := model_path.get_basename() + "_lod1.glb"
 		if not ResourceLoader.exists(lod1_path):
 			lod1_path = ""
-		if model.setup(model_path, lod1_path):
+		if model.setup(model_path, lod1_path, prefer_low_model):
 			model_instance = model
 			# _collect_flash_materials(model)
 			visual.scale = Vector3.ONE
@@ -330,7 +334,11 @@ func _physics_process(delta: float) -> void:
 	_update_status_ring()
 	# 静止单位不必每帧走物理移动；只在有速度/推挤/击退时调用，降低 300 人固定负荷开销。
 	if velocity.x * velocity.x + velocity.z * velocity.z > 0.0004:
-		move_and_slide()
+		if battlefield != null and battlefield.has_method("should_use_simple_movement") and battlefield.should_use_simple_movement(self):
+			# 远处单位只做位置积分，省掉碰撞求解；靠近英雄后恢复 move_and_slide。
+			global_position += Vector3(velocity.x, 0.0, velocity.z) * delta
+		else:
+			move_and_slide()
 	# 战场空气墙：英雄、友军、敌军、击退和冲刺都走同一个夹取入口。
 	if battlefield != null and battlefield.has_method("clamp_unit_to_arena"):
 		battlefield.clamp_unit_to_arena(self)
@@ -450,7 +458,7 @@ func _update_status_ring() -> void:
 
 
 func _update_burn_vfx(burning: bool) -> void:
-	if Meta.reduced_vfx:
+	if Meta.reduced_vfx or (Platform.is_mobile() and Meta.quality == "low"):
 		return
 	if not burning:
 		if burn_vfx != null and is_instance_valid(burn_vfx):
@@ -593,7 +601,10 @@ func die() -> void:
 		get_tree().create_timer(delay).timeout.connect(func() -> void:
 			var unit: Node = self_ref.get_ref() as Node
 			if unit != null and is_instance_valid(unit):
-				unit.queue_free()
+				if pool_recycle and battlefield != null and battlefield.has_method("recycle_enemy"):
+					battlefield.recycle_enemy(unit)
+				else:
+					unit.queue_free()
 		)
 		return
 	if visual != null:

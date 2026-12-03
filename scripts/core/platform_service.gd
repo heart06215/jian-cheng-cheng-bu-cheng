@@ -154,7 +154,7 @@ func detect_quality_tier() -> String:
 		score -= 1
 	if score >= 6:
 		return "high"
-	if score >= 3:
+	if score >= 4:
 		return "medium"
 	return "low"
 

@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _test_wall_durability()
 	await _test_aoe_edges()
 	await _test_boss_telegraphs()
+	await _test_enemy_pool()
 	await _test_ally_revive()
 	await _test_sword_block()
 	await _test_damage_stats()
@@ -563,6 +564,23 @@ func _test_boss_telegraphs() -> void:
 			almost(bounds.size.z, length + radius * 2.0, "冲锋直道长度覆盖起终点两个半径", 0.1)
 			almost(bounds.position.z, origin.z - radius, "冲锋直道从起点后一个半径开始", 0.1)
 	battle.clear_charge_warning()
+
+
+func _test_enemy_pool() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	battle._enemy_pool.clear()
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 10), 0.0)
+	check(battle.enemies.size() == 1, "对象池测试先生成 1 名敌军")
+	var first: EnemyUnit = battle.enemies[0]
+	battle.recycle_enemy(first)
+	check(battle.enemies.is_empty(), "回收后敌军移出活动列表")
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 12), 0.0)
+	check(battle.enemies.size() == 1, "对象池可再次生成敌军")
+	var second: EnemyUnit = battle.enemies[0]
+	check(second == first, "同类型敌军复用原实例")
+	check(second.alive and not second.is_dead, "复用后恢复存活状态")
+	check(second.collision_layer == 2, "复用后恢复碰撞层")
 
 
 func _first_telegraph_mesh(node: Node3D) -> MeshInstance3D:

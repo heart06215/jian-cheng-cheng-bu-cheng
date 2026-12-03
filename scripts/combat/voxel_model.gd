@@ -14,17 +14,20 @@ var lock_until: float = -1.0
 var locked_state: String = ""
 var playback_mult: float = 1.0
 var _lod_near: bool = true
+var _lod_distance: float = 0.0
 var _lod_cd: float = 0.0
 var _last_speed: float = -999.0
 
 
-func setup(model_path: String, lod1_path: String = "") -> bool:
+func setup(model_path: String, lod1_path: String = "", low_model_only: bool = false) -> bool:
 	if model_path == "" or not ResourceLoader.exists(model_path):
 		return false
 	# 手机/掌机按画质档更早切到低模，减少远处敌潮的三角面与材质开销。
 	if Platform != null:
 		lod_switch_distance = Platform.lod_switch_distance(Meta.quality)
-	var packed: Resource = load(model_path)
+	var use_low_only := low_model_only and lod1_path != "" and ResourceLoader.exists(lod1_path)
+	var chosen_path := lod1_path if use_low_only else model_path
+	var packed: Resource = load(chosen_path)
 	if not (packed is PackedScene):
 		return false
 	var instance := (packed as PackedScene).instantiate() as Node3D
@@ -36,6 +39,10 @@ func setup(model_path: String, lod1_path: String = "") -> bool:
 	animation_player = instance.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animation_player != null:
 		animation_player.playback_default_blend_time = 0.1
+	if use_low_only:
+		# 低画质普通敌军只保留一套低模，节点/骨骼数量直接减半。
+		play("idle", true)
+		return true
 	if lod1_path != "" and ResourceLoader.exists(lod1_path):
 		var low_packed: Resource = load(lod1_path)
 		if low_packed is PackedScene:
@@ -50,8 +57,9 @@ func setup(model_path: String, lod1_path: String = "") -> bool:
 
 
 func _process(delta: float) -> void:
-	# 只驱动当前可见模型；隐藏 LOD 的 AnimationPlayer 停住，节省 300 人时的动画开销。
-	var speed := GameClock.time_scale() * playback_mult
+	# 只驱动当前可见模型；低画质下远处 LOD 直接冻结动画，进一步降低大量 AnimationPlayer 的 CPU 开销。
+	var freeze_far := not _lod_near and _lod_distance > 48.0 and Platform.is_mobile() and Meta.quality == "low"
+	var speed := 0.0 if freeze_far else GameClock.time_scale() * playback_mult
 	if not is_equal_approx(speed, _last_speed):
 		_last_speed = speed
 		var player := _active_player()
@@ -75,7 +83,8 @@ func _update_lod() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var near := true
 	if cam != null:
-		near = cam.global_position.distance_to(global_position) <= lod_switch_distance
+		_lod_distance = cam.global_position.distance_to(global_position)
+		near = _lod_distance <= lod_switch_distance
 	if near == _lod_near and full_model.visible == near:
 		return
 	var previous := _active_player()

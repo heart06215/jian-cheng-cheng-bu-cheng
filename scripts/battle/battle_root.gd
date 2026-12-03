@@ -61,6 +61,8 @@ var boss: BossUnit = null
 
 var allies: Array[CombatUnit] = []
 var enemies: Array[CombatUnit] = []
+## 普通敌军对象池：按 enemy_id 复用模型，避免反复实例化 GLB 造成卡顿尖峰。
+var _enemy_pool: Dictionary = {}
 var towers: Array[TowerSlot] = []
 var projectiles: Array[Node] = []
 
@@ -164,6 +166,7 @@ var _fx_sphere_mesh: SphereMesh
 var _fx_arc_cache: Dictionary = {}
 var _effect_scene_cache: Dictionary = {}
 var damage_number_budget: int = 12
+var _damage_label_limit: int = 48
 var _damage_labels: Array[Label3D] = []
 var _damage_label_cursor: int = 0
 const DAMAGE_LABEL_POOL := 48
@@ -207,6 +210,12 @@ func _ready() -> void:
 	_quality_tier = Meta.quality if Platform.QUALITY_TIERS.has(Meta.quality) else Platform.detect_quality_tier()
 	_quality_low = _quality_tier == "low"
 	_quality_medium = _quality_tier == "medium"
+	if Platform.is_mobile():
+		# 手机/掌机同屏上限：低 20、中 32、高保持章节原值。单位是 CPU/动画的主要成本。
+		var mobile_cap := 20 if _quality_low else (32 if _quality_medium else enemy_alive_cap)
+		enemy_alive_cap = mini(enemy_alive_cap, mobile_cap)
+		projectile_limit = mini(projectile_limit, 64 if _quality_low else (96 if _quality_medium else projectile_limit))
+	_damage_label_limit = 16 if _quality_low else (28 if _quality_medium else DAMAGE_LABEL_POOL)
 	_setup_environment()
 	_setup_world()
 	_setup_far_horde()
@@ -773,6 +782,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	}
 	var ally := AllyUnit.new()
 	ally.battlefield = self
+	ally.prefer_low_model = Platform.is_mobile() and _quality_low
 	ally.configure(stats, CombatUnit.Team.ALLY)
 	ally.unit_id = unit_id
 	ally.route = route
@@ -876,15 +886,18 @@ func _process(delta: float) -> void:
 	if _perf_log_timer >= 2.0:
 		_perf_log_timer = 0.0
 		if OS.is_debug_build():
-			print("[性能] fps=%d draws=%d prims=%d quality=%s reduced=%s" % [
+			print("[性能] fps=%d process=%.1fms physics=%.1fms nodes=%d draws=%d prims=%d quality=%s reduced=%s" % [
 				Engine.get_frames_per_second(),
+				float(Performance.get_monitor(Performance.TIME_PROCESS)) * 1000.0,
+				float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0,
+				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 				Meta.quality,
 				str(Meta.reduced_vfx),
 			])
 	vfx_budget = 8 if _quality_low else (9 if _quality_medium else 10)
-	damage_number_budget = 10 if _quality_low else (11 if _quality_medium else 12)
+	damage_number_budget = 4 if _quality_low else (6 if _quality_medium else 12)
 	_wall_shake_cd = maxf(0.0, _wall_shake_cd - delta)
 	_sep_grid_timer -= delta
 	if _sep_grid_timer <= 0.0:
@@ -2023,6 +2036,13 @@ func _flat_distance_to_segment(point: Vector3, from: Vector3, to: Vector3) -> fl
 	return p.distance_to(_closest_point_on_segment_xz(point, from, to))
 
 
+## 手机端远处单位不必走完整 CharacterBody3D 碰撞；直接积分位置，靠近后再恢复。
+func should_use_simple_movement(unit: CombatUnit) -> bool:
+	if not Platform.is_mobile() or hero_unit == null or not is_instance_valid(hero_unit):
+		return false
+	return unit.global_position.distance_squared_to(hero_unit.global_position) > 28.0 * 28.0
+
+
 func wall_plane_z() -> float:
 	return FortBuilder.WALL_Z + 1.2
 
@@ -2129,7 +2149,7 @@ func clear_charge_warning() -> void:
 
 ## 伤害数字使用固定池，避免密集战斗反复 new/queue_free Label3D 造成分配尖峰。
 func _take_damage_label() -> Label3D:
-	if _damage_labels.size() < DAMAGE_LABEL_POOL:
+	if _damage_labels.size() < _damage_label_limit:
 		var created := Label3D.new()
 		created.pixel_size = 0.012
 		created.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -2537,7 +2557,7 @@ func spawn_slash(origin: Vector3, facing: float, reach: float, effect_color: Col
 func spawn_impact(point: Vector3, effect_color: Color, size: float = 0.15) -> void:
 	if vfx_budget <= 0:
 		return
-	if size >= 0.11 and ResourceLoader.exists(VFX_HIT_SPARK):
+	if size >= 0.11 and _quality_tier != "low" and ResourceLoader.exists(VFX_HIT_SPARK):
 		var spark := _spawn_glb_vfx(VFX_HIT_SPARK, point + Vector3(0, 0.55, 0), 1.0, "play", 0.22)
 		if spark != null:
 			return
@@ -2788,12 +2808,13 @@ func spawn_shield_block(point: Vector3, facing: float) -> void:
 
 
 func spawn_scorch_effect(point: Vector3, radius: float, critical: bool = false) -> void:
+	var life := 3.0 if _quality_low else (5.0 if _quality_medium else 8.0)
 	_spawn_glb_vfx(
 		VFX_BLAST_SCORCH,
 		point + Vector3(0, 0.025, 0),
 		clampf(radius / 3.2, 0.6, 1.45),
 		"",
-		8.0,
+		life,
 		critical,
 	)
 
@@ -2812,6 +2833,9 @@ func spawn_enemy_telegraph(source: CombatUnit) -> void:
 	delta.y = 0.0
 	if delta.length() < 0.05:
 		return
+	if Platform.is_mobile() and _quality_low:
+		_spawn_simple_enemy_telegraph(source, delta)
+		return
 	var path := VFX_ENEMY_TELEGRAPH_RANGED if source.is_ranged else VFX_ENEMY_TELEGRAPH_MELEE
 	var node := _spawn_glb_vfx(path, source.global_position + Vector3(0, 0.02, 0), 1.0, "play", 0.9)
 	if node == null:
@@ -2827,6 +2851,30 @@ func spawn_enemy_telegraph(source: CombatUnit) -> void:
 		_telegraph_material.vertex_color_use_as_albedo = true
 	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
 		(child as MeshInstance3D).material_override = _telegraph_material
+
+
+## 低画质敌方攻击提示：单 Mesh 扁片，不再为每次挥刀实例化 GLB。
+func _spawn_simple_enemy_telegraph(source: CombatUnit, delta: Vector3) -> void:
+	var dir := delta.normalized()
+	if _telegraph_material == null:
+		_telegraph_material = _fx_material(Color(0.92, 0.26, 0.16), 0.48, false)
+	var node := MeshInstance3D.new()
+	node.mesh = _fx_box()
+	node.material_override = _telegraph_material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if source.is_ranged:
+		var length := clampf(source.attack_range, 2.0, 20.0)
+		node.scale = Vector3(0.55, 0.02, length)
+		node.position = source.global_position + dir * (length * 0.5) + Vector3(0, 0.035, 0)
+	else:
+		var radius := clampf(source.attack_range, 0.8, 4.0)
+		node.scale = Vector3(radius * 2.0, 0.02, radius * 2.0)
+		node.position = source.global_position + Vector3(0, 0.035, 0)
+	node.rotation.y = atan2(dir.x, dir.z)
+	add_child(node)
+	var tween := create_tween()
+	tween.tween_interval(0.16)
+	tween.tween_callback(node.queue_free)
 
 
 func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color, with_explosion_glb: bool = true) -> void:
@@ -2851,9 +2899,10 @@ func spawn_aoe_effect(point: Vector3, radius: float, effect_color: Color, with_e
 	var tween := create_tween()
 	tween.tween_property(root, "scale", Vector3(1.18, 1.0, 1.18), 0.42).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(material, "albedo_color:a", 0.0, 0.46)
+	var dust_count := 0 if _quality_low else (4 if _quality_medium else 8)
 	if not Meta.reduced_vfx:
-		for i in 8:
-			var angle := TAU * float(i) / 8.0
+		for i in dust_count:
+			var angle := TAU * float(i) / float(maxi(1, dust_count))
 			var dust := MeshInstance3D.new()
 			dust.mesh = _fx_box()
 			dust.material_override = _fx_material(effect_color.darkened(0.15), 0.42, false)
@@ -3187,6 +3236,24 @@ func source_team(source: Node) -> int:
 
 # ---------------------------------------------------------------- 生成敌人
 
+func recycle_enemy(unit: Node) -> void:
+	var enemy := unit as EnemyUnit
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	enemies.erase(enemy)
+	enemy.visible = false
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	enemy.collision_layer = 0
+	enemy.collision_mask = 0
+	enemy.global_position = Vector3(0, -100, 0)
+	var bucket: Array = _enemy_pool.get(enemy.enemy_id, [])
+	if bucket.size() >= 12:
+		enemy.queue_free()
+		return
+	bucket.append(enemy)
+	_enemy_pool[enemy.enemy_id] = bucket
+
+
 func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) -> void:
 	if ended:
 		return
@@ -3217,9 +3284,27 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 		"scale": float(cfg.get("scale", 1.0)),
 		"model_path": String(cfg.get("model_path", "")),
 	}
-	var enemy := EnemyUnit.new()
-	enemy.battlefield = self
-	enemy.configure(stats, CombatUnit.Team.ENEMY)
+	var ai_interval := 0.05 if Platform.is_mobile() else 0.0
+	var enemy: EnemyUnit = null
+	var bucket: Array = _enemy_pool.get(type_id, [])
+	while not bucket.is_empty():
+		var candidate: Variant = bucket.pop_back()
+		if candidate is EnemyUnit and is_instance_valid(candidate):
+			enemy = candidate
+			break
+	_enemy_pool[type_id] = bucket
+	if enemy == null:
+		enemy = EnemyUnit.new()
+		enemy.battlefield = self
+		enemy.prefer_low_model = Platform.is_mobile() and _quality_low
+		enemy.configure(stats, CombatUnit.Team.ENEMY)
+		# 精英（劫掠者）模型本身比普通倭兵高约 9.5%，接近 10%；不再叠加随机体型抖动。
+		if enemy.visual != null:
+			enemy.base_visual_scale = enemy.visual.scale
+	else:
+		enemy.reset_for_spawn(stats, world_pos, ai_interval)
+	enemy.pool_recycle = true
+	enemy.ai_tick_interval = ai_interval
 	enemy.enemy_id = type_id
 	enemy.siege = bool(cfg.get("siege", false))
 	enemy.special = bool(cfg.get("special", false))
@@ -3229,11 +3314,8 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemy.wall_point = fort.wall_attack_point(0.0)
 	enemy.speed_mult = rng.randf_range(0.94, 1.06)
 	enemy.combat_offset = Vector3(rng.randf_range(-2.0, 2.0), 0, rng.randf_range(-2.0, 2.0))
-	enemy.ai_tick_interval = 0.05 if Platform.is_mobile() else 0.0
-	# 精英（劫掠者）模型本身比普通倭兵高约 9.5%，接近 10%；不再叠加随机体型抖动。
-	if enemy.visual != null:
-		enemy.base_visual_scale = enemy.visual.scale
-	enemies_root.add_child(enemy)
+	if enemy.get_parent() == null:
+		enemies_root.add_child(enemy)
 	enemy.global_position = world_pos
 	enemies.append(enemy)
 	enemies_spawned += 1

@@ -15,6 +15,68 @@ var provoked_until: float = -1.0
 var provoked_by: CombatUnit = null
 
 
+## 对象池复用：保留模型/碰撞，只刷新数值与状态，避免重新实例化 GLB。
+func reset_for_spawn(stats: Dictionary, world_pos: Vector3, ai_interval: float) -> void:
+	display_name = String(stats.get("name", display_name))
+	max_hp = maxf(float(stats.get("hp", max_hp)), 1.0)
+	hp = max_hp
+	move_speed = float(stats.get("speed", move_speed))
+	attack_range = float(stats.get("range", attack_range))
+	attack_damage = float(stats.get("damage", attack_damage))
+	attack_interval = maxf(float(stats.get("interval", attack_interval)), 0.1)
+	is_ranged = bool(stats.get("ranged", is_ranged))
+	projectile_speed = float(stats.get("projectile_speed", projectile_speed))
+	projectile_radius = float(stats.get("projectile_radius", projectile_radius))
+	_beat_phase = randf() * TAU
+	alive = true
+	is_dead = false
+	target = null
+	provoked_by = null
+	provoked_until = -1.0
+	attack_cd = 0.0
+	retarget_cd = 0.0
+	slow_until = -1.0
+	slow_factor = 1.0
+	burn_until = -1.0
+	burn_dps = 0.0
+	burn_accum = 0.0
+	burn_stacks = 0
+	knockback_velocity = Vector3.ZERO
+	dash_until = -1.0
+	pending_melee.clear()
+	sep_timer = 0.0
+	sep_vector = Vector3.ZERO
+	_desired_dir = Vector3.ZERO
+	_ai_tick_accum = 0.0
+	ai_tick_interval = ai_interval
+	pool_recycle = true
+	collision_layer = 2
+	collision_mask = 1
+	visible = true
+	process_mode = Node.PROCESS_MODE_INHERIT
+	set_process(true)
+	set_physics_process(true)
+	global_position = world_pos
+	velocity = Vector3.ZERO
+	if status_ring != null:
+		status_ring.visible = false
+	if burn_vfx != null and is_instance_valid(burn_vfx):
+		burn_vfx.queue_free()
+		burn_vfx = null
+	if visual != null:
+		visual.scale = base_visual_scale
+	if model_instance != null:
+		model_instance.visible = true
+		model_instance._lod_near = true
+		if model_instance.full_model != null:
+			model_instance.full_model.visible = true
+		if model_instance.lod1_model != null:
+			model_instance.lod1_model.visible = false
+		model_instance.lock_until = -1.0
+		model_instance.locked_state = ""
+		model_instance.play("idle", true)
+
+
 func acquire_target() -> void:
 	var now := GameClock.game_seconds
 	var hero: Node3D = battlefield.hero_unit

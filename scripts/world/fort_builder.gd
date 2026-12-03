@@ -58,6 +58,8 @@ var _wall_base := Color(0.55, 0.52, 0.46)
 var _gate_base := Color(0.34, 0.24, 0.18)
 var _cache: Dictionary = {}
 var _loaded_models: int = 0
+## 静态小件（树/石/田畦/苇丛）先攒 Transform，最后按模型合并成 MultiMesh，减少 draw call 与每棵树的 WorldLOD 脚本。
+var _model_batches: Dictionary = {}
 var wall_segments: Array[Node3D] = []
 var wall_segment_positions: Array[Vector3] = []
 var segment_hidden: Array[bool] = []
@@ -80,6 +82,7 @@ func build() -> void:
 	_build_flags()
 	_build_field_decor()
 	_build_flank_scenery()
+	_flush_model_batches()
 
 
 func _mat(color_value: Color) -> StandardMaterial3D:
@@ -173,6 +176,34 @@ func _spawn_model(relative_path: String, pos: Vector3, rotation_y: float = 0.0, 
 	VoxelModel.apply_vertex_colors(node)
 	_loaded_models += 1
 	return node
+
+
+func _batch_model(relative_path: String, pos: Vector3, rotation_y: float = 0.0, model_scale: float = 1.0) -> bool:
+	if not ResourceLoader.exists(relative_path):
+		return false
+	# 批量摆件都在远景/侧翼，优先用 LOD1 资产，减少 MultiMesh 的总三角面。
+	var batch_path := relative_path
+	var lod1_path := relative_path.get_basename() + "_lod1.glb"
+	if ResourceLoader.exists(lod1_path):
+		batch_path = lod1_path
+	var basis := Basis(Vector3.UP, rotation_y).scaled(Vector3.ONE * model_scale)
+	var bucket: Array[Transform3D]
+	if _model_batches.has(batch_path):
+		bucket = _model_batches[batch_path]
+	else:
+		bucket = []
+		_model_batches[batch_path] = bucket
+	bucket.append(Transform3D(basis, pos))
+	_loaded_models += 1
+	return true
+
+
+func _flush_model_batches() -> void:
+	for relative_path: String in _model_batches.keys():
+		var placements: Array[Transform3D] = _model_batches[relative_path]
+		if not placements.is_empty():
+			_scatter_multimesh(relative_path, placements)
+	_model_batches.clear()
 
 
 func _build_ground() -> void:
@@ -1013,25 +1044,25 @@ func _build_field_decor() -> void:
 		var x := side * rng.randf_range(50.0, 58.0)
 		var z := rng.randf_range(-14.0, 30.0)
 		var tree_path: String = TREE_MODELS[i % TREE_MODELS.size()]
-		if _spawn_model(tree_path, Vector3(x, 0, z), 0.0, 1.15) != null:
+		if _batch_model(tree_path, Vector3(x, 0, z), 0.0, 1.15):
 			loaded += 1
 	for i in 11:
 		var x := -120.0 + i * 24.0 + rng.randf_range(-7.0, 7.0)
-		if _spawn_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 1.45, 180.0 + rng.randf_range(-6.0, 12.0)), rng.randf_range(0.0, TAU), rng.randf_range(1.25, 1.8)) != null:
+		if _batch_model(TREE_MODELS[i % TREE_MODELS.size()], Vector3(x, 1.45, 180.0 + rng.randf_range(-6.0, 12.0)), rng.randf_range(0.0, TAU), rng.randf_range(1.25, 1.8)):
 			loaded += 1
 	for i in 14:
 		var x := -160.0 + i * 24.0 + rng.randf_range(-8.0, 8.0)
-		if _spawn_model(TREE_MODELS[(i + 1) % TREE_MODELS.size()], Vector3(x, 1.45, 198.0 + rng.randf_range(-8.0, 16.0)), rng.randf_range(0.0, TAU), rng.randf_range(1.3, 1.9)) != null:
+		if _batch_model(TREE_MODELS[(i + 1) % TREE_MODELS.size()], Vector3(x, 1.45, 198.0 + rng.randf_range(-8.0, 16.0)), rng.randf_range(0.0, TAU), rng.randf_range(1.3, 1.9)):
 			loaded += 1
 	for i in 4:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var x := side * rng.randf_range(48.0, 56.0)
 		var z := rng.randf_range(-4.0, 18.0)
-		if _spawn_model("res://assets/glb/props/rock_a.glb", Vector3(x, 0, z)) != null:
+		if _batch_model("res://assets/glb/props/rock_a.glb", Vector3(x, 0, z)):
 			loaded += 1
 	# 战场边缘的树：站在翼墙外，只露出树冠给场内做框景。
-	_spawn_model(TREE_MODELS[0], Vector3(47.5, 0, -10.0), 0.0, 1.0)
-	_spawn_model(TREE_MODELS[0], Vector3(-47.5, 0, 18.0), 0.0, 1.0)
+	_batch_model(TREE_MODELS[0], Vector3(47.5, 0, -10.0), 0.0, 1.0)
+	_batch_model(TREE_MODELS[0], Vector3(-47.5, 0, 18.0), 0.0, 1.0)
 	# 城门外的拒马
 	for x: float in [-16.0, 16.0]:
 		if _spawn_model("res://assets/glb/props/barricade.glb", Vector3(x, 0, -12.5)) != null:
@@ -1142,7 +1173,7 @@ func _build_sea_and_far_shore() -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var x := side * rng.randf_range(24.0, 46.0)
 		var z := rng.randf_range(46.0, 58.0)
-		_spawn_model("res://assets/glb/props/rock_cluster.glb", Vector3(x, 0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.7))
+		_batch_model("res://assets/glb/props/rock_cluster.glb", Vector3(x, 0, z), rng.randf_range(0.0, TAU), rng.randf_range(0.9, 1.7))
 	# 三艘倭船压在海面上（船首朝 −Z，即朝城门）。
 	_spawn_model("res://assets/glb/props/wokou_ship.glb", Vector3(-38.0, 0, 112.0), 0.22, 1.0)
 	_spawn_model("res://assets/glb/props/wokou_ship.glb", Vector3(4.0, 0, 124.0), -0.16, 1.1)
@@ -1167,8 +1198,8 @@ func _build_flank_village(handheld: bool) -> void:
 					continue
 				var px := side * (74.0 + col * 9.0)
 				var pz := 34.0 + row * 9.0
-				_spawn_model("res://assets/glb/props/field_patch.glb", Vector3(px, 0, pz), 0.0, 2.0)
-				_spawn_model("res://assets/glb/props/reed_patch.glb", Vector3(px - side * 4.2, 0, pz + 2.6), side * 0.3, 1.2)
+				_batch_model("res://assets/glb/props/field_patch.glb", Vector3(px, 0, pz), 0.0, 2.0)
+				_batch_model("res://assets/glb/props/reed_patch.glb", Vector3(px - side * 4.2, 0, pz + 2.6), side * 0.3, 1.2)
 		# 沿官道外侧的灯笼，给夜景一条引导线。
 		for z: float in [2.0, 20.0, 38.0]:
 			_spawn_model("res://assets/glb/props/lantern_post.glb", Vector3(side * 47.6, 0, z), 0.0)
@@ -1288,7 +1319,7 @@ func _build_flank_groves(handheld: bool) -> void:
 			continue
 		for side: float in [-1.0, 1.0]:
 			var tree_path: String = TREE_MODELS[index % TREE_MODELS.size()]
-			_spawn_model(tree_path, Vector3(side * (spot.x + rng.randf_range(-1.5, 1.5)), 0, spot.y + rng.randf_range(-1.5, 1.5)), rng.randf_range(0.0, TAU), rng.randf_range(1.0, 1.35))
+			_batch_model(tree_path, Vector3(side * (spot.x + rng.randf_range(-1.5, 1.5)), 0, spot.y + rng.randf_range(-1.5, 1.5)), rng.randf_range(0.0, TAU), rng.randf_range(1.0, 1.35))
 		index += 1
 	# 贴战区的树列：从英雄视角看，左右两侧有树冠框住战场，而不是空地。
 	for side: float in [-1.0, 1.0]:
@@ -1299,11 +1330,11 @@ func _build_flank_groves(handheld: bool) -> void:
 		for k in 7:
 			var z := -14.0 + k * 11.0
 			var tree_path: String = TREE_MODELS[(k + (0 if side < 0.0 else 1)) % TREE_MODELS.size()]
-			_spawn_model(tree_path, Vector3(side * rng.randf_range(47.0, 50.5), 0, z + rng.randf_range(-1.0, 1.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.95, 1.2))
+			_batch_model(tree_path, Vector3(side * rng.randf_range(47.0, 50.5), 0, z + rng.randf_range(-1.0, 1.0)), rng.randf_range(0.0, TAU), rng.randf_range(0.95, 1.2))
 	# 竹丛贴水岸，呼应江南水乡。
 	for side: float in [-1.0, 1.0]:
-		_spawn_model(TREE_MODELS[2], Vector3(side * 50.5, 0, 42.0), 0.0, 1.2)
-		_spawn_model(TREE_MODELS[2], Vector3(side * 54.0, 0, 47.0), 0.8, 1.05)
+		_batch_model(TREE_MODELS[2], Vector3(side * 50.5, 0, 42.0), 0.0, 1.2)
+		_batch_model(TREE_MODELS[2], Vector3(side * 54.0, 0, 47.0), 0.8, 1.05)
 
 
 ## 战区两侧的草地/苇丛：MultiMesh 铺底，掌机减量，避免 640×480 上白占绘制。
