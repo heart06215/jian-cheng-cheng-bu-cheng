@@ -3,7 +3,7 @@
   "ally_capacity": 36,
   "enemy_alive_cap": 150,
   "wall": {
-    "max_hp": 42000,
+    "max_hp": 14000,
     "tier_hp_bonus": {
       "earth": 0.0,
       "wood": 0.12,

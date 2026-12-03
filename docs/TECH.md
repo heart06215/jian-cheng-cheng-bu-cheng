@@ -51,8 +51,9 @@ MAIN_MENU → CHAPTER_SELECT → PREPARATION → COMBAT → RESULTS → META(主
 ## 4. 城防与塔
 
 - `DefenseService`：`max_hp / hp / repair_ratio / repair_cost / regen_per_sec / damage_multiplier`。
-- 城墙血量按旧值 ×10：ch01 30000、ch02 46000、ch03 52000；`balance.wall.max_hp` 同步为 42000。
-- 城墙档位兑现耐久：`balance.wall.tier_hp_bonus` 土 0% / 木 +12% / 石 +30%，与卡牌/科技 `wall_max_hp` 相加后乘章节基础耐久；城墙升级跨关继承。
+- 城墙血量按旧值三分之一：ch01 12000、ch02 15333、ch03 17333；`balance.wall.max_hp` 同步为 14000。
+- 城墙档位兑现耐久：`balance.wall.tier_hp_bonus` 土 0% / 木 +12% / 石 +30%，与防御塔建材加成、卡牌/科技 `wall_max_hp` 相加后乘章节基础耐久；城墙升级跨关继承。
+- 防御塔建材升级同时加固共享城墙：每座木塔 +2%、石塔 +4% 城防上限。
 - 上限提升时当前耐久同步补足新增差额（不是只保持百分比）；城破后不再因上限变化回血。
 - 城墙与城门共用一条 HP（视觉局部受损不产生第二条生命值）。
 - 修复：无冷却、固定比例（默认 25%）、固定高昂成本；不递增、不递减。
@@ -246,8 +247,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 弓：只能蓄力攻击。按住开始蓄力，至少 0.35 s 后松开才射箭；点按或不足 0.35 s 松开取消，不再有速射。伤害随蓄力时长线性提升，**2 s 满蓄封顶**（约 0.9×→1.9× 伤害，满蓄额外获得穿透/重箭）。自动战斗的弓 AI 按 0.85 蓄力处理。
 - ch01 护撤计分：`ScoringService.escort_score()` 使用 护撤 35% + 城防 45% + 击杀 20%，其余章节仍为击杀 70% + 城防 30%；结算页读取 `score_mode/score_weights` 显示权重。
 - 卡牌节奏：ch01 `opening_card_batch=3`、`mid_card_batch=2`；ch02/ch03 均为 1/1（`content/chapters/chapters.json`）。
-- ch01 数值：`enemy_alive_cap=80`、`wall_hp=36000`、`wall_damage_reduction=0.10`；教学要求 18 人 + 2 座塔。试玩数据见 `docs/qa/balance_20261201.md`。
-- 城墙档位与命中边缘复核（2026-12-02）：木墙/石墙分别提供 +12%/+30% 城防上限；Boss 预警与命中半径统一。18 人 + 木墙 + 2 塔在 seed 7103 剩 60% 城防，5 长枪仍在 169 s 破城。
+- ch01 数值：`enemy_alive_cap=80`、`wall_hp=12000`、`wall_damage_reduction=0.10`；教学要求 18 人 + 2 座塔。旧平衡数据需按三分之一城墙重新探针。
+- 城墙档位与命中边缘复核（2026-12-02）：木墙/石墙分别提供 +12%/+30% 城防上限；Boss 预警与命中半径统一。旧记录的 60% 城防数据已被城墙三分之一调整覆盖。
 - 章节级城墙减伤：`Flow.apply_run_bonuses()` 读取 `chapter.wall_damage_reduction` 写入 `Run.modifier("wall_damage_reduction")`。
 
 ## 12. 规则不变式清单（代码审查用）

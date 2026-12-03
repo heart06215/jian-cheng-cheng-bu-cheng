@@ -43,15 +43,21 @@ func _register_actions() -> void:
 		InputMap.action_add_event("attack", mouse)
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")
-	var has_right_block := false
-	for ev: InputEvent in InputMap.action_get_events("block"):
+	# 右键改为和 Shift 一样闪避；格挡只保留 Q/手柄 LB，避免一键两义。
+	for ev: InputEvent in InputMap.action_get_events("block").duplicate():
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
-			has_right_block = true
+			InputMap.action_erase_event("block", ev)
+	if not InputMap.has_action("dash"):
+		InputMap.add_action("dash")
+	var has_right_dash := false
+	for ev: InputEvent in InputMap.action_get_events("dash"):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			has_right_dash = true
 			break
-	if not has_right_block:
+	if not has_right_dash:
 		var right_mouse := InputEventMouseButton.new()
 		right_mouse.button_index = MOUSE_BUTTON_RIGHT
-		InputMap.action_add_event("block", right_mouse)
+		InputMap.action_add_event("dash", right_mouse)
 	# Dora 掌机 / 通用手柄：A 攻击、X 技能、Y 火油、LB 格挡、RB 闪避、RT 疾跑、Back 战略、Start 战况。
 	_add_joy_button("attack", JOY_BUTTON_A)
 	_add_joy_button("block", JOY_BUTTON_LEFT_SHOULDER)

@@ -13,7 +13,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	var handheld := Platform.is_handheld()
-	var short_screen := get_viewport_rect().size.y <= 760.0
+	var short_screen := get_viewport_rect().size.y <= 920.0
 	UIKit.background(self, UIKit.COL_BG)
 	var glow := ChapterBackdrop.new()
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,7 +84,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var locked := not Meta.is_chapter_unlocked(chapter_id)
 	var tutorial := bool(chapter.get("tutorial", false))
 	var window_size: Vector2 = get_viewport_rect().size
-	var compact: bool = Platform.is_handheld() or window_size.y <= 760.0 or (window_size.y > 0.0 and window_size.x / window_size.y >= 2.0)
+	var compact: bool = Platform.is_handheld() or window_size.y <= 920.0 or (window_size.y > 0.0 and window_size.x / window_size.y >= 2.0)
 	var accent: Color = UIKit.COL_JADE if tutorial else UIKit.COL_GOLD
 	if locked:
 		accent = Color(0.60, 0.56, 0.50)
@@ -248,10 +248,11 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	else:
 		start_btn.tooltip_text = lock_reason
 	action.add_child(start_btn)
-	if locked:
-		var lock_hint := UIKit.label(lock_reason, 12, Color(0.62, 0.58, 0.52))
-		lock_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(lock_hint)
+	# 已解锁/未解锁都保留同一行底部提示，保证三张卡的按钮垂直对齐。
+	var bottom_hint := lock_reason if locked else "备战不限时；开战后不可再募新兵"
+	var hint_label := UIKit.label(bottom_hint, 12, Color(0.62, 0.58, 0.52))
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint_label)
 	return card
 
 

@@ -93,7 +93,7 @@ func _hud_panel(min_width: float = 0.0, border_alpha: float = 0.6) -> PanelConta
 
 
 func _small(button: Button, size: int = 14) -> Button:
-	button.add_theme_font_size_override("font_size", size)
+	button.add_theme_font_size_override("font_size", UIKit.fs(size))
 	return button
 
 
@@ -423,7 +423,7 @@ func _build() -> void:
 			b.custom_minimum_size = Vector2(38, 32)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_override("font", UIKit.title_font())
-			b.add_theme_font_size_override("font_size", 15)
+			b.add_theme_font_size_override("font_size", UIKit.fs(15))
 			var tower_icon_key: String = {
 				"spear_tower": "attack_spear",
 				"bow_tower": "attack_bow",
@@ -534,6 +534,10 @@ func _ability_tile(glyph: String, key: String, caption: String) -> AbilityTile:
 	t.glyph = glyph
 	t.key = key
 	var icon_id := String({"E": "skill", "X": "skill", "Shift": "sprint", "RT": "sprint", "R": "secondary", "Y": "secondary"}.get(key, ""))
+	if icon_id == "skill":
+		var weapon_icon := "skill_%s" % Run.hero_weapon
+		if ResourceLoader.exists("res://assets/ui/icons/skills/%s.png" % weapon_icon):
+			icon_id = weapon_icon
 	t.icon = UIKit.icon_texture("res://assets/ui/icons/skills/%s.png" % icon_id)
 	t.custom_minimum_size = Vector2(54, 54) if Platform.is_handheld() else Vector2(72, 72)
 	t.tooltip_text = "%s（%s）" % [caption, key]

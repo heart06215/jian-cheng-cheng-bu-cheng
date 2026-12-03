@@ -30,6 +30,10 @@ var rate_label: Label
 var hint_label: Label
 var context_panel: PanelContainer = null
 var context_box: VBoxContainer
+var context_scroll: ScrollContainer = null
+var context_id: String = ""
+var _context_scroll_y: int = 0
+var tower_visuals: Dictionary = {}
 var toast_panel: PanelContainer
 var toast_label: Label
 var toast_left: float = 0.0
@@ -384,6 +388,50 @@ func _build_markers() -> void:
 	_add_marker("city_hall", Vector3(0, 0, -42))
 	for i in fort.tower_positions.size():
 		_add_marker("tower_%d" % i, fort.tower_positions[i])
+	_refresh_tower_visuals()
+
+
+## 备战城池里也要显示已建塔的模型；它只做展示，不运行 TowerSlot 战斗逻辑。
+func _refresh_tower_visuals() -> void:
+	for index: int in tower_visuals.keys():
+		var old: Variant = tower_visuals[index]
+		if old != null and is_instance_valid(old):
+			(old as Node).queue_free()
+	tower_visuals.clear()
+	if fort == null:
+		return
+	for index in Run.tower_slots.size():
+		_refresh_tower_visual(index)
+
+
+func _refresh_tower_visual(index: int) -> void:
+	if tower_visuals.has(index):
+		var old: Variant = tower_visuals[index]
+		if old != null and is_instance_valid(old):
+			(old as Node).queue_free()
+		tower_visuals.erase(index)
+	if fort == null or index < 0 or index >= fort.tower_positions.size() or not Run.tower_built(index):
+		return
+	var type_id := Run.tower_attack(index)
+	var cfg: Dictionary = Content.tower(type_id)
+	if cfg.is_empty():
+		return
+	var model_path := String(cfg.get("model_path", ""))
+	var variant := model_path.get_basename() + "_" + Run.tower_defense(index) + ".glb"
+	if ResourceLoader.exists(variant):
+		model_path = variant
+	if model_path == "" or not ResourceLoader.exists(model_path):
+		return
+	var model := VoxelModel.new()
+	add_child(model)
+	model.position = fort.tower_positions[index]
+	var lod1_path := model_path.get_basename() + "_lod1.glb"
+	if not ResourceLoader.exists(lod1_path):
+		lod1_path = ""
+	if not model.setup(model_path, lod1_path, Platform.is_mobile() and Meta.quality == "low"):
+		model.queue_free()
+		return
+	tower_visuals[index] = model
 
 
 func _info(prep_id: String) -> Dictionary:
@@ -507,7 +555,7 @@ func _add_marker(prep_id: String, pos: Vector3) -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.font = UIKit.font()
-	label.font_size = 42 if Platform.is_handheld() else 34
+	label.font_size = 44 if Platform.is_handheld() else 36
 	label.pixel_size = 0.0125 if Platform.is_handheld() else 0.0105
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
@@ -702,6 +750,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if picked_touch.begins_with("tower_"):
 				_focus_on(picked_touch)
 			else:
+				_reset_view()
 				_open_context(picked_touch)
 			get_viewport().set_input_as_handled()
 		elif _context_open():
@@ -733,6 +782,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					if picked.begins_with("tower_"):
 						_focus_on(picked)
 					else:
+						_reset_view()
 						_open_context(picked)
 				elif _context_open():
 					_close_context()
@@ -770,6 +820,12 @@ func _context_open() -> bool:
 
 func _open_context(prep_id: String) -> void:
 	selected_id = prep_id
+	# 同一建筑内点“招募/升级”只刷新内容，保留卷宗滚动位置；切换建筑才回顶部。
+	if context_scroll != null and is_instance_valid(context_scroll) and context_id == prep_id:
+		_context_scroll_y = context_scroll.scroll_vertical
+	elif context_id != prep_id:
+		_context_scroll_y = 0
+	context_id = prep_id
 	if _context_open():
 		context_panel.queue_free()
 	var info := _info(prep_id)
@@ -803,7 +859,7 @@ func _open_context(prep_id: String) -> void:
 		context_panel.custom_minimum_size = Vector2(450, 0) if not context_handheld else Vector2(440, 0)
 	ui_root.add_child(context_panel)
 	context_box = UIKit.vbox(8)
-	var context_scroll: ScrollContainer = null
+	context_scroll = null
 	# 桌面 1600×900 下兵营/武库/主城面板会超出屏幕底边；统一放进可滚动容器，
 	# 高度取内容与上限的较小值，短面板不会被拉成大空洞。
 	if prep_id not in ["farm", "logging", "trade"]:
@@ -851,12 +907,17 @@ func _open_context(prep_id: String) -> void:
 		var max_h := 380.0 if context_handheld else clampf(view_h - 190.0, 260.0, 618.0)
 		var needed := context_box.get_combined_minimum_size().y + 8.0
 		context_scroll.custom_minimum_size = Vector2(0, minf(maxf(needed, 120.0), max_h))
+		var restore_y := _context_scroll_y
+		context_scroll.call_deferred("set_scroll_vertical", restore_y)
 
 
 func _close_context() -> void:
 	if _context_open():
 		context_panel.queue_free()
 	context_panel = null
+	context_scroll = null
+	_context_scroll_y = 0
+	context_id = ""
 	selected_id = ""
 
 
@@ -968,7 +1029,7 @@ func _build_muster_ground() -> void:
 	muster_ground.add_child(back)
 	var label := Label3D.new()
 	label.text = "校场 · 点兵列阵"
-	label.font_size = 32
+	label.font_size = 34
 	label.pixel_size = 0.008
 	label.position = Vector3(0, 2.2, 3.7)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1224,6 +1285,7 @@ func _make_city_hall_context() -> void:
 
 func _make_wall_context() -> void:
 	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池，并提高开战时的城防上限。"))
+	context_box.add_child(_note("已建防御塔的建材升级也会加固共享城墙：木塔 +2%/座，石塔 +4%/座。"))
 	var wood_bonus := int(round(Run.wall_hp_bonus("wood") * 100.0))
 	var stone_bonus := int(round(Run.wall_hp_bonus("stone") * 100.0))
 	context_box.add_child(UIKit.label("Lv.1 土墙：基础耐久｜Lv.2 木墙：结构加固 +%d%%｜Lv.3 石墙：高耐久石砌 +%d%%，跨关继承。" % [wood_bonus, stone_bonus], 12, UIKit.COL_MUTED))
@@ -1309,6 +1371,7 @@ func _make_tower_context(index: int) -> void:
 		return
 	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击弓箭→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
 	context_box.add_child(UIKit.label("攻击：1级弓箭塔单体点射｜2级弩箭塔高速高伤｜3级大炮塔范围溅射。防御：1级土基｜2级木构视野+6%｜3级石筑视野+12%。", 12, UIKit.COL_MUTED))
+	context_box.add_child(UIKit.label("防御建材同时加固共享城墙：每座木塔 +2%、石塔 +4% 城防上限（当前全塔 +%d%%）。" % int(round(Run.tower_wall_hp_bonus() * 100.0)), 12, UIKit.COL_GOLD))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
 	var stats := UIKit.hbox(30)
@@ -1335,8 +1398,9 @@ func _make_tower_context(index: int) -> void:
 	var next_defense := Run.tower_defense_next(index)
 	if next_defense != "":
 		var defense_cost := Run.tower_defense_upgrade_cost(index)
+		var wall_bonus := 4 if next_defense == "stone" else 2
 		var defense_button := UIKit.button(
-			"防御升级 → " + Run.tower_defense_label(next_defense) + "  ·  " + UIKit.cost_text(defense_cost),
+			"防御升级 → %s（城墙 +%d%%） · %s" % [Run.tower_defense_label(next_defense), wall_bonus, UIKit.cost_text(defense_cost)],
 			func() -> void: _upgrade_tower_defense(index),
 			0
 		)
@@ -1353,6 +1417,7 @@ func _build_tower(index: int, type_id: String) -> void:
 	if not Run.build_tower(index, type_id):
 		_toast_fail("建材不足或塔位已占用")
 		return
+	_refresh_tower_visual(index)
 	_open_context("tower_%d" % index)
 	_refresh()
 	_celebrate("tower_%d" % index, "建造")
@@ -1363,6 +1428,7 @@ func _upgrade_tower_attack(index: int) -> void:
 	if not Run.upgrade_tower_attack(index):
 		_toast_fail("资源不足或攻击路线已满")
 		return
+	_refresh_tower_visual(index)
 	_open_context("tower_%d" % index)
 	_refresh()
 	_celebrate("tower_%d" % index, Run.tower_attack_label(Run.tower_attack(index)))
@@ -1373,6 +1439,7 @@ func _upgrade_tower_defense(index: int) -> void:
 	if not Run.upgrade_tower_defense(index):
 		_toast_fail("资源不足或防御路线已满")
 		return
+	_refresh_tower_visual(index)
 	_open_context("tower_%d" % index)
 	_refresh()
 	_celebrate("tower_%d" % index, Run.tower_defense_label(Run.tower_defense(index)))
@@ -1745,7 +1812,7 @@ func _celebrate(prep_id: String, text: String = "", big: bool = false) -> void:
 		float_label = Label3D.new()
 		float_label.text = text
 		float_label.font = UIKit.title_font()
-		float_label.font_size = 64 if big else 52
+		float_label.font_size = 66 if big else 54
 		float_label.pixel_size = 0.012
 		float_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		float_label.no_depth_test = true

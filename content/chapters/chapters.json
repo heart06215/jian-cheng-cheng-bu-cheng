@@ -12,7 +12,7 @@
     "boss_kill_threshold": 110,
     "boss_deadline": 75.0,
     "kill_reference": 620,
-    "wall_hp": 36000.0,
+    "wall_hp": 12000.0,
     "start": {
       "food": 380,
       "materials": 400,
@@ -73,7 +73,7 @@
     "boss_kill_threshold": 260,
     "boss_deadline": 170.0,
     "kill_reference": 560,
-    "wall_hp": 46000.0,
+    "wall_hp": 15333.333,
     "start": {
       "food": 520,
       "materials": 440,
@@ -122,7 +122,7 @@
     "boss_kill_threshold": 360,
     "boss_deadline": 180.0,
     "kill_reference": 820,
-    "wall_hp": 52000.0,
+    "wall_hp": 17333.333,
     "start": {
       "food": 500,
       "materials": 400,

@@ -68,7 +68,7 @@ func _test_handheld_platform() -> void:
 	check(Platform.is_handheld(), "Dora 掌机可通过 force_handheld 识别")
 	check(Platform.base_viewport_size() == Vector2i(800, 600), "掌机逻辑分辨率为 800×600")
 	check(Platform.ui_font_scale() > 1.0, "掌机字号倍率大于 1")
-	check(UIKit.fs(17) == 20, "掌机 17 号字放大到 20")
+	check(UIKit.fs(17) == 22, "掌机 17 号字放大到 22")
 	check(not Platform.prefers_touch_controls(), "掌机不启用触屏摇杆")
 	check(Platform.detect_quality_tier() == "low", "掌机自动检测为低画质")
 	check(Platform.default_quality() == "low", "掌机默认低画质")
@@ -83,7 +83,7 @@ func _test_handheld_platform() -> void:
 	check(not Platform.prefers_reduced_vfx(), "手机默认保留战斗反馈特效")
 	Platform.force_mobile = false
 	check(Platform.base_viewport_size() == Vector2i(1600, 900), "桌面逻辑分辨率保持 1600×900")
-	check(UIKit.fs(17) == 17, "桌面字号不放大")
+	check(UIKit.fs(17) == 19, "桌面字号全局 +2")
 
 
 func check(condition: bool, message: String) -> void:
@@ -294,6 +294,9 @@ func _test_tech_tree() -> void:
 	check(total_cost >= 500 and total_cost <= 700, "武库总成本减半到三章可解锁大半")
 	var saved_points := Meta.growth_points
 	var saved_tech: Array[String] = Meta.unlocked_tech.duplicate()
+	Meta.unlocked_tech = saved_tech.duplicate()
+	Meta.unlocked_tech.erase("eco_farm")
+	Meta.unlocked_tech.erase("eco_market")
 	Meta.growth_points = 100
 	# 前置未满足时拒绝
 	check(not Meta.unlock_tech("eco_market"), "前置未满足时拒绝解锁")
@@ -338,7 +341,7 @@ func _test_chapters_and_events() -> void:
 	check(not (Content.chapter("ch01").get("enemy_pool", []) as Array).has("ram"), "ch01 敌潮不刷攻城槌")
 	check((Content.chapter("ch02").get("enemy_pool", []) as Array).has("raider"), "ch02 敌潮编成含精锐")
 	check((Content.chapter("ch03").get("enemy_pool", []) as Array).has("ram"), "ch03 敌潮编成含攻城槌")
-	check(float(Content.chapter("ch01").get("wall_hp", 0.0)) >= 30000.0, "ch01 城墙血量为旧值 10 倍")
+	check(float(Content.chapter("ch01").get("wall_hp", 0.0)) >= 10000.0, "ch01 城墙血量为旧值三分之一")
 	for entry: Variant in Content.list_of("events"):
 		if entry is Dictionary:
 			check(entry.get("options", []).size() >= 2, "天灾有至少两个应对选项")
@@ -495,7 +498,9 @@ func _test_tower_routes() -> void:
 	check(Run.upgrade_tower_attack(0) and Run.tower_attack(0) == "cannon_tower", "攻击升级到大炮")
 	check(Run.upgrade_tower_attack(0) == false, "攻击路线满级后不能继续升级")
 	check(Run.upgrade_tower_defense(0) and Run.tower_defense(0) == "wood", "防御升级到木")
+	almost(Run.tower_wall_hp_bonus(), 0.02, "木塔给城墙 +2% 耐久", 0.001)
 	check(Run.upgrade_tower_defense(0) and Run.tower_defense(0) == "stone", "防御升级到石")
+	almost(Run.tower_wall_hp_bonus(), 0.04, "石塔给城墙 +4% 耐久", 0.001)
 	check(Run.upgrade_tower_defense(0) == false, "防御路线满级后不能继续升级")
 
 
@@ -1002,7 +1007,7 @@ func _test_short_session_polish() -> void:
 	check(int(ch01.get("opening_card_batch", 0)) == 3, "ch01 开局 3 次三选一")
 	check(int(ch01.get("mid_card_batch", 0)) == 2, "ch01 半程 2 次三选一")
 	check(int(ch01.get("enemy_alive_cap", 0)) == 80, "ch01 同屏敌军上限 80（教学关最轻）")
-	check(is_equal_approx(float(ch01.get("wall_hp", 0.0)), 36000.0), "ch01 城墙耐久 36000")
+	check(is_equal_approx(float(ch01.get("wall_hp", 0.0)), 12000.0), "ch01 城墙耐久 12000")
 	check(is_equal_approx(float(ch01.get("wall_damage_reduction", 0.0)), 0.10), "ch01 城墙减伤 10%")
 	for chapter_id: String in ["ch02", "ch03"]:
 		var other := Content.chapter(chapter_id)

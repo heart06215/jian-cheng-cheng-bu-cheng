@@ -1326,13 +1326,19 @@ func _test_combat_feel() -> void:
 	battle.hero_unit.combo_count = 0
 	battle.hero_unit.attack_cd = 0.0
 
-	# 1. 右键与 Q 均已绑定到举盾动作 block。
+	# 1. 右键与 Shift 都可以闪避；格挡保留 Q/LB。
+	var has_right_dash := false
+	for ev: InputEvent in InputMap.action_get_events("dash"):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			has_right_dash = true
+			break
+	check(has_right_dash, "右键已绑定闪避 dash")
 	var has_right_block := false
 	for ev: InputEvent in InputMap.action_get_events("block"):
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 			has_right_block = true
 			break
-	check(has_right_block, "右键已绑定盾刀举盾动作 block")
+	check(not has_right_block, "右键不再和格挡绑定")
 
 	# 2. 近战挥砍在 0.12s 生效帧实时采样：起手背对敌人，生效前鼠标转向敌军仍能命中并产生微击退。
 	battle.spawn_enemy_at("grunt", Vector3(0, 0, 2.0), 0.0)

@@ -49,7 +49,7 @@ func _build() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = mode == filter_mode
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", UIKit.fs(14))
 		filters.add_child(b)
 
 	var body := UIKit.hbox(18)

@@ -39,6 +39,11 @@ const VFX_FIRE_BARREL := "res://assets/glb/vfx/vfx_fire_barrel.glb"
 const VFX_BOUNCE_HIT := "res://assets/glb/vfx/vfx_bounce_hit.glb"
 const VFX_ENEMY_TELEGRAPH_MELEE := "res://assets/glb/vfx/vfx_enemy_telegraph_melee.glb"
 const VFX_ENEMY_TELEGRAPH_RANGED := "res://assets/glb/vfx/vfx_enemy_telegraph_ranged.glb"
+const VFX_SKILL_WHIRLWIND := "res://assets/glb/vfx/vfx_skill_whirlwind.glb"
+const VFX_SKILL_SPEAR_DASH := "res://assets/glb/vfx/vfx_skill_spear_dash.glb"
+const VFX_SKILL_ARROW_RAIN := "res://assets/glb/vfx/vfx_skill_arrow_rain.glb"
+const VFX_SKILL_THUNDER_CRASH := "res://assets/glb/vfx/vfx_skill_thunder_crash.glb"
+const VFX_SKILL_FIVE_THUNDER := "res://assets/glb/vfx/vfx_skill_five_thunder.glb"
 
 var chapter: Dictionary = {}
 var battle_duration: float = 240.0
@@ -644,6 +649,12 @@ func _make_unit_hp_fill(node_name: String, quad: QuadMesh, color: Color) -> Mult
 func _update_unit_health_bars() -> void:
 	if unit_hp_bg_mm == null or unit_hp_fill_ally_mm == null or unit_hp_fill_enemy_mm == null:
 		return
+	# 弹窗/暂停时隐藏世界血条，避免透过半透明面板与顶栏重叠。
+	if upgrade_open or GameClock.is_modal_paused():
+		unit_hp_bg_mm.visible_instance_count = 0
+		unit_hp_fill_ally_mm.visible_instance_count = 0
+		unit_hp_fill_enemy_mm.visible_instance_count = 0
+		return
 	var bg_index := 0
 	var ally_index := 0
 	var enemy_index := 0
@@ -651,16 +662,16 @@ func _update_unit_health_bars() -> void:
 	if camera != null:
 		camera_basis = camera.global_transform.basis.orthonormalized()
 	for unit: CombatUnit in allies:
-		if unit != null and is_instance_valid(unit) and unit.should_show_health_bar() and bg_index < UNIT_BAR_MAX:
+		if unit != null and is_instance_valid(unit) and unit.should_show_health_bar() and _bar_visible_on_screen(unit) and bg_index < UNIT_BAR_MAX:
 			_write_unit_health_bar(unit, camera_basis, bg_index, ally_index, unit_hp_fill_ally_mm)
 			bg_index += 1
 			ally_index += 1
 	for unit: CombatUnit in enemies:
-		if unit != null and is_instance_valid(unit) and unit.should_show_health_bar() and bg_index < UNIT_BAR_MAX:
+		if unit != null and is_instance_valid(unit) and unit.should_show_health_bar() and _bar_visible_on_screen(unit) and bg_index < UNIT_BAR_MAX:
 			_write_unit_health_bar(unit, camera_basis, bg_index, enemy_index, unit_hp_fill_enemy_mm)
 			bg_index += 1
 			enemy_index += 1
-	if hero_unit != null and hero_unit.should_show_health_bar() and bg_index < UNIT_BAR_MAX:
+	if hero_unit != null and hero_unit.should_show_health_bar() and _bar_visible_on_screen(hero_unit) and bg_index < UNIT_BAR_MAX:
 		_write_unit_health_bar(hero_unit, camera_basis, bg_index, ally_index, unit_hp_fill_ally_mm)
 		bg_index += 1
 		ally_index += 1
@@ -669,19 +680,38 @@ func _update_unit_health_bars() -> void:
 	unit_hp_fill_enemy_mm.visible_instance_count = enemy_index
 
 
+func _bar_visible_on_screen(unit: CombatUnit) -> bool:
+	if camera == null:
+		return true
+	var point := unit.global_position + Vector3(0, 2.02, 0)
+	if camera.is_position_behind(point):
+		return false
+	var screen := camera.unproject_position(point)
+	var view := get_viewport().get_visible_rect().size
+	var top := 82.0 if Platform.is_handheld() else 118.0
+	var bottom := 118.0 if Platform.is_handheld() else 154.0
+	return screen.y >= top and screen.y <= view.y - bottom
+
+
 func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int, fill_index: int, fill_mm: MultiMesh) -> void:
 	var ratio := clampf(unit.hp / maxf(1.0, unit.max_hp), 0.001, 1.0)
 	var origin := unit.global_position + Vector3(0, 2.02, 0)
-	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_WIDTH, UNIT_BAR_HEIGHT, 1.0)), origin))
-	var fill_origin := origin + camera_basis.x.normalized() * (-UNIT_BAR_WIDTH * 0.5 * (1.0 - ratio))
-	fill_mm.set_instance_transform(fill_index, Transform3D(camera_basis.scaled(Vector3(UNIT_BAR_FILL_WIDTH * ratio, UNIT_BAR_FILL_HEIGHT, 1.0)), fill_origin))
+	var right := camera_basis.x.normalized()
+	var up := camera_basis.y.normalized()
+	var back := camera_basis.z.normalized()
+	# 显式构造正交基，避免 Basis.scaled 在旋转基上造成血条被拧成竖条。
+	var bg_basis := Basis(right * UNIT_BAR_WIDTH, up * UNIT_BAR_HEIGHT, back)
+	unit_hp_bg_mm.set_instance_transform(bg_index, Transform3D(bg_basis, origin))
+	var fill_origin := origin + right * (-UNIT_BAR_WIDTH * 0.5 * (1.0 - ratio))
+	var fill_basis := Basis(right * (UNIT_BAR_FILL_WIDTH * ratio), up * UNIT_BAR_FILL_HEIGHT, back)
+	fill_mm.set_instance_transform(fill_index, Transform3D(fill_basis, fill_origin))
 
 
 ## 城防上限 = 章节基础耐久 ×（1 + 城墙档位加成 + 卡牌/科技加成）。
 func wall_max_hp_value() -> float:
 	var wall_cfg: Dictionary = Content.balance.get("wall", {})
 	var base := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0)))
-	return base * (1.0 + Run.wall_hp_bonus() + Run.modifier("wall_max_hp"))
+	return base * (1.0 + Run.wall_hp_bonus() + Run.tower_wall_hp_bonus() + Run.modifier("wall_max_hp"))
 
 
 func _setup_defense() -> void:
@@ -2500,6 +2530,47 @@ func spawn_bounce_hit(point: Vector3) -> void:
 	_spawn_glb_vfx(VFX_BOUNCE_HIT, point, 1.0, "play", 0.24)
 
 
+## 英雄武器技能专属演出；Sol 资产未到位时用现有程序化刀光/冲击保底。
+func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radius: float) -> void:
+	var path := ""
+	match weapon_id:
+		"sword":
+			path = VFX_SKILL_WHIRLWIND
+		"spear":
+			path = VFX_SKILL_SPEAR_DASH
+		"bow":
+			path = VFX_SKILL_ARROW_RAIN
+		"firelance":
+			path = VFX_SKILL_THUNDER_CRASH
+		"miaodao":
+			path = VFX_SKILL_FIVE_THUNDER
+	if path != "" and ResourceLoader.exists(path):
+		var node := _spawn_glb_vfx(path, point + Vector3(0, 0.06, 0), 1.0, "play", 0.8, true)
+		if node != null:
+			node.rotation.y = facing
+			if weapon_id == "sword":
+				node.scale = Vector3.ONE * clampf(radius / 5.5, 0.8, 1.4)
+			elif weapon_id == "bow" or weapon_id == "firelance":
+				node.scale = Vector3.ONE * clampf(radius / 5.0, 0.8, 1.3)
+			return
+	match weapon_id:
+		"sword":
+			spawn_slash(point, facing, maxf(3.0, radius * 0.9), Color(0.95, 0.78, 0.38), 9, 360.0)
+		"spear":
+			spawn_spear_thrust(point, facing, 6.0)
+			spawn_dash_afterimage(point, Vector3(sin(facing), 0.0, cos(facing)))
+		"bow":
+			for i in 7:
+				var angle := TAU * float(i) / 7.0
+				var p := point + Vector3(sin(angle) * radius * 0.55, 0.7, cos(angle) * radius * 0.55)
+				spawn_impact(p, Color(0.95, 0.82, 0.45), 0.12)
+		"firelance":
+			spawn_aoe_effect(point, radius, Color(1.0, 0.45, 0.16))
+			spawn_scorch_effect(point, radius)
+		"miaodao":
+			spawn_aoe_effect(point, radius, Color(0.62, 0.82, 0.95))
+
+
 func spawn_boss_vfx(kind: String, point: Vector3, radius: float = 4.0) -> void:
 	var path := VFX_BOSS_POISON if kind == "poison" else (VFX_BOSS_CANNON if kind == "cannon" else VFX_BOSS_SLAM)
 	if ResourceLoader.exists(path):
@@ -3025,7 +3096,7 @@ func damage_wall(amount: float, source: Node = null) -> void:
 	amount *= 1.0 - clampf(Run.modifier("wall_damage_reduction"), 0.0, 0.8)
 	# 城墙被多单位连续敲击时不再每次叠加镜头震动，只保留低频轻震。
 	if _wall_shake_cd <= 0.0:
-		add_shake(minf(0.06, amount * 0.0025))
+		add_shake(minf(0.025, amount * 0.0012))
 		_wall_shake_cd = 0.22
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
 	AudioManager.play_sfx("wall_hit", -18.0)

@@ -593,6 +593,20 @@ func tower_defense_label(value: String) -> String:
 	return String(TOWER_DEFENSE_LABEL.get(value, value))
 
 
+## 防御塔建材升级同时加固共享城墙：木 +2%、石 +4%（每座已建塔）。
+func tower_wall_hp_bonus() -> float:
+	var total := 0.0
+	for index in tower_defenses.size():
+		if not tower_built(index):
+			continue
+		match tower_defense(index):
+			"wood":
+				total += 0.02
+			"stone":
+				total += 0.04
+	return total
+
+
 func grant(key: String, value: Variant) -> void:
 	if value is float or value is int:
 		if typeof(value) == TYPE_BOOL:

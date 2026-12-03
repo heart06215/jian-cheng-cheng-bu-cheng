@@ -76,7 +76,7 @@ func _build() -> void:
 	header.add_child(UIKit.button("永昌志", func() -> void: CodexPanel.open(self), 120))
 	header.add_child(UIKit.button("返回章节", _confirm_leave, 120))
 	var start_button := UIKit.button("开始决战", _start_battle, 200)
-	start_button.add_theme_font_size_override("font_size", 20)
+	start_button.add_theme_font_size_override("font_size", UIKit.fs(20))
 	header.add_child(start_button)
 
 	# 资源条
@@ -306,7 +306,7 @@ func _make_tower_row(index: int) -> Control:
 	for type_id: String in Run.TOWER_ATTACK_ORDER:
 		var b := UIKit.button(_tower_short_name(type_id), func() -> void: _set_tower(index, type_id), 0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", UIKit.fs(13))
 		row.add_child(b)
 		buttons.append(b)
 	tower_buttons.append(buttons)

@@ -399,6 +399,8 @@ func think(_d: float) -> void:
 	var dist := _flat_distance_to(target.position)
 	if dist <= attack_range:
 		_desired_dir = Vector3.ZERO
+		# 进入攻击距离后也要面向目标，避免背对敌人挥刀。
+		_face_toward(target.position)
 		attack_if_ready()
 	else:
 		_desired_dir = _dir_to(target.position + combat_offset)

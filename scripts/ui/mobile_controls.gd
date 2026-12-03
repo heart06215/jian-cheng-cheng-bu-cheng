@@ -118,7 +118,7 @@ func _make_round_button(text: String, side: float, accent: Color, font_size: int
 	button.custom_minimum_size = Vector2(side, side)
 	button.size = Vector2(side, side)
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_font_size_override("font_size", UIKit.fs(font_size))
 	button.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0, 0.96))
 	button.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
 	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.96, 0.86))

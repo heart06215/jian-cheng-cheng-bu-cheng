@@ -157,7 +157,11 @@ func _attach_weapon() -> void:
 		return
 	attachment.add_child(weapon_model)
 	# 武器源文件的长轴朝 Godot +Z；握持时转为向上，贴合手臂。
-	weapon_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	# 弓模型本身长轴已经是 Y，不能再套 -90° X，否则会横过来/朝向反。
+	if weapon_id == "bow":
+		weapon_model.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	else:
+		weapon_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	VoxelModel.apply_vertex_colors(weapon_model)
 
 
@@ -507,6 +511,9 @@ func _start_bow_charge() -> void:
 	bow_charging = true
 	bow_charge_start = GameClock.game_seconds
 	_bow_full_cued = false
+	# 没有单独的 draw 动画时，用放慢的 attack 起手表现“拉弓蓄力”，松手再正常出箭。
+	if model_instance != null and model_instance.has_animation("attack"):
+		model_instance.play("attack", true, 0.28)
 
 
 func _release_bow_charge() -> void:
@@ -519,6 +526,9 @@ func _release_bow_charge() -> void:
 	if held < BOW_MIN_CHARGE_SECONDS:
 		buffered_bow_charge = -1.0
 		_bow_full_cued = false
+		if model_instance != null:
+			model_instance.clear_attack_lock()
+			model_instance.play("idle", true)
 		return
 	var ratio := clampf(held / BOW_MAX_CHARGE_SECONDS, 0.0, 1.0)
 	if attack_cd > 0.0:
@@ -1043,6 +1053,8 @@ func try_skill() -> void:
 		battlefield.spawn_aoe_effect(effect_point, float(Run.grants.get("blast_hero_radius", 3.9)), Color(1.0, 0.55, 0.2))
 	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
 		battlefield.soul_tide_strike(position, rotation.y)
+	if battlefield != null and battlefield.has_method("spawn_hero_skill_vfx"):
+		battlefield.spawn_hero_skill_vfx(weapon_id, effect_point, rotation.y, radius)
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
 	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)

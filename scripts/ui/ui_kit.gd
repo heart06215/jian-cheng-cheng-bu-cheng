@@ -65,9 +65,9 @@ static func font_scale() -> float:
 	return Platform.ui_font_scale()
 
 
-## 所有正文/标题字号统一走这里，掌机上自动放大。
+## 所有正文/标题字号统一走这里，掌机上自动放大；全局再放大两号。
 static func fs(size: int) -> int:
-	return maxi(8, int(round(float(size) * font_scale())))
+	return maxi(8, int(round(float(size) * font_scale())) + 2)
 
 
 static func font() -> Font:
@@ -388,7 +388,7 @@ static func primary_button(text: String, on_pressed: Callable = Callable(), min_
 	b.add_theme_color_override("font_outline_color", Color(0.18, 0.05, 0.03, 0.85))
 	b.add_theme_constant_override("outline_size", 3)
 	b.add_theme_font_override("font", title_font())
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", fs(font_size))
 	press_feedback(b)
 	return b
 

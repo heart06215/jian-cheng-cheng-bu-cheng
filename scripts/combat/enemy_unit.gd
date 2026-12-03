@@ -84,7 +84,12 @@ func acquire_target() -> void:
 		if provoked_by != null and is_instance_valid(provoked_by) and provoked_by.alive and now < provoked_until:
 			target = provoked_by
 			return
-		if hero != null and is_instance_valid(hero) and hero.alive and _flat_distance_to(hero.position) <= 5.0:
+		# 攻墙兵也会先处理贴脸的防守者，避免从友军小兵身上穿过去只撞墙。
+		var nearby_ally: CombatUnit = battlefield.find_nearest_ally(self, 999.0)
+		if nearby_ally != null and is_instance_valid(nearby_ally) and nearby_ally.alive and _flat_distance_to(nearby_ally.position) <= 6.0:
+			target = nearby_ally
+			return
+		if hero != null and is_instance_valid(hero) and hero.alive and _flat_distance_to(hero.position) <= 6.0:
 			target = hero
 			return
 		target = null

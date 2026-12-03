@@ -164,6 +164,27 @@ func think(d: float) -> void:
 	super.think(d)
 
 
+## Boss 普通近战复用英雄的“面向 + 范围挥砍 + 刀光”表现；远程 Boss 仍走弹道。
+func attack_if_ready() -> void:
+	if attack_cd > 0.0 or is_dead or not alive:
+		return
+	if is_ranged:
+		super.attack_if_ready()
+		return
+	if target == null or not is_instance_valid(target) or not target.alive:
+		return
+	attack_cd = attack_interval
+	if model_instance != null:
+		model_instance.play("attack", true, 1.1)
+	var forward := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	var hit_point := global_position + forward * attack_range * 0.55
+	battlefield.aoe_damage(team, hit_point, attack_damage, attack_range * 0.9, self)
+	if battlefield.has_method("spawn_slash"):
+		battlefield.spawn_slash(global_position, rotation.y, attack_range * 1.35, Color(0.92, 0.34, 0.22), 7, 115.0)
+	if battlefield.has_method("add_shake"):
+		battlefield.add_shake(0.06)
+
+
 func is_broken() -> bool:
 	return GameClock.game_seconds < break_until
 

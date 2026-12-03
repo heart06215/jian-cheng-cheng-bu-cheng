@@ -12,8 +12,8 @@ const BRANCHES := [
 ]
 const TIERS := ["壹", "贰", "叁", "肆", "伍", "陆"]
 const CANVAS_W := 850.0
-const CANVAS_H := 600.0
-const COL_GAP := 64.0
+const CANVAS_H := 760.0
+const COL_GAP := 40.0
 const HEADER_H := 76.0
 
 var points_label: Label
@@ -217,8 +217,16 @@ func _build() -> void:
 		tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		canvas_scroll.add_child(tree_box)
 	else:
+		# 军事/英雄分支节点多、字号放大后画布可能高于可视区，桌面也允许滚动，避免文字被裁。
+		var canvas_scroll := ScrollContainer.new()
+		canvas_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		canvas_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		canvas_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		canvas_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		canvas_panel.add_child(canvas_scroll)
 		var canvas_center := CenterContainer.new()
-		canvas_panel.add_child(canvas_center)
+		canvas_center.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
+		canvas_scroll.add_child(canvas_center)
 		tree_box = Control.new()
 		tree_box.custom_minimum_size = Vector2(CANVAS_W, CANVAS_H)
 		canvas_center.add_child(tree_box)
@@ -412,8 +420,8 @@ func _build_canvas() -> void:
 	for chain: Array in chains:
 		cols = maxi(cols, chain.size())
 	var multi := rows > 1
-	var node_w := 216.0 if multi else 236.0
-	var node_h := 96.0 if multi else 164.0
+	var node_w := 230.0 if multi else 240.0
+	var node_h := 140.0 if multi else 180.0
 	var row_gap := 18.0 if multi else 22.0
 	var label_w := 70.0 if multi else 0.0
 	var total_w := label_w + cols * node_w + (cols - 1) * COL_GAP
@@ -585,15 +593,24 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 	cost_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(cost_label)
 	var desc_text := String(node.get("desc", ""))
-	if compact and desc_text.length() > 16:
+	var tiny_row := Platform.is_handheld() and node_size.y <= 80.0
+	if tiny_row and desc_text.length() > 16:
 		desc_text = desc_text.substr(0, 16) + "…"
 	var desc := UIKit.label(desc_text, 12 if compact else 15, desc_color)
-	if compact:
+	if compact and not tiny_row:
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		desc.custom_minimum_size = Vector2(node_size.x - 28, 62)
+		desc.max_lines_visible = 3
+		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		desc.clip_text = false
+	elif compact:
 		desc.autowrap_mode = TextServer.AUTOWRAP_OFF
 		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		desc.custom_minimum_size = Vector2(node_size.x - 28, 18)
 		desc.max_lines_visible = 1
 		desc.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		desc.clip_text = true
 	else:
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -601,7 +618,6 @@ func _make_node(node: Dictionary, node_size: Vector2, c: Color, compact: bool) -
 		desc.custom_minimum_size = Vector2(node_size.x - 28, 58)
 		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		desc.clip_text = false
-	desc.clip_text = true if compact else desc.clip_text
 	# 掌机列表行更矮：说明文字放右侧详情，不在行内挤一行半。
 	desc.visible = not (Platform.is_handheld() and compact and node_size.y <= 80.0)
 	box.add_child(desc)
