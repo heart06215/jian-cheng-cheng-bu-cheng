@@ -159,7 +159,8 @@ func _attach_weapon() -> void:
 	# 武器源文件的长轴朝 Godot +Z；握持时转为向上，贴合手臂。
 	# 弓模型本身长轴已经是 Y，不能再套 -90° X，否则会横过来/朝向反。
 	if weapon_id == "bow":
-		weapon_model.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		# 弓长轴保持竖直，再用 Y 180° 把弓背/弓弦方向翻正。
+		weapon_model.rotation_degrees = Vector3(-90.0, 180.0, 0.0)
 	else:
 		weapon_model.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	VoxelModel.apply_vertex_colors(weapon_model)

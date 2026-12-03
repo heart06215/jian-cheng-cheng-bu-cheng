@@ -908,7 +908,7 @@ func _open_context(prep_id: String) -> void:
 		var needed := context_box.get_combined_minimum_size().y + 8.0
 		context_scroll.custom_minimum_size = Vector2(0, minf(maxf(needed, 120.0), max_h))
 		var restore_y := _context_scroll_y
-		context_scroll.call_deferred("set_scroll_vertical", restore_y)
+		context_scroll.set_deferred("scroll_vertical", restore_y)
 
 
 func _close_context() -> void:
@@ -1371,7 +1371,7 @@ func _make_tower_context(index: int) -> void:
 		return
 	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击弓箭→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
 	context_box.add_child(UIKit.label("攻击：1级弓箭塔单体点射｜2级弩箭塔高速高伤｜3级大炮塔范围溅射。防御：1级土基｜2级木构视野+6%｜3级石筑视野+12%。", 12, UIKit.COL_MUTED))
-	context_box.add_child(UIKit.label("防御建材同时加固共享城墙：每座木塔 +2%、石塔 +4% 城防上限（当前全塔 +%d%%）。" % int(round(Run.tower_wall_hp_bonus() * 100.0)), 12, UIKit.COL_GOLD))
+	context_box.add_child(UIKit.label("防御建材同时加固共享城墙：每座木塔 +2%%、石塔 +4%% 城防上限（当前全塔 +%d%%）。" % int(round(Run.tower_wall_hp_bonus() * 100.0)), 12, UIKit.COL_GOLD))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
 	var stats := UIKit.hbox(30)
