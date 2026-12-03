@@ -43,6 +43,7 @@ func _ready() -> void:
 	await _test_aoe_edges()
 	await _test_boss_telegraphs()
 	await _test_enemy_pool()
+	await _test_lod1_orientation()
 	await _test_ally_revive()
 	await _test_sword_block()
 	await _test_damage_stats()
@@ -581,6 +582,20 @@ func _test_enemy_pool() -> void:
 	check(second == first, "同类型敌军复用原实例")
 	check(second.alive and not second.is_dead, "复用后恢复存活状态")
 	check(second.collision_layer == 2, "复用后恢复碰撞层")
+
+
+func _test_lod1_orientation() -> void:
+	var model := VoxelModel.new()
+	add_child(model)
+	var ok := model.setup(
+		"res://assets/glb/enemies/enemy_grunt.glb",
+		"res://assets/glb/enemies/enemy_grunt_lod1.glb",
+		true
+	)
+	check(ok and model.full_model != null, "低画质敌军 LOD1 可加载")
+	if ok and model.full_model != null:
+		almost(model.full_model.rotation.y, PI, "角色 LOD1 已翻转 180° 面向目标", 0.01)
+	model.queue_free()
 
 
 func _first_telegraph_mesh(node: Node3D) -> MeshInstance3D:

@@ -41,6 +41,9 @@ func setup(model_path: String, lod1_path: String = "", low_model_only: bool = fa
 		animation_player.playback_default_blend_time = 0.1
 	if use_low_only:
 		# 低画质普通敌军只保留一套低模，节点/骨骼数量直接减半。
+		# 导出的角色 LOD1 根朝向与 LOD0 相反，必须转 180° 才和移动/攻击方向一致。
+		if _lod1_needs_flip(lod1_path):
+			instance.rotation.y = PI
 		play("idle", true)
 		return true
 	if lod1_path != "" and ResourceLoader.exists(lod1_path):
@@ -50,6 +53,8 @@ func setup(model_path: String, lod1_path: String = "", low_model_only: bool = fa
 			if lod1_model != null:
 				add_child(lod1_model)
 				apply_vertex_colors(lod1_model)
+				if _lod1_needs_flip(lod1_path):
+					lod1_model.rotation.y = PI
 				lod1_model.visible = false
 				lod1_player = lod1_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	play("idle", true)
@@ -69,6 +74,10 @@ func _process(delta: float) -> void:
 	if _lod_cd <= 0.0:
 		_lod_cd = 0.25
 		_update_lod()
+
+
+func _lod1_needs_flip(path: String) -> bool:
+	return path.contains("/units/") or path.contains("/enemies/") or path.contains("/bosses/")
 
 
 func _active_player() -> AnimationPlayer:
