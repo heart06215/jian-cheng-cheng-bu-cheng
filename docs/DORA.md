@@ -73,7 +73,7 @@
 先安装 Godot 4.7.2 导出模板与 Android SDK（与手机端相同）：
 
 ```bash
-Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Dora Handheld (Android)" builds/dora/yongchang-dora.apk
+Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Dora Handheld (Android)" builds/dora/建城成不成-Dora.apk
 ```
 
 - 预设：`export_presets.cfg` 的 `Dora Handheld (Android)`，应用名「建城成不成（Dora掌机）」，仅 `arm64-v8a`，包名 `com.yongchang.dora`，APK 输出到 `builds/dora/`。

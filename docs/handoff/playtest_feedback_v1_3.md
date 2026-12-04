@@ -1279,7 +1279,7 @@ Sol 不改代码、不改 JSON、不改 UI；交付放 `deliver_SOL_PLAYTEST_202
 | 移动瞄准 | 已完成 | 自动锁定射程内最近敌人；无敌人时朝移动/当前朝向；蓄力弓按住/松开放箭 |
 | 3D 备战触摸 | 已完成 | `InputEventScreenTouch` 点选建筑 |
 | 菜单 UI | 已完成 | 全屏根控件按安全区收边，卡牌/章节/武库沿用 Control 触摸 |
-| Android 构建 | 已完成 | Android preset；Debug APK `builds/android/yongchang.apk` 已导出并验签；Release 需用户发布 keystore |
+| Android 构建 | 已完成 | Android preset；Debug APK `builds/android/建城成不成.apk` 已导出并验签；Release 需用户发布 keystore |
 | 真机验证 | 待外部 | 当前无连接设备；需 Android 真机安装跑一局，确认摇杆手感/刘海安全区/Audio |
 
 本轮验证：

@@ -7,7 +7,7 @@
 - 逻辑测试：**266 通过 / 0 失败**
 - 场景冒烟：**58 通过 / 0 失败**
 - 战斗规则：**67 通过 / 0 失败**
-- Windows 包：`builds/windows/yongchang.exe`（本地构建，不入库）
+- Windows 包：`builds/windows/建城成不成.exe`（本地构建，不入库）
 - SHA256：`6997fc1b8a892e10222b0d790aa6c1be0d1e30d797f5dce6a74dcede888e1580`
 
 ## 截图

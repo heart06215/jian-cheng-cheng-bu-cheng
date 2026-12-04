@@ -197,10 +197,10 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
 2. 直接使用已提交的 `export_presets.cfg`（Windows Desktop，单文件 exe，内嵌 pck）。
 3. 命令行导出：
    ```bash
-   Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/yongchang.exe
+   Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Windows Desktop" builds/windows/建城成不成.exe
    ```
-4. 导出命令会生成单文件包 `builds/windows/yongchang.exe`；本轮仓库不附带 exe 试玩包，后续统一打包。
-5. 冒烟：`yongchang.exe --headless --quit-after 200` 应返回 0（打包后执行）。
+4. 导出命令会生成单文件包 `builds/windows/建城成不成.exe`；当前三平台包见 `builds/建城成不成-三平台游玩包-v0.3.6/`。
+5. 冒烟：`建城成不成.exe --headless --quit-after 200` 应返回 0（打包后执行）。
 
 ### Android / 手机端
 
@@ -209,9 +209,9 @@ Windows 发行版导出（需先安装 4.7.2 导出模板）：
 - 备战 3D 城池支持直接触摸点选建筑；菜单/卡牌/章节/武库沿用触摸友好的 Godot Control。
 - Debug APK（可直接安装测试）：
   ```bash
-  Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Android" builds/android/yongchang.apk
+  Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Android" builds/android/建城成不成.apk
   ```
-  已验证输出：`builds/android/yongchang.apk`（约 123 MB，应用名「建城成不成」）。
+  已验证输出：`builds/android/建城成不成.apk`（约 123 MB，应用名「建城成不成」）。
 - Release APK 需要配置自己的发布 keystore（当前只有 debug keystore）；`export-release` 会在缺少发布签名时失败，这是预期的安全行为。
 - 桌面调试可用 `--mobile` 强制走手机控件：
 
@@ -227,7 +227,7 @@ Godot_v4.7.2-stable_win64.exe --path . --mobile
 - 导出：
 
 ```bash
-Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Dora Handheld (Android)" builds/dora/yongchang-dora.apk
+Godot_v4.7.2-stable_win64.exe --headless --path . --export-debug "Dora Handheld (Android)" builds/dora/建城成不成-Dora.apk
 ```
 
 - 640×480 截图回归：
