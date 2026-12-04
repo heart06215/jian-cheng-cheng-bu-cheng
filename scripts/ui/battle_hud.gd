@@ -533,7 +533,7 @@ func _ability_tile(glyph: String, key: String, caption: String) -> AbilityTile:
 	var t := AbilityTile.new()
 	t.glyph = glyph
 	t.key = key
-	var icon_id := String({"E": "skill", "X": "skill", "Shift": "sprint", "RT": "sprint", "R": "secondary", "Y": "secondary"}.get(key, ""))
+	var icon_id := String({"E": "skill", "X": "skill", "技": "skill", "Shift": "sprint", "RT": "sprint", "R": "secondary", "Y": "secondary"}.get(key, ""))
 	if icon_id == "skill":
 		var weapon_icon := "skill_%s" % Run.hero_weapon
 		if ResourceLoader.exists("res://assets/ui/icons/skills/%s.png" % weapon_icon):

@@ -17,6 +17,8 @@ var mechanics: Array = []
 var charge_dir: Vector3 = Vector3.ZERO
 var _charge_tick: float = 0.0
 var _charge_prev_position: Vector3 = Vector3.ZERO
+## 一次冲锋内每个单位只结算一次，避免扫掠线段重叠/原地卡住时重复扣血。
+var _charge_hit_ids: Dictionary = {}
 var telegraph_node: Node3D = null
 var charge_length: float = 12.0
 ## 韧性：蓄力/冲锋/齐射被重击打断；破防 3 秒，期间受到伤害 +35%。
@@ -84,6 +86,22 @@ func _delay_anim(anim: String, delay: float, fallback: String = "") -> void:
 	)
 
 
+## 冲锋扫掠：按“上一采样点 → 当前位置”结算，命中范围与直道预警一致；
+## 同一次冲锋内用 _charge_hit_ids 去重，末端补扫时不会重复伤害。
+func _charge_sweep_damage() -> void:
+	if battlefield == null:
+		return
+	var from := _charge_prev_position
+	var to := position
+	_charge_prev_position = to
+	var damage := float(boss_cfg.get("charge_damage", 40))
+	var radius := float(boss_cfg.get("charge_radius", 3.0))
+	if battlefield.has_method("aoe_damage_segment"):
+		battlefield.aoe_damage_segment(team, from, to, damage, radius, self, null, _charge_hit_ids)
+	else:
+		battlefield.aoe_damage(team, position, damage, radius, self)
+
+
 func think(d: float) -> void:
 	if is_broken():
 		_desired_dir = Vector3.ZERO
@@ -105,6 +123,7 @@ func think(d: float) -> void:
 			speed_mult = 2.4
 			_charge_tick = 0.0
 			_charge_prev_position = position
+			_charge_hit_ids.clear()
 			_play_anim("charge_run", "skill_a", 1.2)
 			# 冲锋方向在前摇开始时已锁定，出招时不再重算
 		return
@@ -115,16 +134,11 @@ func think(d: float) -> void:
 		_desired_dir = charge_dir
 		if _charge_tick <= 0.0:
 			_charge_tick = 0.35
-			# 按“上一采样点 → 当前位置”的扫掠线段结算，命中范围与直道预警一致。
-			var from := _charge_prev_position
-			var to := position
-			_charge_prev_position = to
-			if battlefield.has_method("aoe_damage_segment"):
-				battlefield.aoe_damage_segment(team, from, to, float(boss_cfg.get("charge_damage", 40)), float(boss_cfg.get("charge_radius", 3.0)), self)
-			else:
-				battlefield.aoe_damage(team, position, float(boss_cfg.get("charge_damage", 40)), float(boss_cfg.get("charge_radius", 3.0)), self)
+			_charge_sweep_damage()
 			battlefield.add_shake(0.25)
 		if state_timer <= 0.0:
+			# 补最后一小段：采样间隔为 0.35 秒，若结束时不再扫一次，直道末端会漏判。
+			_charge_sweep_damage()
 			state = State.NORMAL
 			charge_cd = float(boss_cfg.get("charge_interval", 9.0))
 			speed_mult = 1.0

@@ -355,6 +355,13 @@ func should_face_move_direction() -> bool:
 func _resolve_melee_entry(entry: Dictionary) -> void:
 	if battlefield == null:
 		return
+	# 技能命中帧结算：条目只带一个回调，伤害/特效在动作命中帧统一落地。
+	var callback: Variant = entry.get("callback", null)
+	if callback is Callable:
+		var action := callback as Callable
+		if action.is_valid():
+			action.call()
+		return
 	if bool(entry.get("arc_query", false)):
 		var reach := float(entry.get("reach", attack_range))
 		var arc := float(entry.get("arc", 90.0))

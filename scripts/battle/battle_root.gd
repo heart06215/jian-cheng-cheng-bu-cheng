@@ -2026,21 +2026,31 @@ func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source:
 
 
 ## 直线冲锋的扫掠命中：到线段的最短距离进入半径即算命中。
-func aoe_damage_segment(team: int, from: Vector3, to: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
+func aoe_damage_segment(team: int, from: Vector3, to: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null, hit_once: Variant = null) -> void:
 	var player_blast := team == CombatUnit.Team.ALLY
 	if player_blast:
 		damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
 		radius *= 1.0 + Run.modifier("blast_radius")
+	var hit_log: Dictionary = hit_once if hit_once is Dictionary else {}
+	var track_once := hit_once is Dictionary
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
-		if _flat_distance_to_segment(hero_unit.global_position, from, to) <= radius:
+		var hero_id := hero_unit.get_instance_id()
+		if (not track_once or not hit_log.has(hero_id)) and _flat_distance_to_segment(hero_unit.global_position, from, to) <= radius:
 			apply_damage(source, hero_unit, damage, false, true)
+			if track_once:
+				hit_log[hero_id] = true
 	var snapshot: Array[CombatUnit] = pool.duplicate()
 	for unit: CombatUnit in snapshot:
 		if not is_instance_valid(unit) or not unit.alive or unit == exclude:
 			continue
+		var unit_id := unit.get_instance_id()
+		if track_once and hit_log.has(unit_id):
+			continue
 		if _flat_distance_to_segment(unit.global_position, from, to) <= radius:
 			apply_damage(source, unit, damage, false, true)
+			if track_once:
+				hit_log[unit_id] = true
 			if player_blast and Run.modifier("blast_knockback") > 0.0:
 				var closest := _closest_point_on_segment_xz(unit.global_position, from, to)
 				var push := unit.global_position - closest

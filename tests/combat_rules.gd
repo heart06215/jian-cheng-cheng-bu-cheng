@@ -49,6 +49,7 @@ func _ready() -> void:
 	await _test_damage_stats()
 	await _test_mouse_facing()
 	await _test_bow_charge()
+	await _test_skill_hit_timing()
 	await _test_gemini_cards()
 	await _test_card_v2_effects()
 	await _test_card_queue()
@@ -527,6 +528,45 @@ func _test_aoe_edges() -> void:
 	almost(lane_in.hp, 490.0, "冲锋直道内侧边缘会命中", 0.1)
 	almost(lane_out.hp, 500.0, "越过冲锋直道边缘不会命中", 0.1)
 
+	# 直道末端半圆：终点后一个半径内仍应命中，越过则安全。
+	await _clear_battlefield()
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 32.99), 0.0)
+	var end_in: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	end_in.max_hp = 500.0
+	end_in.hp = 500.0
+	end_in.move_speed = 0.0
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 33.01), 0.0)
+	var end_out: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	end_out.max_hp = 500.0
+	end_out.hp = 500.0
+	end_out.move_speed = 0.0
+	battle.aoe_damage_segment(CombatUnit.Team.ALLY, from, to, 10.0, 3.0, null)
+	almost(end_in.hp, 490.0, "冲锋直道末端内侧会命中", 0.1)
+	almost(end_out.hp, 500.0, "越过冲锋直道末端不会命中", 0.1)
+
+	# 同一次冲锋的扫掠线段会重叠；hit_once 保证每个单位只扣一次血。
+	await _clear_battlefield()
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 25), 0.0)
+	var sweep_once: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	sweep_once.max_hp = 500.0
+	sweep_once.hp = 500.0
+	sweep_once.move_speed = 0.0
+	var hit_log := {}
+	battle.aoe_damage_segment(CombatUnit.Team.ALLY, from, to, 10.0, 3.0, null, null, hit_log)
+	battle.aoe_damage_segment(CombatUnit.Team.ALLY, from, to, 10.0, 3.0, null, null, hit_log)
+	almost(sweep_once.hp, 490.0, "重叠冲锋扫掠只结算一次", 0.1)
+
+	await _clear_battlefield()
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 20), 0.0)
+	var stand_still: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	stand_still.max_hp = 500.0
+	stand_still.hp = 500.0
+	stand_still.move_speed = 0.0
+	var still_log := {}
+	battle.aoe_damage_segment(CombatUnit.Team.ALLY, from, from, 10.0, 3.0, null, null, still_log)
+	battle.aoe_damage_segment(CombatUnit.Team.ALLY, from, from, 10.0, 3.0, null, null, still_log)
+	almost(stand_still.hp, 490.0, "原地冲锋卡住只结算一次", 0.1)
+
 
 func _test_boss_telegraphs() -> void:
 	await _clear_battlefield()
@@ -837,6 +877,57 @@ func _test_bow_charge() -> void:
 	almost(two_sec_damage, three_sec_damage, "蓄力超过 2 秒伤害封顶", 0.01)
 	_clear_projectiles()
 	Run.hero_bow_tier = 0
+
+
+func _test_skill_hit_timing() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	GameClock.reset()
+	battle.ended = false
+	battle.upgrade_open = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.pending_melee.clear()
+	battle.hero_unit.knockback_velocity = Vector3.ZERO
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.weapon = Content.weapon("sword")
+	battle.hero_unit.global_position = Vector3(0, 0, 0)
+	battle.hero_unit.rotation.y = 0.0
+	battle.hero_unit.skill_cd = 0.0
+	battle.hero_unit.dead = false
+	Run.grants.clear()
+	battle.spawn_enemy_at("grunt", Vector3(1.5, 0, 0), 0.0)
+	var target: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	target.max_hp = 500.0
+	target.hp = 500.0
+	target.move_speed = 0.0
+	target.attack_cd = 9999.0
+	await get_tree().process_frame
+
+	var expected := 5.0 / 30.0
+	battle.hero_unit.try_skill()
+	almost(target.hp, 500.0, "技能起手瞬间不结算伤害", 0.1)
+	check(not battle.hero_unit.pending_melee.is_empty(), "技能伤害进入命中帧队列")
+	if not battle.hero_unit.pending_melee.is_empty():
+		almost(float(battle.hero_unit.pending_melee[0].get("time", -1.0)), expected, "盾刀技能按第 5 帧命中", 0.001)
+	await get_tree().create_timer(expected + 0.30).timeout
+	check(target.hp < 500.0, "到达命中帧后技能伤害落地")
+	battle.hero_unit.pending_melee.clear()
+	var hit_frames := {"sword": 5, "spear": 5, "bow": 11, "firelance": 6, "miaodao": 7}
+	for weapon: String in hit_frames.keys():
+		battle.hero_unit.weapon_id = weapon
+		almost(
+			battle.hero_unit._skill_hit_delay(),
+			float(hit_frames[weapon]) / 30.0,
+			"技能命中帧映射 " + weapon,
+			0.001
+		)
+	# 恢复测试环境默认弓，避免后续用例读到盾刀 weapon 字典走成近战分支。
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.weapon = Content.weapon("bow")
+	_clear_projectiles()
+	await _clear_battlefield()
 
 
 func _test_gemini_cards() -> void:

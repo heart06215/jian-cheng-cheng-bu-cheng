@@ -60,6 +60,16 @@ var _bow_full_cued: bool = false
 const BOW_MIN_CHARGE_SECONDS := 0.35
 ## 弓的满蓄时间：伤害随按住时长线性提升，2 秒封顶。
 const BOW_MAX_CHARGE_SECONDS := 2.0
+## SOL-GS 技能片段的命中帧（30 FPS，见 animation_timing.json）。
+## 伤害在动作命中帧结算，避免按下技能键瞬间出伤、动作还没挥到。
+const SKILL_HIT_FRAMES := {
+	"sword": 5,
+	"spear": 5,
+	"bow": 11,
+	"firelance": 6,
+	"miaodao": 7,
+}
+const SKILL_ANIM_FPS := 30.0
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
@@ -1028,29 +1038,69 @@ func try_skill() -> void:
 		skill_cd = maxf(1.0, skill_cd - float(Run.grants.get("thunder_cooldown", 0.0)))
 	var power := float(skill.get("damage", 40.0)) * (1.0 + Run.modifier("hero_damage"))
 	var radius := float(skill.get("radius", 4.0))
+	var origin := position
+	var effect_point := position
+	if skill_type == "dash":
+		var dash_dir := aim_dir if aim_dir.length() > 0.1 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+		var distance := float(skill.get("distance", 8.0))
+		var destination := _clamp_to_arena(position + dash_dir * distance)
+		position = destination
+		if weapon_id == "spear" and Run.grants.has("spear_poise"):
+			poise_bonus_until = GameClock.game_seconds + 0.25
+		invuln_until = GameClock.game_seconds + 0.2
+		origin = position
+		effect_point = position
+	elif skill_type == "rain" or skill_type == "chain_lightning":
+		effect_point = _cast_point(18.0)
+	elif weapon_id == "firelance":
+		effect_point = _cast_point(18.0)
+	var facing := rotation.y
+	var payload := {
+		"skill_type": skill_type,
+		"power": power,
+		"radius": radius,
+		"origin": origin,
+		"effect_point": effect_point,
+		"facing": facing,
+		"chains": int(skill.get("chains", 3)) + int(Run.grants.get("thunder_chain_plus", 0)),
+	}
+	# 特效在起手时播放；真正的伤害、削韧与命中反馈延后到动作命中帧。
+	if battlefield != null and battlefield.has_method("spawn_hero_skill_vfx"):
+		battlefield.spawn_hero_skill_vfx(weapon_id, effect_point, facing, radius)
+	var delay := _skill_hit_delay()
+	if delay <= 0.0:
+		_resolve_skill_hit(payload)
+	else:
+		pending_melee.append({"time": delay, "callback": _resolve_skill_hit.bind(payload)})
+	skill_state.emit(skill_cd, skill_cd_total)
+
+
+func _skill_hit_delay() -> float:
+	var frame := int(SKILL_HIT_FRAMES.get(weapon_id, 0))
+	return float(frame) / SKILL_ANIM_FPS
+
+
+func _resolve_skill_hit(payload: Dictionary) -> void:
+	if battlefield == null:
+		return
+	var skill_type := String(payload.get("skill_type", "aoe"))
+	var power := float(payload.get("power", 0.0))
+	var radius := float(payload.get("radius", 4.0))
+	var origin: Vector3 = payload.get("origin", position)
+	var effect_point: Vector3 = payload.get("effect_point", position)
+	var facing := float(payload.get("facing", rotation.y))
+	var chains := int(payload.get("chains", 3))
 	match skill_type:
 		"dash":
-			var dash_dir := aim_dir if aim_dir.length() > 0.1 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-			var distance := float(skill.get("distance", 8.0))
-			var destination := _clamp_to_arena(position + dash_dir * distance)
-			position = destination
-			if weapon_id == "spear" and Run.grants.has("spear_poise"):
-				poise_bonus_until = GameClock.game_seconds + 0.25
-			battlefield.aoe_damage(team, position, power, radius, self)
-			invuln_until = GameClock.game_seconds + 0.2
+			battlefield.aoe_damage(team, origin, power, radius, self)
 		"rain":
-			battlefield.aoe_damage(team, _cast_point(18.0), power, radius, self)
+			battlefield.aoe_damage(team, effect_point, power, radius, self)
 		"chain_lightning":
-			var chains := int(skill.get("chains", 3)) + int(Run.grants.get("thunder_chain_plus", 0))
-			battlefield.chain_lightning(self, _cast_point(18.0), power, chains)
+			battlefield.chain_lightning(self, effect_point, power, chains)
 		_:
-			var point := _cast_point(18.0) if weapon_id == "firelance" else position
-			battlefield.aoe_damage(team, point, power, radius, self)
-	var effect_point := position
-	if skill_type == "rain" or weapon_id == "firelance" or skill_type == "chain_lightning":
-		effect_point = _cast_point(18.0)
+			battlefield.aoe_damage(team, effect_point if weapon_id == "firelance" else origin, power, radius, self)
 	if Run.grants.has("skill_pull") and battlefield.has_method("pull_enemies"):
-		battlefield.pull_enemies(position, 4.0, 1.4)
+		battlefield.pull_enemies(origin, 4.0, 1.4)
 	if Run.grants.has("tower_volley") and battlefield.has_method("trigger_tower_volley"):
 		battlefield.trigger_tower_volley()
 	if Run.grants.has("ars_volley") and battlefield.has_method("trigger_tower_volley"):
@@ -1058,20 +1108,17 @@ func try_skill() -> void:
 	if Run.grants.has("army_volley") and battlefield.has_method("trigger_army_volley"):
 		battlefield.trigger_army_volley()
 	if Run.grants.has("skill_echo") and battlefield.has_method("spawn_soul_echo"):
-		battlefield.spawn_soul_echo(position, rotation.y)
+		battlefield.spawn_soul_echo(origin, facing)
 	if Run.grants.has("ctl_daze") and battlefield.has_method("control_burst"):
 		battlefield.control_burst(effect_point, radius, float(Run.grants.get("ctl_daze_slow", 0.52)), float(Run.grants.get("ctl_daze_dur", 4.5)), float(Run.grants.get("ctl_daze_push", 3.0)))
 	if Run.grants.has("blast_hero"):
 		battlefield.aoe_damage(team, effect_point, float(Run.grants.get("blast_hero_dmg", 80.0)), float(Run.grants.get("blast_hero_radius", 3.9)), self)
 		battlefield.spawn_aoe_effect(effect_point, float(Run.grants.get("blast_hero_radius", 3.9)), Color(1.0, 0.55, 0.2))
-	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
-		battlefield.soul_tide_strike(position, rotation.y)
-	if battlefield != null and battlefield.has_method("spawn_hero_skill_vfx"):
-		battlefield.spawn_hero_skill_vfx(weapon_id, effect_point, rotation.y, radius)
+	if battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
+		battlefield.soul_tide_strike(origin, facing)
 	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
 	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)
-	skill_state.emit(skill_cd, skill_cd_total)
 
 
 func receive_damage(amount: float, source: Node = null) -> void:

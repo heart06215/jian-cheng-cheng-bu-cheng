@@ -56,6 +56,9 @@ func _build() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# 触屏轻点会被 ScrollContainer 当成微小拖动吃掉“进入备战”的松开事件；
+	# 给 12px 死区，让手指轻点仍按按钮处理，真正拖动才滚动。
+	scroll.scroll_deadzone = 12
 	root.add_child(scroll)
 	var list: BoxContainer = UIKit.vbox(8) if handheld else UIKit.hbox(20)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL

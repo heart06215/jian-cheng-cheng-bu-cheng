@@ -128,9 +128,11 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 单位/敌人/塔/Boss/英雄的模型路径为 JSON 字段 `model_path`；`VoxelModel` 加载失败时静默回退灰盒。
 - 动画名：`idle / walk / attack / hit / death`；主将额外 `attack_1 / attack_2 / attack_3 / dash / skill`，弓额外 `draw / draw_hold / release`；Boss 额外 `skill_a / skill_b`，以及各自的 `charge_windup / charge_run / slam_windup / slam_impact / volley_windup / volley_release / poison_cast / cannon_windup / cannon_fire / summon`；塔 `idle / fire`。
 - 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill / skill_a / skill_b / draw / draw_hold / release` 与 Boss 机制动作；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
+- 技能伤害时机：伤害不再按下技能键立即结算，而是按 `animation_timing.json` 的命中帧排队（盾刀/长枪第 5 帧、弓第 11 帧、火铳第 6 帧、苗刀第 7 帧，30 FPS）。起手先扣冷却并播放特效，命中帧统一结算伤害、牵引、破甲与镜头震动；回归见 `tests/combat_rules.gd::_test_skill_hit_timing`。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
-- Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。回归见 `tests/combat_rules.gd::_test_aoe_edges` / `_test_boss_telegraphs`。
+- Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。
+- Boss 冲锋扫掠：每个物理帧按“上一采样点 → 当前位置”结算，结束时补扫最后一段，避免直道末端漏判；同一次冲锋用 `_charge_hit_ids` 让每个单位只扣一次血，原地卡住或线段重叠不会重复伤害。回归见 `tests/combat_rules.gd::_test_aoe_edges` / `_test_boss_telegraphs`。
 - 盾刀格挡：按住右键/Q，正面约 120° 内伤害 ×0.65，举盾移速 ×0.6；格挡命中播放 `vfx_shield_block.glb`，HUD 显示“格挡中”。
 - 伤害统计：`BattleRoot.damage_stats` 按英雄/友军/防御塔/其他累计，结算页显示数值与占比。
 - 辅助流派：战旗/治疗光环按“英雄 9 米内”逐帧生效；火油罐为 `R` 键副技能。
@@ -165,8 +167,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 | 色盲友好 | 已实现 | 我方蓝、敌方橙，可在设置切换 |
 | 界面缩放/键位重绑 | 已实现 | `Meta.ui_scale` 100/115/130%；`Meta.keybinds` 覆盖移动/技能/副技能/战略键，`InputAdapter.reload_bindings()` 即时生效 |
 | 窗口分辨率 | 已实现 | `Meta.RESOLUTION_MODES` 六档（1280×720～3840×2160，含 1366×768）；选择后切窗口模式并居中，超出屏幕时按屏幕尺寸裁剪；与全屏/无边框互斥 |
-| Windows 发行包 | 可导出 | `--export-release "Windows Desktop"` 生成单文件包；本轮不附带 exe 试玩包，后续统一打包 |
-| 手机适配 | 未开始 | 输入已抽象为 `InputAdapter` 动作；Android 导出需另配 SDK/模板 |
+| Windows 发行包 | 已打包 | `--export-release "Windows Desktop"` 生成单文件 `builds/windows/建城成不成.exe`；v0.3.5 三平台包已包含该 exe |
+| 手机适配 | 已打包/已复测 | Android 与 Dora Debug APK 可安装；已在 MuMu 模拟器完成菜单→章节→备战→战斗复测（低画质 ARM64 转译约 50–60 FPS）；Release 仍需发布 keystore |
 
 ## 10. 测试
 
@@ -203,7 +205,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 自动瞄准：移动端 `_update_aim()` 锁定射程内最近敌人，无敌人时朝移动/当前朝向；蓄力弓仍按按住/松开触发。
 - 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。
 - 短屏/安全区：章节卡在高度 ≤760 或宽高比 ≥2 时压缩横幅/描述/目标行；设置/图鉴/操作指南等长面板使用可滚动 `modal_frame`；桌面窗口选项在手机端隐藏。
-- 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。
+- 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。Android/Dora 启动图标使用 `assets/ui/android/icon_192.png`、`icon_432_foreground.png`、`icon_432_background.png`（游戏城门图标）；Windows 导出文件名固定为 `建城成不成.exe`。
 - 画质自动检测（2026-12-02）：启动时按 CPU 核心、物理内存、GPU 名称和屏幕像素选择 `low / medium / high`；设置页可手动固定或“重新检测硬件”。掌机固定低画质，桌面默认高画质。
 - 三档不改变手机分辨率：统一 1440×810（物理屏 ≤1366 宽时 1280×720），切换档位不会让文字/构图忽大忽小。
 - 三档差异：低档关阴影/辉光/SSAO/MSAA；中档开辉光、关阴影/SSAO/MSAA；高档开阴影/辉光/SSAO（手机高档仍关 MSAA）。低/中档用 1 个 MultiMesh 接触阴影保住角色“脚踩地面”的观感，高档用真实方向光阴影。
