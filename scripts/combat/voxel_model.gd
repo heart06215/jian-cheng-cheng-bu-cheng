@@ -187,7 +187,7 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 
 
 func clear_attack_lock() -> void:
-	if locked_state in ["attack", "attack_1", "attack_2", "attack_3"]:
+	if locked_state in ["attack", "attack_1", "attack_2", "attack_3", "draw", "draw_hold", "release"]:
 		lock_until = -1.0
 		locked_state = ""
 
