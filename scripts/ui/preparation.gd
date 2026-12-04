@@ -158,7 +158,7 @@ func _build() -> void:
 	var right_box := UIKit.vbox(6)
 	right.add_child(right_box)
 	right_box.add_child(UIKit.label("城防塔型与主武器", 18, UIKit.COL_GOLD))
-	right_box.add_child(UIKit.label("塔位固定；战前改型立即生效（仍按塔型造价付费）。", 13, UIKit.COL_MUTED))
+	right_box.add_child(UIKit.label("塔位固定，战前建造和逐级升级立即生效。", 13, UIKit.COL_MUTED))
 	wall_material_label = UIKit.label("", 13, UIKit.COL_GOLD)
 	right_box.add_child(wall_material_label)
 	var wall_row := UIKit.hbox(4)
@@ -171,7 +171,7 @@ func _build() -> void:
 				return
 			if Run.upgrade_wall():
 				_refresh()
-				_show_toast("城墙升级为 " + Run.wall_material_label())
+				_show_toast("已升级为 %s，开战城防上限 %d" % [Run.wall_material_label(), int(Run.wall_max_hp_for(Run.chapter))])
 			else:
 				_show_toast("资源不足，无法升级城墙")
 		, 0)
@@ -247,15 +247,19 @@ func _make_industry_row(entry: Dictionary) -> Control:
 
 func _refresh_wall_material() -> void:
 	if wall_material_label != null:
-		var bonus := int(round(Run.wall_hp_bonus() * 100.0))
-		wall_material_label.text = "城墙等级：%s" % Run.wall_material_label()
-		if bonus > 0:
-			wall_material_label.text += "（耐久 +%d%%）" % bonus
+		wall_material_label.text = "%s · 开战城防上限 %d" % [Run.wall_material_label(), int(Run.wall_max_hp_for(Run.chapter))]
 	var next := Run.wall_next_material()
 	for key: String in wall_material_buttons.keys():
 		var button: Button = wall_material_buttons[key]
-		button.disabled = key != next
+		button.disabled = key != next or not Run.can_upgrade_wall()
 		button.modulate = Color(1.0, 0.88, 0.55) if key == Run.wall_material else Color.WHITE
+		button.tooltip_text = ""
+		if key == next:
+			button.tooltip_text = "城防 %d → %d · %s" % [
+				int(Run.wall_max_hp_for(Run.chapter)),
+				int(Run.wall_max_hp_for(Run.chapter, key)),
+				UIKit.cost_text(Run.wall_upgrade_cost()),
+			]
 
 
 func _make_recruit_row(entry: Dictionary) -> Control:
@@ -412,16 +416,18 @@ func _refresh() -> void:
 	for i in tower_labels.size():
 		if i >= Run.tower_slots.size():
 			continue
-		var current := Run.tower_slots[i]
-		var current_name := String(Content.tower(current).get("name", current))
+		var current := Run.tower_attack(i)
+		var next: String = Run.TOWER_ATTACK_ORDER[0] if current == "" else Run.tower_attack_next(i)
+		var current_name := String(Content.tower(current).get("name", "空塔基"))
 		tower_labels[i].text = "塔位%d %s" % [i + 1, current_name]
 		for j in tower_buttons[i].size():
 			var type_id: String = Run.TOWER_ATTACK_ORDER[j]
 			var b: Button = tower_buttons[i][j]
-			b.disabled = type_id == current
-			if type_id != current:
-				var cost: Dictionary = Run.tower_cost(Content.tower(type_id).get("cost", {}))
+			b.disabled = true
+			if type_id == next:
+				var cost: Dictionary = Content.tower(type_id).get("cost", {}) if current == "" else Run.tower_attack_upgrade_cost(i)
 				b.text = "%s %s" % [_tower_short_name(type_id), UIKit.cost_text(cost)]
+				b.disabled = not Economy.can_afford(cost)
 			else:
 				b.text = _tower_short_name(type_id)
 
@@ -477,21 +483,19 @@ func _recruit(unit_id: String, amount: int) -> void:
 
 
 func _set_tower(index: int, type_id: String) -> void:
-	if index >= Run.tower_slots.size():
+	if index < 0 or index >= Run.tower_slots.size():
 		return
-	if Run.tower_slots[index] == type_id:
+	var current := Run.tower_attack(index)
+	if current == type_id:
 		return
-	var current := String(Run.tower_slots[index])
-	var current_index := Run.TOWER_ATTACK_ORDER.find(current)
-	var new_index := Run.TOWER_ATTACK_ORDER.find(type_id)
-	if (current == "" and type_id != Run.TOWER_ATTACK_ORDER[0]) or (current != "" and new_index != current_index + 1):
+	var next: String = Run.TOWER_ATTACK_ORDER[0] if current == "" else Run.tower_attack_next(index)
+	if type_id != next:
 		_show_toast("弓箭塔需先建，攻击路线只能逐级升级")
 		return
-	var cost: Dictionary = Run.tower_cost(Content.tower(type_id).get("cost", {}))
-	if not Economy.try_spend(cost):
+	var updated := Run.build_tower(index, type_id) if current == "" else Run.upgrade_tower_attack(index)
+	if not updated:
 		_show_toast("资源不足，无法换装该塔型")
 		return
-	Run.tower_slots[index] = type_id
 	_refresh()
 
 

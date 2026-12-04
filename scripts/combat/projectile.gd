@@ -142,6 +142,8 @@ func _build_mesh() -> void:
 				# 模型前端为 Godot +Z；Projectile 的 look_at 前方是 -Z。
 				arrow.rotation.y = PI
 				arrow.scale = Vector3.ONE * (0.9 * visual_scale * (1.25 if is_heavy else 1.0))
+				if source_node is TowerSlot and source_type == "bow_tower":
+					arrow.scale *= Vector3(1.4, 1.4, 1.25)
 				VoxelModel.apply_vertex_colors(arrow)
 				arrow_loaded = true
 	if not arrow_loaded:

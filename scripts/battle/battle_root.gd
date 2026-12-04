@@ -706,11 +706,8 @@ func _write_unit_health_bar(unit: CombatUnit, camera_basis: Basis, bg_index: int
 	fill_mm.set_instance_transform(fill_index, Transform3D(fill_basis, fill_origin))
 
 
-## 城防上限 = 章节基础耐久 ×（1 + 城墙档位加成 + 卡牌/科技加成）。
 func wall_max_hp_value() -> float:
-	var wall_cfg: Dictionary = Content.balance.get("wall", {})
-	var base := float(chapter.get("wall_hp", wall_cfg.get("max_hp", 42000.0)))
-	return base * (1.0 + Run.wall_hp_bonus() + Run.tower_wall_hp_bonus() + Run.modifier("wall_max_hp"))
+	return Run.wall_max_hp_for(chapter)
 
 
 func _setup_defense() -> void:
@@ -858,9 +855,7 @@ func _setup_towers() -> void:
 	for i in fort.tower_positions.size():
 		var slot := TowerSlot.new()
 		slot.name = "Tower%d" % i
-		var type_id: String = Run.tower_slots[i] if i < Run.tower_slots.size() else "spear_tower"
-		var defense_id: String = Run.tower_defenses[i] if i < Run.tower_defenses.size() else "earth"
-		slot.setup(self, i, type_id, defense_id)
+		slot.setup(self, i, Run.tower_attack(i), Run.tower_defense(i))
 		slot.position = fort.tower_positions[i]
 		add_child(slot)
 		towers.append(slot)
@@ -1233,11 +1228,11 @@ func _update_occlusion(delta: float) -> void:
 	if _occlusion_timer > 0.0:
 		return
 	_occlusion_timer = 0.08
+	_refresh_occlusion_roots()
 	if hero_unit == null or camera == null or hero_unit.dead or GameClock.is_strategy():
 		for root: Node3D in _occlusion_roots:
 			_set_occlusion_root_alpha(root, 0.0)
 		return
-	_refresh_occlusion_roots()
 	var from := camera.global_position
 	var targets := [
 		hero_unit.global_position + Vector3(0, 1.05, 0),
@@ -1264,7 +1259,7 @@ func _refresh_occlusion_roots() -> void:
 			if node != null and is_instance_valid(node):
 				_occlusion_roots.append(node)
 	for slot: TowerSlot in towers:
-		if slot != null and is_instance_valid(slot) and slot.body != null:
+		if slot != null and is_instance_valid(slot) and slot.visible and slot.body != null:
 			_occlusion_roots.append(slot.body)
 
 
@@ -3246,7 +3241,7 @@ func units_on_segment(team: int, from: Vector3, to: Vector3, radius: float, excl
 
 func projectile_muzzle(source: Node) -> Vector3:
 	if source is TowerSlot:
-		return (source as TowerSlot).global_position + Vector3(0, 5.0, 0)
+		return (source as TowerSlot).projectile_muzzle()
 	if source is Node3D:
 		return (source as Node3D).global_position + Vector3(0, 1.2, 0)
 	return Vector3.ZERO

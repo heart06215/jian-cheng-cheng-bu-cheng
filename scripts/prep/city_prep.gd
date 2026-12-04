@@ -394,6 +394,7 @@ func _refresh_tower_visuals() -> void:
 	for index: int in tower_visuals.keys():
 		var old: Variant = tower_visuals[index]
 		if old != null and is_instance_valid(old):
+			remove_child(old)
 			(old as Node).queue_free()
 	tower_visuals.clear()
 	if fort == null:
@@ -406,30 +407,16 @@ func _refresh_tower_visual(index: int) -> void:
 	if tower_visuals.has(index):
 		var old: Variant = tower_visuals[index]
 		if old != null and is_instance_valid(old):
+			remove_child(old)
 			(old as Node).queue_free()
 		tower_visuals.erase(index)
 	if fort == null or index < 0 or index >= fort.tower_positions.size() or not Run.tower_built(index):
 		return
-	var type_id := Run.tower_attack(index)
-	var cfg: Dictionary = Content.tower(type_id)
-	if cfg.is_empty():
-		return
-	var model_path := String(cfg.get("model_path", ""))
-	var variant := model_path.get_basename() + "_" + Run.tower_defense(index) + ".glb"
-	if ResourceLoader.exists(variant):
-		model_path = variant
-	if model_path == "" or not ResourceLoader.exists(model_path):
-		return
-	var model := VoxelModel.new()
-	add_child(model)
-	model.position = fort.tower_positions[index]
-	var lod1_path := model_path.get_basename() + "_lod1.glb"
-	if not ResourceLoader.exists(lod1_path):
-		lod1_path = ""
-	if not model.setup(model_path, lod1_path, Platform.is_mobile() and Meta.quality == "low"):
-		model.queue_free()
-		return
-	tower_visuals[index] = model
+	var tower := TowerSlot.new()
+	tower.position = fort.tower_positions[index]
+	add_child(tower)
+	tower.setup(null, index, Run.tower_attack(index), Run.tower_defense(index), true)
+	tower_visuals[index] = tower
 
 
 func _info(prep_id: String) -> Dictionary:
@@ -1280,15 +1267,15 @@ func _make_city_hall_context() -> void:
 
 
 func _make_wall_context() -> void:
-	context_box.add_child(_note("城墙等级：土 → 木 → 石，逐级付费升级；升级后立即刷新城池，并提高开战时的城防上限。"))
-	context_box.add_child(_note("已建防御塔的建材升级也会加固共享城墙：木塔 +2%/座，石塔 +4%/座。"))
+	context_box.add_child(_note("城墙按土墙、木墙、石墙逐级升级。升级后立即换材质，本局后续关卡沿用当前等级。"))
 	var wood_bonus := int(round(Run.wall_hp_bonus("wood") * 100.0))
 	var stone_bonus := int(round(Run.wall_hp_bonus("stone") * 100.0))
-	context_box.add_child(UIKit.label("Lv.1 土墙：基础耐久｜Lv.2 木墙：结构加固 +%d%%｜Lv.3 石墙：高耐久石砌 +%d%%，跨关继承。" % [wood_bonus, stone_bonus], 12, UIKit.COL_MUTED))
-	var names := {"earth": "一级·土墙", "wood": "二级·木墙", "stone": "三级·石墙"}
+	context_box.add_child(_note("按章节基础城防计算，木墙加成 %d%%，石墙加成 %d%%。塔材和其他加成已计入下方预览。" % [wood_bonus, stone_bonus]))
 	var stats := UIKit.hbox(30)
 	context_box.add_child(stats)
 	stats.add_child(UIKit.stat_block("Lv.%d" % Run.wall_tier(), "当前城墙等级", UIKit.COL_PAPER, 28))
+	var current_hp := int(Run.wall_max_hp_for(Run.chapter))
+	stats.add_child(UIKit.stat_block(str(current_hp), "开战城防上限", UIKit.COL_PAPER, 28))
 	var next := Run.wall_next_material()
 	var next_cost := Run.wall_upgrade_cost()
 	stats.add_child(UIKit.stat_block(
@@ -1300,14 +1287,14 @@ func _make_wall_context() -> void:
 	var current_tier := Run.wall_tier()
 	for material: String in Run.WALL_ORDER:
 		var tier := int(Run.WALL_TIER.get(material, 1))
-		var label: String = String(names[material])
+		var label: String = String(Run.WALL_LABEL[material])
 		var b: Button
 		if tier == current_tier:
 			b = UIKit.button("当前：" + label, Callable(), 0)
 			b.disabled = true
 		elif tier == current_tier + 1:
-			var bonus := int(round(Run.wall_hp_bonus(material) * 100.0))
-			b = UIKit.primary_button("升级为 %s（耐久 +%d%%） · %s" % [label, bonus, UIKit.cost_text(next_cost)], _upgrade_wall, 0, 18)
+			var next_hp := int(Run.wall_max_hp_for(Run.chapter, material))
+			b = UIKit.primary_button("升级为 %s · 城防 %d → %d" % [label, current_hp, next_hp], _upgrade_wall, 0, 18)
 			b.disabled = not Economy.can_afford(next_cost)
 		elif tier < current_tier:
 			b = UIKit.button("已完成：" + label, Callable(), 0)
@@ -1329,7 +1316,7 @@ func _upgrade_wall() -> void:
 	_rebuild_city()
 	_open_context("wall")
 	_celebrate("wall", String(Run.WALL_LABEL.get(next, "")))
-	_toast("城墙升级为 " + String(Run.WALL_LABEL.get(next, "")))
+	_toast("已升级为 %s，开战城防上限 %d" % [Run.wall_material_label(), int(Run.wall_max_hp_for(Run.chapter))])
 
 
 func _rebuild_city() -> void:
@@ -1394,9 +1381,10 @@ func _make_tower_context(index: int) -> void:
 	var next_defense := Run.tower_defense_next(index)
 	if next_defense != "":
 		var defense_cost := Run.tower_defense_upgrade_cost(index)
-		var wall_bonus := 4 if next_defense == "stone" else 2
+		var current_bonus := int(round(Run.tower_material_wall_hp_bonus(defense) * 100.0))
+		var next_bonus := int(round(Run.tower_material_wall_hp_bonus(next_defense) * 100.0))
 		var defense_button := UIKit.button(
-			"防御升级 → %s（城墙 +%d%%） · %s" % [Run.tower_defense_label(next_defense), wall_bonus, UIKit.cost_text(defense_cost)],
+			"防御升级 → %s（本塔城防加成 +%d%% → +%d%%） · %s" % [Run.tower_defense_label(next_defense), current_bonus, next_bonus, UIKit.cost_text(defense_cost)],
 			func() -> void: _upgrade_tower_defense(index),
 			0
 		)

@@ -11,7 +11,8 @@
     "interval": 1.45,
     "color": "#9a8b73",
     "height": 5.0,
-    "model_path": "res://assets/glb/towers/tower_bow.glb",
+    "model_path": "res://assets/glb/towers/tower_archer_earth.glb",
+    "muzzle_offset": [0.0, 5.35, 0.55],
     "projectile_speed": 18.0,
     "projectile_radius": 0.42
   },
@@ -28,6 +29,7 @@
     "color": "#c9b27a",
     "height": 5.4,
     "model_path": "res://assets/glb/towers/tower_bow.glb",
+    "muzzle_offset": [0.0, 4.97, 1.30],
     "projectile_speed": 34.0,
     "projectile_radius": 0.3,
     "penetration": 1
@@ -46,7 +48,8 @@
     "aoe": 3.0,
     "color": "#6f6f6f",
     "height": 5.0,
-    "model_path": "res://assets/glb/towers/tower_cannon.glb"
+    "model_path": "res://assets/glb/towers/tower_cannon.glb",
+    "muzzle_offset": [0.0, 5.14, 1.65]
   },
   {
     "id": "firelance_tower",

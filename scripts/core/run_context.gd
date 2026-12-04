@@ -409,6 +409,12 @@ func wall_hp_bonus(material: String = "") -> float:
 	return float(table.get(key, 0.0))
 
 
+func wall_max_hp_for(chapter_data: Dictionary, material: String = "") -> float:
+	var wall_cfg: Dictionary = Content.balance.get("wall", {})
+	var base := float(chapter_data.get("wall_hp", wall_cfg.get("max_hp", 42000.0)))
+	return base * (1.0 + wall_hp_bonus(material) + tower_wall_hp_bonus() + modifier("wall_max_hp"))
+
+
 func wall_material_label() -> String:
 	return String(WALL_LABEL.get(wall_material, WALL_LABEL["earth"]))
 
@@ -594,16 +600,21 @@ func tower_defense_label(value: String) -> String:
 
 
 ## 防御塔建材升级同时加固共享城墙：木 +2%、石 +4%（每座已建塔）。
+func tower_material_wall_hp_bonus(material: String) -> float:
+	match material:
+		"wood":
+			return 0.02
+		"stone":
+			return 0.04
+	return 0.0
+
+
 func tower_wall_hp_bonus() -> float:
 	var total := 0.0
 	for index in tower_defenses.size():
 		if not tower_built(index):
 			continue
-		match tower_defense(index):
-			"wood":
-				total += 0.02
-			"stone":
-				total += 0.04
+		total += tower_material_wall_hp_bonus(tower_defense(index))
 	return total
 
 

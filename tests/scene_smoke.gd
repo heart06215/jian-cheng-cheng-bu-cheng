@@ -115,6 +115,25 @@ func _test_city_prep() -> void:
 	check(food_before > food_after_buy, "招募确实扣除了食物")
 	var warnings: Array = prep.call("_start_warnings")
 	check(warnings.size() > 0, "开战前会提示未收取/未招募的整备")
+	prep.call("_build_tower", 0, "spear_tower")
+	var preview: TowerSlot = prep.tower_visuals[0]
+	check(preview.archer_model != null and preview.model.full_model.scene_file_path.contains("tower_archer_earth"), "备战土弓箭塔显示弓手和独立塔身")
+	prep.call("_upgrade_tower_defense", 0)
+	preview = prep.tower_visuals[0]
+	check(preview.archer_model != null and preview.model.full_model.scene_file_path.contains("tower_archer_wood"), "升级木塔显示对应塔身和弓手")
+	prep.call("_upgrade_tower_attack", 0)
+	preview = prep.tower_visuals[0]
+	check(preview.defense_material == "wood" and preview.archer_model == null and preview.model.full_model.scene_file_path.contains("tower_bow_wood"), "换弩箭塔保留木材质并更换塔顶")
+	prep.call("_open_context", "wall")
+	var current_hp := int(Run.wall_max_hp_for(Run.chapter))
+	var wood_hp := int(Run.wall_max_hp_for(Run.chapter, "wood"))
+	var preview_text := "城防 %d → %d" % [current_hp, wood_hp]
+	var has_wall_preview := false
+	for button: Button in prep.context_box.find_children("*", "Button", true, false):
+		has_wall_preview = has_wall_preview or button.text.contains(preview_text)
+	check(has_wall_preview and wood_hp > current_hp, "城墙按钮显示升级前后的实际城防")
+	prep.call("_upgrade_wall")
+	check(Run.wall_material == "wood" and int(Run.wall_max_hp_for(Run.chapter)) == wood_hp, "城墙升级后兑现预览耐久")
 	Economy.collect_all()
 	Economy.stock = {"food": 0.0, "materials": 0.0, "gold": 0.0}
 	var peaceful: Array = prep.call("_start_warnings")
@@ -125,11 +144,14 @@ func _test_city_prep() -> void:
 
 func _test_battle() -> void:
 	Run.tower_slots[0] = "bow_tower"
+	Run.tower_defenses[0] = "stone"
 	Run.regen_unlocked = true
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
 	await get_tree().process_frame
 	check(battle.towers.size() == 4, "决战场生成 4 个塔位")
+	var crossbow: TowerSlot = battle.towers[0]
+	check(crossbow.model.full_model.scene_file_path.contains("tower_bow_stone"), "决战弩箭塔加载石质模型")
 	check(battle.hero_unit != null, "英雄实例存在")
 	check(battle.defense.max_hp > 0.0, "共享城防已初始化")
 	check(battle.defense.regen_per_sec > 0.0, "科技解锁后城墙被动回血生效")
@@ -252,13 +274,24 @@ func _test_battle() -> void:
 		continue_button.pressed.emit()
 		await get_tree().process_frame
 		check(not bool(continue_state["done"]), "过场“继续”先进入下一句")
+		await get_tree().create_timer(0.24).timeout
 		continue_button.pressed.emit()
 		await get_tree().process_frame
 		check(bool(continue_state["done"]), "最后一句“继续”结束过场")
 
+	battle.spawn_enemy_at("grunt", crossbow.global_position + Vector3(0, 0, 9), 0.0)
+	var bolt_count: int = battle.projectiles.size()
+	crossbow.force_fire()
+	check(battle.projectiles.size() == bolt_count + 1, "弩箭塔实际生成弩箭")
+	if battle.projectiles.size() > bolt_count:
+		var bolt: Projectile = battle.projectiles.back()
+		check(bolt.global_position.is_equal_approx(crossbow.projectile_muzzle()), "弩箭从床弩前端出现")
 	var converted: bool = battle.request_tower_conversion(0, "cannon_tower")
 	check(converted, "战中塔型改造请求成功")
 	check(battle.towers[0].is_constructing(), "改造进入施工状态")
+	crossbow.construction_left = 0.001
+	crossbow._process(0.1)
+	check(crossbow.type_id == "cannon_tower" and crossbow.defense_material == "stone" and crossbow.model.full_model.scene_file_path.contains("tower_cannon_stone"), "改造完成后换炮台，石质塔身保持")
 
 	var ally_before: float = battle.allies[0].attack_damage if not battle.allies.is_empty() else 0.0
 	battle.apply_upgrade({"effects": {"ally_damage": 0.25}})
