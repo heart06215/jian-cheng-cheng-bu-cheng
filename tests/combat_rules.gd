@@ -52,6 +52,7 @@ func _ready() -> void:
 	await _test_mouse_facing()
 	await _test_bow_charge()
 	await _test_skill_hit_timing()
+	await _test_melee_hit_timing()
 	await _test_gemini_cards()
 	await _test_card_v2_effects()
 	await _test_card_queue()
@@ -1009,6 +1010,67 @@ func _test_skill_hit_timing() -> void:
 	battle.hero_unit.weapon_id = "bow"
 	battle.hero_unit.weapon = Content.weapon("bow")
 	_clear_projectiles()
+	await _clear_battlefield()
+
+
+func _test_melee_hit_timing() -> void:
+	await _clear_battlefield()
+	_clear_projectiles()
+	GameClock.reset()
+	battle.ended = false
+	battle.upgrade_open = false
+	battle.hero_unit.revive_full()
+	battle.hero_unit.invuln_until = -1.0
+	battle.hero_unit.pending_melee.clear()
+	battle.hero_unit.auto_mode = false
+	battle.hero_unit.weapon_id = "sword"
+	battle.hero_unit.weapon = Content.weapon("sword")
+	battle.hero_unit.global_position = Vector3.ZERO
+	battle.hero_unit.rotation.y = 0.0
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.combo_count = 0
+	battle.hero_unit.combo_last_time = -10.0
+	Run.grants.clear()
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 1.5), 0.0)
+	var target: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	target.max_hp = 500.0
+	target.hp = 500.0
+	target.move_speed = 0.0
+	target.attack_cd = 9999.0
+	await get_tree().process_frame
+
+	battle.hero_unit.attack_if_ready()
+	almost(target.hp, 500.0, "普攻起手瞬间不结算伤害", 0.1)
+	check(not battle.hero_unit.pending_melee.is_empty(), "普攻伤害进入命中帧队列")
+	if not battle.hero_unit.pending_melee.is_empty():
+		almost(float(battle.hero_unit.pending_melee[0].get("time", -1.0)), 4.0 / 30.0 / 1.45, "盾刀第一段按第 4 帧命中", 0.001)
+	await get_tree().create_timer(0.22).timeout
+	check(target.hp < 500.0, "普攻到达命中帧后落地")
+
+	battle.hero_unit.pending_melee.clear()
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.combo_count = 1
+	battle.hero_unit.combo_last_time = GameClock.game_seconds
+	target.hp = 500.0
+	target.slow_factor = 1.0
+	target.slow_until = -1.0
+	battle.hero_unit.attack_if_ready()
+	if not battle.hero_unit.pending_melee.is_empty():
+		almost(float(battle.hero_unit.pending_melee[0].get("slow_factor", 0.0)), 0.5, "盾刀第二段为盾击减速", 0.01)
+		almost(float(battle.hero_unit.pending_melee[0].get("time", -1.0)), 5.0 / 30.0 / 1.45, "盾击按第 5 帧命中", 0.001)
+	await get_tree().create_timer(0.22).timeout
+	check(target.slow_until > GameClock.game_seconds, "盾击命中后目标短暂减速")
+	battle.hero_unit.pending_melee.clear()
+	# 恢复后续用例依赖的默认弓与削韧状态。
+	battle.hero_unit.weapon_id = "bow"
+	battle.hero_unit.weapon = Content.weapon("bow")
+	battle.hero_unit.combo_count = 0
+	battle.hero_unit.combo_last_time = -10.0
+	battle.hero_unit.poise_mult = 1.0
+	battle.hero_unit.poise_mult_until = -1.0
+	battle.hero_unit.guard_until = -1.0
+	battle.hero_unit.attack_cd = 0.0
+	Run.hero_bow_tier = 0
 	await _clear_battlefield()
 
 

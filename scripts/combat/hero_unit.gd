@@ -70,6 +70,14 @@ const SKILL_HIT_FRAMES := {
 	"miaodao": 7,
 }
 const SKILL_ANIM_FPS := 30.0
+## Sol animation_timing.json 的普攻命中帧（30 FPS）；顺序对应 attack_1/2/3。
+const ATTACK_HIT_FRAMES := {
+	"sword": [4, 5, 5],
+	"spear": [4, 5, 7],
+	"miaodao": [4, 4, 6],
+}
+## 普攻动画播放倍速；命中帧要按同样倍速提前。
+const MELEE_ANIM_SPEED := 1.45
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
@@ -586,10 +594,11 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		combo_count = combo_count + 1 if now - combo_last_time <= 1.2 else 1
 		combo_last_time = now
 		var combo_hit := ((combo_count - 1) % 3) + 1
+		var shield_bash := weapon_id == "sword" and combo_hit == 2
 		AudioManager.play_sfx("attack_swing", -8.0 if combo_hit == 3 else -10.5, 0.86 if combo_hit == 3 else -1.0)
 		if model_instance != null:
 			var combo_anim := "attack_%d" % combo_hit
-			model_instance.play(combo_anim if model_instance.has_animation(combo_anim) else "attack", true, 1.45)
+			model_instance.play(combo_anim if model_instance.has_animation(combo_anim) else "attack", true, MELEE_ANIM_SPEED)
 		var arc := float(weapon.get("arc", 90.0)) + Run.weapon_modifier(weapon_id, "arc")
 		var reach := attack_range
 		var damage_value := attack_damage
@@ -629,12 +638,14 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		poise_mult = 1.0
 		if combo_hit == 3:
 			poise_mult = 1.8
+		elif shield_bash:
+			poise_mult = 1.5
 		elif weapon_id == "miaodao":
 			poise_mult = 1.4
 		elif weapon_id == "spear":
 			poise_mult = 1.3
 		poise_mult_until = now + 0.35
-		var push_force := 1.65 if combo_hit == 3 else 0.55
+		var push_force := 1.65 if combo_hit == 3 else (1.15 if shield_bash else 0.55)
 		if weapon_id == "spear" and Run.grants.has("spear_sweep"):
 			push_force += 2.0
 		var apply_trip := Run.grants.has("ctl_trip") and randf() < float(Run.grants.get("ctl_trip", 0.3))
@@ -649,7 +660,10 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			"ctl_trip": apply_trip,
 			"spear_line_reach": line_reach,
 			"spear_line_damage": attack_damage * 0.55,
-			"time": 0.12,
+			# 盾击第二段：低伤害但强削韧和短减速，体现盾面前顶。
+			"slow_factor": 0.5 if shield_bash else 0.0,
+			"slow_duration": 0.6 if shield_bash else 0.0,
+			"time": _melee_hit_delay(combo_hit),
 		})
 		var fx_reach := reach * (1.12 if combo_hit == 3 else 1.0)
 		if weapon_id == "spear":
@@ -1089,6 +1103,12 @@ func try_skill() -> void:
 func _skill_hit_delay() -> float:
 	var frame := int(SKILL_HIT_FRAMES.get(weapon_id, 0))
 	return float(frame) / SKILL_ANIM_FPS
+
+
+func _melee_hit_delay(combo_hit: int) -> float:
+	var frames: Array = ATTACK_HIT_FRAMES.get(weapon_id, [4, 4, 4])
+	var index := clampi(combo_hit - 1, 0, frames.size() - 1)
+	return maxf(0.02, float(frames[index]) / SKILL_ANIM_FPS / MELEE_ANIM_SPEED)
 
 
 func _resolve_skill_hit(payload: Dictionary) -> void:

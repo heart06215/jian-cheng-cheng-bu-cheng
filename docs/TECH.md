@@ -130,6 +130,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill / skill_a / skill_b / draw / draw_hold / release` 与 Boss 机制动作；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
 - 技能伤害时机：伤害不再按下技能键立即结算，而是按 `animation_timing.json` 的命中帧排队（盾刀/长枪第 5 帧、弓第 11 帧、火铳第 6 帧、苗刀第 7 帧，30 FPS）。起手先扣冷却并播放特效，命中帧统一结算伤害、牵引、破甲与镜头震动；回归见 `tests/combat_rules.gd::_test_skill_hit_timing`。
 - 破阵突刺：起手留在原地，命中帧才位移到突刺终点并结算伤害；冲锋特效按实际突刺距离沿 +Z 缩放。英雄死亡时清空未结算技能，战斗结束后不再补出伤害。
+- 普攻命中帧：普通三段也按 `animation_timing.json` 排队结算（盾刀 4/5/5、长枪 4/5/7、苗刀 4/4/6，30 FPS），并按 1.45 倍播放速度折算延迟。盾刀第二段是盾击：1.15 推力、1.5 削韧倍率、0.6 秒 50% 减速。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
 - Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。冲锋预警用 `assets/glb/vfx/charge_warning.gdshader` 按真实扫掠线段裁成圆头胶囊，箭头与伤害同起点/同长度/同半径；美术模型和程序化 BoxMesh 共用同一 shader。

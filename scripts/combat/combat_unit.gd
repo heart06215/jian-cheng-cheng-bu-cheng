@@ -375,12 +375,16 @@ func _resolve_melee_entry(entry: Dictionary) -> void:
 					break
 		var push_force := float(entry.get("push_force", 0.0))
 		var apply_trip := bool(entry.get("ctl_trip", false))
+		var slow_factor := float(entry.get("slow_factor", 0.0))
+		var slow_duration := float(entry.get("slow_duration", 0.0))
 		for victim: Variant in hits:
 			if is_instance_valid(victim) and victim is CombatUnit and victim.alive:
 				var target_unit := victim as CombatUnit
 				battlefield.apply_damage(self, target_unit, float(entry.get("damage", attack_damage)))
 				if apply_trip and target_unit.alive:
 					target_unit.apply_slow(float(Run.grants.get("ctl_trip_slow", 0.44)), float(Run.grants.get("ctl_trip_dur", 3.0)))
+				if slow_factor > 0.0 and slow_duration > 0.0 and target_unit.alive:
+					target_unit.apply_slow(slow_factor, slow_duration)
 				if push_force > 0.0 and target_unit.alive:
 					var push_dir := target_unit.global_position - global_position
 					push_dir.y = 0.0
