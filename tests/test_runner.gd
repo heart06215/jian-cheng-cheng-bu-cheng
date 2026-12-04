@@ -47,6 +47,7 @@ func _ready() -> void:
 	_test_keybinds_and_ui_scale()
 	_test_handheld_platform()
 	_test_sol_delivery_assets()
+	_test_sol_ground_skills_assets()
 	_test_art013_assets()
 	_test_art014_assets()
 	_test_spear_combo_animations()
@@ -912,19 +913,69 @@ func _test_art014_assets() -> void:
 func _test_spear_combo_animations() -> void:
 	var model := VoxelModel.new()
 	check(model.setup("res://assets/glb/units/hero_with_spear.glb", "res://assets/glb/units/hero_with_spear_lod1.glb"), "长枪模型可加载")
-	model.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
-	model.inherit_animations("res://assets/glb/units/hero.glb", ["attack_2"], true)
 	check(
 		model.has_animation("attack_1") and model.has_animation("attack_2") and model.has_animation("attack_3"),
-		"长枪复用苗刀三段攻击动作"
+		"长枪自带三段攻击动作"
 	)
-	var sword_model := VoxelModel.new()
-	if sword_model.setup("res://assets/glb/units/hero.glb", "res://assets/glb/units/hero_lod1.glb"):
-		var spear_len: float = model.animation_player.get_animation("attack_2").length
-		var sword_len: float = sword_model.animation_player.get_animation("attack_2").length
-		almost(spear_len, sword_len, "长枪第二段混入盾刀动作", 0.001)
-	sword_model.free()
+	check(model.has_animation("skill"), "长枪自带破阵突刺技能动作")
 	model.free()
+
+
+func _test_sol_ground_skills_assets() -> void:
+	var ground_tiles: Array[String] = [
+		"grass_a", "grass_b", "grass_c",
+		"road_a", "road_b", "road_c",
+		"shoulder_a", "shoulder_b", "shoulder_c",
+	]
+	for tile: String in ground_tiles:
+		for suffix: String in ["", "_lod1"]:
+			var path := "res://assets/glb/fort/ground/ground_%s%s.glb" % [tile, suffix]
+			check(ResourceLoader.exists(path), "SOL-GS-01 地面模块已接入: " + path)
+	var layout_path := "res://content/ground_layout.json"
+	check(FileAccess.file_exists(layout_path), "SOL-GS-01 摆位表已接入")
+	if FileAccess.file_exists(layout_path):
+		var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string(layout_path))
+		check(layout is Array and (layout as Array).size() == 110, "SOL-GS-01 摆位表含 110 格")
+	for weapon: String in ["sword", "spear", "bow", "firelance", "miaodao"]:
+		for suffix: String in ["", "_64"]:
+			var icon := "res://assets/ui/icons/skills/skill_%s%s.png" % [weapon, suffix]
+			check(ResourceLoader.exists(icon), "SOL-GS-02 技能图标已接入: " + icon)
+	for vfx: String in ["whirlwind", "arrow_rain", "thunder_crash", "five_thunder", "spear_dash"]:
+		for suffix: String in ["", "_lod1"]:
+			var path := "res://assets/glb/vfx/vfx_skill_%s%s.glb" % [vfx, suffix]
+			check(ResourceLoader.exists(path), "SOL-GS-03 技能特效已接入: " + path)
+	for unit: String in ["hero_with_bow", "hero_with_firelance", "hero_with_spear"]:
+		for suffix: String in ["", "_lod1"]:
+			var path := "res://assets/glb/units/%s%s.glb" % [unit, suffix]
+			check(ResourceLoader.exists(path), "SOL-GS-04/07/09 英雄模型已接入: " + path)
+	var bow := VoxelModel.new()
+	if bow.setup("res://assets/glb/units/hero_with_bow.glb", "res://assets/glb/units/hero_with_bow_lod1.glb"):
+		check(
+			bow.has_animation("draw") and bow.has_animation("draw_hold") and bow.has_animation("release"),
+			"SOL-GS-04 弓具备拉弦/满弓/松弦动作"
+		)
+		check(bow.has_animation("skill"), "SOL-GS-04 弓自带箭雨技能动作")
+	bow.free()
+	var boss_clips := {
+		"boss_warlord_feng": ["charge_windup", "charge_run", "poison_cast", "summon"],
+		"boss_strategist_liu": ["volley_windup", "volley_release", "summon"],
+		"boss_brute_tieniu": ["charge_windup", "charge_run", "slam_windup", "slam_impact"],
+		"boss_liu_xiang": ["charge_windup", "charge_run", "cannon_windup", "cannon_fire", "summon"],
+		"boss_he_zhaolong": ["charge_windup", "charge_run", "slam_windup", "slam_impact"],
+	}
+	for boss: String in boss_clips.keys():
+		var path := "res://assets/glb/bosses/%s.glb" % boss
+		var packed := load(path) as PackedScene
+		check(packed != null, "SOL-GS-05 Boss 模型可加载: " + path)
+		if packed == null:
+			continue
+		var node := packed.instantiate()
+		var player := node.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		check(player != null and player.has_animation("attack"), "SOL-GS-05 Boss 保留 attack: " + boss)
+		check(player != null and player.has_animation("skill_a") and player.has_animation("skill_b"), "SOL-GS-05 Boss 保留 skill_a/skill_b: " + boss)
+		for clip: String in boss_clips[boss]:
+			check(player != null and player.has_animation(clip), "SOL-GS-05 Boss %s 具备 %s 动作" % [boss, clip])
+		node.queue_free()
 
 
 func _test_prep_combat_cards() -> void:

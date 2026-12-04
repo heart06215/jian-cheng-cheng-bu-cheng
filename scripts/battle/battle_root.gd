@@ -2545,9 +2545,16 @@ func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radi
 		"miaodao":
 			path = VFX_SKILL_FIVE_THUNDER
 	if path != "" and ResourceLoader.exists(path):
-		var node := _spawn_glb_vfx(path, point + Vector3(0, 0.06, 0), 1.0, "play", 0.8, true)
+		var use_path := path
+		var lod1_path := path.get_basename() + "_lod1.glb"
+		if Platform.is_mobile() and Meta.quality == "low" and ResourceLoader.exists(lod1_path):
+			use_path = lod1_path
+		var node := _spawn_glb_vfx(use_path, point + Vector3(0, 0.06, 0), 1.0, "play", 0.8, true)
 		if node != null:
 			node.rotation.y = facing
+			# 破阵突刺/五雷的 GLB 原点在长度中点，向前推半长再播放。
+			if weapon_id == "spear" or weapon_id == "miaodao":
+				node.position = point + Vector3(sin(facing), 0.0, cos(facing)) * 4.5 + Vector3(0, 0.06, 0)
 			if weapon_id == "sword":
 				node.scale = Vector3.ONE * clampf(radius / 5.5, 0.8, 1.4)
 			elif weapon_id == "bow" or weapon_id == "firelance":

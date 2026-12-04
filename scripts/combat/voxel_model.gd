@@ -77,7 +77,8 @@ func _process(delta: float) -> void:
 
 
 func _lod1_needs_flip(path: String) -> bool:
-	return path.contains("/units/") or path.contains("/enemies/") or path.contains("/bosses/")
+	# SOL-GS-04~08 的新英雄/兵种/Boss 近远景已对齐；旧敌兵 LOD1 仍反 180°。
+	return path.contains("/enemies/")
 
 
 func _active_player() -> AnimationPlayer:
@@ -172,7 +173,14 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 	if state == "death":
 		lock_until = 1e20
 		locked_state = state
-	elif state in ["attack", "attack_1", "attack_2", "attack_3", "dash", "hit", "skill_a", "skill_b", "fire"]:
+	elif state in [
+		"attack", "attack_1", "attack_2", "attack_3", "dash", "hit", "fire",
+		"skill", "skill_a", "skill_b",
+		"draw", "draw_hold", "release",
+		"charge_windup", "charge_run", "slam_windup", "slam_impact",
+		"volley_windup", "volley_release", "poison_cast",
+		"cannon_windup", "cannon_fire", "summon",
+	]:
 		# 连击/闪避也是完整动作；按实际倍速缩放锁定时长，避免高攻速下动作播完仍卡住移动。
 		lock_until = now + maxf(0.10, length / maxf(speed_mult, 0.1))
 		locked_state = state

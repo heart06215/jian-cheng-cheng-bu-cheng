@@ -126,8 +126,8 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 - 所有数值在 `content/**/*.json`；代码只通过 `Content` 读取。
 - 单位/敌人/塔/Boss/英雄的模型路径为 JSON 字段 `model_path`；`VoxelModel` 加载失败时静默回退灰盒。
-- 动画名：`idle / walk / attack / hit / death`；主将额外 `attack_1 / attack_2 / attack_3 / dash`；Boss 额外 `skill_a / skill_b`；塔 `idle / fire`。
-- 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill_a / skill_b`；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
+- 动画名：`idle / walk / attack / hit / death`；主将额外 `attack_1 / attack_2 / attack_3 / dash / skill`，弓额外 `draw / draw_hold / release`；Boss 额外 `skill_a / skill_b`，以及各自的 `charge_windup / charge_run / slam_windup / slam_impact / volley_windup / volley_release / poison_cast / cannon_windup / cannon_fire / summon`；塔 `idle / fire`。
+- 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill / skill_a / skill_b / draw / draw_hold / release` 与 Boss 机制动作；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
 - Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。回归见 `tests/combat_rules.gd::_test_aoe_edges` / `_test_boss_telegraphs`。
@@ -142,7 +142,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 过场对话：`show_cutscene` 用字典持有 finish/advance 回调，避免 lambda 捕获空 Callable；继续/跳过/自动播放在同一入口收尾。
 - 界面字体：`UIKit.font()` / `title_font()` / `flavor_font()` 分别读取 Noto Sans、Noto Serif Bold、霞鹜文楷；`project.godot` 的 `gui/theme/custom_font` 设正文字体。
 - 界面皮肤：`UIKit.skin_or()` / `icon_texture()` 优先读取 `assets/ui/skin/*.png` 与 `assets/ui/icons/**`（ART-012），缺失时回退 `AoeFrame` 程序绘制。
-- 场景/叙事美术：`FortBuilder` 按章节切换 ch01 木栅营寨（`palisade`/`camp_gate`/`straw_hut`）与石堡；`battlefield_ground_v2` + `landing_shore` 替换旧地面。章节选择、战役纪事、结算、过场、永昌志分别在 `assets/ui/chapters|results|cutscene|codex/` 按 id 自动取图，文件缺失时回退旧程序绘制。
+- 场景/叙事美术：`FortBuilder` 按章节切换 ch01 木栅营寨（`palisade`/`camp_gate`/`straw_hut`）与石堡；战场优先用 SOL-GS-01 的 9 类 8 m 地面模块按 `content/ground_layout.json` 拼 110 格，缺失时回退 `battlefield_ground_v2` + `landing_shore`。章节选择、战役纪事、结算、过场、永昌志分别在 `assets/ui/chapters|results|cutscene|codex/` 按 id 自动取图，文件缺失时回退旧程序绘制。
 - 单位光圈/血条：友军/敌军/英雄脚底光圈由 `BattleRoot` 的单个 `MultiMeshInstance3D` 绘制；头顶血条底槽与友/敌填充各一个 MultiMesh，按相机朝向逐实例定位。单位自身不再创建脚圈和血条 MeshInstance。
 - 随机昼夜：`Run.start()` 用 `time_of_day` 种子标签固定选出 `day/dusk/night`；`scripts/world/lighting_preset.gd` 提供天空、太阳、补光、雾、曝光与 glow 参数，备战与决战场共用 `Run.time_of_day`，同一随机种子可复现。
 - 战略号令：`BattleRoot.use_ally_order()` 提供固守/突击/回防，持续 8 秒、冷却 18 秒；`AllyUnit.think()` 按号令切换目标范围、追击或回城；HUD 仅在战略模式显示三个号令按钮。
@@ -153,7 +153,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 正式体素美术 | ART-002~013 已接入 | Blender/Sol 交付；独立 Boss、苗刀、闪避/连击、高难度 VFX、战场地面、ch01 营寨与界面/叙事插画均已完成 |
+| 正式体素美术 | ART-002~014 + SOL-GS 已接入 | Blender/Sol 交付；独立 Boss、五种主将武器、拉弓/长枪三段/盾刀格挡、地面模块、技能图标与技能特效、ch01 营寨与界面/叙事插画均已完成 |
 | 音效/音乐 | 已实现 | 14 个 CC0 音效 + 10 首 ACE-Step 1.5 音乐；`AudioManager` 按界面/关卡切曲并淡入淡出；测试退出已显式释放播放器 |
 | 备战/章节 UI | 已实现 | 章节选择一屏显示；主武器五列对齐；塔位单击切正面镜头；产能建筑卷宗贴底；宗祠只出战斗卡 |
 | 第二/三章内容 | 已开放 | 共用地图，季节/资源/难度/事件不同；ch02 水门侧袭、ch03 背水一战 |
@@ -230,7 +230,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 ## 11.3 战场两侧布景（2026-12-01）
 
-- 战场 ±44.2 m 扩宽后，原 38 m 宽 `battlefield_ground_v2` 两侧只剩纯色地面；`FortBuilder._build_flank_grass_mesh()` 用 2 m 顶点色草块把 ±19–44 m 补齐（单 Mesh、无碰撞、不投影）。
+- 战场 ±44.2 m 扩宽后，原 38 m 宽 `battlefield_ground_v2` 两侧只剩纯色地面；SOL-GS-01 接入后由 `FortBuilder._build_ground_tiles()` 按 `content/ground_layout.json` 铺 110 格 8 m 模块（x±44 / z−20…60），掌机与低画质改用 LOD1；`_build_flank_grass_mesh()` 仅作为模块缺失时的回退，用 2 m 顶点色草块补齐（单 Mesh、无碰撞、不投影）。
 - 翼墙外新增水乡村落：`house_a/b/c`、`straw_hut`、`watchtower`、`well`、`cart`、`lantern_post`、稻田 `field_patch`、竹丛与树林（`tree_a/b/c`，沿用现有 LOD1）。
 - 草/苇/田块用 `MultiMeshInstance3D` 批量绘制；掌机实例数减半，装饰不投影。
 - 海滩外延：`wokou_ship` 三艘压在水面，远端低丘 + 树列；远景人群仍站在 z 62–96 的陆地上，海面从其后开始。

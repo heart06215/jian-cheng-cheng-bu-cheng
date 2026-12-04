@@ -65,6 +65,25 @@ func _ability_target_valid(max_range: float) -> bool:
 	return _line_to_target()
 
 
+func _play_anim(anim: String, fallback: String = "attack", speed: float = 1.0) -> void:
+	if model_instance == null:
+		return
+	if model_instance.has_animation(anim):
+		model_instance.play(anim, true, speed)
+	elif fallback != "" and model_instance.has_animation(fallback):
+		model_instance.play(fallback, true, speed)
+
+
+func _delay_anim(anim: String, delay: float, fallback: String = "") -> void:
+	var self_ref: WeakRef = weakref(self)
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		var unit: Node = self_ref.get_ref() as Node
+		if unit == null or not is_instance_valid(unit) or is_dead:
+			return
+		_play_anim(anim, fallback)
+	)
+
+
 func think(d: float) -> void:
 	if is_broken():
 		_desired_dir = Vector3.ZERO
@@ -86,6 +105,7 @@ func think(d: float) -> void:
 			speed_mult = 2.4
 			_charge_tick = 0.0
 			_charge_prev_position = position
+			_play_anim("charge_run", "skill_a", 1.2)
 			# 冲锋方向在前摇开始时已锁定，出招时不再重算
 		return
 
@@ -131,8 +151,7 @@ func think(d: float) -> void:
 			var warning_length := move_speed * 2.4 * 1.1
 			battlefield.show_charge_warning(position, charge_dir, warning_radius, warning_length)
 			charge_length = warning_length
-			if model_instance != null:
-				model_instance.play("skill_a", true)
+			_play_anim("charge_windup", "skill_a")
 			if visual != null:
 				# 冲锋前摇只做一次性鼓胀，必须回到归一后的基准体型，不能逐次叠加。
 				var base := base_visual_scale
@@ -158,8 +177,7 @@ func think(d: float) -> void:
 			return
 		if "summon" in mechanics and summon_cd <= 0.0:
 			summon_cd = float(boss_cfg.get("summon_interval", 13.0))
-			if model_instance != null:
-				model_instance.play("skill_b", true)
+			_play_anim("summon", "skill_b")
 			_summon()
 	super.think(d)
 
@@ -251,14 +269,14 @@ func _volley() -> void:
 	var point := global_position + Vector3(0, 0, -8)
 	if aim != null:
 		point = aim.global_position
-	if model_instance != null:
-		model_instance.play("skill_b", true)
+	_play_anim("volley_windup", "skill_b")
+	_delay_anim("volley_release", 0.55, "skill_b")
 	battlefield.delayed_aoe(point, float(boss_cfg.get("volley_radius", 5.0)), float(boss_cfg.get("volley_damage", 30)), 0.85, team, self, "volley")
 
 
 func _slam() -> void:
-	if model_instance != null:
-		model_instance.play("skill_a", true)
+	_play_anim("slam_windup", "skill_a")
+	_delay_anim("slam_impact", 0.55, "skill_a")
 	battlefield.spawn_boss_vfx("slam", global_position, float(boss_cfg.get("slam_radius", 5.0)))
 	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)), 0.65, team, self, "slam")
 	battlefield.add_shake(0.2)
@@ -271,8 +289,7 @@ func _poison() -> void:
 	var point := global_position + Vector3(0, 0, -6)
 	if aim != null:
 		point = aim.global_position
-	if model_instance != null:
-		model_instance.play("skill_a", true)
+	_play_anim("poison_cast", "skill_a")
 	battlefield.spawn_boss_vfx("poison", point, float(boss_cfg.get("poison_radius", 4.2)))
 	battlefield.delayed_aoe(point, float(boss_cfg.get("poison_radius", 4.2)), float(boss_cfg.get("poison_damage", 28)), 0.8, team, self, "poison")
 
@@ -284,8 +301,8 @@ func _cannon() -> void:
 	var point := global_position + Vector3(0, 0, -8)
 	if aim != null:
 		point = aim.global_position
-	if model_instance != null:
-		model_instance.play("skill_a", true)
+	_play_anim("cannon_windup", "skill_a")
+	_delay_anim("cannon_fire", 0.75, "skill_a")
 	battlefield.spawn_boss_vfx("cannon", point, float(boss_cfg.get("cannon_radius", 4.5)))
 	battlefield.delayed_aoe(point, float(boss_cfg.get("cannon_radius", 4.5)), float(boss_cfg.get("cannon_damage", 60)), 0.85, team, self, "cannon")
 	battlefield.add_shake(0.18)

@@ -105,11 +105,7 @@ func setup_hero(weapon_key: String) -> void:
 	configure(stats, Team.ALLY)
 	# 主将体型 +25%：模型加载后 _build_body 会把 visual.scale 重置为 1，必须在此显式放大。
 	scale_body(1.25)
-	_attach_weapon()
-	if weapon_id == "spear" and model_instance != null:
-		# 长枪模型只带了单段 attack；前/后两段复用苗刀，中段混入盾刀反手斩，避免整套动作像大刀。
-		model_instance.inherit_animations("res://assets/glb/units/hero_with_miaodao.glb", ["attack_1", "attack_2", "attack_3"])
-		model_instance.inherit_animations("res://assets/glb/units/hero.glb", ["attack_2"], true)
+	# SOL-GS-04~08 的新模型已把武器烘进角色网格；不要再外接武器，避免双武器。
 	_build_aim_indicator()
 	_build_block_indicator()
 	collision_layer = 2
@@ -212,6 +208,10 @@ func think(d: float) -> void:
 	secondary_cd = maxf(0.0, secondary_cd - d)
 	if camera != null:
 		_update_aim()
+	if bow_charging and model_instance != null:
+		var held := GameClock.game_seconds - bow_charge_start
+		if held >= 0.38 and model_instance.current_state != "draw_hold" and model_instance.has_animation("draw_hold"):
+			model_instance.play("draw_hold", true)
 
 	sprinting = false
 	if auto_mode:
@@ -512,9 +512,13 @@ func _start_bow_charge() -> void:
 	bow_charging = true
 	bow_charge_start = GameClock.game_seconds
 	_bow_full_cued = false
-	# 没有单独的 draw 动画时，用放慢的 attack 起手表现“拉弓蓄力”，松手再正常出箭。
-	if model_instance != null and model_instance.has_animation("attack"):
-		model_instance.play("attack", true, 0.28)
+	if model_instance != null:
+		model_instance.clear_attack_lock()
+		if model_instance.has_animation("draw"):
+			model_instance.play("draw", true)
+		elif model_instance.has_animation("attack"):
+			# 旧模型兜底：用慢放 attack 起手表现拉弓。
+			model_instance.play("attack", true, 0.28)
 
 
 func _release_bow_charge() -> void:
@@ -663,7 +667,10 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		return
 
 	if model_instance != null:
-		model_instance.play("attack", true, 1.45)
+		if weapon_id == "bow" and not auto_mode and charge_ratio >= 0.0 and model_instance.has_animation("release"):
+			model_instance.play("release", true)
+		else:
+			model_instance.play("attack", true, 1.45)
 	var tier := Run.hero_bow_tier
 	var damage_mult := 1.0
 	var speed_mult := 1.0
@@ -781,6 +788,9 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 
 func _animate_walk(d: float) -> void:
 	if visual == null:
+		return
+	# 蓄力时保持 draw/draw_hold，不被 walk/idle 覆盖。
+	if bow_charging:
 		return
 	if model_instance != null:
 		var moving := _desired_dir.length() > 0.05
@@ -1010,6 +1020,8 @@ func try_skill() -> void:
 	skill_cd = float(skill.get("cooldown", 9.0)) * maxf(0.3, 1.0 + Run.modifier("skill_cooldown"))
 	poise_mult = 2.0
 	poise_mult_until = GameClock.game_seconds + 0.5
+	if model_instance != null and model_instance.has_animation("skill"):
+		model_instance.play("skill", true)
 	if weapon_id == "spear":
 		skill_cd = maxf(1.0, skill_cd - float(Run.grants.get("spear_skill_cd", 0.0)))
 	elif weapon_id == "miaodao":

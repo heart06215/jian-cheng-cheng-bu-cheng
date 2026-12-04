@@ -23,6 +23,8 @@ const WALL_DAMAGED_MODELS := {
 const GATE_MODEL := "res://assets/glb/fort/gate.glb"
 const GATE_DAMAGED_MODEL := "res://assets/glb/fort/gate_damaged.glb"
 const GROUND_V2 := "res://assets/glb/fort/battlefield_ground_v2.glb"
+const GROUND_TILE_DIR := "res://assets/glb/fort/ground/"
+const GROUND_LAYOUT := "res://content/ground_layout.json"
 const LANDING_SHORE := "res://assets/glb/fort/landing_shore.glb"
 const PALISADE := "res://assets/glb/fort/palisade.glb"
 const PALISADE_DAMAGED := "res://assets/glb/fort/palisade_damaged.glb"
@@ -58,6 +60,8 @@ var _wall_base := Color(0.55, 0.52, 0.46)
 var _gate_base := Color(0.34, 0.24, 0.18)
 var _cache: Dictionary = {}
 var _loaded_models: int = 0
+## SOL-GS-01 模块化地面是否启用；启用后不再铺旧代码草地/石板。
+var _using_ground_tiles: bool = false
 ## 静态小件（树/石/田畦/苇丛）先攒 Transform，最后按模型合并成 MultiMesh，减少 draw call 与每棵树的 WorldLOD 脚本。
 var _model_batches: Dictionary = {}
 var wall_segments: Array[Node3D] = []
@@ -206,31 +210,79 @@ func _flush_model_batches() -> void:
 	_model_batches.clear()
 
 
+func _build_ground_tiles() -> bool:
+	if not FileAccess.file_exists(GROUND_LAYOUT):
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GROUND_LAYOUT))
+	if not (parsed is Array):
+		return false
+	var buckets: Dictionary = {}
+	var placed := 0
+	for entry: Variant in parsed:
+		if not (entry is Dictionary):
+			continue
+		var tile := String(entry.get("tile", ""))
+		if tile == "":
+			continue
+		var path := GROUND_TILE_DIR + tile + ".glb"
+		# 掌机/低画质直接用 LOD1，避免 110 格 × 550 面在移动端堆成 6 万面。
+		var lod1_path := GROUND_TILE_DIR + tile + "_lod1.glb"
+		if (Platform.is_handheld() or Meta.quality == "low") and ResourceLoader.exists(lod1_path):
+			path = lod1_path
+		if not ResourceLoader.exists(path):
+			continue
+		var yaw := deg_to_rad(float(entry.get("yaw", 0.0)))
+		var pos := Vector3(float(entry.get("x", 0.0)), 0.0, float(entry.get("z", 0.0)))
+		var bucket: Array[Transform3D]
+		if buckets.has(path):
+			bucket = buckets[path]
+		else:
+			bucket = []
+			buckets[path] = bucket
+		bucket.append(Transform3D(Basis(Vector3.UP, yaw), pos))
+		placed += 1
+	for path: String in buckets.keys():
+		_scatter_multimesh(path, buckets[path])
+	return placed > 0
+
+
+func _build_ground_props() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 260127
+	var prop_paths := [
+		"res://assets/glb/props/stump_a.glb",
+		"res://assets/glb/props/cart_broken.glb",
+		"res://assets/glb/props/rock_cluster.glb",
+		"res://assets/glb/props/grass_tuft.glb",
+		"res://assets/glb/props/banner_fallen.glb",
+		"res://assets/glb/props/spike_barrier.glb",
+	]
+	for i in 18:
+		var path: String = prop_paths[i % prop_paths.size()]
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var pos := Vector3(side * rng.randf_range(15.0, 18.5), 0, rng.randf_range(-12.0, 30.0))
+		_spawn_model(path, pos, rng.randf_range(-PI, PI), rng.randf_range(0.8, 1.2))
+	if Run.chapter_id == "ch01":
+		_spawn_model("res://assets/glb/fort/straw_hut.glb", Vector3(-14, 0, -8), 0.0, 1.0)
+		_spawn_model("res://assets/glb/fort/camp_fire.glb", Vector3(-9, 0, -6), 0.0, 1.0)
+	_spawn_model(WATERFALL, Vector3(-28.5, 0, -15.5))
+
+
 func _build_ground() -> void:
+	_using_ground_tiles = _build_ground_tiles()
+	if _using_ground_tiles:
+		# SOL-GS-01 模块化地面已覆盖 x±44 / z−20…60；保留外围远景基底与海滩。
+		_box(Vector3(220, 0.2, 220), Vector3(0, -0.12, 0), Color(0.20, 0.28, 0.18), self,
+			_ground_material(Color(0.19, 0.27, 0.17), Color(0.28, 0.36, 0.21), 0.10))
+		_spawn_model(LANDING_SHORE, Vector3(0, 0, 60))
+		_build_ground_props()
+		return
 	if _spawn_model(GROUND_V2, Vector3(0, 0, 8)) != null:
 		# 大地基底：新战场只覆盖官道与滩头，外围田野仍需一块远景地面承接树木和沙盘边缘。
 		_box(Vector3(220, 0.2, 220), Vector3(0, -0.12, 0), Color(0.20, 0.28, 0.18), self,
 			_ground_material(Color(0.19, 0.27, 0.17), Color(0.28, 0.36, 0.21), 0.10))
 		_spawn_model(LANDING_SHORE, Vector3(0, 0, 36))
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 260127
-		var prop_paths := [
-			"res://assets/glb/props/stump_a.glb",
-			"res://assets/glb/props/cart_broken.glb",
-			"res://assets/glb/props/rock_cluster.glb",
-			"res://assets/glb/props/grass_tuft.glb",
-			"res://assets/glb/props/banner_fallen.glb",
-			"res://assets/glb/props/spike_barrier.glb",
-		]
-		for i in 18:
-			var path: String = prop_paths[i % prop_paths.size()]
-			var side := -1.0 if i % 2 == 0 else 1.0
-			var pos := Vector3(side * rng.randf_range(15.0, 18.5), 0, rng.randf_range(-12.0, 30.0))
-			_spawn_model(path, pos, rng.randf_range(-PI, PI), rng.randf_range(0.8, 1.2))
-		if Run.chapter_id == "ch01":
-			_spawn_model("res://assets/glb/fort/straw_hut.glb", Vector3(-14, 0, -8), 0.0, 1.0)
-			_spawn_model("res://assets/glb/fort/camp_fire.glb", Vector3(-9, 0, -6), 0.0, 1.0)
-		_spawn_model(WATERFALL, Vector3(-28.5, 0, -15.5))
+		_build_ground_props()
 		return
 	_box(Vector3(220, 0.2, 220), Vector3(0, -0.1, 0), Color(0.24, 0.31, 0.21), self,
 		_ground_material(Color(0.22, 0.30, 0.19), Color(0.31, 0.38, 0.23), 0.10))
@@ -1138,9 +1190,10 @@ func set_damage_ratio(ratio: float) -> void:
 func _build_flank_scenery() -> void:
 	var handheld := Platform.is_handheld()
 	_build_sea_and_far_shore()
-	_build_flank_grass_mesh()
+	if not _using_ground_tiles:
+		_build_flank_grass_mesh()
+		_build_flank_ground_tiles(handheld)
 	_build_flank_village(handheld)
-	_build_flank_ground_tiles(handheld)
 	_build_flank_fields(handheld)
 	_build_flank_groves(handheld)
 	_build_flank_ground_cover(handheld)
