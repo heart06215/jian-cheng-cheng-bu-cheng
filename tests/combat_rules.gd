@@ -42,6 +42,8 @@ func _ready() -> void:
 	await _test_wall_durability()
 	await _test_aoe_edges()
 	await _test_boss_telegraphs()
+	await _test_cutscene_advance()
+	await _test_mobile_stick_mapping()
 	await _test_enemy_pool()
 	await _test_lod1_orientation()
 	await _test_ally_revive()
@@ -611,6 +613,65 @@ func _test_boss_telegraphs() -> void:
 				almost(float(surface.get_shader_parameter("travel_length")), length, "预警裁剪与伤害同路径长", 0.001)
 				almost(float(surface.get_shader_parameter("radius")), radius, "预警裁剪与伤害同半径", 0.001)
 	battle.clear_charge_warning()
+
+
+func _test_cutscene_advance() -> void:
+	await _clear_battlefield()
+	battle.ended = false
+	var lines := [
+		{"speaker": "旁白", "text": "第一幕"},
+		{"speaker": "旁白", "text": "第二幕"},
+		{"speaker": "旁白", "text": "第三幕"},
+	]
+	battle.hud.show_cutscene(lines, func() -> void: pass)
+	await get_tree().process_frame
+	var timers: Array[Node] = battle.hud.find_children("CutsceneTimer", "Timer", true, false)
+	check(timers.is_empty(), "过场不再自动跳场景")
+	var next: Button = null
+	for node: Node in battle.hud.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button != null and button.text == "继续":
+			next = button
+			break
+	check(next != null, "过场继续按钮存在")
+	if next != null:
+		next.pressed.emit()
+		next.pressed.emit()
+		await get_tree().process_frame
+		var found_progress := false
+		for node: Node in battle.hud.find_children("*", "Label", true, false):
+			var label := node as Label
+			if label != null and label.text == "2 / 3":
+				found_progress = true
+				break
+		check(found_progress, "同一帧连续继续也只前进一张")
+	battle.hud._cutscene_skip.call()
+	await get_tree().process_frame
+
+
+func _test_mobile_stick_mapping() -> void:
+	var controls := MobileControls.new()
+	controls.hero = battle.hero_unit
+	controls._on_move(Vector2(0.0, -1.0))
+	check(battle.hero_unit.touch_move.y > 0.5, "左摇杆向上对应前进")
+	controls._on_move(Vector2(1.0, 0.0))
+	check(battle.hero_unit.touch_move.x > 0.5, "左摇杆向右对应右移")
+	controls._on_move(Vector2(0.0, 0.0))
+	check(battle.hero_unit.touch_move.is_zero_approx(), "左摇杆松开后回到零")
+	controls.free()
+	var stick := MobileControls.TouchStick.new()
+	add_child(stick)
+	await get_tree().process_frame
+	check(stick.is_processing_input(), "摇杆开启全局松手监听，滑出区域也能归零")
+	stick.active = true
+	stick.value = Vector2(0.0, 1.0)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	stick._input(release)
+	check(stick.value.is_zero_approx(), "摇杆在区域外松开鼠标也会归零")
+	stick.queue_free()
+	battle.hero_unit.set_touch_move(Vector2.ZERO)
 
 
 func _test_enemy_pool() -> void:

@@ -142,7 +142,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 章节敌潮：`chapters.json` 的 `enemy_pool` 限定每章可刷敌人；ch01 不刷攻城槌，ch02 含精锐，ch03 含攻城槌。
 - 远景人群：`FarHorde` 用 MultiMesh 渲染 320 个纯视觉士兵，不参与战斗；更新频率按画质 0.24/0.36 秒分档。
 - 伤害数字：固定 48 个 `Label3D` 池循环复用，避免密集命中反复分配节点。
-- 过场对话：`show_cutscene` 用字典持有 finish/advance 回调，避免 lambda 捕获空 Callable；继续/跳过/自动播放在同一入口收尾。
+- 过场对话：`show_cutscene` 用字典持有 finish/advance 回调，避免 lambda 捕获空 Callable；继续/跳过在同一入口收尾。过场改为手动“继续”，不再自动跳场景；`advance` 对 220ms 内的重复触发去重，避免点击+触摸/键位同帧触发跳过两张。
 - 界面字体：`UIKit.font()` / `title_font()` / `flavor_font()` 分别读取 Noto Sans、Noto Serif Bold、霞鹜文楷；`project.godot` 的 `gui/theme/custom_font` 设正文字体。
 - 界面皮肤：`UIKit.skin_or()` / `icon_texture()` 优先读取 `assets/ui/skin/*.png` 与 `assets/ui/icons/**`（ART-012），缺失时回退 `AoeFrame` 程序绘制。
 - 场景/叙事美术：`FortBuilder` 按章节切换 ch01 木栅营寨（`palisade`/`camp_gate`/`straw_hut`）与石堡；战场优先用 SOL-GS-01 的 9 类 8 m 地面模块按 `content/ground_layout.json` 拼 110 格，缺失时回退 `battlefield_ground_v2` + `landing_shore`。章节选择、战役纪事、结算、过场、永昌志分别在 `assets/ui/chapters|results|cutscene|codex/` 按 id 自动取图，文件缺失时回退旧程序绘制。
@@ -201,7 +201,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 
 - 平台识别：`Platform` 自动单例；Android/iOS 或 `--mobile` 时启用移动层，桌面保持键鼠。
 - 显示：横屏、`stretch/aspect=expand`、安全区内缩、默认 1.0× UI（设置可调）；Android 覆盖渲染后端为 `gl_compatibility`，并启用 ETC2/ASTC 导入。
-- 战斗输入：左下透明虚拟摇杆写 `HeroUnit.touch_move`；右下弧形按钮（攻击、技能、闪避、火油、格挡、疾跑开关、战略）直接调用主将/战场接口；按钮采用深色半透明圆形 + 单字图标 + 冷却数字。
+- 战斗输入：左下透明虚拟摇杆写 `HeroUnit.touch_move`；右下弧形按钮（攻击、技能、闪避、火油、格挡、疾跑开关、战略）直接调用主将/战场接口；按钮采用深色半透明圆形 + 单字图标 + 冷却数字。触屏 Y 轴向上为正（与 WASD 一致），12% 死区 + 1.35 次幂响应曲线，200×200 摇杆区域、半径 80；英雄侧对摇杆输出做一阶平滑，避免触摸采样跳变。
 - 决战 HUD：隐藏塔位卡、塔位名称/状态 3D 标签与空塔基；底部指挥栏收窄到左侧主将/技能区，右侧留给触摸按钮。
 - 自动瞄准：移动端 `_update_aim()` 锁定射程内最近敌人，无敌人时朝移动/当前朝向；蓄力弓仍按按住/松开触发。
 - 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。新手招募教学用 `Run.total_units() >= 18` 判断，撤回兵力会取消勾选。

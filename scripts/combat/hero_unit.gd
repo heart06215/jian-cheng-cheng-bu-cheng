@@ -76,6 +76,8 @@ var mobile_controls: bool = false
 ## 掌机/手柄：没有鼠标指针，但保留键盘式按键输入；瞄准走自动锁定。
 var auto_aim_input: bool = false
 var touch_move: Vector2 = Vector2.ZERO
+## 触屏摇杆输出做一阶平滑：去掉触摸采样跳变，同时保留跟手速度。
+var _touch_move_smoothed: Vector2 = Vector2.ZERO
 var touch_attack: bool = false
 var touch_block: bool = false
 var touch_sprint: bool = false
@@ -269,6 +271,7 @@ func enable_handheld_aim() -> void:
 func enable_mobile_controls() -> void:
 	mobile_controls = true
 	_touch_attack_prev = touch_attack
+	_touch_move_smoothed = touch_move
 
 
 func set_touch_move(value: Vector2) -> void:
@@ -289,6 +292,12 @@ func set_touch_sprint(pressed: bool) -> void:
 
 func _manual_think(d: float) -> void:
 	var mv := touch_move if mobile_controls else InputAdapter.get_move_vector()
+	if mobile_controls:
+		var blend := 1.0 - exp(-26.0 * maxf(d, 0.001))
+		_touch_move_smoothed = _touch_move_smoothed.lerp(touch_move, blend)
+		if touch_move.is_zero_approx() and _touch_move_smoothed.length() < 0.04:
+			_touch_move_smoothed = Vector2.ZERO
+		mv = _touch_move_smoothed
 	var basis := Basis.IDENTITY
 	if camera != null:
 		basis = camera.global_transform.basis

@@ -33,10 +33,11 @@ func _build() -> void:
 	joystick.name = "MoveStick"
 	add_child(joystick)
 	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick.offset_left = 30
-	joystick.offset_top = -340
-	joystick.offset_right = 210
+	joystick.offset_left = 26
+	joystick.offset_top = -360
+	joystick.offset_right = 226
 	joystick.offset_bottom = -160
+	joystick.radius = 80.0
 	joystick.changed.connect(_on_move)
 
 	attack_button = _make_round_button("攻", 116, Color(0.95, 0.45, 0.34), 32)
@@ -99,8 +100,17 @@ func _build() -> void:
 
 
 func _on_move(value: Vector2) -> void:
-	if hero != null:
-		hero.set_touch_move(value)
+	if hero == null:
+		return
+	# 触屏 Y 向下为正，而 InputAdapter 约定“上 = +Y”；先翻转 Y 再喂给英雄。
+	var v := Vector2(value.x, -value.y)
+	var length := v.length()
+	if length <= 0.12:
+		hero.set_touch_move(Vector2.ZERO)
+		return
+	# 12% 死区 + 1.35 次幂响应曲线：轻推更细，推到边缘仍是全速。
+	var magnitude := clampf((length - 0.12) / 0.88, 0.0, 1.0)
+	hero.set_touch_move(v.normalized() * pow(magnitude, 1.35))
 
 
 func _place_bottom_right(control: Control, side: float, right: float, bottom: float) -> void:
@@ -199,6 +209,8 @@ class TouchStick extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		focus_mode = Control.FOCUS_NONE
+		# 手指滑出摇杆区域后松开时，_gui_input 收不到事件，必须靠 _input 兜底归零。
+		set_process_input(true)
 		queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
@@ -226,10 +238,14 @@ class TouchStick extends Control:
 			_update((event as InputEventMouseMotion).position)
 
 	func _input(event: InputEvent) -> void:
-		# 手指滑出摇杆区域时仍要收到松开事件，避免摇杆卡住。
+		# 手指/鼠标滑出摇杆区域时仍要收到松开事件，避免摇杆卡住。
 		if event is InputEventScreenTouch:
 			var touch := event as InputEventScreenTouch
 			if not touch.pressed and active and touch.index == touch_index:
+				_release()
+		elif event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and active:
 				_release()
 
 	func _update(local_position: Vector2) -> void:

@@ -926,7 +926,7 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	action_row.add_child(UIKit.hspacer())
 	# 用字典持有回调，避免 lambda 在 finish/advance 赋值前捕获到空 Callable；
 	# 这是“继续/跳过点了没反应”的根因。
-	var state := {"index": 0, "finished": false}
+	var state := {"index": 0, "finished": false, "last_advance_ms": 0}
 	var calls := {"finish": Callable(), "advance": Callable()}
 	var skip := UIKit.button("跳过", func() -> void: calls["finish"].call(), 100)
 	action_row.add_child(skip)
@@ -947,26 +947,23 @@ func show_cutscene(lines: Array, on_done: Callable) -> void:
 	calls["advance"] = func() -> void:
 		if bool(state["finished"]):
 			return
+		# 连续点击或触摸+键位可能同一帧触发多次；220ms 内只接受一次前进，
+		# 避免一次操作跳过两张，表现为过场漏场景。
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - int(state.get("last_advance_ms", 0)) < 220:
+			return
+		state["last_advance_ms"] = now_ms
 		state["index"] = int(state["index"]) + 1
 		var index := int(state["index"])
 		if index >= lines.size():
 			calls["finish"].call()
 			return
 		_apply_cutscene_frame(lines, index, image_view, portrait, portrait_fallback, speaker, text, progress)
-		_schedule_cutscene_timer(overlay, calls["advance"], _cutscene_hold_seconds(lines, index))
 	if lines.is_empty():
 		calls["finish"].call()
 		return
 	_apply_cutscene_frame(lines, 0, image_view, portrait, portrait_fallback, speaker, text, progress)
-	_schedule_cutscene_timer(overlay, calls["advance"], _cutscene_hold_seconds(lines, 0))
 	next.grab_focus.call_deferred()
-
-
-func _cutscene_hold_seconds(lines: Array, index: int) -> float:
-	if index < 0 or index >= lines.size():
-		return 4.8
-	var line: Dictionary = lines[index]
-	return clampf(3.4 + float(String(line.get("text", "")).length()) * 0.075, 4.2, 6.6)
 
 
 func _apply_cutscene_frame(
@@ -1015,16 +1012,6 @@ func _apply_cutscene_frame(
 	speaker.text = speaker_name
 	text.text = String(line.get("text", ""))
 	progress.text = "%d / %d" % [index + 1, lines.size()]
-
-
-func _schedule_cutscene_timer(overlay: Control, advance: Callable, seconds: float = 5.0) -> void:
-	# Timer 挂在 overlay 下：跳过/关闭时随 overlay 一起释放，避免真实时间回调落到已释放的插画节点。
-	var timer := Timer.new()
-	timer.one_shot = true
-	timer.wait_time = maxf(0.2, seconds)
-	timer.timeout.connect(advance)
-	overlay.add_child(timer)
-	timer.start()
 
 
 func _input(event: InputEvent) -> void:
