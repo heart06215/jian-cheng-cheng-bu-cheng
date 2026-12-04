@@ -1303,7 +1303,12 @@ func show_upgrade(cards: Array, callback: Callable, reroll_callback: Callable = 
 	overlay.visible = true
 	move_child(overlay, get_child_count() - 1)
 	if first_button != null:
-		first_button.grab_focus.call_deferred()
+		_focus_visible_choice.call_deferred(first_button)
+
+
+func _focus_visible_choice(button: Button) -> void:
+	if is_instance_valid(button) and button.is_visible_in_tree():
+		button.grab_focus()
 
 
 func hide_upgrade() -> void:

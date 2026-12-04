@@ -116,7 +116,6 @@ var input_lock_until_ms: int = 0
 var endless_boss_timer: float = 0.0
 var endless_bosses: int = 0
 var charge_warning: Node3D = null
-var charge_warning_material: StandardMaterial3D = null
 var shake_amount: float = 0.0
 var _wall_shake_cd: float = 0.0
 var vfx_budget: int = 10
@@ -1348,8 +1347,6 @@ func _update_camera(delta: float) -> void:
 		camera.global_position += shake
 		shake_amount = lerpf(shake_amount, 0.0, 1.0 - exp(-7.0 * delta))
 	_update_gate_marker()
-	if charge_warning_material != null:
-		charge_warning_material.albedo_color.a = 0.22 + 0.16 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
 
 
 func _update_gate_marker() -> void:
@@ -2129,8 +2126,17 @@ func _spawn_boss_telegraph(kind: String, point: Vector3, radius: float) -> Node3
 	return node
 
 
-## 冲锋直道：length 是 Boss 实际冲刺距离，特效向起点后方和终点前方各补一个半径，
-## 与沿途扫掠伤害的胶囊范围完全一致。
+## 方形底图提供箭头，显示边缘按扫掠线段裁为圆头。
+func _charge_warning_surface(origin: Vector3, dir: Vector3, radius: float, length: float, use_art: bool) -> ShaderMaterial:
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("res://assets/glb/vfx/charge_warning.gdshader")
+	surface.set_shader_parameter("start_xz", Vector2(origin.x, origin.z))
+	surface.set_shader_parameter("direction_xz", Vector2(dir.x, dir.z))
+	surface.set_shader_parameter("travel_length", length)
+	surface.set_shader_parameter("radius", radius)
+	surface.set_shader_parameter("use_art", use_art)
+	return surface
+
 func _spawn_charge_telegraph(origin: Vector3, dir: Vector3, radius: float, length: float) -> Node3D:
 	if not ResourceLoader.exists(VFX_BOSS_TELEGRAPH_CHARGE):
 		return null
@@ -2147,7 +2153,11 @@ func _spawn_charge_telegraph(origin: Vector3, dir: Vector3, radius: float, lengt
 	node.position = origin - dir * radius + Vector3(0, 0.08, 0)
 	node.rotation.y = atan2(dir.x, dir.z)
 	node.scale = Vector3(radius, 1.0, (length + radius * 2.0) / 4.0)
-	VoxelModel.apply_vertex_colors(node)
+	var surface := _charge_warning_surface(origin, dir, radius, length, true)
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+		(part as MeshInstance3D).material_override = surface
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).material_override = surface
 	return node
 
 
@@ -2166,25 +2176,18 @@ func show_charge_warning(origin: Vector3, direction: Vector3, radius: float, len
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(radius * 2.0, 0.06, length + radius * 2.0)
 	(node as MeshInstance3D).mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.28, 0.2, 0.3)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.no_depth_test = true
-	(node as MeshInstance3D).material_override = material
+	(node as MeshInstance3D).material_override = _charge_warning_surface(origin, dir, radius, length, false)
 	node.position = origin + dir * (length * 0.5)
 	node.position.y = 0.08
 	node.rotation.y = atan2(dir.x, dir.z)
 	add_child(node)
 	charge_warning = node
-	charge_warning_material = material
 
 
 func clear_charge_warning() -> void:
 	if charge_warning != null and is_instance_valid(charge_warning):
 		charge_warning.queue_free()
 	charge_warning = null
-	charge_warning_material = null
 
 
 ## 伤害数字使用固定池，避免密集战斗反复 new/queue_free Label3D 造成分配尖峰。
@@ -2541,7 +2544,7 @@ func spawn_bounce_hit(point: Vector3) -> void:
 
 
 ## 英雄武器技能专属演出；Sol 资产未到位时用现有程序化刀光/冲击保底。
-func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radius: float) -> void:
+func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radius: float, dash_length: float = 9.0) -> void:
 	var path := ""
 	match weapon_id:
 		"sword":
@@ -2563,7 +2566,10 @@ func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radi
 		if node != null:
 			node.rotation.y = facing
 			# 破阵突刺/五雷的 GLB 原点在长度中点，向前推半长再播放。
-			if weapon_id == "spear" or weapon_id == "miaodao":
+			if weapon_id == "spear":
+				node.position += Vector3(sin(facing), 0.0, cos(facing)) * (dash_length * 0.5)
+				node.scale.z = maxf(0.01, dash_length / 9.0)
+			elif weapon_id == "miaodao":
 				node.position = point + Vector3(sin(facing), 0.0, cos(facing)) * 4.5 + Vector3(0, 0.06, 0)
 			if weapon_id == "sword":
 				node.scale = Vector3.ONE * clampf(radius / 5.5, 0.8, 1.4)

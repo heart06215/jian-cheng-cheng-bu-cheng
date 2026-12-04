@@ -129,9 +129,10 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 动画名：`idle / walk / attack / hit / death`；主将额外 `attack_1 / attack_2 / attack_3 / dash / skill`，弓额外 `draw / draw_hold / release`；Boss 额外 `skill_a / skill_b`，以及各自的 `charge_windup / charge_run / slam_windup / slam_impact / volley_windup / volley_release / poison_cast / cannon_windup / cannon_fire / summon`；塔 `idle / fire`。
 - 动作锁包含 `attack / attack_1 / attack_2 / attack_3 / dash / hit / skill / skill_a / skill_b / draw / draw_hold / release` 与 Boss 机制动作；英雄攻击后 0.45 秒内 `_animate_walk` 不再用 idle/walk 覆盖，避免“只有特效没有动作”。
 - 技能伤害时机：伤害不再按下技能键立即结算，而是按 `animation_timing.json` 的命中帧排队（盾刀/长枪第 5 帧、弓第 11 帧、火铳第 6 帧、苗刀第 7 帧，30 FPS）。起手先扣冷却并播放特效，命中帧统一结算伤害、牵引、破甲与镜头震动；回归见 `tests/combat_rules.gd::_test_skill_hit_timing`。
+- 破阵突刺：起手留在原地，命中帧才位移到突刺终点并结算伤害；冲锋特效按实际突刺距离沿 +Z 缩放。英雄死亡时清空未结算技能，战斗结束后不再补出伤害。
 - 动画速度跟随 `GameClock`：战略模式 0.25、弹窗 0；攻击/受击/技能有动作锁，不会被行走动画立即覆盖。
 - 表现层：主将冲锋地面预警带、技能范围圈、城墙受击/英雄倒地镜头震动；战略模式显示塔射程圈与兵力统计。
-- Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。
+- Boss 预警：五款 `vfx_boss_telegraph_*.glb` 接入 `delayed_aoe()` / `show_charge_warning()`；圆形按 1 m 归一化半径缩放，冲锋直道宽 2r、长=冲刺距离+2r。命中判定使用同一半径（圆心/线段距离），预警不受 `reduced_vfx` 裁剪。冲锋预警用 `assets/glb/vfx/charge_warning.gdshader` 按真实扫掠线段裁成圆头胶囊，箭头与伤害同起点/同长度/同半径；美术模型和程序化 BoxMesh 共用同一 shader。
 - Boss 冲锋扫掠：每个物理帧按“上一采样点 → 当前位置”结算，结束时补扫最后一段，避免直道末端漏判；同一次冲锋用 `_charge_hit_ids` 让每个单位只扣一次血，原地卡住或线段重叠不会重复伤害。回归见 `tests/combat_rules.gd::_test_aoe_edges` / `_test_boss_telegraphs`。
 - 盾刀格挡：按住右键/Q，正面约 120° 内伤害 ×0.65，举盾移速 ×0.6；格挡命中播放 `vfx_shield_block.glb`，HUD 显示“格挡中”。
 - 伤害统计：`BattleRoot.damage_stats` 按英雄/友军/防御塔/其他累计，结算页显示数值与占比。
@@ -203,7 +204,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - 战斗输入：左下透明虚拟摇杆写 `HeroUnit.touch_move`；右下弧形按钮（攻击、技能、闪避、火油、格挡、疾跑开关、战略）直接调用主将/战场接口；按钮采用深色半透明圆形 + 单字图标 + 冷却数字。
 - 决战 HUD：隐藏塔位卡、塔位名称/状态 3D 标签与空塔基；底部指挥栏收窄到左侧主将/技能区，右侧留给触摸按钮。
 - 自动瞄准：移动端 `_update_aim()` 锁定射程内最近敌人，无敌人时朝移动/当前朝向；蓄力弓仍按按住/松开触发。
-- 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。
+- 备战：3D 城池增加 `InputEventScreenTouch` 点选；菜单、章节、卡牌、武库沿用 Godot Control 的触摸事件。新手招募教学用 `Run.total_units() >= 18` 判断，撤回兵力会取消勾选。
 - 短屏/安全区：章节卡在高度 ≤760 或宽高比 ≥2 时压缩横幅/描述/目标行；设置/图鉴/操作指南等长面板使用可滚动 `modal_frame`；桌面窗口选项在手机端隐藏。
 - 导出：`export_presets.cfg` 含 Android preset；Debug APK 可直接安装，Release 需要用户自己的发布 keystore。Android/Dora 启动图标使用 `assets/ui/android/icon_192.png`、`icon_432_foreground.png`、`icon_432_background.png`（游戏城门图标）；Windows 导出文件名固定为 `建城成不成.exe`。
 - 画质自动检测（2026-12-02）：启动时按 CPU 核心、物理内存、GPU 名称和屏幕像素选择 `low / medium / high`；设置页可手动固定或“重新检测硬件”。掌机固定低画质，桌面默认高画质。

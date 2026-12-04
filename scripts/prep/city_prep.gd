@@ -42,9 +42,7 @@ var refresh_timer: float = 0.0
 var prep_cards_taken: int = 0
 var modal_open: bool = false
 ## 本局是否真正招过兵：新手教学按“实际招募”打勾，而不是按已有初始兵力。
-var _recruited_this_run: bool = false
 ## 新手教学要求的最低招募数；5 人阵容在 ch01 会守不住（数值试玩验证）。
-var _recruited_this_run_count: int = 0
 const TUTORIAL_MIN_RECRUITS := 18
 var markers: Array[Area3D] = []
 var selected_id: String = ""
@@ -1219,8 +1217,6 @@ func _recruit(unit_id: String, amount: int) -> void:
 		return
 	Run.roster[unit_id]["count"] = int(Run.roster[unit_id].get("count", 0)) + amount
 	Run.record_recruit(unit_id, amount, per_unit)
-	_recruited_this_run = true
-	_recruited_this_run_count += amount
 	_refresh()
 	_open_context("barracks")
 	_celebrate("barracks", "+%d" % amount, amount >= 5)
@@ -1598,7 +1594,7 @@ func _guide_states() -> Array[bool]:
 	return [
 		Run.weapon_picked or Run.hero_weapon != "sword",
 		Economy.collected_count() >= 3,
-		_recruited_this_run_count >= TUTORIAL_MIN_RECRUITS,
+		Run.total_units() >= TUTORIAL_MIN_RECRUITS,
 		Run.tower_built(0) and Run.tower_built(1),
 		false,
 	]

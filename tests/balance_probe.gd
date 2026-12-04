@@ -89,7 +89,7 @@ func _apply_meta(scenario: Dictionary) -> void:
 	Meta.cleared_chapters.clear()
 	for id: Variant in scenario.get("cleared", []):
 		Meta.cleared_chapters.append(String(id))
-	var techs: Array = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
+	var techs: Array[String] = ["bow_tower", "cannon_tower", "firelance_tower", "sword", "spear", "bow", "firelance"]
 	for id: Variant in scenario.get("techs", []):
 		techs.append(String(id))
 	Meta.unlocked_tech = techs

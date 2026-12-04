@@ -1040,21 +1040,23 @@ func try_skill() -> void:
 	var radius := float(skill.get("radius", 4.0))
 	var origin := position
 	var effect_point := position
+	var vfx_origin := position
+	var facing := rotation.y
+	var dash_length := 0.0
 	if skill_type == "dash":
 		var dash_dir := aim_dir if aim_dir.length() > 0.1 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 		var distance := float(skill.get("distance", 8.0))
 		var destination := _clamp_to_arena(position + dash_dir * distance)
-		position = destination
-		if weapon_id == "spear" and Run.grants.has("spear_poise"):
-			poise_bonus_until = GameClock.game_seconds + 0.25
-		invuln_until = GameClock.game_seconds + 0.2
-		origin = position
-		effect_point = position
+		var path := destination - position
+		dash_length = Vector2(path.x, path.z).length()
+		if dash_length > 0.001:
+			facing = atan2(path.x, path.z)
+		origin = destination
+		effect_point = destination
 	elif skill_type == "rain" or skill_type == "chain_lightning":
 		effect_point = _cast_point(18.0)
 	elif weapon_id == "firelance":
 		effect_point = _cast_point(18.0)
-	var facing := rotation.y
 	var payload := {
 		"skill_type": skill_type,
 		"power": power,
@@ -1066,7 +1068,7 @@ func try_skill() -> void:
 	}
 	# 特效在起手时播放；真正的伤害、削韧与命中反馈延后到动作命中帧。
 	if battlefield != null and battlefield.has_method("spawn_hero_skill_vfx"):
-		battlefield.spawn_hero_skill_vfx(weapon_id, effect_point, facing, radius)
+		battlefield.spawn_hero_skill_vfx(weapon_id, vfx_origin if skill_type == "dash" else effect_point, facing, radius, dash_length)
 	var delay := _skill_hit_delay()
 	if delay <= 0.0:
 		_resolve_skill_hit(payload)
@@ -1081,7 +1083,7 @@ func _skill_hit_delay() -> float:
 
 
 func _resolve_skill_hit(payload: Dictionary) -> void:
-	if battlefield == null:
+	if dead or not is_instance_valid(battlefield) or battlefield.ended:
 		return
 	var skill_type := String(payload.get("skill_type", "aoe"))
 	var power := float(payload.get("power", 0.0))
@@ -1092,6 +1094,10 @@ func _resolve_skill_hit(payload: Dictionary) -> void:
 	var chains := int(payload.get("chains", 3))
 	match skill_type:
 		"dash":
+			position = origin
+			if weapon_id == "spear" and Run.grants.has("spear_poise"):
+				poise_bonus_until = GameClock.game_seconds + 0.25
+			invuln_until = GameClock.game_seconds + 0.2
 			battlefield.aoe_damage(team, origin, power, radius, self)
 		"rain":
 			battlefield.aoe_damage(team, effect_point, power, radius, self)
@@ -1156,6 +1162,7 @@ func receive_damage(amount: float, source: Node = null) -> void:
 
 func _die() -> void:
 	dead = true
+	pending_melee.clear()
 	is_dead = true
 	alive = false
 	blocking = false

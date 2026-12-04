@@ -604,6 +604,12 @@ func _test_boss_telegraphs() -> void:
 			almost(bounds.size.x, radius * 2.0, "冲锋直道宽度与命中宽度一致", 0.1)
 			almost(bounds.size.z, length + radius * 2.0, "冲锋直道长度覆盖起终点两个半径", 0.1)
 			almost(bounds.position.z, origin.z - radius, "冲锋直道从起点后一个半径开始", 0.1)
+			var surface := mesh.material_override as ShaderMaterial
+			check(surface != null, "冲锋预警用扫掠线段裁剪两端")
+			if surface != null:
+				check(surface.get_shader_parameter("start_xz") == Vector2(origin.x, origin.z), "预警裁剪与伤害同起点")
+				almost(float(surface.get_shader_parameter("travel_length")), length, "预警裁剪与伤害同路径长", 0.001)
+				almost(float(surface.get_shader_parameter("radius")), radius, "预警裁剪与伤害同半径", 0.001)
 	battle.clear_charge_warning()
 
 
@@ -923,6 +929,21 @@ func _test_skill_hit_timing() -> void:
 			"技能命中帧映射 " + weapon,
 			0.001
 		)
+	var hero: HeroUnit = battle.hero_unit
+	hero.weapon_id = "spear"
+	hero.weapon = Content.weapon("spear")
+	hero.skill_cd = 0.0
+	hero.position = Vector3.ZERO
+	hero.aim_dir = Vector3(0, 0, 1)
+	hero.try_skill()
+	check(hero.position.is_equal_approx(Vector3.ZERO), "破阵突刺起手留在原地")
+	await get_tree().create_timer(hero._skill_hit_delay() + 0.12).timeout
+	check(hero.position.z > 4.0, "破阵突刺到命中帧才抵达终点")
+	hero.skill_cd = 0.0
+	hero.try_skill()
+	hero._die()
+	check(hero.pending_melee.is_empty(), "死亡清除待结算技能")
+	hero.revive_full()
 	# 恢复测试环境默认弓，避免后续用例读到盾刀 weapon 字典走成近战分支。
 	battle.hero_unit.weapon_id = "bow"
 	battle.hero_unit.weapon = Content.weapon("bow")

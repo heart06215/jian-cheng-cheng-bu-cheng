@@ -110,6 +110,7 @@ func _test_city_prep() -> void:
 	var food_after_buy := Economy.amount("food")
 	prep.call("_refund_recruit", "spear", 2)
 	check(Run.count_of("spear") == 16, "撤回 2 名后剩余 16 名")
+	check(not bool(prep.call("_guide_states")[2]), "回退到 16 人后取消招募教学勾选")
 	check(absf(Economy.amount("food") - (food_after_buy + float(spear_cost.get("food", 0)) * 2.0)) < 0.01, "撤回按购买时单价返还食物")
 	check(food_before > food_after_buy, "招募确实扣除了食物")
 	var warnings: Array = prep.call("_start_warnings")
