@@ -1,5 +1,7 @@
 # NOTICE
 
+本项目代码采用 **AGPL-3.0-only**，团队原创非代码资产采用 **CC BY 4.0**；完整许可见根目录 `LICENSE` 与 `LICENSES/`，署名与第三方组件见 `README.md`。
+
 本项目包含或依赖以下第三方内容：
 
 1. **Godot Engine 4.7.2**

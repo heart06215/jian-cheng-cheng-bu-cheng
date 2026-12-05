@@ -231,6 +231,7 @@ AOE 伤害使用快照遍历，避免边遍历边删除。
 - UI：主菜单/章节/备战/战斗 HUD/战况/结算/武库/设置均有掌机分支；公共 `modal_frame` 在掌机上强制滚动并把宽度夹到视口内。
 - 画质：掌机固定 `quality=low`（800×600 + 低画质档）；玩家手动改过的画质会保留。不再默认 `reduced_vfx`，滚木/火油等战法特效即使低特效也强制显示（`_spawn_glb_vfx(..., critical=true)` + 程序化保底）。
 - 导出：`export_presets.cfg` 新增 `Dora Handheld (Android)`（arm64-v8a，`builds/dora/建城成不成-Dora.apk`）。
+- Dora SSR 开源适配：根目录 `init.lua` 用 `Dora.GodotNode` 加载同目录 `project.godot`（1600×900，按 Dora 视图等比缩放）；`.dora/repo.json` 与 `.dora/banner.png` 提供项目资料；`project.godot` 桌面/移动统一 `gl_compatibility`，`config/features` 含 `4.7`，无 C#。已在 Dora SSR 1.10.2 Windows x64 OpenGL 中实跑主菜单。
 
 ## 11.3 战场两侧布景（2026-12-01）
 

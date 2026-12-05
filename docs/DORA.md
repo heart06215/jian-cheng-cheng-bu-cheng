@@ -1,6 +1,26 @@
 # Dora 掌机（吉祥机 / Auspice Gear）适配说明
 
-> 状态：代码与 Android 导出预设已完成；尚未在实机验证。最后更新 2026-12-01。
+> 状态：Dora SSR GodotNode 兼容工程与 Android 掌机预设均已完成；Dora SSR 1.10.2 Windows x64 已实跑主菜单。最后更新 2026-12-06。
+
+## 0. Dora SSR 开源仓库适配
+
+本仓库同时作为 **Dora SSR 兼容的 Godot 4.7 工程**提交：
+
+- 根目录 `init.lua`：Dora 宿主入口，用 `Dora.GodotNode` 加载同目录的 `project.godot`；输出 1600×900，按 Dora 视图等比缩放。
+- `.dora/repo.json`：Dora 项目标题/简介；`.dora/banner.png`：1000×640 实机封面。
+- `project.godot`：`config/features` 含 `4.7`，桌面与移动端渲染均设为 `gl_compatibility`，不含 C#/.csproj。
+- `LICENSE`：AGPL-3.0-only；`LICENSES/CC-BY-4.0.txt`：原创非代码资产协议。
+
+运行方式：
+
+```bash
+# Dora SSR 1.10.2 Windows x64 OpenGL
+Dora.exe cli run -p /path/to/建城成不成 --entry init.lua
+```
+
+或在 Dora Web IDE 中把仓库目录作为项目打开，点击运行。2026-12-06 已在 Dora SSR 1.10.2 中加载成功并渲染主菜单。
+
+> 注意：`builds/dora/建城成不成-Dora.apk` 是 Android 掌机安装包；Dora SSR 开源适配走的是根目录 `init.lua` + `GodotNode`，两者不是同一交付物。
 
 ## 1. 目标硬件
 

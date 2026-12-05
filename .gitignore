@@ -24,3 +24,8 @@ requests/汤和信俗(11.18)/
 # Python cache
 __pycache__/
 *.pyc
+
+# Dora / Agent runtime
+.agent/
+.agents/
+.dora/export/
