@@ -18,6 +18,9 @@ var _mouse_armed: bool = false
 var _mouse_accum: float = 0.0
 var _last_mouse: Vector2 = Vector2(-1, -1)
 var _aim_gate_until_ms: int = 0
+var _action_facing_until: float = -1.0
+var _action_yaw: float = 0.0
+var _skill_winding_up: bool = false
 
 var sprinting: bool = false
 var sprint_speed_mult: float = 1.6
@@ -78,6 +81,7 @@ const ATTACK_HIT_FRAMES := {
 }
 ## 普攻动画播放倍速；命中帧要按同样倍速提前。
 const MELEE_ANIM_SPEED := 1.45
+const RANGED_ANIM_SPEED := 1.45
 var undying_uses: int = 0
 ## 移动端：虚拟摇杆与触摸按钮状态。桌面端保持 false/默认值。
 var mobile_controls: bool = false
@@ -89,7 +93,8 @@ var _touch_move_smoothed: Vector2 = Vector2.ZERO
 var touch_attack: bool = false
 var touch_block: bool = false
 var touch_sprint: bool = false
-var _touch_attack_prev: bool = false
+var _touch_attack_pressed: bool = false
+var _touch_attack_released: bool = false
 var aim_indicator: Node3D = null
 var aim_reticle: MeshInstance3D = null
 ## 攻击/技能后短暂锁向鼠标，其余时间朝移动方向平滑转身（Gemini 手感建议 §八.5）。
@@ -149,7 +154,8 @@ func setup_hero(weapon_key: String) -> void:
 	touch_attack = false
 	touch_block = false
 	touch_sprint = false
-	_touch_attack_prev = false
+	_touch_attack_pressed = false
+	_touch_attack_released = false
 
 
 func _attach_weapon() -> void:
@@ -215,8 +221,7 @@ func refresh_modifiers() -> void:
 		attack_range *= 1.0 + float(Run.grants.get("miaodao_range", 0.0))
 	elif weapon_id == "firelance":
 		weapon_interval_mult -= float(Run.grants.get("firelance_haste", 0.0))
-	var sacrifice_haste := 0.25 if Run.grants.has("tower_sacrifice") else 0.0
-	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.2, weapon_interval_mult - sacrifice_haste)
+	attack_interval = float(weapon.get("interval", 0.5)) * maxf(0.2, weapon_interval_mult) / maxf(0.2, 1.0 + Run.modifier("army_haste"))
 	damage_reduction = float(Run.grants.get("hero_armor", 0.0))
 	hp_changed.emit(hp, max_hp)
 
@@ -267,7 +272,13 @@ static func camera_relative_dir(mv: Vector2, cam_basis: Basis) -> Vector3:
 func should_face_move_direction() -> bool:
 	# 手动模式由 _manual_think 统一处理“跑图朝移动、出手锁瞄准”，基类不再抢朝向。
 	# 自动模式交给基类朝移动方向，保持原有 AI 观感。
-	return auto_mode
+	return auto_mode and GameClock.game_seconds >= _action_facing_until
+
+
+func _lock_action_facing(yaw: float, duration: float) -> void:
+	_action_yaw = yaw
+	_action_facing_until = GameClock.game_seconds + duration
+	rotation.y = yaw
 
 
 ## 掌机（Dora 吉祥机）：实体手柄操作，攻击方向自动锁定最近敌人。
@@ -278,7 +289,6 @@ func enable_handheld_aim() -> void:
 
 func enable_mobile_controls() -> void:
 	mobile_controls = true
-	_touch_attack_prev = touch_attack
 	_touch_move_smoothed = touch_move
 
 
@@ -287,7 +297,32 @@ func set_touch_move(value: Vector2) -> void:
 
 
 func set_touch_attack(pressed: bool) -> void:
+	if touch_attack == pressed:
+		return
 	touch_attack = pressed
+	if pressed:
+		_touch_attack_pressed = true
+	else:
+		_touch_attack_released = true
+
+
+func cancel_touch_attack() -> void:
+	touch_attack = false
+	_touch_attack_pressed = false
+	_touch_attack_released = false
+	buffered_attack_until = -1.0
+	buffered_bow_charge = -1.0
+	_cancel_bow_charge()
+
+
+func _cancel_bow_charge() -> void:
+	if bow_charging:
+		bow_charging = false
+		bow_charge_start = -1.0
+		_bow_full_cued = false
+		if model_instance != null and not dead:
+			model_instance.clear_attack_lock()
+			model_instance.play("idle", true)
 
 
 func set_touch_block(pressed: bool) -> void:
@@ -313,9 +348,10 @@ func _manual_think(d: float) -> void:
 	if _desired_dir.length() > 1.0:
 		_desired_dir = _desired_dir.normalized()
 	var now := GameClock.game_seconds
-	var touch_attack_pressed := mobile_controls and touch_attack and not _touch_attack_prev
-	var touch_attack_released := mobile_controls and not touch_attack and _touch_attack_prev
-	_touch_attack_prev = touch_attack if mobile_controls else false
+	var touch_attack_pressed := _touch_attack_pressed
+	var touch_attack_released := _touch_attack_released
+	_touch_attack_pressed = false
+	_touch_attack_released = false
 	var held_now := (mobile_controls and touch_attack) if mobile_controls else InputAdapter.attack_held()
 	var pressed_now := touch_attack_pressed if mobile_controls else InputAdapter.attack_pressed()
 	# 有出手意图时锁向瞄准方向；否则跑图朝移动方向平滑转身，站立时仍可瞄准。
@@ -324,8 +360,10 @@ func _manual_think(d: float) -> void:
 	blocking = weapon_id == "sword" and ((mobile_controls and touch_block) if mobile_controls else InputAdapter.action_pressed("block")) and not dead
 	if block_indicator != null:
 		block_indicator.visible = blocking
-	var snapping := mobile_controls or auto_aim_input or blocking or bow_charging or now < _aim_snap_until
-	if snapping and aim_dir.length() > 0.1:
+	var snapping := blocking or bow_charging or now < _aim_snap_until
+	if now < _action_facing_until:
+		rotation.y = _action_yaw
+	elif snapping and aim_dir.length() > 0.1:
 		_face_toward(position + aim_dir)
 	elif _desired_dir.length() > 0.05:
 		_turn_toward(position + _desired_dir, d, 15.0)
@@ -359,10 +397,15 @@ func _manual_think(d: float) -> void:
 	# 0.18 秒预输入：冷却将结束时按下不吞键。举盾时不能攻击/放技能。
 	if not blocking:
 		if weapon_id == "bow":
-			if attack_pressed:
-				_start_bow_charge()
-			if attack_released:
+			# 同一帧先松手又按住时，先结算上一轮蓄力。
+			if mobile_controls and attack_pressed and attack_released and attack_held:
 				_release_bow_charge()
+				_start_bow_charge()
+			else:
+				if attack_pressed:
+					_start_bow_charge()
+				if attack_released:
+					_release_bow_charge()
 			if buffered_bow_charge >= 0.0 and attack_cd <= 0.0:
 				var ratio := buffered_bow_charge
 				buffered_bow_charge = -1.0
@@ -377,8 +420,8 @@ func _manual_think(d: float) -> void:
 		if InputAdapter.action_just_pressed("skill"):
 			buffered_skill_until = now + 0.18
 		if now < buffered_skill_until and skill_cd <= 0.0:
-			try_skill()
-			buffered_skill_until = -1.0
+			if try_skill():
+				buffered_skill_until = -1.0
 		if InputAdapter.action_just_pressed("secondary"):
 			buffered_secondary_until = now + 0.18
 		if now < buffered_secondary_until and secondary_cd <= 0.0:
@@ -390,8 +433,7 @@ func _manual_think(d: float) -> void:
 
 
 func _auto_think(d: float) -> void:
-	bow_charging = false
-	bow_charge_start = -1.0
+	_cancel_bow_charge()
 	buffered_bow_charge = -1.0
 	var enemy: CombatUnit = battlefield.find_nearest_enemy(self, 14.0)
 	if sprint_retreat_time > 0.0:
@@ -534,7 +576,7 @@ func _aim_at_screen(mouse: Vector2) -> void:
 
 
 func _start_bow_charge() -> void:
-	if weapon_id != "bow" or dead or auto_mode or bow_charging or attack_cd > 0.0:
+	if weapon_id != "bow" or dead or auto_mode or bow_charging or attack_cd > 0.0 or _skill_winding_up or GameClock.game_seconds < dash_until:
 		return
 	bow_charging = true
 	bow_charge_start = GameClock.game_seconds
@@ -570,7 +612,7 @@ func _release_bow_charge() -> void:
 
 
 func attack_if_ready(charge_ratio: float = -1.0) -> void:
-	if attack_cd > 0.0 or dead:
+	if attack_cd > 0.0 or dead or _skill_winding_up or GameClock.game_seconds < dash_until:
 		return
 	# 玩家操作弓：没有蓄力参数就不出箭（阻止点按/外部误触发速射）；
 	# 自动战斗的主将没有蓄力输入，统一按高蓄力箭处理。
@@ -581,11 +623,9 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			return
 	if battlefield != null and battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
 		battlefield.soul_tide_strike(position, rotation.y)
+	var fire_haste: float = battlefield.burn_wind_attack_speed()
 	if String(weapon.get("type", "melee")) == "melee":
-		attack_cd = attack_interval
-		if Run.grants.has("burn_wind") and battlefield != null and battlefield.has_method("count_burning_enemies"):
-			var burning := int(battlefield.count_burning_enemies())
-			attack_cd /= 1.0 + minf(0.45, float(burning) * 0.03)
+		attack_cd = attack_interval / fire_haste
 		if GameClock.game_seconds < fury_until:
 			attack_cd *= 0.5
 		last_attack_time = GameClock.game_seconds
@@ -602,8 +642,6 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		var arc := float(weapon.get("arc", 90.0)) + Run.weapon_modifier(weapon_id, "arc")
 		var reach := attack_range
 		var damage_value := attack_damage
-		if Run.grants.has("tower_sacrifice"):
-			damage_value *= 1.45
 		if GameClock.game_seconds < fury_until:
 			damage_value *= 1.5
 		if Run.grants.has("sword_harvest_next"):
@@ -629,7 +667,8 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		if combo_hit == 3:
 			damage_value *= 1.25
 			reach += 0.2
-		if bool(Run.grants.get("whirlwind", false)) and combo_count >= 3:
+		var whirlwind := bool(Run.grants.get("whirlwind", false)) and combo_count >= 3
+		if whirlwind:
 			combo_count = 0
 			arc = 360.0
 			reach = attack_range * 1.35
@@ -650,11 +689,13 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			push_force += 2.0
 		var apply_trip := Run.grants.has("ctl_trip") and randf() < float(Run.grants.get("ctl_trip", 0.3))
 		var line_reach := attack_range * 1.5 if bool(Run.grants.get("spear_line", false)) and weapon_id == "spear" else 0.0
+		var hit_delay := _melee_hit_delay(combo_hit)
 		pending_melee.append({
 			"arc_query": true,
 			"reach": reach,
 			"arc": arc,
 			"damage": damage_value,
+			"minimum_lifesteal": 0.25 if whirlwind and Run.grants.has("blood_whirl") else 0.0,
 			"combo_hit": combo_hit,
 			"push_force": push_force,
 			"ctl_trip": apply_trip,
@@ -663,7 +704,7 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			# 盾击第二段：低伤害但强削韧和短减速，体现盾面前顶。
 			"slow_factor": 0.5 if shield_bash else 0.0,
 			"slow_duration": 0.6 if shield_bash else 0.0,
-			"time": _melee_hit_delay(combo_hit),
+			"time": hit_delay,
 		})
 		var fx_reach := reach * (1.12 if combo_hit == 3 else 1.0)
 		if weapon_id == "spear":
@@ -678,32 +719,27 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 			battlefield.spawn_projectile_ray(
 				self, position + Vector3(0, 1.0, 0) + qi_dir * 0.6, qi_dir,
 				attack_damage * 0.75, 32.0, 16.0, 0.32, 1, 0.0,
-				Color(0.86, 0.32, 0.24), 1.1
+				Color(0.86, 0.32, 0.24), 1.1, [], false, {}, 0.0, 0.0, Projectile.BLADE_WAVE_MODEL
 			)
 		if weapon_id == "miaodao" and combo_hit == 3 and Run.grants.has("miaodao_pofeng"):
 			var pofeng_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			battlefield.spawn_projectile_ray(
 				self, position + Vector3(0, 0.9, 0) + pofeng_dir * 0.7, pofeng_dir,
 				attack_damage * 0.9, 30.0, 17.0, 0.45, 3, 0.0,
-				Color(0.92, 0.84, 0.62), 1.2
+				Color(0.92, 0.84, 0.62), 1.2, [], false, {}, 0.0, 0.0, Projectile.BLADE_WAVE_MODEL
 			)
 		if weapon_id == "spear" and Run.grants.has("dragon_charge"):
 			var dragon_dir := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 			battlefield.spawn_projectile_ray(
 				self, position + Vector3(0, 1.0, 0) + dragon_dir * 0.6, dragon_dir,
 				attack_damage * 1.15, 34.0, 20.0, 0.4, 3, 0.0,
-				Color(0.62, 0.82, 0.95), 1.2, [], false, {"knockback": 3.0}
+				Color(0.62, 0.82, 0.95), 1.2, [], false, {"knockback": 3.0}, 0.0, 0.0, Projectile.SPEAR_WAVE_MODEL
 			)
 		var lunge := 3.0 if weapon_id == "miaodao" else 2.0
 		knockback_velocity += Vector3(sin(rotation.y), 0.0, cos(rotation.y)) * lunge
 		_attack_animation()
 		return
 
-	if model_instance != null:
-		if weapon_id == "bow" and not auto_mode and charge_ratio >= 0.0 and model_instance.has_animation("release"):
-			model_instance.play("release", true)
-		else:
-			model_instance.play("attack", true, 1.45)
 	var tier := Run.hero_bow_tier
 	var damage_mult := 1.0
 	var speed_mult := 1.0
@@ -767,56 +803,77 @@ func attack_if_ready(charge_ratio: float = -1.0) -> void:
 		direction = (battlefield.lead_point(auto_target, auto_origin, projectile_speed * speed_mult) - auto_origin).normalized()
 	if direction.length() < 0.01:
 		direction = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-	attack_cd = attack_interval * interval_mult
+	if Run.grants.has("ctl_trip") and randf() < float(Run.grants["ctl_trip"]):
+		on_hit["ctl_trip"] = true
+	attack_cd = attack_interval * interval_mult / fire_haste
 	last_attack_time = GameClock.game_seconds
 	battlefield.notify_hero_attack()
-	AudioManager.play_sfx("attack_gun" if weapon_id == "firelance" else "attack_bow", -8.0 if weapon_id == "firelance" else -10.0)
-	var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
+	var clip := "attack"
+	var clip_speed := RANGED_ANIM_SPEED
+	var hit_frame := 2.0 if weapon_id == "firelance" else 5.0
+	if weapon_id == "bow" and not auto_mode and model_instance != null and model_instance.has_animation("release"):
+		clip = "release"
+		clip_speed = 1.0
+		hit_frame = 2.0
+	var shot_delay := 0.0
+	if model_instance != null and model_instance.has_animation(clip):
+		model_instance.play(clip, true, clip_speed)
+		shot_delay = hit_frame / SKILL_ANIM_FPS / clip_speed
+	_lock_action_facing(atan2(direction.x, direction.z), shot_delay)
 	var arrow_damage := attack_damage * damage_mult
 	var extra_arrows := int(Run.grants.get("multishot", 0))
 	var scatter := weapon_id == "firelance" and bool(Run.grants.get("gunner_scatter", false))
-	if scatter:
-		# 三眼铳：三道 48% 短铳，总夹角 18°；同一目标最多中两道。
-		var scatter_hits: Dictionary = {}
-		for i in 3:
-			var offset := deg_to_rad(9.0 * (float(i) - 1.0))
-			var shot_dir := direction.rotated(Vector3.UP, offset)
-			var shot: Projectile = battlefield.spawn_projectile_ray(
-				self, origin, shot_dir, arrow_damage * 0.48, projectile_speed, attack_range,
-				float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
-				Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
-				explosive_radius, explosive_ratio
-			)
-			if shot != null:
-				shot.shared_hits = scatter_hits
-				shot.max_shared_hits = 2
-	elif extra_arrows > 0:
-		# 矢如飞蝗：主箭保持 100%，额外两支各 55%。
-		battlefield.spawn_projectile_ray(
-			self, origin, direction, arrow_damage, projectile_speed * speed_mult,
-			attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
-			Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
-			size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
-		)
-		for i in extra_arrows:
-			var offset := deg_to_rad(7.0 * (float(i) + 1.0) * (1.0 if i % 2 == 0 else -1.0))
-			var shot_dir := direction.rotated(Vector3.UP, offset)
+	var release_shot := func() -> void:
+		if dead or not is_instance_valid(battlefield) or battlefield.ended:
+			return
+		AudioManager.play_sfx("attack_gun" if weapon_id == "firelance" else "attack_bow", -8.0 if weapon_id == "firelance" else -10.0)
+		var origin := position + Vector3(0, 1.2, 0) + direction * 0.35
+		if scatter:
+			# 三眼铳：三道 48% 短铳，总夹角 18°；同一目标最多中两道。
+			var scatter_hits: Dictionary = {}
+			for i in 3:
+				var offset := deg_to_rad(9.0 * (float(i) - 1.0))
+				var shot_dir := direction.rotated(Vector3.UP, offset)
+				var shot: Projectile = battlefield.spawn_projectile_ray(
+					self, origin, shot_dir, arrow_damage * 0.48, projectile_speed, attack_range,
+					float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
+					Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
+					explosive_radius, explosive_ratio
+				)
+				if shot != null:
+					shot.shared_hits = scatter_hits
+					shot.max_shared_hits = 2
+		elif extra_arrows > 0:
+			# 矢如飞蝗：主箭保持 100%，额外两支各 55%。
 			battlefield.spawn_projectile_ray(
-				self, origin, shot_dir, arrow_damage * 0.55, projectile_speed * speed_mult,
-				attack_range, float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
-				Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
-				explosive_radius, explosive_ratio
+				self, origin, direction, arrow_damage, projectile_speed * speed_mult,
+				attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
+				Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
+				size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
 			)
+			for i in extra_arrows:
+				var offset := deg_to_rad(7.0 * (float(i) + 1.0) * (1.0 if i % 2 == 0 else -1.0))
+				var shot_dir := direction.rotated(Vector3.UP, offset)
+				battlefield.spawn_projectile_ray(
+					self, origin, shot_dir, arrow_damage * 0.55, projectile_speed * speed_mult,
+					attack_range, float(weapon.get("projectile_radius", 0.32)), penetration, 0.0,
+					Color(1.0, 0.88, 0.5), 0.9, [1.0, 0.65, 0.45], false, on_hit,
+					explosive_radius, explosive_ratio
+				)
+		else:
+			battlefield.spawn_projectile_ray(
+				self, origin, direction, arrow_damage, projectile_speed * speed_mult,
+				attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
+				Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
+				size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
+			)
+		if not auto_mode and not GameClock.is_strategy() and (weapon_id == "firelance" or (charged and charge_ratio >= 0.95)):
+			battlefield.add_shake(0.035)
+		_attack_animation()
+	if shot_delay > 0.0:
+		pending_melee.append({"time": shot_delay, "callback": release_shot})
 	else:
-		battlefield.spawn_projectile_ray(
-			self, origin, direction, arrow_damage, projectile_speed * speed_mult,
-			attack_range, float(weapon.get("projectile_radius", 0.32)) * size_mult, penetration, 0.0,
-			Color(1.0, 0.9, 0.55) if not heavy else Color(0.72, 0.58, 0.34),
-			size_mult, [1.0, 0.65, 0.45], heavy, on_hit, explosive_radius, explosive_ratio
-		)
-	if not auto_mode and not GameClock.is_strategy() and (weapon_id == "firelance" or (charged and charge_ratio >= 0.95)):
-		battlefield.add_shake(0.035)
-	_attack_animation()
+		release_shot.call()
 
 
 func _animate_walk(d: float) -> void:
@@ -826,7 +883,7 @@ func _animate_walk(d: float) -> void:
 	if bow_charging:
 		return
 	if model_instance != null:
-		var moving := _desired_dir.length() > 0.05
+		var moving := _desired_dir.length() > 0.05 and _travel_speed > 0.05
 		var since_attack := GameClock.game_seconds - last_attack_time
 		var attack_lock_window := 0.20 if moving else 0.38
 		# 攻击生效窗口（0.12s）内保护挥砍动画；移动时在 0.20s 后允许取消后摇直接切入跑动。
@@ -834,13 +891,12 @@ func _animate_walk(d: float) -> void:
 			return
 		if moving:
 			model_instance.clear_attack_lock()
-		if sprinting and moving and model_instance.has_animation("run"):
-			var speed_ratio := clampf(velocity.length() / 5.0, 0.75, 1.8)
+		var running := sprinting and moving and speed_mult >= sprint_speed_mult
+		if running and model_instance.has_animation("run"):
+			var speed_ratio := clampf(_travel_speed / maxf(0.1, move_speed * sprint_speed_mult), 0.2, 1.8)
 			model_instance.play("run", false, speed_ratio)
-		elif sprinting and moving:
-			model_instance.play("walk", false, 1.4)
 		else:
-			model_instance.play("walk" if moving else "idle")
+			super._animate_walk(d)
 		return
 	super._animate_walk(d)
 
@@ -909,8 +965,11 @@ func _turn_toward(point: Vector3, d: float, speed: float) -> void:
 
 func try_dash() -> void:
 	var now := GameClock.game_seconds
-	if dead or now < dash_cd_until:
+	if dead or _skill_winding_up or now < dash_cd_until:
 		return
+	_cancel_bow_charge()
+	pending_melee.clear()
+	_action_facing_until = -1.0
 	var dash_dir := _desired_dir if _desired_dir.length() > 0.1 else aim_dir
 	if dash_dir.length() < 0.1:
 		dash_dir = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
@@ -1044,10 +1103,16 @@ func _cast_point(max_range: float) -> Vector3:
 	return point
 
 
-func try_skill() -> void:
-	_aim_snap_until = maxf(_aim_snap_until, GameClock.game_seconds + 0.3)
+func try_skill() -> bool:
 	if skill_cd > 0.0 or dead:
-		return
+		return false
+	var now := GameClock.game_seconds
+	if not pending_melee.is_empty() or now < dash_until:
+		buffered_skill_until = maxf(buffered_skill_until, maxf(now, dash_until) + 0.18)
+		return false
+	_cancel_bow_charge()
+	buffered_bow_charge = -1.0
+	_aim_snap_until = maxf(_aim_snap_until, now + 0.3)
 	var skill: Dictionary = weapon.get("skill", {})
 	var skill_type := String(skill.get("type", "aoe"))
 	skill_cd = float(skill.get("cooldown", 9.0)) * maxf(0.3, 1.0 + Run.modifier("skill_cooldown"))
@@ -1065,21 +1130,25 @@ func try_skill() -> void:
 	var effect_point := position
 	var vfx_origin := position
 	var facing := rotation.y
-	var dash_length := 0.0
+	var path_length := 0.0
 	if skill_type == "dash":
 		var dash_dir := aim_dir if aim_dir.length() > 0.1 else Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 		var distance := float(skill.get("distance", 8.0))
 		var destination := _clamp_to_arena(position + dash_dir * distance)
 		var path := destination - position
-		dash_length = Vector2(path.x, path.z).length()
-		if dash_length > 0.001:
+		path_length = Vector2(path.x, path.z).length()
+		if path_length > 0.001:
 			facing = atan2(path.x, path.z)
 		origin = destination
 		effect_point = destination
-	elif skill_type == "rain" or skill_type == "chain_lightning":
+	elif skill_type == "rain" or skill_type == "chain_lightning" or weapon_id == "firelance":
 		effect_point = _cast_point(18.0)
-	elif weapon_id == "firelance":
-		effect_point = _cast_point(18.0)
+		var path := effect_point - position
+		path_length = Vector2(path.x, path.z).length()
+		if path_length > 0.001:
+			facing = atan2(path.x, path.z)
+	var delay := _skill_hit_delay()
+	_lock_action_facing(facing, delay)
 	var payload := {
 		"skill_type": skill_type,
 		"power": power,
@@ -1091,13 +1160,15 @@ func try_skill() -> void:
 	}
 	# 特效在起手时播放；真正的伤害、削韧与命中反馈延后到动作命中帧。
 	if battlefield != null and battlefield.has_method("spawn_hero_skill_vfx"):
-		battlefield.spawn_hero_skill_vfx(weapon_id, vfx_origin if skill_type == "dash" else effect_point, facing, radius, dash_length)
-	var delay := _skill_hit_delay()
+		var directional := skill_type == "dash" or skill_type == "chain_lightning"
+		battlefield.spawn_hero_skill_vfx(weapon_id, vfx_origin if directional else effect_point, facing, radius, path_length)
 	if delay <= 0.0:
 		_resolve_skill_hit(payload)
 	else:
+		_skill_winding_up = true
 		pending_melee.append({"time": delay, "callback": _resolve_skill_hit.bind(payload)})
 	skill_state.emit(skill_cd, skill_cd_total)
+	return true
 
 
 func _skill_hit_delay() -> float:
@@ -1112,6 +1183,7 @@ func _melee_hit_delay(combo_hit: int) -> float:
 
 
 func _resolve_skill_hit(payload: Dictionary) -> void:
+	_skill_winding_up = false
 	if dead or not is_instance_valid(battlefield) or battlefield.ended:
 		return
 	var skill_type := String(payload.get("skill_type", "aoe"))
@@ -1133,13 +1205,16 @@ func _resolve_skill_hit(payload: Dictionary) -> void:
 		"chain_lightning":
 			battlefield.chain_lightning(self, effect_point, power, chains)
 		_:
-			battlefield.aoe_damage(team, effect_point if weapon_id == "firelance" else origin, power, radius, self)
+			if weapon_id == "firelance":
+				battlefield.explosion_damage(team, effect_point, power, radius, self)
+			else:
+				battlefield.aoe_damage(team, origin, power, radius, self)
 	if Run.grants.has("skill_pull") and battlefield.has_method("pull_enemies"):
 		battlefield.pull_enemies(origin, 4.0, 1.4)
 	if Run.grants.has("tower_volley") and battlefield.has_method("trigger_tower_volley"):
 		battlefield.trigger_tower_volley()
-	if Run.grants.has("ars_volley") and battlefield.has_method("trigger_tower_volley"):
-		battlefield.trigger_tower_volley()
+	if Run.grants.has("ars_volley") and battlefield.has_method("reset_tower_fire_cooldowns"):
+		battlefield.reset_tower_fire_cooldowns()
 	if Run.grants.has("army_volley") and battlefield.has_method("trigger_army_volley"):
 		battlefield.trigger_army_volley()
 	if Run.grants.has("skill_echo") and battlefield.has_method("spawn_soul_echo"):
@@ -1147,11 +1222,13 @@ func _resolve_skill_hit(payload: Dictionary) -> void:
 	if Run.grants.has("ctl_daze") and battlefield.has_method("control_burst"):
 		battlefield.control_burst(effect_point, radius, float(Run.grants.get("ctl_daze_slow", 0.52)), float(Run.grants.get("ctl_daze_dur", 4.5)), float(Run.grants.get("ctl_daze_push", 3.0)))
 	if Run.grants.has("blast_hero"):
-		battlefield.aoe_damage(team, effect_point, float(Run.grants.get("blast_hero_dmg", 80.0)), float(Run.grants.get("blast_hero_radius", 3.9)), self)
-		battlefield.spawn_aoe_effect(effect_point, float(Run.grants.get("blast_hero_radius", 3.9)), Color(1.0, 0.55, 0.2))
+		var blast_radius := float(Run.grants.get("blast_hero_radius", 3.9))
+		battlefield.explosion_damage(team, effect_point, float(Run.grants.get("blast_hero_dmg", 80.0)), blast_radius, self)
+		battlefield.spawn_aoe_effect(effect_point, battlefield.explosion_radius(team, blast_radius), Color(1.0, 0.55, 0.2))
 	if battlefield.has_method("consume_soul_tide") and battlefield.consume_soul_tide():
 		battlefield.soul_tide_strike(origin, facing)
-	battlefield.spawn_aoe_effect(effect_point, radius, Color(0.95, 0.78, 0.35))
+	var effect_radius: float = battlefield.explosion_radius(team, radius) if weapon_id == "firelance" else radius
+	battlefield.spawn_aoe_effect(effect_point, effect_radius, Color(0.95, 0.78, 0.35))
 	AudioManager.play_sfx("skill", -3.0)
 	battlefield.add_shake(0.12)
 
@@ -1192,19 +1269,25 @@ func receive_damage(amount: float, source: Node = null) -> void:
 func _die() -> void:
 	dead = true
 	pending_melee.clear()
+	_skill_winding_up = false
+	_action_facing_until = -1.0
 	is_dead = true
 	alive = false
 	blocking = false
 	if block_indicator != null:
 		block_indicator.visible = false
-	bow_charging = false
-	touch_attack = false
+	cancel_touch_attack()
 	touch_block = false
 	touch_sprint = false
-	visible = false
+	if not _begin_death_pose():
+		visible = false
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector3.ZERO
+	knockback_velocity = Vector3.ZERO
+	dash_until = -1.0
+	buffered_skill_until = -1.0
+	buffered_secondary_until = -1.0
 	revive_timer = revive_wait
 	died.emit()
 
@@ -1218,11 +1301,20 @@ func revive_full() -> void:
 	collision_mask = 1
 	hp = max_hp
 	revive_timer = 0.0
+	_death_pose_left = 0.0
+	_travel_speed = 0.0
+	if model_instance != null:
+		model_instance.reset_pose()
 	invuln_until = GameClock.game_seconds + 2.0
 	if battlefield != null and battlefield.has_method("spawn_revive_effect"):
 		battlefield.spawn_revive_effect(global_position)
 	revived.emit()
 	hp_changed.emit(hp, max_hp)
+
+
+func _end_death_pose() -> void:
+	_death_pose_left = 0.0
+	visible = false
 
 
 func tick_revive(d: float) -> bool:

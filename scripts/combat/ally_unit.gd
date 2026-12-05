@@ -14,6 +14,18 @@ var revive_timer: float = 0.0
 ## 收拢残兵 / 鸳鸯阵：每名友军的快速复活次数与复活后增益。
 var revive_rush_uses: int = 0
 var pending_revive_buff: Dictionary = {}
+var revive_damage_bonus: float = 0.0
+var revive_damage_until: float = -1.0
+
+
+func attack_damage_multiplier() -> float:
+	return 1.0 + revive_damage_bonus if GameClock.game_seconds < revive_damage_until else 1.0
+
+
+func _basic_attack_hit_delay(animation_speed: float = 1.0) -> float:
+	if unit_id == "spear" and model_instance != null:
+		return 4.0 / 30.0 / animation_speed
+	return super._basic_attack_hit_delay(animation_speed)
 
 
 func acquire_target() -> void:
@@ -79,6 +91,7 @@ func die() -> void:
 	velocity = Vector3.ZERO
 	knockback_velocity = Vector3.ZERO
 	revive_timer = revive_wait
+	revive_damage_until = -1.0
 	pending_revive_buff.clear()
 	# 基础规则仍是无限复活；两张阵系卡只提供有限次“快速复活 + 复活后增伤”。
 	if Run.grants.has("frm_key") and revive_rush_uses < 2:
@@ -92,21 +105,24 @@ func die() -> void:
 		revive_timer = float(Run.grants.get("frm_rise_delay", 8.0))
 		revive_rush_uses += 1
 		pending_revive_buff = {"pct": 0.15, "dur": 4.0}
-	if model_instance != null:
-		model_instance.play("death")
-		var t := create_tween()
-		t.tween_interval(0.9)
-		t.tween_callback(func() -> void:
+	if _begin_death_pose():
+		return
+	if visual != null:
+		if _scale_tween != null and _scale_tween.is_valid():
+			_scale_tween.kill()
+		_scale_tween = create_tween()
+		_scale_tween.tween_property(visual, "scale", Vector3(0.05, 0.05, 0.05), 0.28)
+		_scale_tween.tween_callback(func() -> void:
 			if is_instance_valid(self) and is_dead:
 				visible = false
 		)
-	elif visual != null:
-		var fall := create_tween()
-		fall.tween_property(visual, "scale", Vector3(0.05, 0.05, 0.05), 0.28)
-		fall.tween_callback(func() -> void:
-			if is_instance_valid(self) and is_dead:
-				visible = false
-		)
+	else:
+		_end_death_pose()
+
+
+func _end_death_pose() -> void:
+	_death_pose_left = 0.0
+	visible = false
 
 
 func tick_revive(d: float) -> bool:
@@ -142,18 +158,21 @@ func revive_full() -> void:
 	hp = max_hp
 	target = null
 	revive_timer = 0.0
+	_death_pose_left = 0.0
+	_travel_speed = 0.0
 	if not pending_revive_buff.is_empty():
-		Run.add_temp_modifier("ally_damage", float(pending_revive_buff.get("pct", 0.0)), float(pending_revive_buff.get("dur", 0.0)))
+		revive_damage_bonus = float(pending_revive_buff.get("pct", 0.0))
+		revive_damage_until = GameClock.game_seconds + float(pending_revive_buff.get("dur", 0.0))
 		pending_revive_buff.clear()
-		if battlefield != null and battlefield.has_method("_refresh_from_modifiers"):
-			battlefield._refresh_from_modifiers()
 	collision_layer = 2
 	collision_mask = 1
 	visible = true
+	if _scale_tween != null and _scale_tween.is_valid():
+		_scale_tween.kill()
 	if visual != null:
 		visual.scale = base_visual_scale
 	if model_instance != null:
-		model_instance.play("idle", true)
+		model_instance.reset_pose()
 	if battlefield != null and battlefield.has_method("ally_revive_point"):
 		global_position = battlefield.ally_revive_point()
 	invuln_until = GameClock.game_seconds + 1.8

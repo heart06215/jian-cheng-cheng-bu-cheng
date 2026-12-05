@@ -43,6 +43,8 @@ func reset_for_spawn(stats: Dictionary, world_pos: Vector3, ai_interval: float) 
 	burn_stacks = 0
 	knockback_velocity = Vector3.ZERO
 	dash_until = -1.0
+	_death_pose_left = 0.0
+	_travel_speed = 0.0
 	pending_melee.clear()
 	sep_timer = 0.0
 	sep_vector = Vector3.ZERO
@@ -72,9 +74,9 @@ func reset_for_spawn(stats: Dictionary, world_pos: Vector3, ai_interval: float) 
 			model_instance.full_model.visible = true
 		if model_instance.lod1_model != null:
 			model_instance.lod1_model.visible = false
-		model_instance.lock_until = -1.0
-		model_instance.locked_state = ""
-		model_instance.play("idle", true)
+		if model_instance.lod1_player != null:
+			model_instance.lod1_player.stop()
+		model_instance.reset_pose()
 
 
 func acquire_target() -> void:
@@ -137,20 +139,31 @@ func _advance_to_wall() -> void:
 		_desired_dir = Vector3.ZERO
 		_face_toward(wall_point)
 		attack_wall()
-	elif _flat_distance_to(wall_point) <= attack_range:
-		_desired_dir = Vector3.ZERO
-		_face_toward(wall_point)
-		attack_wall()
 	else:
 		_desired_dir = _dir_to(wall_point)
 
 
 func attack_wall() -> void:
-	if attack_cd > 0.0:
+	if attack_cd > 0.0 or not alive:
 		return
 	attack_cd = attack_interval
-	battlefield.damage_wall(attack_damage)
-	_attack_animation()
+	if model_instance != null:
+		model_instance.play("attack", true)
+	else:
+		_attack_animation()
+	pending_melee.append({"time": _basic_attack_hit_delay(), "callback": _resolve_wall_attack})
+
+
+func _basic_attack_hit_delay(animation_speed: float = 1.0) -> float:
+	if siege and model_instance != null:
+		# 攻城槌横梁在高低模攻击片段的第 18 帧撞到最前端。
+		return 18.0 / 30.0 / animation_speed
+	return super._basic_attack_hit_delay(animation_speed)
+
+
+func _resolve_wall_attack() -> void:
+	if _flat_distance_to(wall_point) <= attack_range + 0.45:
+		battlefield.damage_wall(attack_damage, self)
 
 
 func _projectile_color() -> Color:

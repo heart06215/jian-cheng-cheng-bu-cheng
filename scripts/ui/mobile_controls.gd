@@ -6,11 +6,11 @@ extends Control
 var battle: Node = null
 var hero: HeroUnit = null
 var joystick: TouchStick = null
-var attack_button: Button = null
+var attack_button: HoldButton = null
 var skill_button: Button = null
 var dash_button: Button = null
 var secondary_button: Button = null
-var block_button: Button = null
+var block_button: HoldButton = null
 var sprint_button: Button = null
 var strategy_button: Button = null
 
@@ -25,6 +25,8 @@ func setup(battle_root: Node) -> void:
 	_build()
 	if hero != null:
 		hero.enable_mobile_controls()
+	GameClock.mode_changed.connect(_on_mode_changed)
+	visibility_changed.connect(_on_visibility_changed)
 	set_process(true)
 
 
@@ -40,15 +42,16 @@ func _build() -> void:
 	joystick.radius = 80.0
 	joystick.changed.connect(_on_move)
 
-	attack_button = _make_round_button("攻", 116, Color(0.95, 0.45, 0.34), 32)
+	attack_button = HoldButton.new()
+	attack_button.can_start = _can_begin_hold
+	_make_round_button("攻", 116, Color(0.95, 0.45, 0.34), 32, attack_button)
 	_place_bottom_right(attack_button, 116, 28, 30)
-	attack_button.button_down.connect(func() -> void:
-		if hero != null:
-			hero.set_touch_attack(true)
-	)
-	attack_button.button_up.connect(func() -> void:
-		if hero != null:
-			hero.set_touch_attack(false)
+	attack_button.hold_changed.connect(func(pressed: bool, canceled: bool) -> void:
+		if is_instance_valid(hero):
+			if canceled:
+				hero.cancel_touch_attack()
+			else:
+				hero.set_touch_attack(pressed)
 	)
 
 	skill_button = _make_round_button("技", 86, Color(0.55, 0.78, 0.95), 24)
@@ -72,15 +75,13 @@ func _build() -> void:
 			hero.try_secondary()
 	)
 
-	block_button = _make_round_button("盾", 64, Color(0.78, 0.68, 0.48), 20)
+	block_button = HoldButton.new()
+	block_button.can_start = _can_begin_hold
+	_make_round_button("盾", 64, Color(0.78, 0.68, 0.48), 20, block_button)
 	_place_bottom_right(block_button, 64, 254, 118)
-	block_button.button_down.connect(func() -> void:
-		if hero != null:
-			hero.set_touch_block(true)
-	)
-	block_button.button_up.connect(func() -> void:
-		if hero != null:
-			hero.set_touch_block(false)
+	block_button.hold_changed.connect(func(pressed: bool, _canceled: bool) -> void:
+		if is_instance_valid(hero):
+			hero.set_touch_block(pressed)
 	)
 
 	sprint_button = _make_round_button("跑", 64, Color(0.62, 0.72, 0.86), 20)
@@ -121,8 +122,9 @@ func _place_bottom_right(control: Control, side: float, right: float, bottom: fl
 	control.offset_bottom = -bottom
 
 
-func _make_round_button(text: String, side: float, accent: Color, font_size: int) -> Button:
-	var button := Button.new()
+func _make_round_button(text: String, side: float, accent: Color, font_size: int, button: Button = null) -> Button:
+	if button == null:
+		button = Button.new()
 	button.text = text
 	button.set_meta("glyph", text)
 	button.custom_minimum_size = Vector2(side, side)
@@ -172,12 +174,18 @@ func _process(_delta: float) -> void:
 	visible = not hidden
 	if not visible:
 		return
-	attack_button.disabled = hero.dead
-	block_button.disabled = hero.dead or hero.weapon_id != "sword"
+	var manual_unavailable := hero.dead or hero.auto_mode
+	joystick.visible = not hero.auto_mode
+	attack_button.disabled = manual_unavailable
+	block_button.disabled = manual_unavailable or hero.weapon_id != "sword"
+	if attack_button.disabled:
+		attack_button.cancel()
+	if block_button.disabled:
+		block_button.cancel()
 	skill_button.disabled = hero.dead or hero.skill_cd > 0.0
 	secondary_button.disabled = hero.dead or not hero.has_secondary() or hero.secondary_cd > 0.0
 	dash_button.disabled = hero.dead or GameClock.game_seconds < hero.dash_cd_until
-	sprint_button.disabled = hero.dead
+	sprint_button.disabled = manual_unavailable
 	if sprint_button.button_pressed != hero.touch_sprint:
 		sprint_button.set_pressed_no_signal(hero.touch_sprint)
 	_set_glyph(attack_button)
@@ -189,12 +197,100 @@ func _process(_delta: float) -> void:
 	strategy_button.text = "回" if GameClock.is_strategy() else "战"
 
 
+func _on_mode_changed(_mode: int, _time_scale: float) -> void:
+	_cancel_held_controls()
+
+
+func _can_begin_hold() -> bool:
+	return is_instance_valid(hero) and not hero.dead and not hero.auto_mode and is_instance_valid(battle) and battle.can_accept_combat_input()
+
+
+func _on_visibility_changed() -> void:
+	if not is_visible_in_tree():
+		_cancel_held_controls()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_cancel_held_controls()
+
+
+func _cancel_held_controls() -> void:
+	if is_instance_valid(attack_button):
+		attack_button.cancel()
+	if is_instance_valid(block_button):
+		block_button.cancel()
+	if is_instance_valid(joystick) and joystick.active:
+		joystick._release()
+	if is_instance_valid(hero):
+		hero.cancel_touch_attack()
+		hero.set_touch_block(false)
+
+
 func _set_glyph(button: Button, cooldown: float = -1.0) -> void:
 	var glyph := String(button.get_meta("glyph", button.text))
 	if cooldown > 0.01:
 		button.text = "%s\n%d" % [glyph, int(ceil(cooldown))]
 	else:
 		button.text = glyph
+
+
+class HoldButton extends Button:
+	signal hold_changed(pressed: bool, canceled: bool)
+
+	const NO_POINTER := -1
+	const MOUSE_POINTER := -2
+	var pointer := NO_POINTER
+	var can_start: Callable
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		toggle_mode = true
+
+	func _input(event: InputEvent) -> void:
+		# Touch and mouse emulation must never acquire the same held button twice.
+		if event is InputEventScreenTouch:
+			if event.canceled or not event.pressed:
+				if pointer == event.index:
+					_release(event.canceled or not _contains(event.position))
+					get_viewport().set_input_as_handled()
+			elif _try_press(event.index, event.position):
+				get_viewport().set_input_as_handled()
+		elif event is InputEventScreenDrag and pointer == event.index:
+			if not _contains(event.position):
+				_release(true)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+			if event.pressed and _try_press(MOUSE_POINTER, event.position):
+				get_viewport().set_input_as_handled()
+			elif not event.pressed and pointer == MOUSE_POINTER:
+				_release(not _contains(event.position))
+				get_viewport().set_input_as_handled()
+		elif event is InputEventMouseMotion and pointer == MOUSE_POINTER and not _contains(event.position):
+			_release(true)
+
+	func _contains(viewport_position: Vector2) -> bool:
+		var local := get_global_transform_with_canvas().affine_inverse() * viewport_position
+		return Rect2(Vector2.ZERO, size).has_point(local)
+
+	func _try_press(index: int, position_in_viewport: Vector2) -> bool:
+		if pointer != NO_POINTER or not is_visible_in_tree() or disabled or not _contains(position_in_viewport):
+			return false
+		if can_start.is_valid() and not can_start.call():
+			return false
+		pointer = index
+		set_pressed_no_signal(true)
+		hold_changed.emit(true, false)
+		return true
+
+	func cancel() -> void:
+		if pointer != NO_POINTER:
+			_release(true)
+
+	func _release(canceled: bool) -> void:
+		pointer = NO_POINTER
+		set_pressed_no_signal(false)
+		hold_changed.emit(false, canceled)
 
 
 class TouchStick extends Control:
@@ -216,36 +312,36 @@ class TouchStick extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch:
 			var touch := event as InputEventScreenTouch
-			if touch.pressed and not active:
+			if touch.pressed and not touch.canceled and not active:
 				active = true
 				touch_index = touch.index
 				_update(touch.position)
-			elif not touch.pressed and touch.index == touch_index:
+			elif (not touch.pressed or touch.canceled) and touch.index == touch_index:
 				_release()
 		elif event is InputEventScreenDrag:
 			var drag := event as InputEventScreenDrag
 			if active and drag.index == touch_index:
 				_update(drag.position)
-		elif event is InputEventMouseButton:
+		elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_LEFT:
-				if mb.pressed:
+				if mb.pressed and not active:
 					active = true
 					_update(mb.position)
-				else:
+				elif not mb.pressed and touch_index == -1:
 					_release()
-		elif event is InputEventMouseMotion and active:
+		elif event is InputEventMouseMotion and active and touch_index == -1 and event.device != InputEvent.DEVICE_ID_EMULATION:
 			_update((event as InputEventMouseMotion).position)
 
 	func _input(event: InputEvent) -> void:
 		# 手指/鼠标滑出摇杆区域时仍要收到松开事件，避免摇杆卡住。
 		if event is InputEventScreenTouch:
 			var touch := event as InputEventScreenTouch
-			if not touch.pressed and active and touch.index == touch_index:
+			if (not touch.pressed or touch.canceled) and active and touch.index == touch_index:
 				_release()
-		elif event is InputEventMouseButton:
+		elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
 			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and active:
+			if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and active and touch_index == -1:
 				_release()
 
 	func _update(local_position: Vector2) -> void:

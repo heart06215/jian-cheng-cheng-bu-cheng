@@ -18,6 +18,8 @@ var _lod_distance: float = 0.0
 var _lod_cd: float = 0.0
 var _last_speed: float = -999.0
 
+const LOCOMOTION := ["idle", "walk", "run"]
+
 
 func setup(model_path: String, lod1_path: String = "", low_model_only: bool = false) -> bool:
 	if model_path == "" or not ResourceLoader.exists(model_path):
@@ -62,6 +64,14 @@ func setup(model_path: String, lod1_path: String = "", low_model_only: bool = fa
 
 
 func _process(delta: float) -> void:
+	_sync_playback_speed()
+	_lod_cd -= delta
+	if _lod_cd <= 0.0:
+		_lod_cd = 0.25
+		_update_lod()
+
+
+func _sync_playback_speed() -> void:
 	# 只驱动当前可见模型；低画质下远处 LOD 直接冻结动画，进一步降低大量 AnimationPlayer 的 CPU 开销。
 	var freeze_far := not _lod_near and _lod_distance > 48.0 and Platform.is_mobile() and Meta.quality == "low"
 	var speed := 0.0 if freeze_far else GameClock.time_scale() * playback_mult
@@ -70,10 +80,6 @@ func _process(delta: float) -> void:
 		var player := _active_player()
 		if player != null:
 			player.speed_scale = speed
-	_lod_cd -= delta
-	if _lod_cd <= 0.0:
-		_lod_cd = 0.25
-		_update_lod()
 
 
 func _lod1_needs_flip(path: String) -> bool:
@@ -95,6 +101,8 @@ func _update_lod() -> void:
 	if cam != null:
 		_lod_distance = cam.global_position.distance_to(global_position)
 		near = _lod_distance <= lod_switch_distance
+	if current_state != "" and lod1_player != null and not lod1_player.has_animation(current_state):
+		near = true
 	if near == _lod_near and full_model.visible == near:
 		return
 	var previous := _active_player()
@@ -103,13 +111,14 @@ func _update_lod() -> void:
 	lod1_model.visible = not near
 	var current := _active_player()
 	if current != null and current != previous:
-		var pos := previous.current_animation_position if previous != null else 0.0
+		var pos := previous.current_animation_position if previous != null and previous.current_animation != "" else 0.0
 		if current_state != "" and current.has_animation(current_state):
 			current.play(current_state)
 			current.seek(pos, true)
-			current.speed_scale = GameClock.time_scale() * playback_mult
 		if previous != null:
 			previous.stop()
+		_last_speed = -999.0
+		_sync_playback_speed()
 
 
 func has_animation(state: String) -> bool:
@@ -152,21 +161,29 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 	if animation_player == null:
 		return
 	var now := GameClock.game_seconds
-	if not restart and state == current_state:
-		return
 	# 行走/待机不能打断攻击、受击、死亡与技能动作
-	if (state == "walk" or state == "idle" or state == "run") and now < lock_until:
+	if state in LOCOMOTION and now < lock_until:
 		return
 	if not animation_player.has_animation(state):
 		return
+	if not restart and state == current_state:
+		if state in LOCOMOTION:
+			playback_mult = speed_mult
+			_sync_playback_speed()
+		return
+	if not _lod_near and lod1_player != null and not lod1_player.has_animation(state):
+		lod1_player.stop()
+		_lod_near = true
+		full_model.show()
+		lod1_model.hide()
 	var player := _active_player()
 	if player == null:
 		return
 	if restart and player.current_animation == state:
 		player.stop()
 	playback_mult = speed_mult
-	_last_speed = GameClock.time_scale() * playback_mult
-	player.speed_scale = _last_speed
+	_last_speed = -999.0
+	_sync_playback_speed()
 	player.play(state)
 	current_state = state
 	var length := player.get_animation(state).length
@@ -184,6 +201,17 @@ func play(state: String, restart: bool = false, speed_mult: float = 1.0) -> void
 		# 连击/闪避也是完整动作；按实际倍速缩放锁定时长，避免高攻速下动作播完仍卡住移动。
 		lock_until = now + maxf(0.10, length / maxf(speed_mult, 0.1))
 		locked_state = state
+
+
+func reset_pose() -> void:
+	lock_until = -1.0
+	locked_state = ""
+	play("idle", true)
+
+
+func play_hit() -> void:
+	if GameClock.game_seconds >= lock_until:
+		play("hit", true)
 
 
 func clear_attack_lock() -> void:

@@ -58,7 +58,9 @@ REQUIRED_A = [
 
 NAME_RE = re.compile(r"^[a-z0-9_]+(_lod1)?\.glb$")
 ANIM_OK = {
-    "idle", "walk", "attack", "hit", "death", "dodge", "fire", "skill_a", "skill_b",
+    "idle", "walk", "run", "attack", "attack_1", "attack_2", "attack_3",
+    "hit", "death", "dodge", "dash", "fire", "skill", "skill_a", "skill_b",
+    "draw", "draw_hold", "release",
 }
 
 errors: list[str] = []

@@ -1,0 +1,53 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Edge"]
+shading_mode = 0
+albedo_color = Color(1, 0.91, 0.66, 1)
+
+[sub_resource type="StandardMaterial3D" id="Body"]
+shading_mode = 0
+albedo_color = Color(0.88, 0.44, 0.19, 1)
+
+[sub_resource type="BoxMesh" id="EdgeBox"]
+material = SubResource("Edge")
+size = Vector3(0.5, 0.11, 0.16)
+
+[sub_resource type="BoxMesh" id="BodyBox"]
+material = SubResource("Body")
+size = Vector3(0.50, 0.09, 0.22)
+
+[node name="BladeWave" type="Node3D"]
+
+[node name="Center" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.02, 0.18)
+scale = Vector3(1.6, 1.25, 1.2)
+cast_shadow = 0
+mesh = SubResource("EdgeBox")
+
+[node name="CenterBody" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.01, 0.03)
+scale = Vector3(1.58, 1.25, 1)
+cast_shadow = 0
+mesh = SubResource("BodyBox")
+
+[node name="LeftEdge" type="MeshInstance3D" parent="."]
+position = Vector3(-0.61, 0.01, 0.07)
+cast_shadow = 0
+mesh = SubResource("EdgeBox")
+
+[node name="RightEdge" type="MeshInstance3D" parent="."]
+position = Vector3(0.61, 0.01, 0.07)
+cast_shadow = 0
+mesh = SubResource("EdgeBox")
+
+[node name="LeftTip" type="MeshInstance3D" parent="."]
+position = Vector3(-0.98, 0, -0.04)
+scale = Vector3(0.65, 0.85, 1)
+cast_shadow = 0
+mesh = SubResource("BodyBox")
+
+[node name="RightTip" type="MeshInstance3D" parent="."]
+position = Vector3(0.98, 0, -0.04)
+scale = Vector3(0.65, 0.85, 1)
+cast_shadow = 0
+mesh = SubResource("BodyBox")

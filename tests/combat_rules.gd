@@ -181,6 +181,7 @@ func _test_ai_aim() -> void:
 	battle.hero_unit.attack_cd = 0.0
 	var count_before: int = battle.projectiles.size()
 	battle.hero_unit.attack_if_ready(1.0)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	check(battle.projectiles.size() > count_before, "战略 AI 在鼠标反方向仍能出手")
 	if battle.projectiles.size() > count_before:
@@ -281,6 +282,7 @@ func _test_mechanics() -> void:
 	battle.hero_unit.attack_cd = 0.0
 	var before_count: int = battle.projectiles.size()
 	battle.hero_unit.attack_if_ready(1.0)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	check(battle.projectiles.size() - before_count == 3, "连珠箭一次射出 3 支箭")
 	for projectile: Node in battle.projectiles.duplicate():
@@ -291,6 +293,7 @@ func _test_mechanics() -> void:
 	Run.grants["explosive"] = true
 	battle.hero_unit.attack_cd = 0.0
 	battle.hero_unit.attack_if_ready(1.0)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var explosive_projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	check(explosive_projectile.explosive_radius > 0.0, "爆裂箭带爆炸半径")
@@ -358,6 +361,7 @@ func _test_profiles() -> void:
 		Run.hero_bow_tier = tier
 		battle.hero_unit.attack_cd = 0.0
 		battle.hero_unit.attack_if_ready(1.0)
+		battle.hero_unit._tick_pending_attacks(0.2)
 		var projectile: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 		if tier == 1:
 			check(projectile.penetration == 2, "英雄贯阵箭 I 命中上限 2")
@@ -777,7 +781,7 @@ func _test_ally_revive() -> void:
 	check(fast.revive_rush_uses == 1, "鸳鸯阵第一次快速复活计数")
 	fast.revive_timer = 0.0
 	fast.tick_revive(0.01)
-	check(Run.modifier("ally_damage") >= 0.29, "鸳鸯阵复活后获得 30% 增伤")
+	almost(fast.attack_damage_multiplier(), 1.3, "鸳鸯阵使复活者获得 30% 增伤", 0.01)
 	fast.invuln_until = -1.0
 	fast.hp = 1.0
 	battle.apply_damage(null, fast, 999.0)
@@ -902,6 +906,7 @@ func _test_bow_charge() -> void:
 	_clear_projectiles()
 	battle.hero_unit.attack_cd = 0.0
 	battle.hero_unit.attack_if_ready(0.5)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var mid: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	var mid_damage := mid.damage
@@ -909,6 +914,7 @@ func _test_bow_charge() -> void:
 	_clear_projectiles()
 	battle.hero_unit.attack_cd = 0.0
 	battle.hero_unit.attack_if_ready(1.0)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var charged: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	check(charged.damage > mid_damage * 1.25, "蓄满伤害明显高于半蓄力")
@@ -922,6 +928,7 @@ func _test_bow_charge() -> void:
 	battle.hero_unit.bow_charging = true
 	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 1.0
 	battle.hero_unit._release_bow_charge()
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var one_sec: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	var one_sec_damage := one_sec.damage
@@ -930,6 +937,7 @@ func _test_bow_charge() -> void:
 	battle.hero_unit.bow_charging = true
 	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 2.0
 	battle.hero_unit._release_bow_charge()
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var two_sec: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	var two_sec_damage := two_sec.damage
@@ -938,6 +946,7 @@ func _test_bow_charge() -> void:
 	battle.hero_unit.bow_charging = true
 	battle.hero_unit.bow_charge_start = GameClock.game_seconds - 3.0
 	battle.hero_unit._release_bow_charge()
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var three_sec: Projectile = battle.projectiles[battle.projectiles.size() - 1]
 	var three_sec_damage := three_sec.damage
@@ -1096,6 +1105,7 @@ func _test_gemini_cards() -> void:
 	battle.hero_unit.attack_cd = 0.0
 	var count_before: int = battle.projectiles.size()
 	battle.hero_unit.attack_if_ready(1.0)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	var volley: Array = []
 	for i in range(count_before, battle.projectiles.size()):
@@ -1106,6 +1116,7 @@ func _test_gemini_cards() -> void:
 	battle.hero_unit.attack_cd = 0.0
 	count_before = battle.projectiles.size()
 	battle.hero_unit.attack_if_ready(1.0)
+	battle.hero_unit._tick_pending_attacks(0.2)
 	await get_tree().process_frame
 	volley.clear()
 	for i in range(count_before, battle.projectiles.size()):
@@ -1390,7 +1401,7 @@ func _test_card_v2_effects() -> void:
 	Run.grants["blast_powder"] = 0.30
 	grunt.hp = 500.0
 	grunt_before = grunt.hp
-	battle.aoe_damage(CombatUnit.Team.ALLY, grunt.global_position, 10.0, 1.0, battle.hero_unit)
+	battle.explosion_damage(CombatUnit.Team.ALLY, grunt.global_position, 10.0, 1.0, battle.hero_unit)
 	almost(grunt_before - grunt.hp, 13.0, "精炼火药爆炸伤害 +30%", 0.1)
 
 	# 阵：定时救护回复友军。
@@ -1475,14 +1486,14 @@ func _test_team_buff_separation() -> void:
 	Run.grants.clear()
 	Run.modifiers.clear()
 
-	# 精炼火药只加强我方 AoE。
+	# 精炼火药只加强我方爆炸。
 	Run.grants["blast_powder"] = 0.30
 	battle.spawn_enemy_at("grunt", Vector3(0, 0, 6), 0.0)
 	var enemy: CombatUnit = battle.enemies[battle.enemies.size() - 1]
 	enemy.max_hp = 500.0
 	enemy.hp = 500.0
 	var enemy_before := enemy.hp
-	battle.aoe_damage(CombatUnit.Team.ALLY, enemy.global_position, 10.0, 1.0, battle.hero_unit)
+	battle.explosion_damage(CombatUnit.Team.ALLY, enemy.global_position, 10.0, 1.0, battle.hero_unit)
 	almost(enemy_before - enemy.hp, 13.0, "精炼火药加强我方爆炸", 0.1)
 	battle._spawn_ally("spear", Vector3(3, 0, -8))
 	await get_tree().process_frame
@@ -1490,7 +1501,7 @@ func _test_team_buff_separation() -> void:
 	ally.max_hp = 500.0
 	ally.hp = 500.0
 	var ally_before := ally.hp
-	battle.aoe_damage(CombatUnit.Team.ENEMY, ally.global_position, 10.0, 1.0, null)
+	battle.explosion_damage(CombatUnit.Team.ENEMY, ally.global_position, 10.0, 1.0, null)
 	almost(ally_before - ally.hp, 10.0, "敌方爆炸不吃玩家精炼火药", 0.1)
 
 	# 减速强度/持续时间羁绊只作用于敌方。
@@ -1665,6 +1676,7 @@ func _test_combat_feel() -> void:
 
 	# 9. 普攻前踏冲量。
 	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit.dash_until = -1.0
 	battle.hero_unit.knockback_velocity = Vector3.ZERO
 	battle.hero_unit.aim_dir = Vector3(0, 0, 1)
 	battle.hero_unit.rotation.y = 0.0

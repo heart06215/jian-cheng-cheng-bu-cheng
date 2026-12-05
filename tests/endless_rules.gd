@@ -27,19 +27,63 @@ func _ready() -> void:
 	check(battle.waves_enabled, "无尽模式持续刷怪")
 	battle.hud.refresh()
 	check(battle.hud.timer_caption.text == "已坚守", "无尽 HUD 显示正计时")
+	check(battle.hud.endless_boss_status.text.contains("第1轮"), "无尽 HUD 提示首轮倒计时")
+	battle.battle_time = 75.0
+	battle.hud.open_info()
+	var info_texts: Array[String] = []
+	for label: Label in battle.hud.info_overlay.find_children("*", "Label", true, false):
+		info_texts.append(label.text)
+	check(info_texts.has("1:15") and info_texts.has("已坚守") and not info_texts.has("决战剩余"), "无尽暂停战况显示已坚守时间")
+	check(info_texts.any(func(value: String) -> bool: return value.contains("第1轮还有")), "无尽暂停战况也能查看下一轮敌将")
+	battle.hud.close_info()
+	battle.battle_time = 0.0
 	battle.waves_enabled = false
-	battle.boss_director.spawned = true
-	# 独立 Boss 刷新
-	battle.endless_boss_timer = 0.0
-	battle._tick_endless_boss(0.1)
-	await get_tree().process_frame
-	check(battle.boss != null and is_instance_valid(battle.boss), "无尽模式独立刷出敌将")
-	var boss_before: int = battle.endless_bosses
-	if battle.boss != null:
-		battle.apply_damage(battle.hero_unit, battle.boss, 999999.0)
-		await get_tree().process_frame
-	check(battle.endless_bosses == boss_before + 1, "击杀敌将计入无尽计数")
-	check(not battle.ended, "击杀敌将不会结束无尽模式")
+	var first_delay: float = battle.endless_boss_timer
+	battle._tick_endless_boss(0.0)
+	check(battle.boss == null and is_equal_approx(battle.endless_boss_timer, first_delay), "暂停时敌将倒计时冻结")
+	battle._tick_endless_boss(first_delay - 0.2)
+	check(battle.boss == null, "首轮倒计时到点之前不刷敌将")
+	var roster_size := Content.list_of("bosses").size()
+	var visited: Array[String] = []
+	var first_stats := Vector4.ZERO
+	var first_name := ""
+	var previous_wait := INF
+	for round_index in maxi(10, roster_size + 1):
+		battle._tick_endless_boss(float(battle.endless_boss_timer) + 0.01)
+		var commander: BossUnit = battle.boss
+		check(is_instance_valid(commander), "顺利刷出第 %d 轮敌将" % (round_index + 1))
+		if not is_instance_valid(commander):
+			break
+		battle._tick_endless_boss(200.0)
+		check(battle.boss == commander, "当前轮敌将存活时不叠刷")
+		if round_index < roster_size:
+			check(not visited.has(commander.enemy_id), "一个轮回内敌将不重复")
+			visited.append(commander.enemy_id)
+		if round_index == 0:
+			first_stats = Vector4(commander.max_hp, commander.attack_damage, commander.poise_max, commander.skill_damage_scale)
+			first_name = commander.enemy_id
+			battle.hud.refresh()
+			check(battle.hud.endless_boss_status.text.contains("交战中"), "敌将登场后 HUD 显示当前轮次")
+		elif round_index == roster_size:
+			check(commander.enemy_id == first_name, "完整轮换后同一名敌将会再次来袭")
+			check(commander.max_hp > first_stats.x and commander.attack_damage > first_stats.y
+				and commander.poise_max > first_stats.z and commander.skill_damage_scale > first_stats.w,
+				"再次登场的敌将生命、普攻、技能伤害和韧性均提高")
+		battle.apply_damage(battle.hero_unit, commander, 999999.0)
+		battle.on_boss_killed(commander)
+		check(battle.endless_bosses == round_index + 1 and battle.boss == null and not battle.ended,
+			"击退只计一次，并继续无尽战斗")
+		var wait: float = battle.endless_boss_timer
+		check(wait <= previous_wait and wait >= 18.0, "换轮间隔递减并保留最短喘息时间")
+		previous_wait = wait
+	check(is_equal_approx(previous_wait, 18.0), "后期刷将间隔达到下限")
+	battle.battle_time = 600.0
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, 43), 1.0)
+	var early: CombatUnit = battle.enemies.back()
+	battle.battle_time = 1800.0
+	battle.spawn_enemy_at("grunt", Vector3(4, 0, 43), 1.0)
+	var late: CombatUnit = battle.enemies.back()
+	check(late.max_hp > early.max_hp and late.attack_damage > early.attack_damage, "十分钟后生成的普通敌军仍提升生命和伤害")
 	battle.damage_wall(1.0)
 	check(not battle.ended, "城防未归零时无尽模式继续")
 	# 结算奖励封顶与战役统计隔离
@@ -52,6 +96,11 @@ func _ready() -> void:
 	check(Meta.victories == saved_victories, "无尽不增加战役胜场")
 	check(absf(Meta.endless_best_time - 125.0) < 0.01, "无尽最佳坚守时间记录")
 	check(Meta.endless_best_bosses == 3, "无尽最佳击退敌将记录")
+	battle.damage_wall(battle.defense.hp * 10.0)
+	battle._tick_endless_boss(999.0)
+	check(battle.boss == null, "城破后终止敌将轮换")
+	await get_tree().process_frame
+	check(battle.ended, "城防归零真正结束无尽战斗")
 	# 还原存档内存，避免影响后续测试
 	Meta.growth_points = saved_growth
 	Meta.endless_best_time = 0.0

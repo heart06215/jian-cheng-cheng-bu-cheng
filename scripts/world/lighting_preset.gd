@@ -2,6 +2,17 @@ class_name LightingPreset
 extends RefCounted
 ## 单局随机时段的光照预设。战前城池与决战场共用 Run.time_of_day，保证同一局内一致。
 
+static func apply_ambient(environment: Environment, preset: Dictionary, low_quality: bool) -> void:
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = preset.ambient
+	if low_quality and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# 给兼容渲染低档的阴面保留随时段变化的基础补光。
+		var horizon: Color = preset.sky_horizon
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_color = horizon.lerp(Color(0.74, 0.78, 0.84), 0.55)
+		environment.ambient_light_energy *= 0.65
+
+
 static func for_time(time_id: String) -> Dictionary:
 	match time_id:
 		"day":

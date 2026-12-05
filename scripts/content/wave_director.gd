@@ -24,14 +24,12 @@ func tick(d: float, bf: Node) -> void:
 
 	var duration: float = maxf(1.0, float(bf.battle_duration))
 	var progress := clampf(elapsed / duration, 0.0, 1.0)
-	if bool(bf.chapter.get("endless", false)):
-		# 无尽模式没有固定时长：前 10 分钟逐步加压，之后维持高压。
-		progress = clampf(elapsed / 600.0, 0.0, 1.0)
 	spawn_timer -= d
 	if spawn_timer > 0.0:
 		return
 	if bool(bf.chapter.get("endless", false)):
 		var params: Dictionary = bf.chapter.get("endless_params", {})
+		progress = clampf(elapsed / maxf(1.0, float(params.get("pressure_ramp_seconds", 600.0))), 0.0, 1.0)
 		spawn_timer = lerpf(float(params.get("spawn_min", 0.55)), float(params.get("spawn_max", 0.12)), progress)
 		var endless_group := 3 + int(progress * 9.0)
 		var endless_cap: int = int(bf.enemy_alive_cap)

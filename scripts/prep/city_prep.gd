@@ -118,11 +118,10 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = preset.ambient
+	var low_quality := Meta.quality == "low"
+	LightingPreset.apply_ambient(env, preset, low_quality)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = preset.exposure
-	var low_quality := Meta.quality == "low"
 	env.glow_enabled = not low_quality
 	env.glow_intensity = preset.glow_intensity
 	env.glow_bloom = 0.04
@@ -176,6 +175,8 @@ func _setup_camera() -> void:
 	cam_yaw_target = cam_yaw
 	cam_yaw_home = cam_yaw
 	_apply_camera()
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		return
 	# 轻微远景虚化，制造“沙盘”感；近处建筑保持清晰。
 	var attrs := CameraAttributesPractical.new()
 	attrs.dof_blur_far_enabled = true

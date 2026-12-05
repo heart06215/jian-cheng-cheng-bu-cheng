@@ -4,6 +4,7 @@ extends Node3D
 ## 施工期间该塔停火，城墙受到的伤害提高（由 Battlefield 统一计算）。
 
 const ARCHER_DECK_HEIGHT := 4.25
+const BOLT_VISUAL := preload("res://scenes/defense/tower_bolt.tscn")
 
 var battlefield: Node = null
 var slot_index: int = 0
@@ -18,6 +19,8 @@ var body: Node3D
 var muzzle_timer: float = 0.0
 var model: VoxelModel = null
 var archer_model: VoxelModel = null
+var loaded_bolt: Node3D = null
+var bolt_reload_left: float = 0.0
 var range_ring: MeshInstance3D = null
 var preview_only: bool = false
 
@@ -47,6 +50,8 @@ func _build() -> void:
 	range_ring = null
 	model = null
 	archer_model = null
+	loaded_bolt = null
+	bolt_reload_left = 0.0
 	visible = true
 	if type_id == "" or cfg.is_empty():
 		# FortBuilder 已放置空塔基，塔位节点无需重复绘制。
@@ -80,6 +85,10 @@ func _build() -> void:
 		_build_boxes(tower_color, height)
 	if type_id == "spear_tower":
 		_add_archer(ARCHER_DECK_HEIGHT if loaded_model else height + 0.425)
+	elif type_id == "bow_tower" and loaded_model:
+		loaded_bolt = BOLT_VISUAL.instantiate() as Node3D
+		loaded_bolt.position = Vector3(0, 5.08, 0.43)
+		body.add_child(loaded_bolt)
 	if not preview_only:
 		_add_range_ring()
 
@@ -152,7 +161,7 @@ func defense_rank() -> int:
 func damage_value() -> float:
 	if type_id == "":
 		return 0.0
-	var damage := float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage"))
+	var damage := float(cfg.get("damage", 10.0)) * (1.0 + Run.modifier("tower_damage") + Run.modifier("ars_key_damage"))
 	if Run.grants.has("bas_desperate") and battlefield != null and battlefield.defense != null:
 		var lost: float = 1.0 - float(battlefield.defense.hp_ratio())
 		damage *= 1.0 + float(Run.grants.get("bas_desperate", 0.04)) * floorf(lost / 0.1)
@@ -214,6 +223,10 @@ func _process(delta: float) -> void:
 	var d := GameClock.game_delta(delta)
 	if d <= 0.0:
 		return
+	if bolt_reload_left > 0.0:
+		bolt_reload_left = maxf(0.0, bolt_reload_left - d)
+		if is_instance_valid(loaded_bolt):
+			loaded_bolt.visible = bolt_reload_left == 0.0
 	if construction_left > 0.0:
 		construction_left = maxf(0.0, construction_left - d)
 		if construction_left <= 0.0 and pending_type != "":
@@ -257,7 +270,6 @@ func _fire() -> void:
 				speed *= 0.80
 				interval *= 1.35
 				size_mult = 1.5
-	cooldown = maxf(0.12, interval * maxf(0.3, 1.0 - Run.modifier("tower_haste")))
 	var origin := projectile_muzzle()
 	var direction: Vector3 = battlefield.lead_point(enemy, origin, speed) - origin
 	if archer_model != null:
@@ -275,12 +287,20 @@ func _fire() -> void:
 	var aoe_radius := float(cfg.get("aoe", 0.0))
 	if type_id == "cannon_tower":
 		aoe_radius *= 1.0 + float(Run.grants.get("cannon_aoe", 0.0))
-	battlefield.spawn_projectile_ray(
+	var shot: Projectile = battlefield.spawn_projectile_ray(
 		self, origin, direction, damage, speed, range_value(),
 		float(cfg.get("projectile_radius", 0.3)) * size_mult, penetration, aoe_radius,
 		Color(0.72, 0.58, 0.34) if heavy else Color(String(cfg.get("color", "#e8d8a0"))),
 		size_mult, [1.0, 0.65, 0.45], heavy, on_hit
 	)
+	if shot == null:
+		# 弹体预算临时用满时稍后再发，避免播了射击却没有弹体。
+		cooldown = 0.12
+		return
+	cooldown = maxf(0.12, interval * maxf(0.3, 1.0 - Run.modifier("tower_haste")) / battlefield.burn_wind_attack_speed())
+	if is_instance_valid(loaded_bolt):
+		loaded_bolt.hide()
+		bolt_reload_left = 0.12
 	if model != null:
 		model.play("fire", true)
 	if archer_model != null:
@@ -297,11 +317,14 @@ func projectile_muzzle() -> Vector3:
 	return body.to_global(Vector3(float(offset[0]), float(offset[1]), float(offset[2])))
 
 
-func force_fire() -> void:
+func force_fire(preserve_cooldown: bool = false) -> void:
 	if is_constructing() or type_id == "":
 		return
+	var previous_cooldown := cooldown
 	cooldown = 0.0
 	_fire()
+	if preserve_cooldown:
+		cooldown = previous_cooldown
 
 
 func on_wall_hit() -> void:

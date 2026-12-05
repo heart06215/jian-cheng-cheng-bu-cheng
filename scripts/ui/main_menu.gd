@@ -85,7 +85,6 @@ func _build() -> void:
 	menu.custom_minimum_size = Vector2(320 if handheld else 380, 0)
 	root.add_child(menu)
 	var entries := [
-		["无尽守城", func() -> void: Flow.start_endless()],
 		["永昌武库", func() -> void: Flow.to_tech_tree()],
 		["永昌志", _on_codex],
 		["操作指南", _on_help],
@@ -116,7 +115,7 @@ func _build() -> void:
 	stats.add_theme_constant_override("shadow_offset_y", 1)
 	footer.add_child(stats)
 	footer.add_child(UIKit.hspacer())
-	footer.add_child(UIKit.label("v0.3.8", 11 if handheld else 13, Color(0.56, 0.52, 0.45)))
+	footer.add_child(UIKit.label("v0.4.0", 11 if handheld else 13, Color(0.56, 0.52, 0.45)))
 
 	UIKit.pop_in(kicker, 0.0)
 	UIKit.pop_in(title_row, 0.05, 0.6)

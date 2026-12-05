@@ -24,6 +24,7 @@ var boss_bar: ProgressBar
 var boss_poise_bar: ProgressBar
 var boss_poise_label: Label
 var boss_label: Label
+var endless_boss_status: Label
 var boss_portrait: TextureRect
 var hero_bar: ProgressBar
 var hero_label: Label
@@ -191,6 +192,7 @@ func _build() -> void:
 	timer_label = UIKit.title("", 20 if handheld else 34, UIKit.COL_GOLD)
 	wall_row.add_child(timer_label)
 	var sec := UIKit.label("秒", 10 if handheld else 12, UIKit.COL_MUTED)
+	sec.visible = not battle.is_endless()
 	sec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wall_row.add_child(sec)
 	wall_bar = ProgressBar.new()
@@ -205,6 +207,10 @@ func _build() -> void:
 	stats_label = UIKit.label("", 10 if handheld else 12, UIKit.COL_MUTED)
 	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wall_box.add_child(stats_label)
+	if battle.is_endless():
+		endless_boss_status = UIKit.label("", 10 if handheld else 12, UIKit.COL_GOLD)
+		endless_boss_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		wall_box.add_child(endless_boss_status)
 
 	# ---------- 右上：模式 / 修城 / 菜单 ----------
 	mode_panel_style = UIKit.frame_style(Color(0.112, 0.102, 0.085, 0.90), Color(0.062, 0.056, 0.047, 0.90), UIKit.COL_LINE, 12, 8, false)
@@ -619,8 +625,7 @@ func refresh() -> void:
 	var remain := maxf(0.0, float(battle.battle_duration) - float(battle.battle_time))
 	if battle.is_endless():
 		timer_caption.text = "已坚守"
-		var seconds := int(floor(float(battle.battle_time)))
-		timer_label.text = "%d:%02d" % [seconds / 60, seconds % 60]
+		timer_label.text = _elapsed_text()
 		timer_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
 	else:
 		timer_caption.text = "决战剩余"
@@ -632,7 +637,9 @@ func refresh() -> void:
 		ally_count, battle.allies.size(), enemy_count, int(battle.kills)
 	]
 	if battle.is_endless():
-		stats_label.text += " ｜ 敌将 %d" % int(battle.endless_bosses)
+		endless_boss_status.text = _endless_round_text()
+	elif battle.last_stand_damage_multiplier() > 1.0:
+		stats_label.text += " ｜ 背水一战"
 
 	if GameClock.is_strategy():
 		mode_label.text = "战略模式 · 1/4 速"
@@ -640,14 +647,14 @@ func refresh() -> void:
 		mode_panel_style.border = Color(0.36, 0.62, 0.95, 0.95)
 		mode_panel_style.top_accent = UIKit.COL_BLUE
 		mode_panel_style.top_accent_h = 2.0
-		strategy_button.text = "英雄" if Platform.is_handheld() else "英雄模式  Tab"
+		strategy_button.text = _mode_button_text("英雄")
 	else:
 		mode_label.text = "英雄模式 · 常速"
 		mode_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
 		mode_panel_style.border = UIKit.COL_LINE
 		mode_panel_style.top_accent = UIKit.COL_GOLD
 		mode_panel_style.top_accent_h = 2.0
-		strategy_button.text = "战略" if Platform.is_handheld() else "战略模式  Tab"
+		strategy_button.text = _mode_button_text("战略")
 
 	var strategy_now := GameClock.is_strategy()
 	if order_row != null:
@@ -675,7 +682,7 @@ func refresh() -> void:
 	if boss_unit != null and is_instance_valid(boss_unit) and boss_unit.alive:
 		boss_panel.visible = true
 		boss_label.text = String(boss_unit.display_name)
-		var boss_id := String(battle.boss_director.boss_cfg.get("id", ""))
+		var boss_id := String(boss_unit.enemy_id)
 		var boss_art := "res://assets/ui/portraits/bosses/%s.png" % boss_id
 		boss_portrait.texture = UIKit.icon_texture(boss_art)
 		boss_portrait.visible = boss_portrait.texture != null
@@ -1030,6 +1037,25 @@ func is_info_open() -> bool:
 	return info_open
 
 
+func _elapsed_text() -> String:
+	var seconds := int(floor(float(battle.battle_time)))
+	@warning_ignore("integer_division")
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+func _mode_button_text(mode_title: String) -> String:
+	if Platform.is_handheld():
+		return mode_title
+	return mode_title + ("模式" if Platform.prefers_touch_controls() else "模式  Tab")
+
+
+func _endless_round_text() -> String:
+	var beaten := int(battle.endless_bosses)
+	if is_instance_valid(battle.boss) and bool(battle.boss.alive):
+		return "已击退 %d 轮 · 第%d轮交战中" % [beaten, beaten + 1]
+	return "已击退 %d 轮 · 第%d轮还有 %d 秒" % [beaten, beaten + 1, ceili(float(battle.endless_boss_timer))]
+
+
 func toggle_info_panel() -> void:
 	if info_open:
 		close_info()
@@ -1080,10 +1106,15 @@ func open_info() -> void:
 	content.add_child(stats)
 	var ratio: float = battle.defense.hp_ratio()
 	stats.add_child(_info_tile("%d%%" % int(round(ratio * 100.0)), "城防  %d / %d" % [int(round(battle.defense.hp)), int(round(battle.defense.max_hp))], _wall_color(ratio).lightened(0.2)))
-	stats.add_child(_info_tile("%d 秒" % int(ceil(remain)), "决战剩余", UIKit.COL_GOLD))
+	if battle.is_endless():
+		stats.add_child(_info_tile(_elapsed_text(), "已坚守", UIKit.COL_GOLD))
+	else:
+		stats.add_child(_info_tile("%d 秒" % int(ceil(remain)), "决战剩余", UIKit.COL_GOLD))
 	stats.add_child(_info_tile("%d" % int(battle.kills), "击杀", UIKit.COL_TEXT))
 	stats.add_child(_info_tile("%d/%d : %d" % [battle.alive_ally_count(), battle.allies.size(), battle.enemies.size()], "友军存活/总数 : 敌军", UIKit.COL_TEXT))
 	stats.add_child(_info_tile("战略" if strategy_before_pause else "英雄", "×0.25" if strategy_before_pause else "×1.0", UIKit.COL_BLUE if strategy_before_pause else UIKit.COL_GOLD))
+	if battle.is_endless():
+		content.add_child(UIKit.label(_endless_round_text(), 14, UIKit.COL_GOLD))
 
 	var cols: BoxContainer = UIKit.vbox(10) if handheld else UIKit.hbox(20)
 	content.add_child(cols)
@@ -1094,9 +1125,10 @@ func open_info() -> void:
 		left.custom_minimum_size = Vector2(400, 0)
 	cols.add_child(left)
 	left.add_child(UIKit.section("军阵战力"))
+	var last_stand: float = battle.last_stand_damage_multiplier()
 	var mods := [
-		["主将伤害", 1.0 + Run.modifier("hero_damage")],
-		["友军伤害", 1.0 + Run.modifier("ally_damage")],
+		["主将伤害", (1.0 + Run.modifier("hero_damage")) * last_stand],
+		["友军伤害", (1.0 + Run.modifier("ally_damage")) * last_stand],
 		["友军生命", 1.0 + Run.modifier("ally_hp")],
 		["箭塔伤害", 1.0 + Run.modifier("tower_damage")],
 		["产业产出", 1.0 + Run.modifier("economy_yield")],

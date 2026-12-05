@@ -25,6 +25,15 @@ var charge_length: float = 12.0
 var poise_max: float = 120.0
 var poise: float = 120.0
 var break_until: float = -1.0
+var skill_damage_scale: float = 1.0
+var _casting_until: float = -1.0
+const BASIC_HIT_FRAMES := {
+	"warlord_feng": 7,
+	"strategist_liu": 8,
+	"brute_tieniu": 10,
+	"liu_xiang": 8,
+	"he_zhaolong": 10,
+}
 
 
 func configure_boss(cfg: Dictionary, team_value: int, stats: Dictionary) -> void:
@@ -76,14 +85,21 @@ func _play_anim(anim: String, fallback: String = "attack", speed: float = 1.0) -
 		model_instance.play(fallback, true, speed)
 
 
-func _delay_anim(anim: String, delay: float, fallback: String = "") -> void:
-	var self_ref: WeakRef = weakref(self)
-	get_tree().create_timer(delay).timeout.connect(func() -> void:
-		var unit: Node = self_ref.get_ref() as Node
-		if unit == null or not is_instance_valid(unit) or is_dead:
-			return
-		_play_anim(anim, fallback)
-	)
+func _begin_cast(duration: float) -> void:
+	_casting_until = GameClock.game_seconds + duration
+	_desired_dir = Vector3.ZERO
+
+
+func _play_cast(windup: String, release: String, fallback: String, duration: float, hit_frame: float) -> void:
+	_begin_cast(duration)
+	if model_instance == null or not model_instance.has_animation(windup) or not model_instance.has_animation(release):
+		_play_anim(fallback)
+		return
+	var windup_time := duration * 0.5
+	var windup_length := model_instance.animation_player.get_animation(windup).length
+	_play_anim(windup, fallback, windup_length / windup_time)
+	var release_speed := hit_frame / 30.0 / (duration - windup_time)
+	pending_melee.append({"time": windup_time, "callback": _play_anim.bind(release, fallback, release_speed)})
 
 
 ## 冲锋扫掠：按“上一采样点 → 当前位置”结算，命中范围与直道预警一致；
@@ -94,7 +110,7 @@ func _charge_sweep_damage() -> void:
 	var from := _charge_prev_position
 	var to := position
 	_charge_prev_position = to
-	var damage := float(boss_cfg.get("charge_damage", 40))
+	var damage := float(boss_cfg.get("charge_damage", 40)) * skill_damage_scale
 	var radius := float(boss_cfg.get("charge_radius", 3.0))
 	if battlefield.has_method("aoe_damage_segment"):
 		battlefield.aoe_damage_segment(team, from, to, damage, radius, self, null, _charge_hit_ids)
@@ -114,6 +130,8 @@ func think(d: float) -> void:
 			speed_mult = 1.0
 			charge_cd = 2.0
 			battlefield.clear_charge_warning()
+			if model_instance != null:
+				model_instance.reset_pose()
 			return
 		state_timer -= d
 		_desired_dir = Vector3.ZERO
@@ -151,6 +169,9 @@ func think(d: float) -> void:
 	slam_cd -= d
 	poison_cd -= d
 	cannon_cd -= d
+	if GameClock.game_seconds < _casting_until or not pending_melee.is_empty():
+		_desired_dir = Vector3.ZERO
+		return
 	if state == State.NORMAL and (not _has_live_target() or not _line_to_target()):
 		_advance_to_wall()
 		return
@@ -161,6 +182,8 @@ func think(d: float) -> void:
 			charge_dir = _dir_to(target.position)
 			if charge_dir.length() < 0.01:
 				charge_dir = Vector3(0, 0, 1)
+			_face_toward(position + charge_dir)
+			_desired_dir = Vector3.ZERO
 			var warning_radius := float(boss_cfg.get("charge_radius", 3.0))
 			var warning_length := move_speed * 2.4 * 1.1
 			battlefield.show_charge_warning(position, charge_dir, warning_radius, warning_length)
@@ -192,7 +215,10 @@ func think(d: float) -> void:
 		if "summon" in mechanics and summon_cd <= 0.0:
 			summon_cd = float(boss_cfg.get("summon_interval", 13.0))
 			_play_anim("summon", "skill_b")
-			_summon()
+			var summon_delay := 19.0 / 30.0
+			_begin_cast(summon_delay)
+			pending_melee.append({"time": summon_delay, "callback": _summon})
+			return
 	super.think(d)
 
 
@@ -206,13 +232,23 @@ func attack_if_ready() -> void:
 	if target == null or not is_instance_valid(target) or not target.alive:
 		return
 	attack_cd = attack_interval
+	var animation_speed := 1.1
 	if model_instance != null:
-		model_instance.play("attack", true, 1.1)
-	var forward := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+		model_instance.play("attack", true, animation_speed)
+	var delay := _basic_attack_hit_delay(animation_speed)
+	pending_melee.append({"time": delay, "callback": _resolve_basic_attack.bind(rotation.y)})
+
+
+func _basic_attack_hit_delay(animation_speed: float = 1.0) -> float:
+	return float(BASIC_HIT_FRAMES.get(enemy_id, 8)) / 30.0 / animation_speed
+
+
+func _resolve_basic_attack(facing: float) -> void:
+	var forward := Vector3(sin(facing), 0.0, cos(facing))
 	var hit_point := global_position + forward * attack_range * 0.55
 	battlefield.aoe_damage(team, hit_point, attack_damage, attack_range * 0.9, self)
 	if battlefield.has_method("spawn_slash"):
-		battlefield.spawn_slash(global_position, rotation.y, attack_range * 1.35, Color(0.92, 0.34, 0.22), 7, 115.0)
+		battlefield.spawn_slash(global_position, facing, attack_range * 1.35, Color(0.92, 0.34, 0.22), 7, 115.0)
 	if battlefield.has_method("add_shake"):
 		battlefield.add_shake(0.06)
 
@@ -250,11 +286,15 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	state = State.NORMAL
 	state_timer = 0.0
 	speed_mult = 1.0
+	_casting_until = -1.0
+	pending_melee.clear()
 	if model_instance != null:
 		model_instance.play("hit", true)
 	if battlefield != null:
 		if battlefield.has_method("clear_charge_warning"):
 			battlefield.clear_charge_warning()
+		if battlefield.has_method("clear_pending_aoe"):
+			battlefield.clear_pending_aoe(self)
 		if battlefield.has_method("spawn_boss_break"):
 			battlefield.spawn_boss_break(global_position, 3.2)
 		elif battlefield.has_method("spawn_aoe_effect"):
@@ -283,16 +323,16 @@ func _volley() -> void:
 	var point := global_position + Vector3(0, 0, -8)
 	if aim != null:
 		point = aim.global_position
-	_play_anim("volley_windup", "skill_b")
-	_delay_anim("volley_release", 0.55, "skill_b")
-	battlefield.delayed_aoe(point, float(boss_cfg.get("volley_radius", 5.0)), float(boss_cfg.get("volley_damage", 30)), 0.85, team, self, "volley")
+	var duration := 0.85
+	_play_cast("volley_windup", "volley_release", "skill_b", duration, 16.0)
+	battlefield.delayed_aoe(point, float(boss_cfg.get("volley_radius", 5.0)), float(boss_cfg.get("volley_damage", 30)) * skill_damage_scale, duration, team, self, "volley")
 
 
 func _slam() -> void:
-	_play_anim("slam_windup", "skill_a")
-	_delay_anim("slam_impact", 0.55, "skill_a")
+	var duration := 0.65
+	_play_cast("slam_windup", "slam_impact", "skill_a", duration, 10.0)
 	battlefield.spawn_boss_vfx("slam", global_position, float(boss_cfg.get("slam_radius", 5.0)))
-	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)), 0.65, team, self, "slam")
+	battlefield.delayed_aoe(global_position, float(boss_cfg.get("slam_radius", 5.0)), float(boss_cfg.get("slam_damage", 55)) * skill_damage_scale, duration, team, self, "slam")
 	battlefield.add_shake(0.2)
 
 
@@ -303,9 +343,11 @@ func _poison() -> void:
 	var point := global_position + Vector3(0, 0, -6)
 	if aim != null:
 		point = aim.global_position
-	_play_anim("poison_cast", "skill_a")
+	var duration := 0.8
+	_begin_cast(duration)
+	_play_anim("poison_cast", "skill_a", 14.0 / 30.0 / duration)
 	battlefield.spawn_boss_vfx("poison", point, float(boss_cfg.get("poison_radius", 4.2)))
-	battlefield.delayed_aoe(point, float(boss_cfg.get("poison_radius", 4.2)), float(boss_cfg.get("poison_damage", 28)), 0.8, team, self, "poison")
+	battlefield.delayed_aoe(point, float(boss_cfg.get("poison_radius", 4.2)), float(boss_cfg.get("poison_damage", 28)) * skill_damage_scale, duration, team, self, "poison")
 
 
 func _cannon() -> void:
@@ -315,10 +357,10 @@ func _cannon() -> void:
 	var point := global_position + Vector3(0, 0, -8)
 	if aim != null:
 		point = aim.global_position
-	_play_anim("cannon_windup", "skill_a")
-	_delay_anim("cannon_fire", 0.75, "skill_a")
+	var duration := 0.85
+	_play_cast("cannon_windup", "cannon_fire", "skill_a", duration, 16.0)
 	battlefield.spawn_boss_vfx("cannon", point, float(boss_cfg.get("cannon_radius", 4.5)))
-	battlefield.delayed_aoe(point, float(boss_cfg.get("cannon_radius", 4.5)), float(boss_cfg.get("cannon_damage", 60)), 0.85, team, self, "cannon")
+	battlefield.delayed_aoe(point, float(boss_cfg.get("cannon_radius", 4.5)), float(boss_cfg.get("cannon_damage", 60)) * skill_damage_scale, duration, team, self, "cannon")
 	battlefield.add_shake(0.18)
 
 

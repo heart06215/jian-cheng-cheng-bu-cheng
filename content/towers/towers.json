@@ -29,7 +29,7 @@
     "color": "#c9b27a",
     "height": 5.4,
     "model_path": "res://assets/glb/towers/tower_bow.glb",
-    "muzzle_offset": [0.0, 4.97, 1.30],
+    "muzzle_offset": [0.0, 5.08, 1.28],
     "projectile_speed": 34.0,
     "projectile_radius": 0.3,
     "penetration": 1

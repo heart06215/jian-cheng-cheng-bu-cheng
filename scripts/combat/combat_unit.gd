@@ -58,6 +58,8 @@ var dash_until: float = -1.0
 var pending_melee: Array = []
 
 var _beat_phase: float = 0.0
+var _travel_speed: float = 0.0
+var _death_pose_left: float = 0.0
 var status_ring: MeshInstance3D
 var status_material: StandardMaterial3D
 var burn_vfx: Node3D = null
@@ -178,7 +180,7 @@ func apply_slow(factor: float, duration: float) -> void:
 	var strength_bonus := Run.modifier("slow_strength") if team == Team.ENEMY else 0.0
 	factor = maxf(0.1, clampf(factor, 0.1, 1.0) - strength_bonus)
 	duration += duration_bonus
-	slow_factor = minf(slow_factor, factor)
+	slow_factor = minf(slow_factor, factor) if slow_until > GameClock.game_seconds else factor
 	slow_until = maxf(slow_until, GameClock.game_seconds + duration)
 
 
@@ -269,22 +271,20 @@ static func _material(color: Color) -> StandardMaterial3D:
 
 
 func _physics_process(delta: float) -> void:
-	if is_dead or not alive:
-		return
 	var d := GameClock.game_delta(delta)
 	if d <= 0.0:
 		return
+	if is_dead or not alive:
+		if _death_pose_left > 0.0:
+			_death_pose_left = maxf(0.0, _death_pose_left - d)
+			if is_zero_approx(_death_pose_left):
+				_end_death_pose()
+		return
 	attack_cd = maxf(0.0, attack_cd - d)
 	retarget_cd = maxf(0.0, retarget_cd - d)
-	if not pending_melee.is_empty():
-		var remaining: Array = []
-		for entry: Dictionary in pending_melee:
-			entry["time"] = float(entry["time"]) - d
-			if float(entry["time"]) <= 0.0:
-				_resolve_melee_entry(entry)
-			else:
-				remaining.append(entry)
-		pending_melee = remaining
+	_tick_pending_attacks(d)
+	if not alive:
+		return
 	sep_timer -= d
 	if sep_timer <= 0.0:
 		sep_timer = 0.2
@@ -333,6 +333,7 @@ func _physics_process(delta: float) -> void:
 		burn_until = -1.0
 	_update_status_ring()
 	# 静止单位不必每帧走物理移动；只在有速度/推挤/击退时调用，降低 300 人固定负荷开销。
+	var before_move := global_position
 	if velocity.x * velocity.x + velocity.z * velocity.z > 0.0004:
 		if battlefield != null and battlefield.has_method("should_use_simple_movement") and battlefield.should_use_simple_movement(self):
 			# 远处单位只做位置积分，省掉碰撞求解；靠近英雄后恢复 move_and_slide。
@@ -342,9 +343,26 @@ func _physics_process(delta: float) -> void:
 	# 战场空气墙：英雄、友军、敌军、击退和冲刺都走同一个夹取入口。
 	if battlefield != null and battlefield.has_method("clamp_unit_to_arena"):
 		battlefield.clamp_unit_to_arena(self)
+	var movement := global_position - before_move
+	_travel_speed = Vector2(movement.x, movement.z).length() / d
 	if _desired_dir.length() > 0.05 and should_face_move_direction():
 		_face_toward(position + _desired_dir)
 	_animate_walk(d)
+
+
+func _tick_pending_attacks(d: float) -> void:
+	if d <= 0.0 or pending_melee.is_empty():
+		return
+	var queued := pending_melee
+	pending_melee = []
+	for entry: Dictionary in queued:
+		entry["time"] = float(entry["time"]) - d
+		if float(entry["time"]) <= 0.00001:
+			_resolve_melee_entry(entry)
+			if not alive:
+				return
+		else:
+			pending_melee.append(entry)
 
 
 ## 英雄用鼠标瞄准时由 HeroUnit 覆盖，避免基类每帧把朝向改回移动方向。
@@ -377,10 +395,11 @@ func _resolve_melee_entry(entry: Dictionary) -> void:
 		var apply_trip := bool(entry.get("ctl_trip", false))
 		var slow_factor := float(entry.get("slow_factor", 0.0))
 		var slow_duration := float(entry.get("slow_duration", 0.0))
+		var minimum_lifesteal := float(entry.get("minimum_lifesteal", 0.0))
 		for victim: Variant in hits:
 			if is_instance_valid(victim) and victim is CombatUnit and victim.alive:
 				var target_unit := victim as CombatUnit
-				battlefield.apply_damage(self, target_unit, float(entry.get("damage", attack_damage)))
+				battlefield.apply_damage(self, target_unit, float(entry.get("damage", attack_damage)), false, false, minimum_lifesteal)
 				if apply_trip and target_unit.alive:
 					target_unit.apply_slow(float(Run.grants.get("ctl_trip_slow", 0.44)), float(Run.grants.get("ctl_trip_dur", 3.0)))
 				if slow_factor > 0.0 and slow_duration > 0.0 and target_unit.alive:
@@ -508,12 +527,14 @@ func _update_burn_vfx(burning: bool) -> void:
 func _animate_walk(d: float) -> void:
 	if visual == null:
 		return
+	var moving := _desired_dir.length() > 0.05 and _travel_speed > 0.05
 	if model_instance != null:
-		model_instance.play("walk" if _desired_dir.length() > 0.05 else "idle")
+		var pace := clampf(_travel_speed / maxf(0.1, move_speed), 0.2, 1.8) if moving else 1.0
+		model_instance.play("walk" if moving else "idle", false, pace)
 		return
 	var bob := sin(_beat_phase) * 0.05
 	visual.position.y = bob
-	if _desired_dir.length() > 0.05:
+	if moving:
 		visual.rotation.z = sin(_beat_phase) * 0.06
 	else:
 		visual.rotation.z = 0.0
@@ -529,14 +550,22 @@ func attack_if_ready() -> void:
 		battlefield.spawn_enemy_telegraph(self)
 	if model_instance != null:
 		model_instance.play("attack", true)
-	var final_damage := attack_damage * (1.0 + aura_damage_bonus)
+	var final_damage := attack_damage * (1.0 + aura_damage_bonus) * attack_damage_multiplier()
 	if is_ranged:
 		battlefield.spawn_projectile(self, target, final_damage, 0.0, projectile_speed, _projectile_color())
 	else:
-		pending_melee.append({"targets": [target], "damage": final_damage, "time": 0.1})
+		pending_melee.append({"targets": [target], "damage": final_damage, "time": _basic_attack_hit_delay()})
 		if battlefield != null and battlefield.has_method("spawn_unit_melee_effect"):
 			battlefield.spawn_unit_melee_effect(self)
 	_attack_animation()
+
+
+func _basic_attack_hit_delay(animation_speed: float = 1.0) -> float:
+	return 0.1 / animation_speed
+
+
+func attack_damage_multiplier() -> float:
+	return 1.0
 
 
 func _attack_animation() -> void:
@@ -565,7 +594,7 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	hp -= incoming * (1.0 - clampf(damage_reduction, 0.0, 0.9))
 	_hit_flash()
 	if model_instance != null:
-		model_instance.play("hit", true)
+		model_instance.play_hit()
 	if hp <= 0.0:
 		hp = 0.0
 		die()
@@ -605,25 +634,30 @@ func die() -> void:
 	target = null
 	collision_layer = 0
 	collision_mask = 0
-	if model_instance != null:
-		model_instance.play("death")
-		var delay := 0.9
-		if model_instance.animation_player != null and model_instance.animation_player.has_animation("death"):
-			delay = model_instance.animation_player.get_animation("death").length
-		var self_ref: WeakRef = weakref(self)
-		get_tree().create_timer(delay).timeout.connect(func() -> void:
-			var unit: Node = self_ref.get_ref() as Node
-			if unit != null and is_instance_valid(unit):
-				if pool_recycle and battlefield != null and battlefield.has_method("recycle_enemy"):
-					battlefield.recycle_enemy(unit)
-				else:
-					unit.queue_free()
-		)
+	if _begin_death_pose():
 		return
 	if visual != null:
 		var t := create_tween()
 		t.tween_property(visual, "scale", Vector3(0.05, 0.05, 0.05), 0.28)
 		t.tween_callback(queue_free)
+	else:
+		_end_death_pose()
+
+
+func _begin_death_pose() -> bool:
+	if model_instance == null or not model_instance.has_animation("death"):
+		return false
+	model_instance.play("death", true)
+	_death_pose_left = model_instance.animation_player.get_animation("death").length
+	return true
+
+
+func _end_death_pose() -> void:
+	_death_pose_left = 0.0
+	if pool_recycle and is_instance_valid(battlefield) and battlefield.has_method("recycle_enemy"):
+		battlefield.recycle_enemy(self)
+	else:
+		queue_free()
 
 
 func heal(amount: float) -> void:

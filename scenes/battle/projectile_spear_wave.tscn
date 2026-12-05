@@ -1,0 +1,34 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="CoreMaterial"]
+shading_mode = 0
+albedo_color = Color(0.87, 0.97, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="WakeMaterial"]
+shading_mode = 0
+albedo_color = Color(0.34, 0.72, 0.80, 1)
+
+[sub_resource type="BoxMesh" id="Core"]
+material = SubResource("CoreMaterial")
+size = Vector3(0.14, 0.13, 1.3)
+
+[sub_resource type="BoxMesh" id="Wake"]
+material = SubResource("WakeMaterial")
+size = Vector3(0.11, 0.10, 0.95)
+
+[node name="SpearWave" type="Node3D"]
+
+[node name="Core" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.02, 0.28)
+cast_shadow = 0
+mesh = SubResource("Core")
+
+[node name="LeftWake" type="MeshInstance3D" parent="."]
+position = Vector3(-0.12, 0, -0.32)
+cast_shadow = 0
+mesh = SubResource("Wake")
+
+[node name="RightWake" type="MeshInstance3D" parent="."]
+position = Vector3(0.12, 0, -0.32)
+cast_shadow = 0
+mesh = SubResource("Wake")

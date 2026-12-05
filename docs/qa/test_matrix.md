@@ -51,6 +51,11 @@
 
 ## 2. 稳定性与性能
 
+### 关键战斗美术验收
+
+- `tests/combat_art.tscn` 随本地回归和 CI 运行，在普通画质、移动低画质分别验证五种武器的蒙皮、技能、三类近战卡牌弹体、五种敌将预警，以及各塔材的塔身、驻守弓手、床弩装填箭和实发弹体。
+- 用有渲染的 Godot 运行 `godot --path . res://tests/combat_art.tscn -- --art-preview`，在 `.screenshots/combat_art/` 检查战场中的实际轮廓与朝向。测试场景使用运行时对象，截图检查应在更改模型、导入配置或发射逻辑后复做。
+
 | # | 验收项 | 状态 | 说明 |
 |---|---|---|---|
 | 1 | Windows 无需开发环境可启动退出 | 已完成 | `builds/windows/建城成不成.exe`（约 172 MB 单文件），`--headless --quit-after 200` 返回 0 |

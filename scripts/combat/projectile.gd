@@ -1,7 +1,8 @@
 class_name Projectile
 extends Node3D
 const ARROW_MODEL := "res://assets/glb/props/arrow.glb"
-const SPEAR_MODEL := "res://assets/glb/weapons/hero_spear.glb"
+const BLADE_WAVE_MODEL := "res://scenes/battle/projectile_blade_wave.tscn"
+const SPEAR_WAVE_MODEL := "res://scenes/battle/projectile_spear_wave.tscn"
 const CANNONBALL_MODEL := "res://assets/glb/props/proj_cannonball.glb"
 const GUN_BULLET_MODEL := "res://assets/glb/props/proj_bullet.glb"
 ## 快照式弹道：发射时锁定方向、伤害与射程；沿实际线段逐段检测，命中后按穿透次数递减。
@@ -64,6 +65,8 @@ func setup_ray(
 	direction = direction_value.normalized()
 	if direction.length() < 0.01:
 		direction = Vector3(0, 0, 1)
+	var up := Vector3.RIGHT if absf(direction.dot(Vector3.UP)) > 0.99 else Vector3.UP
+	basis = Basis.looking_at(direction, up)
 	damage = damage_value
 	speed = maxf(speed_value, 1.0)
 	max_distance = maxf(max_distance_value, 0.5)
@@ -87,8 +90,8 @@ func _build_mesh() -> void:
 	var length := 0.8 * visual_scale * (1.25 if is_heavy else 1.0)
 	var arrow_loaded := false
 	var source_type := ""
-	if source_node != null and is_instance_valid(source_node):
-		source_type = String(source_node.get("type_id") if source_node.get("type_id") != null else "")
+	if is_instance_valid(source_node) and source_node is TowerSlot:
+		source_type = (source_node as TowerSlot).type_id
 	if not arrow_loaded and visual_override != "" and ResourceLoader.exists(visual_override):
 		var override_packed := load(visual_override)
 		if override_packed is PackedScene:
@@ -99,6 +102,12 @@ func _build_mesh() -> void:
 				override_node.scale = Vector3.ONE * maxf(0.8, visual_scale)
 				VoxelModel.apply_vertex_colors(override_node)
 				arrow_loaded = true
+	if not arrow_loaded and source_type == "bow_tower":
+		var bolt := TowerSlot.BOLT_VISUAL.instantiate() as Node3D
+		bolt.rotation.y = PI
+		bolt.scale = Vector3(1.45, 1.45, 1.28) * visual_scale
+		add_child(bolt)
+		arrow_loaded = true
 	if not arrow_loaded and _is_firearm_shot() and ResourceLoader.exists(GUN_BULLET_MODEL):
 		var gun_packed := load(GUN_BULLET_MODEL)
 		if gun_packed is PackedScene:
@@ -108,6 +117,8 @@ func _build_mesh() -> void:
 				# GLB 局部 +Z 朝前；Projectile 的 look_at 前方是 -Z。
 				gun_bullet.rotation.y = PI
 				gun_bullet.scale = Vector3.ONE * maxf(0.9, 1.25 * visual_scale)
+				if source_type == "firelance_tower":
+					gun_bullet.scale *= 1.6
 				VoxelModel.apply_vertex_colors(gun_bullet)
 				arrow_loaded = true
 	if not arrow_loaded and _is_firearm_shot():
@@ -130,6 +141,8 @@ func _build_mesh() -> void:
 			if ball != null:
 				add_child(ball)
 				ball.scale = Vector3.ONE * maxf(0.65, visual_scale)
+				if source_type == "cannon_tower":
+					ball.scale *= 1.8
 				VoxelModel.apply_vertex_colors(ball)
 				arrow_loaded = true
 	# 投矛塔已改为弓箭塔：不再使用长矛弹体，走默认箭矢。
@@ -142,8 +155,8 @@ func _build_mesh() -> void:
 				# 模型前端为 Godot +Z；Projectile 的 look_at 前方是 -Z。
 				arrow.rotation.y = PI
 				arrow.scale = Vector3.ONE * (0.9 * visual_scale * (1.25 if is_heavy else 1.0))
-				if source_node is TowerSlot and source_type == "bow_tower":
-					arrow.scale *= Vector3(1.4, 1.4, 1.25)
+				if source_type == "spear_tower":
+					arrow.scale *= Vector3(1.55, 1.55, 1.2)
 				VoxelModel.apply_vertex_colors(arrow)
 				arrow_loaded = true
 	if not arrow_loaded:
@@ -160,14 +173,18 @@ func _build_mesh() -> void:
 		add_child(mesh)
 
 	# 箭矢不发光：不再叠加大光晕/拖尾，避免看成激光。
-	# 只有火炮/重弹保留轻微光晕；箭矢本体由 arrow.glb 显示。
-	if aoe_radius > 0.0 or is_heavy:
+	var thunder_volley := explosive_radius > 0.0 and source_node is HeroUnit and _is_firearm_shot() and Run.grants.has("thunder_volley")
+	var has_glow := aoe_radius > 0.0 or is_heavy or thunder_volley
+	var glow_color := Color(1.0, 0.49, 0.12) if thunder_volley else tint
+	if has_glow:
 		var halo := MeshInstance3D.new()
+		if thunder_volley:
+			halo.name = "ThunderVolleyGlow"
 		var halo_mesh := BoxMesh.new()
 		halo_mesh.size = Vector3(width * 2.2, width * 1.8, length * 1.6)
 		halo.mesh = halo_mesh
 		var halo_material := StandardMaterial3D.new()
-		halo_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.08)
+		halo_material.albedo_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.38 if thunder_volley else 0.08)
 		halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -175,13 +192,13 @@ func _build_mesh() -> void:
 		halo.material_override = halo_material
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(halo)
-	if not Meta.reduced_vfx and (aoe_radius > 0.0 or is_heavy):
+	if not Meta.reduced_vfx and has_glow:
 		var trail := MeshInstance3D.new()
 		var trail_mesh := BoxMesh.new()
 		trail_mesh.size = Vector3(width * 0.8, width * 0.8, length * 1.6)
 		trail.mesh = trail_mesh
 		var trail_material := StandardMaterial3D.new()
-		trail_material.albedo_color = Color(tint.r, tint.g, tint.b, 0.025)
+		trail_material.albedo_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.22 if thunder_volley else 0.025)
 		trail_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		trail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		trail_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -240,6 +257,8 @@ func _physics_process(delta: float) -> void:
 			if hit_count >= penetration:
 				break
 			var unit: CombatUnit = entry["unit"]
+			if not is_instance_valid(unit) or not unit.alive:
+				continue
 			var point: Vector3 = entry["point"]
 			var unit_id := unit.get_instance_id()
 			if max_shared_hits > 0:
@@ -254,6 +273,9 @@ func _physics_process(delta: float) -> void:
 			battlefield.apply_damage(source_node, unit, damage * factor)
 			if not on_hit.is_empty():
 				battlefield.apply_on_hit(unit, on_hit, source_node)
+			if hit_count == 0 and explosive_radius > 0.0:
+				battlefield.explosion_damage(team, point, damage * explosive_ratio, explosive_radius, source_node, unit)
+				battlefield.spawn_aoe_effect(point, battlefield.explosion_radius(team, explosive_radius), tint)
 			hit_count += 1
 			if bounces_left > 0 and aoe_radius <= 0.0 and battlefield != null:
 				bounces_left -= 1
@@ -272,15 +294,11 @@ func _physics_process(delta: float) -> void:
 							bounce.bounces_left = 0
 			if hit_count >= penetration:
 				global_position = point
-				if explosive_radius > 0.0:
-					battlefield.aoe_damage(team, point, damage * explosive_ratio, explosive_radius, source_node, unit)
 				_finish(true)
 				return
 
 	global_position = to
 	traveled += step
-	if direction.length() > 0.01:
-		look_at(to + direction, Vector3.UP)
 	if traveled >= max_distance - 0.001:
 		_finish(true)
 
@@ -314,9 +332,9 @@ func _finish(at_destination: bool) -> void:
 			if team == CombatUnit.Team.ALLY and visual_override.contains("proj_firepot") and Run.grants.has("skyfire") and battlefield.has_method("firepot_ignite"):
 				battlefield.firepot_ignite(team, global_position, damage, aoe_radius, source_node)
 			else:
-				battlefield.aoe_damage(team, global_position, damage, aoe_radius, source_node)
+				battlefield.explosion_damage(team, global_position, damage, aoe_radius, source_node)
 			if battlefield.has_method("spawn_aoe_effect"):
-				battlefield.spawn_aoe_effect(global_position, aoe_radius, tint)
+				battlefield.spawn_aoe_effect(global_position, battlefield.explosion_radius(team, aoe_radius), tint)
 		elif not at_destination and hit_count == 0:
 			# 超距/过期：只在真实位置清理，不结算伤害
 			battlefield.spawn_impact(global_position, tint, 0.08)

@@ -1,5 +1,5 @@
 extends Control
-## 章节选择：三张并排的“战报卷轴”。先看到这一局打什么、难不难，再按需展开史料注记。
+## 章节选择：三章战役和一章无尽守城。
 ## 史实/虚构边界仍然标注在卡片上（徽记 + 可展开注记），只是不再和玩法说明抢同一行。
 
 const NUMERALS := ["壹", "贰", "叁", "肆", "伍", "陆"]
@@ -29,17 +29,14 @@ func _build() -> void:
 	var header := UIKit.hbox(16)
 	root.add_child(header)
 	var head_text := UIKit.vbox(4)
+	head_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(head_text)
 	head_text.add_child(UIKit.title("征战纪略", 30 if handheld else (34 if short_screen else 42), UIKit.COL_GOLD))
-	var intro_text := "通关前一章解锁下一章 · 演武自由选关" if handheld else "三段烽火岁月，见证永昌堡从血火中立起、在孤围中不倒。通关前一章后，下一章才会在卷轴上开启；演武模式可自由选关。"
+	var intro_text := "战役逐章解锁 · 无尽守城可直接挑战" if handheld else "前三章战役逐章解锁，演武模式可自由选关；无尽守城可直接挑战。"
 	var intro := UIKit.label(intro_text, 11 if handheld else (13 if short_screen else 15), UIKit.COL_MUTED)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not handheld:
-		# 桌面/HUD 版：标题行里的说明必须有最小宽度，否则会被 hspacer 压成一条窄柱，
-		# 把章节卡推到 900p 屏幕折叠线以下（试玩发现“进入备战”按钮不可见）。
-		intro.custom_minimum_size = Vector2(980, 0)
 		head_text.add_child(intro)
-	header.add_child(UIKit.hspacer())
 	if Meta.cheat_mode:
 		var cheat_chip := UIKit.chip("演武模式 · 全章开放", UIKit.COL_GOLD, 13)
 		cheat_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -56,18 +53,25 @@ func _build() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	# 触屏轻点会被 ScrollContainer 当成微小拖动吃掉“进入备战”的松开事件；
 	# 给 12px 死区，让手指轻点仍按按钮处理，真正拖动才滚动。
 	scroll.scroll_deadzone = 12
 	root.add_child(scroll)
-	var list: BoxContainer = UIKit.vbox(8) if handheld else UIKit.hbox(20)
+	var list := GridContainer.new()
+	list.columns = 1 if handheld else (4 if get_viewport_rect().size.x >= 1480.0 else 2)
+	list.add_theme_constant_override("h_separation", 16)
+	list.add_theme_constant_override("v_separation", 10)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 
 	var index := 0
 	var first_action: Button = null
-	for entry: Variant in Content.list_of("chapters"):
+	var entries := Content.list_of("chapters").duplicate()
+	var endless := Content.endless()
+	if not endless.is_empty():
+		entries.append(endless)
+	for entry: Variant in entries:
 		if entry is Dictionary:
 			var card := _make_card(entry, index)
 			list.add_child(card)
@@ -84,7 +88,8 @@ func _build() -> void:
 func _make_card(chapter: Dictionary, index: int) -> Control:
 	var handheld := Platform.is_handheld()
 	var chapter_id := String(chapter.get("id", ""))
-	var locked := not Meta.is_chapter_unlocked(chapter_id)
+	var endless := bool(chapter.get("endless", false))
+	var locked := not Flow.can_start_chapter(chapter_id)
 	var tutorial := bool(chapter.get("tutorial", false))
 	var window_size: Vector2 = get_viewport_rect().size
 	var compact: bool = Platform.is_handheld() or window_size.y <= 920.0 or (window_size.y > 0.0 and window_size.x / window_size.y >= 2.0)
@@ -102,6 +107,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	hover_style.shadow_size = 14
 
 	var card := PanelContainer.new()
+	card.name = "Chapter_" + chapter_id
 	card.add_theme_stylebox_override("panel", normal_style)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -111,7 +117,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var box := UIKit.vbox(4 if handheld else (6 if compact else 10))
 	card.add_child(box)
 
-	var banner_path := "res://assets/ui/chapters/%s.png" % chapter_id
+	var banner_path := "res://assets/ui/chapters/%s.png" % ("ch03" if endless else chapter_id)
 	if ResourceLoader.exists(banner_path):
 		var banner := TextureRect.new()
 		banner.texture = load(banner_path) as Texture2D
@@ -121,13 +127,18 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if locked:
 			banner.modulate = Color(0.68, 0.68, 0.72, 0.78)
+		elif endless:
+			banner.modulate = Color(0.78, 0.65, 0.62)
 		box.add_child(banner)
 
-	# 章序 + 年代
+	# 章序 + 年代；无尽守城不是历史章节，不标“第四章”。
 	var head := UIKit.hbox(14)
 	box.add_child(head)
-	var numeral := UIKit.title("第" + String(NUMERALS[mini(index, NUMERALS.size() - 1)]) + "章", 20 if compact else 22, Color(accent.r, accent.g, accent.b, 0.95))
-	head.add_child(numeral)
+	if endless:
+		head.add_child(UIKit.chip("无尽模式", accent, 13))
+	else:
+		var numeral := UIKit.title("第" + String(NUMERALS[mini(index, NUMERALS.size() - 1)]) + "章", 20 if compact else 22, Color(accent.r, accent.g, accent.b, 0.95))
+		head.add_child(numeral)
 	head.add_child(UIKit.hspacer())
 	if tutorial:
 		head.add_child(UIKit.chip("序章 · 初阵", UIKit.COL_JADE, 13))
@@ -166,7 +177,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	var desc := UIKit.label(String(chapter.get("desc", "")), 15, Color(0.901, 0.819, 0.688))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(300, 0)
-	desc.max_lines_visible = 1 if compact else 3
+	desc.max_lines_visible = 1 if handheld or window_size.x < 1480.0 else (2 if compact else 3)
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
 
@@ -184,22 +195,28 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 		var obj_label := UIKit.label(objective_text, 14 if compact else 15, UIKit.COL_TEXT)
 		obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		obj_label.custom_minimum_size = Vector2(280, 0)
-		obj_label.max_lines_visible = 1 if compact else 2
+		obj_label.max_lines_visible = 1 if handheld else 2
 		obj_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		obj_box.add_child(obj_label)
 
 	# 关键数字
-	var stats := UIKit.hbox(26)
+	var stats := UIKit.hbox(12 if compact else 18)
 	box.add_child(stats)
-	stats.add_child(UIKit.stat_block("%.0f 秒" % float(chapter.get("battle_seconds", 240.0)), "决战时长", UIKit.COL_TEXT, 20 if compact else 24))
-	var threshold := int(chapter.get("boss_kill_threshold", 260))
-	var deadline := float(chapter.get("boss_deadline", 165.0))
-	if threshold >= 9999:
-		stats.add_child(UIKit.stat_block("护族撤离", "王沛、王德断后", UIKit.COL_JADE, 20 if compact else 24))
+	var value_size := 20 if compact else 24
+	if endless:
+		var params: Dictionary = chapter.get("endless_params", {})
+		stats.add_child(UIKit.stat_block("不限时", "坚守时长", UIKit.COL_TEXT, value_size))
+		stats.add_child(UIKit.stat_block("%.0f 秒" % float(params.get("boss_first", 60.0)), "首轮敌将", UIKit.COL_GOLD, value_size))
 	else:
-		stats.add_child(UIKit.stat_block("%d 斩" % threshold, "敌将现身", UIKit.COL_TEXT, 20 if compact else 24))
-	if deadline < 9999.0:
-		stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "最晚现身", UIKit.COL_TEXT, 20 if compact else 24))
+		stats.add_child(UIKit.stat_block("%.0f 秒" % float(chapter.get("battle_seconds", 240.0)), "决战时长", UIKit.COL_TEXT, value_size))
+		var threshold := int(chapter.get("boss_kill_threshold", 260))
+		var deadline := float(chapter.get("boss_deadline", 165.0))
+		if threshold >= 9999:
+			stats.add_child(UIKit.stat_block("护族撤离", "王沛、王德断后", UIKit.COL_JADE, value_size))
+		else:
+			stats.add_child(UIKit.stat_block("%d 斩" % threshold, "敌将现身", UIKit.COL_TEXT, value_size))
+		if deadline < 9999.0:
+			stats.add_child(UIKit.stat_block("%.0f 秒" % deadline, "最晚现身", UIKit.COL_TEXT, value_size))
 
 	# 史料注记（默认收起；短屏/手机不构建，避免卡片过高与未挂树节点泄漏）
 	if not compact:
@@ -251,7 +268,7 @@ func _make_card(chapter: Dictionary, index: int) -> Control:
 	else:
 		start_btn.tooltip_text = lock_reason
 	action.add_child(start_btn)
-	# 已解锁/未解锁都保留同一行底部提示，保证三张卡的按钮垂直对齐。
+	# 已解锁/未解锁都保留同一行底部提示，方便扫视同一排卡片。
 	var bottom_hint := lock_reason if locked else "备战不限时；开战后不可再募新兵"
 	var hint_label := UIKit.label(bottom_hint, 12, Color(0.62, 0.58, 0.52))
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

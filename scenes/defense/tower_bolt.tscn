@@ -1,0 +1,47 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="ShaftMaterial"]
+shading_mode = 0
+albedo_color = Color(0.91, 0.70, 0.32, 1)
+
+[sub_resource type="StandardMaterial3D" id="TipMaterial"]
+shading_mode = 0
+albedo_color = Color(0.84, 0.88, 0.91, 1)
+
+[sub_resource type="StandardMaterial3D" id="FeatherMaterial"]
+shading_mode = 0
+albedo_color = Color(0.94, 0.89, 0.71, 1)
+
+[sub_resource type="BoxMesh" id="Shaft"]
+material = SubResource("ShaftMaterial")
+size = Vector3(0.13, 0.13, 1.28)
+
+[sub_resource type="BoxMesh" id="Tip"]
+material = SubResource("TipMaterial")
+size = Vector3(0.23, 0.18, 0.24)
+
+[sub_resource type="BoxMesh" id="Feathers"]
+material = SubResource("FeatherMaterial")
+size = Vector3(0.32, 0.19, 0.30)
+
+[node name="TowerBolt" type="Node3D"]
+
+[node name="Shaft" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Shaft")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.66)
+cast_shadow = 0
+mesh = SubResource("Tip")
+
+[node name="Point" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0.79)
+scale = Vector3(0.50, 0.65, 0.44)
+cast_shadow = 0
+mesh = SubResource("Tip")
+
+[node name="Fletching" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.57)
+cast_shadow = 0
+mesh = SubResource("Feathers")

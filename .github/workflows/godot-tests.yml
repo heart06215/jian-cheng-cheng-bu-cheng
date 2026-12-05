@@ -24,3 +24,15 @@ jobs:
         run: godot --headless --path . --quit-after 2600 res://tests/scene_smoke.tscn
       - name: Combat rules
         run: godot --headless --path . --quit-after 4000 res://tests/combat_rules.tscn
+      - name: Combat art
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 2400 res://tests/combat_art.tscn 2>&1 | tee "${RUNNER_TEMP}/combat-art.log"
+          grep -Eq '^战斗美术回归：[0-9]+ 通过，0 失败$' "${RUNNER_TEMP}/combat-art.log"
+          if grep -q 'SCRIPT ERROR:' "${RUNNER_TEMP}/combat-art.log"; then exit 1; fi
+      - name: Card audit
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 1800 res://tests/card_audit.tscn 2>&1 | tee "${RUNNER_TEMP}/card-audit.log"
+          grep -Eq '^卡牌审计：[0-9]+ 通过，0 失败$' "${RUNNER_TEMP}/card-audit.log"
+          if grep -q 'SCRIPT ERROR:' "${RUNNER_TEMP}/card-audit.log"; then exit 1; fi

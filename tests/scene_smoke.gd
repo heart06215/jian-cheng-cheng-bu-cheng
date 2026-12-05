@@ -152,6 +152,7 @@ func _test_battle() -> void:
 	check(battle.towers.size() == 4, "决战场生成 4 个塔位")
 	var crossbow: TowerSlot = battle.towers[0]
 	check(crossbow.model.full_model.scene_file_path.contains("tower_bow_stone"), "决战弩箭塔加载石质模型")
+	check(crossbow.loaded_bolt != null and crossbow.loaded_bolt.visible, "床弩待机时有清晰的装填箭")
 	check(battle.hero_unit != null, "英雄实例存在")
 	check(battle.defense.max_hp > 0.0, "共享城防已初始化")
 	check(battle.defense.regen_per_sec > 0.0, "科技解锁后城墙被动回血生效")
@@ -212,7 +213,8 @@ func _test_battle() -> void:
 		check(model_ally.model_instance.animation_player.current_animation != "", "模型动画已开始播放")
 		GameClock.set_strategy(true)
 		await get_tree().create_timer(0.05).timeout
-		check(absf(model_ally.model_instance.animation_player.speed_scale - 0.25) < 0.001, "战略模式动画速度 0.25")
+		var active := model_ally.model_instance._active_player()
+		check(is_equal_approx(active.speed_scale, model_ally.model_instance.playback_mult * 0.25), "战略模式按当前步频的 0.25 倍播放")
 		GameClock.set_strategy(false)
 	var melee_z := -100.0
 	var ranged_z := -100.0
@@ -280,12 +282,28 @@ func _test_battle() -> void:
 		check(bool(continue_state["done"]), "最后一句“继续”结束过场")
 
 	battle.spawn_enemy_at("grunt", crossbow.global_position + Vector3(0, 0, 9), 0.0)
+	battle._prune_projectiles()
 	var bolt_count: int = battle.projectiles.size()
+	var usual_limit: int = battle.projectile_limit
+	var expired := Node3D.new()
+	battle.projectiles_root.add_child(expired)
+	battle.projectiles.append(expired)
+	battle.projectile_limit = bolt_count + 1
+	expired.queue_free()
 	crossbow.force_fire()
-	check(battle.projectiles.size() == bolt_count + 1, "弩箭塔实际生成弩箭")
+	check(battle.projectiles.size() == bolt_count + 1 and battle.projectiles.back() is Projectile, "预算满时先清理待释放弹体，为弩箭腾出位置")
 	if battle.projectiles.size() > bolt_count:
-		var bolt: Projectile = battle.projectiles.back()
-		check(bolt.global_position.is_equal_approx(crossbow.projectile_muzzle()), "弩箭从床弩前端出现")
+		var bolt := battle.projectiles.back() as Projectile
+		if bolt != null:
+			check(bolt.global_position.is_equal_approx(crossbow.projectile_muzzle()), "弩箭从床弩前端出现")
+			check(bolt.has_node("TowerBolt") and (-bolt.global_basis.z).dot(bolt.direction) > 0.999, "专用弩箭从生成帧就沿弹道朝向")
+	check(not crossbow.loaded_bolt.visible, "发射后床弩暂时空载")
+	crossbow.bolt_reload_left = 0.001
+	crossbow._process(0.1)
+	check(crossbow.loaded_bolt.visible, "短暂装填后床弩再次显示弩箭")
+	crossbow.force_fire()
+	check(crossbow.loaded_bolt.visible, "全部弹体预算占用时塔保留装填箭")
+	battle.projectile_limit = usual_limit
 	var converted: bool = battle.request_tower_conversion(0, "cannon_tower")
 	check(converted, "战中塔型改造请求成功")
 	check(battle.towers[0].is_constructing(), "改造进入施工状态")
@@ -389,13 +407,26 @@ func _test_weather() -> void:
 	var ch02_battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(ch02_battle)
 	await get_tree().process_frame
+	ch02_battle.enemy_alive_cap = 20
+	for index in 20 - ch02_battle.enemies.size():
+		ch02_battle.spawn_enemy_at("grunt", Vector3(float(index % 10), 0, 37))
 	var before_flank: int = ch02_battle.enemies.size()
+	check(before_flank == 20, "水门侧袭前已到移动低档常规敌军上限")
 	ch02_battle.battle_time = 110.0
 	ch02_battle._update_chapter_events()
 	check(ch02_battle._flank_event_done, "ch02 水门侧袭已触发")
-	check(ch02_battle.enemies.size() >= before_flank + 6, "ch02 水门侧袭生成侧翼敌军")
+	check(ch02_battle.enemies.size() == before_flank + 6, "常规敌军占满时仍生成六名侧袭敌军")
+	var flank_left := 0
+	var flank_right := 0
+	for unit: EnemyUnit in ch02_battle.enemies.slice(before_flank):
+		if unit.enemy_id == "raider" and unit.position.x < -20.0:
+			flank_left += 1
+		elif unit.enemy_id == "raider" and unit.position.x > 20.0:
+			flank_right += 1
+	check(flank_left == 3 and flank_right == 3, "水门侧袭在两翼各生成三名精锐")
 	ch02_battle._update_chapter_events()
-	check(ch02_battle.enemies.size() >= before_flank + 6, "ch02 水门侧袭不会重复触发")
+	ch02_battle.spawn_enemy_at("grunt", Vector3(0, 0, 40))
+	check(ch02_battle.enemies.size() == before_flank + 6, "侧袭只刷一次，常规敌军继续服从上限")
 	# ART-013：Boss 登场面板读取敌将头像。
 	ch02_battle.spawn_boss(Content.boss("liu_xiang"))
 	await get_tree().process_frame
@@ -405,6 +436,31 @@ func _test_weather() -> void:
 	check(ch02_battle.boss.is_ranged, "刘香按火枪远程 Boss 处理")
 	check(absf(ch02_battle.boss.visual_height() * ch02_battle.boss.visual.scale.y - 2.7) < 0.08, "Boss 身高归一为普通小兵 1.5 倍")
 	ch02_battle.queue_free()
+	await get_tree().process_frame
+
+	Run.start(Content.chapter("ch03"), 4242)
+	Economy.setup(Run.chapter, 0.0, 0.0)
+	var ch03_battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
+	add_child(ch03_battle)
+	await get_tree().process_frame
+	ch03_battle.spawn_enemy_at("raider", Vector3(1, 0, 12))
+	var wounded: CombatUnit = ch03_battle.enemies.back()
+	wounded.hp = wounded.max_hp * 0.3
+	var previous_max := wounded.max_hp
+	var previous_vfx := Meta.reduced_vfx
+	Meta.reduced_vfx = true
+	ch03_battle.vfx_budget = 0
+	ch03_battle.battle_time = float(Run.chapter.get("last_stand_at", 95.0))
+	ch03_battle._update_last_stand_event()
+	check(is_equal_approx(wounded.max_hp, previous_max * 1.3) and is_equal_approx(wounded.hp_ratio(), 0.3), "背水一战提升敌军生命上限并保留原有血量比例")
+	check(is_equal_approx(ch03_battle.last_stand_damage_multiplier(), 1.35), "背水一战主将与友军实际得到伤害加成")
+	var event_fx := false
+	for child: Node in ch03_battle.get_children():
+		if child.scene_file_path.ends_with("vfx_last_stand.glb"):
+			event_fx = true
+	check(event_fx, "特效减量与普通预算用满时仍显示背水一战演出")
+	Meta.reduced_vfx = previous_vfx
+	ch03_battle.queue_free()
 	await get_tree().process_frame
 
 	Run.start(Content.chapter("ch01"), 4242)
@@ -430,7 +486,7 @@ func _test_chapter_select_locks() -> void:
 	add_child(scene)
 	await get_tree().process_frame
 	var first := _count_chapter_buttons(scene)
-	check(first[0] == 1 and first[1] == 2, "新存档选关仅第一章可进入")
+	check(first[0] == 2 and first[1] == 2, "新存档可进入第一章和无尽模式")
 	scene.queue_free()
 	await get_tree().process_frame
 
@@ -439,7 +495,7 @@ func _test_chapter_select_locks() -> void:
 	add_child(second_scene)
 	await get_tree().process_frame
 	var second := _count_chapter_buttons(second_scene)
-	check(second[0] == 2 and second[1] == 1, "通关第一章后第二章开放")
+	check(second[0] == 3 and second[1] == 1, "通关第一章后第二章开放")
 	second_scene.queue_free()
 	await get_tree().process_frame
 
@@ -448,7 +504,7 @@ func _test_chapter_select_locks() -> void:
 	add_child(cheat_scene)
 	await get_tree().process_frame
 	var cheat := _count_chapter_buttons(cheat_scene)
-	check(cheat[0] == 3 and cheat[1] == 0, "演武模式选关全章可进入")
+	check(cheat[0] == 4 and cheat[1] == 0, "演武模式选关全章可进入")
 	cheat_scene.queue_free()
 	await get_tree().process_frame
 
@@ -495,8 +551,22 @@ func _test_endless_entry() -> void:
 	for node: Node in menu.find_children("*", "Button", true, false):
 		if (node as Button).text.contains("无尽守城"):
 			has_endless = true
-	check(has_endless, "主菜单有无尽守城入口")
+	check(not has_endless, "主菜单的无尽守城入口已迁移")
 	menu.queue_free()
+	await get_tree().process_frame
+	var select: Control = load("res://scenes/menus/chapter_select.tscn").instantiate()
+	add_child(select)
+	await get_tree().process_frame
+	var fourth := select.find_child("Chapter_endless", true, false) as PanelContainer
+	check(fourth != null and fourth.get_index() == 3, "无尽守城在关卡选择页排第四")
+	if fourth != null:
+		var enter := fourth.find_child("StartButton", true, false) as Button
+		check(enter != null and not enter.disabled and Flow.can_start_chapter("endless"), "无尽模式可直接进入备战")
+		var texts: Array[String] = []
+		for label: Label in fourth.find_children("*", "Label", true, false):
+			texts.append(label.text)
+		check(texts.has("无尽模式") and texts.has("不限时") and texts.has("首轮敌将"), "无尽卡显示无尽模式、无时限和首轮敌将")
+	select.queue_free()
 	await get_tree().process_frame
 	Run.start(Content.endless(), 4242)
 	Economy.setup(Run.chapter, 0.0, 0.0)
@@ -522,16 +592,79 @@ func _test_mobile_controls() -> void:
 	check(battle.mobile_controls.visible, "移动端控件默认可见")
 	battle.mobile_controls.joystick.changed.emit(Vector2(1.0, 0.0))
 	check(battle.hero_unit.touch_move.x > 0.9, "虚拟摇杆写入移动向量")
-	battle.mobile_controls.attack_button.emit_signal("button_down")
+	var controls: MobileControls = battle.mobile_controls
+	var attack_at := controls.attack_button.get_global_transform_with_canvas() * (controls.attack_button.size * 0.5)
+	_push_touch(2, attack_at, true)
 	check(battle.hero_unit.touch_attack, "攻击按钮按下写入按住状态")
-	battle.mobile_controls.attack_button.emit_signal("button_up")
-	check(not battle.hero_unit.touch_attack, "攻击按钮松开清除按住状态")
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit._manual_think(0.016)
+	check(battle.hero_unit.attack_cd > 0.0, "按住攻击时正常出手")
+	_push_touch(3, attack_at, false)
+	check(battle.hero_unit.touch_attack, "其他手指松开不打断按住攻击")
+	_push_touch(2, Vector2(12, 12), false)
+	check(not battle.hero_unit.touch_attack, "同一手指在按钮外松开立即结束连击")
+	_push_touch(2, attack_at, true)
+	_push_touch(2, attack_at, false)
+	battle.hero_unit.attack_cd = 0.0
+	battle.hero_unit._manual_think(0.016)
+	check(battle.hero_unit.attack_cd > 0.0, "同一物理帧内按下与松开仍能触发一次攻击")
+	battle.hero_unit.attack_cd = 0.0
+	GameClock.game_seconds += 0.25
+	battle.hero_unit._manual_think(0.016)
+	check(battle.hero_unit.attack_cd == 0.0, "松开后冷却结束也不再补发攻击")
+	_push_touch(2, attack_at, true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 2
+	drag.position = Vector2(12, 12)
+	get_tree().root.push_input(drag, true)
+	check(not battle.hero_unit.touch_attack, "手指滑出攻击键取消连击")
+	_push_touch(3, attack_at, true)
+	_push_touch(3, attack_at, false, true)
+	check(not battle.hero_unit.touch_attack, "系统取消触摸时清除攻击状态")
+	_push_touch(2, attack_at, true)
+	GameClock.set_modal_pause(true)
+	check(not battle.hero_unit.touch_attack, "暂停弹窗出现时清除按住状态")
+	GameClock.set_modal_pause(false)
+	_push_touch(2, attack_at, true)
+	controls.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not battle.hero_unit.touch_attack, "应用失焦时清除攻击状态")
+	var hero: HeroUnit = battle.hero_unit
+	hero.weapon_id = "bow"
+	hero.weapon = Content.weapon("bow")
+	hero.attack_cd = 0.0
+	_push_touch(3, attack_at, true)
+	hero._manual_think(0.016)
+	check(hero.bow_charging, "触屏按住弓攻击仍可蓄力")
+	GameClock.game_seconds += 0.55
+	_push_touch(3, attack_at, false, true)
+	hero._manual_think(0.016)
+	check(not hero.bow_charging and hero.attack_cd == 0.0, "系统取消触摸时丢弃蓄力，不发出箭")
+	GameClock.set_strategy(true)
+	controls._process(0.0)
+	battle.hud.refresh()
+	check(not controls.joystick.visible and controls.attack_button.disabled and controls.sprint_button.disabled,
+		"触屏战略模式不提供会被自动迎敌忽略的移动和普攻操作")
+	check(battle.hud.strategy_button.text == "英雄模式", "触屏模式按钮不显示键盘 Tab 提示")
+	_push_touch(2, attack_at, true)
+	check(not hero.touch_attack, "战略模式按普攻位置不会留下触屏攻击状态")
+	GameClock.set_strategy(false)
+	controls._process(0.0)
+	check(controls.joystick.visible and not controls.attack_button.disabled, "返回英雄模式恢复手动操作")
 	battle.hero_unit.set_touch_move(Vector2.ZERO)
 	battle.free()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	Platform.force_mobile = false
 	check(not is_instance_valid(battle), "移动端战斗已释放")
+
+
+func _push_touch(index: int, point: Vector2, pressed: bool, canceled: bool = false) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = point
+	event.pressed = pressed
+	event.canceled = canceled
+	get_tree().root.push_input(event, true)
 
 
 func _test_handheld_mode() -> void:
@@ -561,7 +694,7 @@ func _test_handheld_mode() -> void:
 	var vertical := false
 	for node: Node in chapters.find_children("*", "ScrollContainer", true, false):
 		for child: Node in node.get_children():
-			if child is VBoxContainer:
+			if child is GridContainer and (child as GridContainer).columns == 1:
 				vertical = true
 	check(vertical, "掌机章节列表改为单列滚动")
 	chapters.queue_free()

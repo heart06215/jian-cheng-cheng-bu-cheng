@@ -20,12 +20,14 @@ var pending_next_chapter: String = ""
 
 
 func can_start_chapter(chapter_id: String) -> bool:
+	if chapter_id == "endless":
+		return not Content.endless().is_empty()
 	return not Content.chapter(chapter_id).is_empty() and Meta.is_chapter_unlocked(chapter_id)
 
 
 func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 	pending_next_chapter = ""
-	var chapter: Dictionary = Content.chapter(chapter_id)
+	var chapter: Dictionary = Content.endless() if chapter_id == "endless" else Content.chapter(chapter_id)
 	if chapter.is_empty():
 		push_error("未知章节: " + chapter_id)
 		return false
@@ -43,17 +45,7 @@ func start_chapter(chapter_id: String, seed_value: int = 0) -> bool:
 
 
 func start_endless(seed_value: int = 0) -> bool:
-	var endless: Dictionary = Content.endless()
-	if endless.is_empty():
-		push_error("缺少无尽模式配置")
-		return false
-	pending_next_chapter = ""
-	last_chapter_id = "endless"
-	Run.start(endless, seed_value)
-	apply_run_bonuses(endless)
-	state = State.PREPARATION
-	_change_scene(SCENES.prep, String(endless.get("name", "无尽守城")), String(endless.get("era", "永昌烽火")))
-	return true
+	return start_chapter("endless", seed_value)
 
 
 func apply_run_bonuses(chapter: Dictionary) -> void:

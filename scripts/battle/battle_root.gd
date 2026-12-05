@@ -115,10 +115,12 @@ var hero_deaths: int = 0
 var input_lock_until_ms: int = 0
 var endless_boss_timer: float = 0.0
 var endless_bosses: int = 0
+var _endless_boss_roster: Array = []
 var charge_warning: Node3D = null
 var shake_amount: float = 0.0
 var _wall_shake_cd: float = 0.0
 var vfx_budget: int = 10
+var critical_vfx_budget: int = 4
 var pending_aoe: Array = []
 var far_horde: FarHorde = null
 var support_heal_tick: float = 0.0
@@ -155,6 +157,7 @@ const UNIT_BAR_HEIGHT := 0.020
 const UNIT_BAR_FILL_WIDTH := 0.21
 const UNIT_BAR_FILL_HEIGHT := 0.013
 var _queued_upgrade_picks: int = 0
+var _offered_upgrade_ids: Array[String] = []
 ## 首战操作提示：等开场三连抽结束后再弹，避免和过场/选卡叠在一起。
 var _controls_hint_pending: bool = false
 var _opening_cards_started: bool = false
@@ -239,11 +242,8 @@ func _ready() -> void:
 	boss_director.setup(Run.seed_value, String(chapter.get("boss_id", "")))
 	boss_name = String(boss_director.boss_cfg.get("name", ""))
 	if Run.is_endless():
-		var params: Dictionary = chapter.get("endless_params", {})
-		endless_boss_timer = float(params.get("boss_first", 75.0))
-		endless_bosses = 0
 		boss_director.spawned = true
-		boss_name = "无尽敌将"
+		_setup_endless_bosses()
 	rng.seed = hash(str(Run.seed_value) + "|battle")
 	AudioManager.play_battle_music(Run.chapter_id)
 	GameClock.reset()
@@ -294,6 +294,13 @@ func is_endless() -> bool:
 
 func endless_params() -> Dictionary:
 	return chapter.get("endless_params", {})
+
+
+func _endless_pressure_scale() -> float:
+	var params := endless_params()
+	var ramp := maxf(1.0, float(params.get("pressure_ramp_seconds", 600.0)))
+	return 1.0 + minf(battle_time, ramp) / 60.0 * float(params.get("scale_growth_per_minute", 0.08)) \
+		+ maxf(0.0, battle_time - ramp) / 60.0 * float(params.get("late_scale_growth_per_minute", 0.04))
 
 
 ## 战场边界：所有单位共用同一组坐标，避免英雄/友军/敌军各自硬编码。
@@ -357,8 +364,7 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = preset.ambient
+	LightingPreset.apply_ambient(env, preset, _quality_low)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = preset.exposure
 	env.ssao_enabled = _quality_tier == "high"
@@ -778,6 +784,14 @@ func _setup_allies() -> void:
 			slot_index += 1
 
 
+func _ally_attack_speed() -> float:
+	return 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste") + Run.modifier("army_haste")
+
+
+func _ally_ranged_damage_bonus() -> float:
+	return Run.modifier("ally_ranged_damage") + Run.modifier("ars_key_damage")
+
+
 func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	var unit_cfg: Dictionary = Content.unit(unit_id)
 	var route := Run.route_of(unit_id)
@@ -792,15 +806,16 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	# base_* 只含兵种基础值 × 路线/档次倍率；局内强化只乘一次，避免刷新时重复叠乘
 	var base_hp := float(unit_cfg.get("hp", 50.0)) * route_hp * tier_hp
 	var base_damage := float(unit_cfg.get("damage", 8.0)) * route_dmg * tier_dmg
+	var ranged := bool(unit_cfg.get("ranged", false))
 	var stats := {
 		"name": String(unit_cfg.get("name", unit_id)),
 		"hp": base_hp * (1.0 + Run.modifier("ally_hp")),
-		"damage": base_damage * (1.0 + Run.modifier("ally_damage") + (Run.modifier("ally_ranged_damage") if bool(unit_cfg.get("ranged", false)) else 0.0)),
+		"damage": base_damage * (1.0 + Run.modifier("ally_damage") + (_ally_ranged_damage_bonus() if ranged else 0.0)),
 		"range": float(unit_cfg.get("range", 2.0)),
 		"interval": float(unit_cfg.get("interval", 1.0)),
 		"speed": float(unit_cfg.get("speed", 3.0)),
 		"projectile_speed": float(unit_cfg.get("projectile_speed", 26.0)),
-		"ranged": bool(unit_cfg.get("ranged", false)),
+		"ranged": ranged,
 		"color": String(unit_cfg.get("color", "#c8c8a0")),
 		"scale": 1.0,
 		"radius": 0.45 * tier_visual,
@@ -818,7 +833,7 @@ func _spawn_ally(unit_id: String, anchor: Vector3) -> void:
 	ally.revive_wait = float(Content.balance_value("battle.ally_revive_wait", 14.0))
 	ally.anchor = anchor
 	ally.combat_offset = Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
-	ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
+	ally.attack_speed_mult = _ally_attack_speed()
 	ally.ai_tick_interval = 0.05 if Platform.is_mobile() else 0.0
 	if ally.visual != null:
 		# 档次体型固定：民兵/士兵/精英按 10% 阶梯放大，不再随机抖动。
@@ -921,6 +936,7 @@ func _process(delta: float) -> void:
 				str(Meta.reduced_vfx),
 			])
 	vfx_budget = 8 if _quality_low else (9 if _quality_medium else 10)
+	critical_vfx_budget = 4
 	damage_number_budget = 4 if _quality_low else (6 if _quality_medium else 12)
 	_wall_shake_cd = maxf(0.0, _wall_shake_cd - delta)
 	_sep_grid_timer -= delta
@@ -943,11 +959,7 @@ func _process(delta: float) -> void:
 	_projectile_cleanup -= delta
 	if _projectile_cleanup <= 0.0:
 		_projectile_cleanup = 0.5
-		var alive: Array[Node] = []
-		for node: Node in projectiles:
-			if is_instance_valid(node):
-				alive.append(node)
-		projectiles = alive
+		_prune_projectiles()
 	_tick_pending_aoe(d)
 	_update_camera(delta)
 	_update_occlusion(delta)
@@ -967,6 +979,8 @@ func _process(delta: float) -> void:
 		ally_order = ""
 		ally_order_until = -1.0
 	_update_last_stand_event()
+	if GameClock.is_modal_paused():
+		return
 	_update_chapter_events()
 	_maybe_start_mid_cards()
 	_update_ram_warning(d)
@@ -1129,7 +1143,8 @@ func _spawn_barrel_visual(pos: Vector3) -> Node3D:
 
 
 func _detonate_fire_barrel(point: Vector3, radius: float) -> void:
-	aoe_damage(CombatUnit.Team.ALLY, point, 150.0, radius, self)
+	explosion_damage(CombatUnit.Team.ALLY, point, 150.0, radius, self)
+	radius = explosion_radius(CombatUnit.Team.ALLY, radius)
 	for unit: CombatUnit in enemies.duplicate():
 		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= radius:
 			unit.apply_burn(8.0, 4.0)
@@ -1164,7 +1179,8 @@ func _update_chapter_events() -> void:
 	for i in count:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var offset := float(i / 2) * 2.0
-		spawn_enemy_at("raider", Vector3(side * (24.0 + offset), 0.0, -13.0), progress)
+		# 一次性的侧袭波有自己的名额，常规敌潮仍受画质档上限约束。
+		spawn_enemy_at("raider", Vector3(side * (24.0 + offset), 0.0, -13.0), progress, count)
 	if hud != null:
 		hud.show_toast(String(chapter.get("flank_event_text", "水门告急！")))
 		hud.flash_danger("水门侧袭", 3.0)
@@ -1201,14 +1217,20 @@ func _activate_last_stand() -> void:
 	for unit: CombatUnit in enemies:
 		if is_instance_valid(unit) and unit.alive:
 			unit.max_hp *= _enemy_hp_mult
-			unit.hp = unit.max_hp
+			unit.hp *= _enemy_hp_mult
 	if hud != null:
-		hud.show_toast("背水一战：全军伤害 +35% ｜ 敌军劫粮：敌方生命 +30%")
+		hud.show_toast("背水一战：主将与友军伤害 +35% ｜ 敌军生命上限 +30%")
 		hud.flash_danger("背水一战", 3.0)
+
+
+func last_stand_damage_multiplier() -> float:
+	return 1.35 if _last_stand_active else 1.0
 
 
 ## 英雄模式把鼠标藏起来，只保留准星式朝向；战略模式/暂停/菜单/卡牌/HUD 悬停时恢复系统指针。
 func _update_cursor() -> void:
+	if mobile_controls != null:
+		return
 	var show_cursor := ended or GameClock.is_strategy() or GameClock.is_modal_paused() or upgrade_open
 	if hud != null and (hud.is_info_open() or hud.has_hint_open() or hud._cutscene_skip.is_valid()):
 		show_cursor = true
@@ -1484,14 +1506,11 @@ func _tick_card_timers(d: float) -> void:
 		_ars_key_tick -= d
 		if _ars_key_tick <= 0.0:
 			_ars_key_tick = float(Run.grants.get("ars_key_every", 6.0))
-			for slot: TowerSlot in towers:
-				if is_instance_valid(slot):
-					slot.cooldown = 0.0
+			reset_tower_fire_cooldowns()
 			for ally: CombatUnit in allies:
 				if is_instance_valid(ally) and ally.alive and ally.is_ranged:
 					ally.attack_cd = 0.0
-			Run.add_temp_modifier("tower_damage", float(Run.grants.get("ars_key_pct", 1.0)), 1.0)
-			Run.add_temp_modifier("ally_ranged_damage", float(Run.grants.get("ars_key_pct", 1.0)), 1.0)
+			Run.add_temp_modifier("ars_key_damage", float(Run.grants.get("ars_key_pct", 1.0)), 1.0)
 			_refresh_from_modifiers()
 			if hud != null:
 				hud.show_toast("万箭齐发：塔与远程齐射！")
@@ -1539,12 +1558,14 @@ func _bas_key_shock() -> void:
 		hud.show_toast("以城为刃：城墙崩口放出冲击！")
 
 
-func count_burning_enemies() -> int:
+func burn_wind_attack_speed() -> float:
+	if not Run.grants.has("burn_wind"):
+		return 1.0
 	var count := 0
 	for unit: CombatUnit in enemies:
 		if is_instance_valid(unit) and unit.alive and unit.burn_stacks > 0:
 			count += 1
-	return count
+	return 1.0 + minf(0.45, float(count) * 0.03)
 
 
 func burn_detonate(target: CombatUnit) -> void:
@@ -1554,9 +1575,10 @@ func burn_detonate(target: CombatUnit) -> void:
 	target.burn_stacks = 0
 	target.burn_dps = 0.0
 	target.burn_until = -1.0
-	aoe_damage(CombatUnit.Team.ALLY, point, 120.0, 3.5, self)
-	spawn_aoe_effect(point, 3.5, Color(1.0, 0.42, 0.12))
-	spawn_skyfire(point, 3.5)
+	explosion_damage(CombatUnit.Team.ALLY, point, 120.0, 3.5, self)
+	var blast_radius := explosion_radius(CombatUnit.Team.ALLY, 3.5)
+	spawn_aoe_effect(point, blast_radius, Color(1.0, 0.42, 0.12))
+	spawn_skyfire(point, blast_radius)
 	if hud != null:
 		hud.show_toast("天火焚城：灼烧层数引爆！")
 
@@ -1564,7 +1586,7 @@ func burn_detonate(target: CombatUnit) -> void:
 ## 天火焚城：火油罐命中带灼烧的敌人时，引爆最近目标的全部层数。
 func firepot_ignite(team: int, point: Vector3, damage: float, radius: float, source: Node) -> void:
 	var detonate_target: CombatUnit = null
-	var best_distance := radius
+	var best_distance := explosion_radius(team, radius)
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	for unit: CombatUnit in pool:
 		if not is_instance_valid(unit) or not unit.alive or unit.burn_stacks <= 0:
@@ -1573,7 +1595,7 @@ func firepot_ignite(team: int, point: Vector3, damage: float, radius: float, sou
 		if distance <= best_distance:
 			best_distance = distance
 			detonate_target = unit
-	aoe_damage(team, point, damage, radius, source)
+	explosion_damage(team, point, damage, radius, source)
 	if detonate_target != null and is_instance_valid(detonate_target) and detonate_target.alive:
 		burn_detonate(detonate_target)
 
@@ -1603,7 +1625,13 @@ func control_burst(center: Vector3, radius: float, slow_factor: float, duration:
 func trigger_tower_volley() -> void:
 	for slot: TowerSlot in towers:
 		if is_instance_valid(slot):
-			slot.force_fire()
+			slot.force_fire(true)
+
+
+func reset_tower_fire_cooldowns() -> void:
+	for slot: TowerSlot in towers:
+		if is_instance_valid(slot):
+			slot.cooldown = 0.0
 
 
 func trigger_army_volley() -> void:
@@ -1663,7 +1691,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameClock.set_strategy(not GameClock.is_strategy())
 		if GameClock.is_strategy() and not Meta.has_flag("tutorial_strategy"):
 			Meta.set_flag("tutorial_strategy", true)
-			hud.show_toast("战略模式：战局流速放缓至 1/4，主将自动迎敌，可从容修城调塔")
+			hud.show_toast("战略模式：战局流速放缓至 1/4，主将自动迎敌，可修城或号令友军")
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -1848,7 +1876,7 @@ func separation_for(unit: CombatUnit) -> Vector3:
 	return push
 
 
-func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool = false, is_explosion: bool = false) -> float:
+func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool = false, is_explosion: bool = false, minimum_lifesteal: float = 0.0) -> float:
 	if ended or target == null or not is_instance_valid(target) or not target.alive:
 		return 0.0
 	if source == hero_unit:
@@ -1859,8 +1887,8 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 		var enemy_target := target as EnemyUnit
 		enemy_target.provoked_until = GameClock.game_seconds + 3.0
 		enemy_target.provoked_by = source as CombatUnit
-	if _last_stand_active and source != null and (source is HeroUnit or source is AllyUnit):
-		adjusted_amount *= 1.35
+	if source is HeroUnit or source is AllyUnit:
+		adjusted_amount *= last_stand_damage_multiplier()
 	if Run.grants.has("tower_sacrifice") and source != null and (source is HeroUnit or source is AllyUnit):
 		adjusted_amount *= 1.45
 	if source == hero_unit and Run.grants.has("opportunist"):
@@ -1877,7 +1905,7 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			adjusted_amount *= 1.4
 	if target is EnemyUnit:
 		var enemy := target as EnemyUnit
-		if (target is BossUnit or enemy.enemy_id == "raider" or enemy.siege) and Run.grants.has("damage_vs_elite"):
+		if target is BossUnit or enemy.enemy_id == "raider" or enemy.siege:
 			adjusted_amount *= 1.0 + float(Run.grants.get("damage_vs_elite", 0.0)) + Run.modifier("damage_vs_elite")
 		if target is BossUnit:
 			adjusted_amount *= 1.0 + Run.modifier("boss_damage")
@@ -1928,9 +1956,7 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 				_last_hitstop_ms = now
 				GameClock.hitstop(0.04)
 	if source == hero_unit and hero_unit != null and hero_unit.alive:
-		var steal := float(Run.grants.get("lifesteal", 0.0))
-		if Run.grants.has("blood_whirl"):
-			steal = maxf(steal, 0.25)
+		var steal := maxf(float(Run.grants.get("lifesteal", 0.0)), minimum_lifesteal)
 		if steal > 0.0:
 			hero_unit.heal(lost * steal)
 			spawn_damage_number(hero_unit.global_position, lost * steal, Color(0.55, 0.9, 0.55))
@@ -1954,7 +1980,7 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			if Run.grants.has("kill_cd"):
 				hero_unit.reduce_cooldowns(0.4)
 		if not (target is HeroUnit):
-			_handle_kill(target, source, is_explosion)
+			_handle_kill(target, source, amount if is_explosion else 0.0)
 		_queue_resolution()
 	return lost
 
@@ -1965,6 +1991,8 @@ func apply_on_hit(target: CombatUnit, effects: Dictionary, source: Node) -> void
 	var allied_source := source_team(source) == CombatUnit.Team.ALLY
 	if bool(effects.get("frost", false)):
 		target.apply_slow(0.5 if allied_source and Run.grants.has("frost_fan") else 0.65, 2.5)
+	if bool(effects.get("ctl_trip", false)):
+		target.apply_slow(float(Run.grants.get("ctl_trip_slow", 0.44)), float(Run.grants.get("ctl_trip_dur", 3.0)))
 	if bool(effects.get("burn", false)):
 		var burn_dps := 3.0
 		if allied_source and Run.grants.has("flame_pierce"):
@@ -1994,42 +2022,50 @@ func _record_damage(source: Node, amount: float) -> void:
 
 
 func aoe_damage(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null) -> void:
+	_damage_in_radius(team, point, damage, radius, source, exclude, false)
+
+
+func explosion_radius(team: int, radius: float) -> float:
+	return radius * (1.0 + Run.modifier("blast_radius")) if team == CombatUnit.Team.ALLY else radius
+
+
+func explosion_damage(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null, damage_already_scaled: bool = false) -> void:
 	var player_blast := team == CombatUnit.Team.ALLY
-	if player_blast:
+	if player_blast and not damage_already_scaled:
 		damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
-		radius *= 1.0 + Run.modifier("blast_radius")
+	_damage_in_radius(team, point, damage, explosion_radius(team, radius), source, exclude, player_blast)
+
+
+func _damage_in_radius(team: int, point: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit, player_blast: bool) -> void:
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
-	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
+	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive and hero_unit != exclude:
 		var hero_dist := point.distance_to(hero_unit.global_position)
 		if hero_dist <= radius:
-			apply_damage(source, hero_unit, damage, false, true)
+			apply_damage(source, hero_unit, damage)
+	var knockback := Run.modifier("blast_knockback") if player_blast else 0.0
 	var snapshot: Array[CombatUnit] = pool.duplicate()
 	for unit: CombatUnit in snapshot:
 		if not is_instance_valid(unit) or not unit.alive or unit == exclude:
 			continue
 		# 圆形预警与命中都用同一半径：圆心进入圈内才算命中，边界不额外放宽。
 		if point.distance_to(unit.global_position) <= radius:
-			apply_damage(source, unit, damage, false, true)
-			if player_blast and Run.modifier("blast_knockback") > 0.0:
+			apply_damage(source, unit, damage, false, player_blast)
+			if knockback > 0.0 and unit.alive:
 				var push := unit.global_position - point
 				push.y = 0.0
 				if push.length() > 0.05:
-					unit.apply_knockback(push.normalized(), Run.modifier("blast_knockback"))
+					unit.apply_knockback(push.normalized(), knockback)
 
 
 ## 直线冲锋的扫掠命中：到线段的最短距离进入半径即算命中。
 func aoe_damage_segment(team: int, from: Vector3, to: Vector3, damage: float, radius: float, source: Node, exclude: CombatUnit = null, hit_once: Variant = null) -> void:
-	var player_blast := team == CombatUnit.Team.ALLY
-	if player_blast:
-		damage *= 1.0 + float(Run.grants.get("blast_powder", 0.0)) + Run.modifier("blast_damage")
-		radius *= 1.0 + Run.modifier("blast_radius")
 	var hit_log: Dictionary = hit_once if hit_once is Dictionary else {}
 	var track_once := hit_once is Dictionary
 	var pool: Array[CombatUnit] = enemies if team == CombatUnit.Team.ALLY else allies
 	if team == CombatUnit.Team.ENEMY and hero_unit != null and hero_unit.alive:
 		var hero_id := hero_unit.get_instance_id()
 		if (not track_once or not hit_log.has(hero_id)) and _flat_distance_to_segment(hero_unit.global_position, from, to) <= radius:
-			apply_damage(source, hero_unit, damage, false, true)
+			apply_damage(source, hero_unit, damage)
 			if track_once:
 				hit_log[hero_id] = true
 	var snapshot: Array[CombatUnit] = pool.duplicate()
@@ -2040,15 +2076,9 @@ func aoe_damage_segment(team: int, from: Vector3, to: Vector3, damage: float, ra
 		if track_once and hit_log.has(unit_id):
 			continue
 		if _flat_distance_to_segment(unit.global_position, from, to) <= radius:
-			apply_damage(source, unit, damage, false, true)
+			apply_damage(source, unit, damage)
 			if track_once:
 				hit_log[unit_id] = true
-			if player_blast and Run.modifier("blast_knockback") > 0.0:
-				var closest := _closest_point_on_segment_xz(unit.global_position, from, to)
-				var push := unit.global_position - closest
-				push.y = 0.0
-				if push.length() > 0.05:
-					unit.apply_knockback(push.normalized(), Run.modifier("blast_knockback"))
 
 
 func _closest_point_on_segment_xz(point: Vector3, from: Vector3, to: Vector3) -> Vector3:
@@ -2367,7 +2397,7 @@ func boss_break_shock(point: Vector3, radius: float = 4.5, source: Node = null) 
 
 
 func spawn_last_stand(point: Vector3) -> void:
-	_spawn_glb_vfx(VFX_LAST_STAND, point, 1.0, "play", 1.1)
+	_spawn_glb_vfx(VFX_LAST_STAND, point, 1.0, "play", 1.1, true)
 
 
 func spawn_skyfire(point: Vector3, radius: float = 3.5) -> void:
@@ -2539,7 +2569,7 @@ func spawn_bounce_hit(point: Vector3) -> void:
 
 
 ## 英雄武器技能专属演出；Sol 资产未到位时用现有程序化刀光/冲击保底。
-func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radius: float, dash_length: float = 9.0) -> void:
+func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radius: float, path_length: float = 9.0) -> void:
 	var path := ""
 	match weapon_id:
 		"sword":
@@ -2561,11 +2591,9 @@ func spawn_hero_skill_vfx(weapon_id: String, point: Vector3, facing: float, radi
 		if node != null:
 			node.rotation.y = facing
 			# 破阵突刺/五雷的 GLB 原点在长度中点，向前推半长再播放。
-			if weapon_id == "spear":
-				node.position += Vector3(sin(facing), 0.0, cos(facing)) * (dash_length * 0.5)
-				node.scale.z = maxf(0.01, dash_length / 9.0)
-			elif weapon_id == "miaodao":
-				node.position = point + Vector3(sin(facing), 0.0, cos(facing)) * 4.5 + Vector3(0, 0.06, 0)
+			if weapon_id == "spear" or weapon_id == "miaodao":
+				node.position += Vector3(sin(facing), 0.0, cos(facing)) * (path_length * 0.5)
+				node.scale.z = maxf(0.01, path_length / 9.0)
 			if weapon_id == "sword":
 				node.scale = Vector3.ONE * clampf(radius / 5.5, 0.8, 1.4)
 			elif weapon_id == "bow" or weapon_id == "firelance":
@@ -2858,10 +2886,13 @@ func spawn_death_burst(point: Vector3, effect_color: Color, boss: bool = false) 
 
 
 func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name: String = "play", fallback_life: float = 0.9, critical: bool = false) -> Node3D:
-	# critical：滚木/火油等主动战法的反馈，低特效模式下也必须看得见。
-	if (Meta.reduced_vfx and not critical) or vfx_budget <= 0 or not ResourceLoader.exists(path):
+	# 主动技能和战法拥有独立预算，避免普通箭矢、命中尘雾挤掉反馈。
+	if not ResourceLoader.exists(path):
 		return null
-	vfx_budget -= 1
+	if critical and critical_vfx_budget <= 0:
+		return null
+	if not critical and (Meta.reduced_vfx or vfx_budget <= 0):
+		return null
 	var packed: Resource = _effect_scene_cache.get(path)
 	if packed == null:
 		packed = load(path)
@@ -2871,6 +2902,10 @@ func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name
 	var node := (packed as PackedScene).instantiate() as Node3D
 	if node == null:
 		return null
+	if critical:
+		critical_vfx_budget -= 1
+	else:
+		vfx_budget -= 1
 	add_child(node)
 	node.position = point
 	node.scale = Vector3.ONE * effect_scale
@@ -2880,10 +2915,35 @@ func _spawn_glb_vfx(path: String, point: Vector3, effect_scale: float, anim_name
 	if player != null and player.has_animation(anim_name):
 		player.play(anim_name)
 		life = maxf(0.2, player.get_animation(anim_name).length + 0.08)
-	var cleanup := node.create_tween()
-	cleanup.tween_interval(life)
-	cleanup.tween_callback(node.queue_free)
+	if critical:
+		var clock := ActiveEffectClock.new()
+		clock.name = "ActiveEffectClock"
+		clock.player = player
+		clock.remaining = life
+		node.add_child(clock)
+	else:
+		var cleanup := node.create_tween()
+		cleanup.tween_interval(life)
+		cleanup.tween_callback(node.queue_free)
 	return node
+
+
+class ActiveEffectClock extends Node:
+	var player: AnimationPlayer
+	var remaining: float
+
+	func _ready() -> void:
+		process_priority = -1
+		if player != null:
+			player.speed_scale = GameClock.time_scale()
+
+	func _process(delta: float) -> void:
+		var speed := GameClock.time_scale() if GameClock.running else 0.0
+		if player != null:
+			player.speed_scale = speed
+		remaining -= delta * speed
+		if remaining <= 0.0:
+			get_parent().queue_free()
 
 
 func spawn_revive_effect(point: Vector3) -> void:
@@ -3148,7 +3208,7 @@ func has_living_defenders() -> bool:
 	return false
 
 
-func _handle_kill(unit: CombatUnit, source: Node = null, is_explosion: bool = false) -> void:
+func _handle_kill(unit: CombatUnit, source: Node = null, explosion_amount: float = 0.0) -> void:
 	if unit.team == CombatUnit.Team.ENEMY:
 		kills += 1
 		if source == hero_unit and hero_unit != null:
@@ -3169,14 +3229,17 @@ func _handle_kill(unit: CombatUnit, source: Node = null, is_explosion: bool = fa
 				for ally: CombatUnit in allies:
 					if is_instance_valid(ally) and ally.alive:
 						ally.heal(ally.max_hp * heal_pct)
-		if source is AllyUnit and (source as AllyUnit).is_ranged and Run.grants.has("blast_gunfire"):
+		if explosion_amount <= 0.0 and source is AllyUnit and (source as AllyUnit).is_ranged and Run.grants.has("blast_gunfire"):
 			if randf() < float(Run.grants.get("blast_gunfire", 0.4)):
-				aoe_damage(CombatUnit.Team.ALLY, unit.global_position, float(Run.grants.get("blast_gunfire_dmg", 30.0)), float(Run.grants.get("blast_gunfire_radius", 2.6)), self)
-				spawn_aoe_effect(unit.global_position, float(Run.grants.get("blast_gunfire_radius", 2.6)), Color(1.0, 0.55, 0.2))
-		if Run.grants.has("blast_key") and is_explosion and _blast_chain_depth == 0:
+				var gunfire_radius := float(Run.grants.get("blast_gunfire_radius", 2.6))
+				explosion_damage(CombatUnit.Team.ALLY, unit.global_position, float(Run.grants.get("blast_gunfire_dmg", 30.0)), gunfire_radius, self)
+				spawn_aoe_effect(unit.global_position, explosion_radius(CombatUnit.Team.ALLY, gunfire_radius), Color(1.0, 0.55, 0.2))
+		if Run.grants.has("blast_key") and explosion_amount > 0.0 and _blast_chain_depth == 0:
 			_blast_chain_depth = 1
-			aoe_damage(CombatUnit.Team.ALLY, unit.global_position, 60.0 * float(Run.grants.get("blast_key_pct", 1.0)), float(Run.grants.get("blast_key_radius", 3.2)), self)
-			spawn_aoe_effect(unit.global_position, float(Run.grants.get("blast_key_radius", 3.2)), Color(1.0, 0.45, 0.15))
+			var chain_amount := explosion_amount * float(Run.grants.get("blast_key_pct", 1.0))
+			var chain_radius := float(Run.grants.get("blast_key_radius", 3.2))
+			explosion_damage(CombatUnit.Team.ALLY, unit.global_position, chain_amount, chain_radius, source, unit, true)
+			spawn_aoe_effect(unit.global_position, explosion_radius(CombatUnit.Team.ALLY, chain_radius), Color(1.0, 0.45, 0.15))
 			_blast_chain_depth = 0
 		if Run.grants.has("burn_spread") and unit.burn_stacks > 0:
 			for other: CombatUnit in enemies.duplicate():
@@ -3194,11 +3257,11 @@ func _handle_kill(unit: CombatUnit, source: Node = null, is_explosion: bool = fa
 		if Run.grants.has("martyr_bomb"):
 			var bomb_radius := float(Run.grants.get("blast_martyr_radius", 3.2))
 			var bomb_damage := float(Run.grants.get("blast_martyr_dmg", 95.0)) if Run.grants.has("blast_martyr_dmg") else 95.0
-			aoe_damage(CombatUnit.Team.ALLY, unit.global_position, bomb_damage, bomb_radius, self)
-			spawn_aoe_effect(unit.global_position, bomb_radius, Color(1.0, 0.48, 0.18))
+			explosion_damage(CombatUnit.Team.ALLY, unit.global_position, bomb_damage, bomb_radius, self)
+			spawn_aoe_effect(unit.global_position, explosion_radius(CombatUnit.Team.ALLY, bomb_radius), Color(1.0, 0.48, 0.18))
 		if Run.grants.has("martyr_frenzy"):
 			Run.add_modifier("ally_damage", 0.08)
-			Run.add_modifier("ally_haste", 0.08)
+			Run.add_modifier("army_haste", 0.08)
 			Run.add_modifier("hero_damage", 0.08)
 			_refresh_from_modifiers()
 		_ally_deaths += 1
@@ -3247,6 +3310,14 @@ func projectile_muzzle(source: Node) -> Vector3:
 	return Vector3.ZERO
 
 
+func _prune_projectiles() -> void:
+	var active: Array[Node] = []
+	for projectile: Node in projectiles:
+		if is_instance_valid(projectile) and not projectile.is_queued_for_deletion():
+			active.append(projectile)
+	projectiles = active
+
+
 func spawn_projectile_ray(
 	source: Node,
 	origin: Vector3,
@@ -3268,7 +3339,9 @@ func spawn_projectile_ray(
 	bounce_count: int = -1
 ) -> Projectile:
 	if projectiles.size() >= projectile_limit:
-		return null
+		_prune_projectiles()
+		if projectiles.size() >= projectile_limit:
+			return null
 	var firearm := _is_firearm_source(source)
 	if firearm:
 		# 复用 ART-005 的枪口烟，放大并前移到枪管口外，避免被角色身体挡住。
@@ -3343,7 +3416,7 @@ func recycle_enemy(unit: Node) -> void:
 	_enemy_pool[enemy.enemy_id] = bucket
 
 
-func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) -> void:
+func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3, event_slots: int = 0) -> void:
 	if ended:
 		return
 	world_pos = arena_clamp_point(world_pos)
@@ -3351,15 +3424,14 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	for existing: CombatUnit in enemies:
 		if is_instance_valid(existing) and existing.alive and not (existing is BossUnit):
 			normal_count += 1
-	if normal_count >= enemy_alive_cap:
+	if normal_count >= enemy_alive_cap + event_slots:
 		return
 	var cfg: Dictionary = Content.enemy(type_id)
 	if cfg.is_empty():
 		return
 	var scale := float(chapter.get("enemy_scale", 1.0))
 	if Run.is_endless():
-		var params: Dictionary = endless_params()
-		scale *= minf(float(params.get("max_scale", 2.2)), 1.0 + (battle_time / 60.0) * float(params.get("scale_growth_per_minute", 0.08)))
+		scale *= _endless_pressure_scale()
 	var hp_scale := scale * (1.0 + 0.5 * progress) * _enemy_hp_mult
 	var stats := {
 		"name": String(cfg.get("name", type_id)),
@@ -3410,19 +3482,31 @@ func spawn_enemy_at(type_id: String, world_pos: Vector3, progress: float = 0.3) 
 	enemies_spawned += 1
 
 
+func _boss_hp_factor() -> float:
+	return 1.0 - clampf(Run.modifier("boss_max_hp_reduction"), 0.0, 0.6)
+
+
 func spawn_boss(cfg: Dictionary) -> void:
 	boss_fought = true
 	var scale := float(chapter.get("enemy_scale", 1.0))
+	var hp_scale := scale
+	var damage_scale := scale
+	var poise_scale := 1.0
+	var skill_damage_scale := 1.0
 	if Run.is_endless():
-		var params: Dictionary = endless_params()
-		scale *= minf(float(params.get("max_scale", 2.2)), 1.0 + (battle_time / 60.0) * float(params.get("scale_growth_per_minute", 0.08)))
+		var params := endless_params()
+		var pressure := _endless_pressure_scale()
+		hp_scale *= pressure * (1.0 + endless_bosses * float(params.get("boss_hp_per_round", 0.22)))
+		damage_scale *= pressure * (1.0 + endless_bosses * float(params.get("boss_damage_per_round", 0.12)))
+		poise_scale += endless_bosses * float(params.get("boss_poise_per_round", 0.10))
+		skill_damage_scale = damage_scale
 	var model_path := String(cfg.get("model_path", ""))
 	if model_path != "" and not ResourceLoader.exists(model_path):
 		model_path = String(cfg.get("fallback_model_path", model_path))
 	var stats := {
 		"name": String(cfg.get("name", "主将")),
-		"hp": float(cfg.get("hp", 2000.0)) * scale * _enemy_hp_mult * (1.0 - clampf(Run.modifier("boss_max_hp_reduction"), 0.0, 0.6)),
-		"damage": float(cfg.get("damage", 30.0)) * scale,
+		"hp": float(cfg.get("hp", 2000.0)) * hp_scale * _enemy_hp_mult * _boss_hp_factor(),
+		"damage": float(cfg.get("damage", 30.0)) * damage_scale,
 		"range": float(cfg.get("range", 3.0)),
 		"interval": float(cfg.get("interval", 1.1)),
 		"speed": float(cfg.get("speed", 3.2)),
@@ -3436,6 +3520,10 @@ func spawn_boss(cfg: Dictionary) -> void:
 	boss = BossUnit.new()
 	boss.battlefield = self
 	boss.configure_boss(cfg, CombatUnit.Team.ENEMY, stats)
+	boss.poise_max *= poise_scale
+	boss.poise = boss.poise_max
+	boss.skill_damage_scale = skill_damage_scale
+	boss_name = boss.display_name
 	# 用户要求：Boss 身高只到普通小兵的 1.5 倍；按模型实际高度归一，不再固定 300%。
 	var boss_scale := BOSS_TARGET_HEIGHT / maxf(0.1, boss.visual_height())
 	boss.scale_body(clampf(boss_scale, 0.35, 1.2))
@@ -3456,8 +3544,9 @@ func spawn_boss(cfg: Dictionary) -> void:
 		if hud != null:
 			hud.show_toast("迎敌：全军伤害提升 %d%%！" % int(pct * 100.0))
 	if hud != null:
-		hud.show_toast("敌将登场：" + String(cfg.get("name", "")))
-		hud.flash_danger("敌将登场", 2.5)
+		var arrival := "第%d轮敌将" % (endless_bosses + 1) if Run.is_endless() else "敌将登场"
+		hud.show_toast(arrival + " · " + boss_name)
+		hud.flash_danger(arrival, 2.5)
 
 
 # ---------------------------------------------------------------- 升级
@@ -3485,6 +3574,8 @@ func _card_available(card: Dictionary) -> bool:
 		var weapon_type := String(Content.weapon(Run.hero_weapon).get("type", "melee"))
 		if weapon_type != "melee":
 			return false
+	if Run.grants.has("tower_sacrifice") and (card.has("requires_tower") or bool(card.get("requires_tower_fire", false))):
+		return false
 	if card.has("requires_tower"):
 		var needed := String(card["requires_tower"])
 		var found := false
@@ -3548,6 +3639,8 @@ func _offer_upgrade_batch(count: int) -> void:
 	_queued_upgrade_picks += count
 	if not upgrade_open:
 		_offer_upgrade()
+		if not upgrade_open:
+			_queued_upgrade_picks = 0
 
 
 func _cards_with_tags(pool: Array, tags: Array) -> Array:
@@ -3591,24 +3684,28 @@ func _weighted_pick(pool: Array, rng: RandomNumberGenerator) -> Dictionary:
 	return pool[pool.size() - 1] as Dictionary
 
 
-func _offer_upgrade(consume_threshold: bool = true) -> void:
-	_dismiss_controls_hint()
+func _available_combat_upgrades() -> Array:
+	var cards: Array = []
+	for card: Dictionary in Content.upgrades_for_phase("combat"):
+		if _card_available(card):
+			cards.append(card)
+	return cards
+
+
+func _offer_upgrade(reroll: bool = false) -> void:
 	if ended or upgrade_open:
 		return
-	var pool: Array = Content.upgrades_for_phase("combat")
+	var pool := _available_combat_upgrades()
 	if pool.is_empty():
 		return
+	_dismiss_controls_hint()
 	# 连抽 3 张时击杀数不变；必须把每次 offer 的序号混入种子，否则同一批会重复同一组三选一。
 	var rng := Run.rng_tag("upgrade_%d_%d_%d" % [kills, reroll_count, _upgrade_offer_index])
 	_upgrade_offer_index += 1
 	var picks: Array = []
-	var remaining: Array = []
-	for entry: Variant in pool:
-		if entry is Dictionary and _card_available(entry):
-			remaining.append(entry)
-	if remaining.is_empty():
-		push_warning("强化池无可用卡牌")
-		return
+	var remaining := pool.duplicate()
+	if reroll:
+		remaining = pool.filter(func(card: Dictionary) -> bool: return not _offered_upgrade_ids.has(String(card["id"])))
 	var specialization: Array = []
 	for entry: Variant in remaining:
 		if entry is Dictionary and (entry.has("requires_weapon") or entry.has("requires_tower")):
@@ -3656,6 +3753,12 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 		var extra_card := _weighted_pick(remaining, rng)
 		picks.append(extra_card)
 		remaining.erase(extra_card)
+	if reroll and picks.size() < 3:
+		remaining = pool.filter(func(card: Dictionary) -> bool: return _offered_upgrade_ids.has(String(card["id"])))
+		while picks.size() < 3 and not remaining.is_empty():
+			var previous_card := _weighted_pick(remaining, rng)
+			picks.append(previous_card)
+			remaining.erase(previous_card)
 	upgrade_open = true
 	if _smoke:
 		apply_upgrade(picks[0])
@@ -3663,12 +3766,19 @@ func _offer_upgrade(consume_threshold: bool = true) -> void:
 		upgrade_open = false
 		return
 	GameClock.set_modal_pause(true)
+	_offered_upgrade_ids.clear()
+	for card: Dictionary in picks:
+		_offered_upgrade_ids.append(String(card["id"]))
 	var reroll_cost: Dictionary = Content.balance_value("battle.reroll_cost", {"gold": 40})
-	hud.show_upgrade(picks, _on_upgrade_picked, _reroll_upgrade, "换一批（" + UIKit.cost_text(reroll_cost) + "）", Economy.can_afford(reroll_cost))
+	var can_change := pool.size() > picks.size()
+	var reroll_label := "换一批（" + UIKit.cost_text(reroll_cost) + "）" if can_change else "暂无其他可用战法"
+	hud.show_upgrade(picks, _on_upgrade_picked, _reroll_upgrade, reroll_label, can_change and Economy.can_afford(reroll_cost))
 
 
 func _reroll_upgrade() -> void:
 	if not upgrade_open:
+		return
+	if not _available_combat_upgrades().any(func(card: Dictionary) -> bool: return not _offered_upgrade_ids.has(String(card["id"]))):
 		return
 	var cost: Dictionary = Content.balance_value("battle.reroll_cost", {"gold": 40})
 	if not Economy.try_spend(cost):
@@ -3678,7 +3788,7 @@ func _reroll_upgrade() -> void:
 	reroll_count += 1
 	hud.hide_upgrade()
 	upgrade_open = false
-	_offer_upgrade(false)
+	_offer_upgrade(true)
 
 
 func _dismiss_controls_hint() -> void:
@@ -3735,6 +3845,7 @@ func _on_upgrade_picked(card: Dictionary) -> void:
 
 
 func apply_upgrade(card: Dictionary) -> void:
+	var boss_hp_factor := _boss_hp_factor()
 	var effects: Dictionary = card.get("effects", {})
 	for key: String in effects.keys():
 		Run.add_modifier(key, float(effects[key]))
@@ -3763,6 +3874,10 @@ func apply_upgrade(card: Dictionary) -> void:
 		"desc": String(card.get("desc", "")),
 	})
 	Run.refresh_bonds()
+	if is_instance_valid(boss) and boss.alive:
+		var hp_scale := _boss_hp_factor() / boss_hp_factor
+		boss.max_hp *= hp_scale
+		boss.hp *= hp_scale
 	_check_evolutions()
 	_refresh_from_modifiers()
 	if hero_unit != null:
@@ -3803,17 +3918,16 @@ func _refresh_from_modifiers() -> void:
 	if hero_unit != null:
 		hero_unit.refresh_modifiers()
 	for ally: CombatUnit in allies:
-		if not is_instance_valid(ally) or not ally.alive:
+		if not is_instance_valid(ally):
 			continue
 		var hp_ratio_value := ally.hp_ratio()
-		ally.attack_damage = ally.base_damage * (1.0 + Run.modifier("ally_damage") + (Run.modifier("ally_ranged_damage") if ally.is_ranged else 0.0))
+		ally.attack_damage = ally.base_damage * (1.0 + Run.modifier("ally_damage") + (_ally_ranged_damage_bonus() if ally.is_ranged else 0.0))
 		ally.max_hp = ally.base_hp * (1.0 + Run.modifier("ally_hp"))
-		ally.hp = maxf(1.0, ally.max_hp * hp_ratio_value)
+		if ally.alive:
+			ally.hp = maxf(1.0, ally.max_hp * hp_ratio_value)
+		ally.attack_speed_mult = _ally_attack_speed()
 	if hero_unit != null:
 		hero_unit.damage_reduction = float(Run.grants.get("hero_armor", 0.0))
-	for ally: CombatUnit in allies:
-		if is_instance_valid(ally):
-			ally.attack_speed_mult = 1.0 + float(Run.grants.get("ally_haste", 0.0)) + Run.modifier("ally_haste")
 	if defense != null:
 		defense.repair_ratio_bonus = Run.modifier("repair_ratio")
 		defense.repair_discount = Run.modifier("repair_discount")
@@ -3959,6 +4073,9 @@ func can_accept_combat_input() -> bool:
 		return false
 	if Time.get_ticks_msec() < input_lock_until_ms:
 		return false
+	# 触控战斗按钮走自身指针捕获，不受触屏模拟鼠标的 GUI 悬停影响。
+	if mobile_controls != null:
+		return hud == null or (not hud.is_info_open() and not hud._cutscene_skip.is_valid())
 	var viewport := get_viewport()
 	if viewport == null:
 		return true
@@ -4009,25 +4126,33 @@ func on_construction_finished() -> void:
 		hud.show_toast("改造完成")
 
 
+func _setup_endless_bosses() -> void:
+	endless_boss_timer = float(endless_params().get("boss_first", 60.0))
+	endless_bosses = 0
+	_endless_boss_roster = Content.list_of("bosses").duplicate()
+	var order_rng := Run.rng_tag("endless_boss_rotation")
+	for index in range(_endless_boss_roster.size() - 1, 0, -1):
+		var pick := order_rng.randi_range(0, index)
+		var entry: Variant = _endless_boss_roster[index]
+		_endless_boss_roster[index] = _endless_boss_roster[pick]
+		_endless_boss_roster[pick] = entry
+
+
 func _tick_endless_boss(d: float) -> void:
-	if boss != null and is_instance_valid(boss) and boss.alive:
+	if d <= 0.0 or ended or defense.broken or _endless_boss_roster.is_empty():
+		return
+	if is_instance_valid(boss) and boss.alive:
 		return
 	endless_boss_timer = maxf(0.0, endless_boss_timer - d)
 	if endless_boss_timer > 0.0:
 		return
-	var bosses: Array = Content.list_of("bosses")
-	if bosses.is_empty():
-		return
-	var pick_rng := Run.rng_tag("endless_boss_%d" % endless_bosses)
-	var index := pick_rng.randi_range(0, bosses.size() - 1)
-	var cfg: Dictionary = bosses[index]
-	spawn_boss(cfg)
-	if hud != null:
-		hud.show_toast("无尽敌将登场：" + String(cfg.get("name", "敌将")))
+	spawn_boss(_endless_boss_roster[endless_bosses % _endless_boss_roster.size()])
 
 
 func on_boss_killed(unit: Node) -> void:
 	if ended or _boss_killed_end:
+		return
+	if Run.is_endless() and unit != boss:
 		return
 	clear_pending_aoe(unit)
 	clear_charge_warning()
@@ -4035,10 +4160,11 @@ func on_boss_killed(unit: Node) -> void:
 	print("[战斗] 主将击杀，剩余敌人=%d" % enemies.size())
 	if Run.is_endless():
 		endless_bosses += 1
-		var params: Dictionary = endless_params()
-		endless_boss_timer = float(params.get("boss_interval", 90.0))
+		var params := endless_params()
+		endless_boss_timer = maxf(float(params.get("boss_min_interval", 18.0)),
+			float(params.get("boss_interval", 45.0)) - (endless_bosses - 1) * float(params.get("boss_interval_step", 4.0)))
 		if hud != null:
-			hud.show_toast("敌将退却！下一名敌将将在约 %d 秒后归来" % int(endless_boss_timer))
+			hud.show_toast("已击退第%d轮敌将，下一轮 %d 秒后来袭" % [endless_bosses, ceili(endless_boss_timer)])
 		AudioManager.play_battle_music("endless")
 		return
 	# 第 1 章是撤离关：击退柳龙光只减轻压力，不提前结束。
