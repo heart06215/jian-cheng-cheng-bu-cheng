@@ -710,11 +710,35 @@ func _test_tactics_vfx() -> void:
 	Economy.setup(Run.chapter, 0.0, 0.0)
 	var battle: Node3D = load("res://scenes/battle/battle.tscn").instantiate()
 	add_child(battle)
+	battle.waves_enabled = false
 	await get_tree().process_frame
 	battle.spawn_rolling_logs(Vector3(0, 0, -10))
 	battle.spawn_fire_barrel(Vector3(0, 0, -8), 5.0)
 	check(battle.find_child("LogRollFX", true, false) != null, "低特效下滚木仍有可见表现")
 	check(battle.find_child("FireBarrelFX", true, false) != null, "低特效下火油仍有可见表现")
+	# 战略视角：战法应自动选中远处敌群，而不是砸在固定空地上。
+	Economy.stock = {"food": 9000.0, "materials": 9000.0, "gold": 9000.0}
+	GameClock.set_modal_pause(false)
+	GameClock.set_strategy(true)
+	battle.spawn_enemy_at("grunt", Vector3(0, 0, FortBuilder.WALL_Z + 22.0), 0.0)
+	var far_enemy: CombatUnit = battle.enemies[battle.enemies.size() - 1]
+	far_enemy.max_hp = 100000.0
+	far_enemy.hp = 100000.0
+	var before_log := far_enemy.hp
+	battle.use_rolling_logs()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(far_enemy.hp < before_log, "战略模式滚木自动命中远处敌群")
+	for unit: CombatUnit in battle.enemies:
+		if unit != far_enemy:
+			unit.alive = false
+			unit.hp = 0.0
+	var before_fire := far_enemy.hp
+	battle.use_fire_barrel()
+	for i in 80:
+		await get_tree().process_frame
+	check(far_enemy.hp < before_fire, "战略模式火油自动命中远处敌群")
+	GameClock.set_strategy(false)
 	Meta.reduced_vfx = false
 	battle.free()
 	await get_tree().process_frame

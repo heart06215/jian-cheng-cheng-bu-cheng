@@ -469,7 +469,7 @@ func _setup_weather(env: Environment) -> void:
 		env.fog_light_color = Color(0.52, 0.58, 0.64)
 	elif weather == "wind":
 		env.fog_density = 0.005
-		env.ambient_light_energy = 0.4
+		env.ambient_light_energy = maxf(0.55, env.ambient_light_energy * 0.85)
 		env.fog_light_color = Color(0.5, 0.53, 0.56)
 
 
@@ -1043,6 +1043,33 @@ func use_ally_order(order: String) -> bool:
 	return true
 
 
+## 战法自动选点：在指定纵深带内找敌人最密集的落点；没有目标时返回 ZERO。
+func _best_tactic_point(radius: float, z_min: float, z_max: float) -> Vector3:
+	var snapshot: Array[CombatUnit] = enemies.duplicate()
+	var best := Vector3.ZERO
+	var best_score := 0
+	var best_wall_dist := INF
+	for unit: CombatUnit in snapshot:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		var p := unit.global_position
+		if p.z < z_min or p.z > z_max:
+			continue
+		var score := 0
+		for other: CombatUnit in snapshot:
+			if not is_instance_valid(other) or not other.alive:
+				continue
+			var q := other.global_position
+			if Vector2(p.x - q.x, p.z - q.z).length() <= radius:
+				score += 1
+		var wall_dist := absf(p.z - FortBuilder.WALL_Z)
+		if score > best_score or (score == best_score and wall_dist < best_wall_dist):
+			best_score = score
+			best_wall_dist = wall_dist
+			best = Vector3(p.x, 0.0, p.z)
+	return best
+
+
 func use_rolling_logs() -> bool:
 	if ended or rolling_log_uses <= 0:
 		if hud != null:
@@ -1056,6 +1083,10 @@ func use_rolling_logs() -> bool:
 	# 落点必须在英雄镜头内：城墙正下方（WALL_Z+5）在 16:9 画面底边之外，
 	# 玩家只听到提示却看不到滚木。把杀伤区前移到城门前 10 m，仍覆盖墙根敌群。
 	var point := Vector3(0, 0, FortBuilder.WALL_Z + 10.0)
+	# 战略视角下优先砸向墙前最密集的敌群，而不是固定空地。
+	var cluster := _best_tactic_point(9.0, FortBuilder.WALL_Z - 2.0, FortBuilder.WALL_Z + 30.0)
+	if cluster != Vector3.ZERO:
+		point = cluster
 	aoe_damage(CombatUnit.Team.ALLY, point, 210.0, 9.0, self)
 	for unit: CombatUnit in enemies.duplicate():
 		if is_instance_valid(unit) and unit.alive and unit.global_position.distance_to(point) <= 10.0:
@@ -1080,7 +1111,14 @@ func use_fire_barrel() -> bool:
 		return false
 	fire_barrel_uses -= 1
 	var point := hero_unit.aim_point if hero_unit != null else Vector3(0, 0, -8)
-	if hero_unit == null or point.distance_to(hero_unit.global_position) > 18.0:
+	if GameClock.is_strategy():
+		# 战略视角没有稳定的英雄瞄准点：直接砸向战场内敌人最密集处。
+		var cluster := _best_tactic_point(5.0, FortBuilder.WALL_Z - 2.0, 60.0)
+		if cluster != Vector3.ZERO:
+			point = cluster
+		elif hero_unit == null or point.distance_to(hero_unit.global_position) > 18.0:
+			point = Vector3(0, 0, -9)
+	elif hero_unit == null or point.distance_to(hero_unit.global_position) > 18.0:
 		point = Vector3(0, 0, -9)
 	# 先把火油桶抛出去，命中点再引爆；视觉与伤害落点一致。
 	_throw_fire_barrel(point, 5.0)
@@ -1939,6 +1977,9 @@ func apply_damage(source: Node, target: CombatUnit, amount: float, silent: bool 
 			spawn_damage_number(target.global_position, lost, Color(0.95, 0.82, 0.45))
 		elif source is TowerSlot:
 			spawn_damage_number(target.global_position, lost, Color(0.75, 0.86, 0.95))
+		elif source == self:
+			# 滚木/火油等战场战法：用暖橙色数字，战略视角下也能看清命中。
+			spawn_damage_number(target.global_position, lost, Color(1.0, 0.66, 0.25))
 		var gunner_shot := source is AllyUnit and String((source as AllyUnit).unit_id) == "gunner"
 		var hero_firelance := source == hero_unit and hero_unit != null and hero_unit.weapon_id == "firelance"
 		var tower_firelance := source is TowerSlot and String((source as TowerSlot).type_id) == "firelance_tower"
@@ -2248,11 +2289,12 @@ func spawn_damage_number(point: Vector3, amount: float, effect_color: Color) -> 
 	label.font_size = 56 if amount >= 20.0 else 44
 	label.modulate = effect_color
 	label.position = point + Vector3(randf_range(-0.35, 0.35), 1.7, randf_range(-0.35, 0.35))
-	label.scale = Vector3(0.72, 0.72, 0.72)
+	var number_scale := 1.9 if GameClock.is_strategy() else 1.0
+	label.scale = Vector3.ONE * 0.72 * number_scale
 	var tween := create_tween()
 	label.set_meta("tween", tween)
 	tween.tween_property(label, "position:y", label.position.y + 1.05, 0.7)
-	tween.parallel().tween_property(label, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(label, "scale", Vector3.ONE * number_scale, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.32).set_delay(0.34)
 	tween.tween_callback(func() -> void:
 		if is_instance_valid(label):

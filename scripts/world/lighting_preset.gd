@@ -3,14 +3,20 @@ extends RefCounted
 ## 单局随机时段的光照预设。战前城池与决战场共用 Run.time_of_day，保证同一局内一致。
 
 static func apply_ambient(environment: Environment, preset: Dictionary, low_quality: bool) -> void:
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	# 夜景若继续用天空作环境光，远离灯火的地面会接近纯黑；改用带亮度的冷色环境光。
+	var ambient_color: Variant = preset.get("ambient_color", null)
+	if ambient_color is Color:
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_color = ambient_color
+	else:
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = preset.ambient
 	if low_quality and RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		# 给兼容渲染低档的阴面保留随时段变化的基础补光。
 		var horizon: Color = preset.sky_horizon
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		environment.ambient_light_color = horizon.lerp(Color(0.74, 0.78, 0.84), 0.55)
-		environment.ambient_light_energy *= 0.65
+		environment.ambient_light_energy *= 0.85
 
 
 static func for_time(time_id: String) -> Dictionary:
@@ -59,18 +65,19 @@ static func for_time(time_id: String) -> Dictionary:
 			# 默认夜晚：保留此前战斗场的深蓝夜色 + 暖窗灯火。
 			return {
 				"sky_top": Color(0.035, 0.07, 0.12),
-				"sky_horizon": Color(0.15, 0.23, 0.29),
+				"sky_horizon": Color(0.19, 0.29, 0.36),
 				"ground_bottom": Color(0.012, 0.018, 0.022),
-				"ground_horizon": Color(0.07, 0.09, 0.10),
-				"ambient": 0.52,
-				"exposure": 1.12,
-				"fog_color": Color(0.035, 0.065, 0.11),
+				"ground_horizon": Color(0.10, 0.12, 0.13),
+				"ambient": 0.85,
+				"ambient_color": Color(0.34, 0.41, 0.52),
+				"exposure": 1.18,
+				"fog_color": Color(0.045, 0.08, 0.13),
 				"fog_density": 0.0030,
 				"sun_color": Color(0.52, 0.62, 0.94),
-				"sun_energy": 0.48,
+				"sun_energy": 0.64,
 				"sun_rotation": Vector3(-48.0, -32.0, 0.0),
 				"fill_color": Color(0.30, 0.44, 0.78),
-				"fill_energy": 0.18,
+				"fill_energy": 0.28,
 				"glow_intensity": 0.50,
 				"glow_threshold": 1.10,
 				"saturation": 1.12,
