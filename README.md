@@ -30,7 +30,7 @@
 
 1. **Dora SSR 1.10.2（推荐，兼容工程）**：把完整仓库目录放入 Dora SSR 工作空间，在项目列表中运行「建城成不成」。根目录 `init.lua` 会通过 `GodotNode` 优先加载同目录的预导入资源包 `game.pck`，缺失时回退到 `project.godot`；主场景为 `res://scenes/menus/main_menu.tscn`。需要 Dora 构建包包含匹配的 Godot 4.7 运行库。
 2. **Godot 4.7.2 标准版**：用 Godot 4.7.2 打开根目录 `project.godot`，按 `F5` 运行。首次打开会导入资源。
-3. **Windows 独立包**：从本仓库的「发行版」页面下载 `建城成不成-Windows-x64-v0.4.1.zip`，完整解压后双击 `建城成不成.exe`。
+3. **Windows 独立包**：从本仓库的「发行版」页面下载 `JianChengChengBuCheng-Windows-x64-v0.4.1.zip`，完整解压后双击 `建城成不成.exe`。
 
 **退出方式**：Dora SSR 点击运行工具栏的停止按钮；Godot 编辑器按 `F8` 停止；Windows 独立包关闭游戏窗口或按 `Esc` 打开菜单后退出。
 
