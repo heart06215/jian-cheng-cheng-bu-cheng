@@ -24,6 +24,13 @@
 
 ![建城成不成实机画面](docs/press/cover_1600x900.png)
 
+## 演示与开发日志
+
+- **实机演示视频（B 站）**：[16天开发出的游戏长什么样？](https://www.bilibili.com/video/BV1TWC3zBEGG)
+- **开发日志 1**：[16 天从零搭出雏形](https://www.xiaoheihe.cn/app/bbs/link/198700974)
+- **开发日志 2**：[把肉鸽卡牌做进守城](https://www.xiaoheihe.cn/app/bbs/link/198701059)
+- **开发日志 3**：[数值平衡与手感打磨](https://www.xiaoheihe.cn/app/bbs/link/198701117)
+
 ## 操作说明
 
 ### 启动方式（Windows 10 / 11）

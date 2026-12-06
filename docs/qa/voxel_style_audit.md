@@ -15,9 +15,7 @@
 
 ## 2. 处理
 
-1. 暂停 ART-002 低模批次接入；备份：
-   `（本机临时目录，未纳入仓库）`
-   包含该批 `assets/glb`、`art_source`、`renders`、`clipping_checks`、`textures`、`README_delivery.md`。
+1. 暂停 ART-002 低模批次接入；备份到本机临时目录（未纳入仓库），包含该批 `assets/glb`、`art_source`、`renders`、`clipping_checks`、`textures`、`README_delivery.md`。
 2. 从 Git 恢复 TASK-ART-001 的方块基线到 `assets/glb` 与 `art_source`。
 3. 移除工程内的 ART-002 低模新资产，避免自动加载。
 4. 移除“降低分辨率/马赛克”的像素化后处理；像素感必须来自模型，不能靠街机滤镜。
