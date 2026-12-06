@@ -4,6 +4,8 @@ extends Node3D
 const ARENA_X := 44.2
 const ARENA_Z_MIN := -18.0
 const ARENA_Z_MAX := 59.8
+## 全局屏幕震动倍率：所有 add_shake 统一大幅降低，避免持续战斗晃屏。
+const SHAKE_SCALE := 0.18
 const GATE_SPAWN := Vector3(0.0, 0.0, -17.0)
 const HERO_SPAWN := Vector3(0.0, 0.0, -10.0)
 ## 普通倭兵模型约 1.8 m；Boss 统一归一到 1.5 倍身高（2.7 m）。
@@ -2110,9 +2112,9 @@ func wall_plane_z() -> float:
 
 
 func add_shake(amount: float) -> void:
-	if not Meta.screen_shake:
+	if not Meta.screen_shake or amount <= 0.0:
 		return
-	shake_amount = maxf(shake_amount, amount)
+	shake_amount = maxf(shake_amount, amount * SHAKE_SCALE)
 
 
 func _boss_telegraph_path(kind: String) -> String:
@@ -3172,10 +3174,10 @@ func damage_wall(amount: float, source: Node = null) -> void:
 		elif not attacker.siege and Run.grants.has("bas_solid"):
 			amount *= 1.0 - float(Run.grants.get("bas_solid", 0.16))
 	amount *= 1.0 - clampf(Run.modifier("wall_damage_reduction"), 0.0, 0.8)
-	# 城墙被多单位连续敲击时不再每次叠加镜头震动，只保留低频轻震。
-	if _wall_shake_cd <= 0.0:
-		add_shake(minf(0.025, amount * 0.0012))
-		_wall_shake_cd = 0.22
+	# 只有城墙真的吃到伤害时才允许轻微震动；连续敲击保持低频，不叠加。
+	if amount > 0.0 and defense != null and defense.hp > 0.0 and not defense.broken and _wall_shake_cd <= 0.0:
+		add_shake(minf(0.03, amount * 0.0012))
+		_wall_shake_cd = 0.35
 	spawn_wall_dust(Vector3(randf_range(-24.0, 24.0), randf_range(1.0, 3.5), FortBuilder.WALL_Z + 1.35))
 	AudioManager.play_sfx("wall_hit", -18.0)
 	defense.apply_damage(amount)
