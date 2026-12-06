@@ -761,7 +761,7 @@ static func card_glyph(card: Dictionary) -> String:
 
 ## 统一弹层外壳：暗幕 + 居中面板（金色顶线 + 角标 + 外阴影）+ 衬线标题。返回内容容器（VBox）。
 ## host 为全屏 Control（通常就是弹层自身）；close_cb 有效时右上角出现 ✕，并支持 Esc。
-static func modal_frame(host: Control, title_text: String, subtitle: String = "", width: float = 720.0, close_cb: Callable = Callable(), accent: Color = COL_GOLD) -> VBoxContainer:
+static func modal_frame(host: Control, title_text: String, subtitle: String = "", width: float = 720.0, close_cb: Callable = Callable(), scrollable: bool = false, accent: Color = COL_GOLD) -> VBoxContainer:
 	host.mouse_filter = Control.MOUSE_FILTER_STOP
 	var compact_ui := Platform != null and (Platform.is_mobile() or Platform.is_handheld())
 	# 掌机/手机：弹窗宽度不超过屏幕，避免 720/980 宽的固定面板被裁掉。
@@ -836,6 +836,18 @@ static func modal_frame(host: Control, title_text: String, subtitle: String = ""
 		var view_height := host.get_viewport_rect().size.y
 		var reserve := 200.0 if Platform != null and Platform.is_handheld() else 160.0
 		var scroll_height := minf(560.0, view_height - reserve) if view_height > 240.0 else 420.0
+		scroll.custom_minimum_size = Vector2(0, scroll_height)
+		body.add_child(scroll)
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(content)
+	elif scrollable:
+		# 桌面端长面板（如设置）：限制正文高度并滚动，避免面板超出屏幕上下边缘。
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		scroll.follow_focus = false
+		var view_height := host.get_viewport_rect().size.y
+		var scroll_height := maxf(240.0, view_height - 220.0)
 		scroll.custom_minimum_size = Vector2(0, scroll_height)
 		body.add_child(scroll)
 		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL

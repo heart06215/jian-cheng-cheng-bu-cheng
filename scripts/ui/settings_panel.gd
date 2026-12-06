@@ -13,7 +13,7 @@ static func open(parent: Control) -> SettingsPanel:
 
 func _build() -> void:
 	var handheld := Platform.is_handheld()
-	var content := UIKit.modal_frame(self, "设置", "偏好会自动保存", 640.0, func() -> void: queue_free())
+	var content := UIKit.modal_frame(self, "设置", "偏好会自动保存", 640.0, func() -> void: queue_free(), true)
 
 	content.add_child(UIKit.section("声音"))
 	content.add_child(_slider_row("音乐", Meta.music_volume, func(value: float) -> void: AudioManager.set_music_volume(value)))
