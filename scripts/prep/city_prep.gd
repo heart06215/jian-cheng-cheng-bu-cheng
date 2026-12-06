@@ -33,6 +33,7 @@ var context_box: VBoxContainer
 var context_scroll: ScrollContainer = null
 var context_id: String = ""
 var _context_scroll_y: int = 0
+var context_text_width: float = 400.0
 var tower_visuals: Dictionary = {}
 var toast_panel: PanelContainer
 var toast_label: Label
@@ -818,7 +819,9 @@ func _open_context(prep_id: String) -> void:
 	var color: Color = info.get("color", MARKER_COLOR)
 
 	var context_handheld := Platform.is_handheld()
-	var panel_style := UIKit.style(Color(0.059, 0.053, 0.045, 0.95), Color(color.r, color.g, color.b, 0.75), 1, 4, 12 if context_handheld else 22, 10 if context_handheld else 18)
+	var tower_context := prep_id.begins_with("tower_")
+	var pad_x := 12 if context_handheld else (16 if tower_context else 22)
+	var panel_style := UIKit.style(Color(0.059, 0.053, 0.045, 0.95), Color(color.r, color.g, color.b, 0.75), 1, 4, pad_x, 10 if context_handheld else 18)
 	panel_style.border_width_top = 3
 	context_panel = PanelContainer.new()
 	context_panel.add_theme_stylebox_override("panel", panel_style)
@@ -838,11 +841,15 @@ func _open_context(prep_id: String) -> void:
 	else:
 		context_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		context_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		context_panel.offset_left = -470 if not context_handheld else -460
-		context_panel.offset_right = -20 if not context_handheld else -8
+		# 防御塔详情缩窄，避免右侧卷宗把塔身和塔位一起盖住。
+		var panel_w := 360.0 if tower_context else (450.0 if not context_handheld else 440.0)
+		var right_margin := 20.0 if not context_handheld else 8.0
+		context_panel.offset_left = -panel_w - right_margin
+		context_panel.offset_right = -right_margin
 		context_panel.offset_top = 104 if not context_handheld else 72
 		context_panel.offset_bottom = 104 if not context_handheld else 72
-		context_panel.custom_minimum_size = Vector2(450, 0) if not context_handheld else Vector2(440, 0)
+		context_panel.custom_minimum_size = Vector2(panel_w, 0)
+	context_text_width = maxf(200.0, context_panel.custom_minimum_size.x - pad_x * 2.0)
 	ui_root.add_child(context_panel)
 	context_box = UIKit.vbox(8)
 	context_scroll = null
@@ -867,14 +874,17 @@ func _open_context(prep_id: String) -> void:
 	if prep_id.begins_with("tower_"):
 		title = "防御塔位 %d" % (int(prep_id.trim_prefix("tower_")) + 1)
 	head_text.add_child(UIKit.title(title, 28, UIKit.COL_PAPER))
-	head_text.add_child(UIKit.label(String(info.get("role", "")), 13, Color(color.r, color.g, color.b, 0.9)))
+	var role_text := String(info.get("role", ""))
+	if tower_context:
+		role_text = "塔身土/木/石 · 塔械弓/弩/炮"
+	head_text.add_child(UIKit.label(role_text, 13, Color(color.r, color.g, color.b, 0.9)))
 	head.add_child(UIKit.hspacer())
 	var close := UIKit.ghost_button("✕", _close_context, 0, 18)
 	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close.tooltip_text = "关闭（Esc / 右键）"
 	head.add_child(close)
-	context_box.add_child(UIKit.ornament(400.0, Color(color.r, color.g, color.b, 0.5), true))
+	context_box.add_child(UIKit.ornament(300.0 if tower_context else 400.0, Color(color.r, color.g, color.b, 0.5), true))
 
 	if prep_id in ["farm", "logging", "trade"]:
 		_make_industry_context(prep_id)
@@ -907,10 +917,17 @@ func _close_context() -> void:
 	selected_id = ""
 
 
-func _note(text: String) -> Label:
+func _note(text: String, min_width: float = 400.0) -> Label:
 	var l := UIKit.label(text, 13, UIKit.COL_MUTED)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(400, 0)
+	l.custom_minimum_size = Vector2(min_width, 0)
+	return l
+
+
+func _wrap_label(text: String, size: int, color: Color, min_width: float = 0.0) -> Label:
+	var l := UIKit.label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(min_width, 0)
 	return l
 
 
@@ -1341,8 +1358,9 @@ func _rebuild_city() -> void:
 func _make_tower_context(index: int) -> void:
 	if index < 0 or index >= Run.tower_slots.size():
 		return
+	var text_w := context_text_width
 	if not Run.tower_built(index):
-		context_box.add_child(_note("空塔基只能先建弓箭塔；之后攻击路线为 弓箭 → 弩箭 → 大炮，逐级升级。"))
+		context_box.add_child(_note("空塔基只能先建弓箭塔；之后攻击路线为 弓箭 → 弩箭 → 大炮，逐级升级。", text_w))
 		var spear_cfg := Content.tower("spear_tower")
 		var spear_cost: Dictionary = spear_cfg.get("cost", {})
 		var spear_button := UIKit.primary_button(
@@ -1353,16 +1371,16 @@ func _make_tower_context(index: int) -> void:
 		spear_button.disabled = not Economy.can_afford(spear_cost)
 		context_box.add_child(spear_button)
 		return
-	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击弓箭→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。"))
-	context_box.add_child(UIKit.label("攻击：1级弓箭塔单体点射｜2级弩箭塔高速高伤｜3级大炮塔范围溅射。防御：1级土基｜2级木构视野+6%｜3级石筑视野+12%。", 12, UIKit.COL_MUTED))
-	context_box.add_child(UIKit.label("防御建材同时加固共享城墙：每座木塔 +2%%、石塔 +4%% 城防上限（当前全塔 +%d%%）。" % int(round(Run.tower_wall_hp_bonus() * 100.0)), 12, UIKit.COL_GOLD))
+	context_box.add_child(_note("防御塔有两条独立路线：防御土→木→石，攻击弓箭→弩箭→大炮。低级升级只需要建材，石质防御和大炮才追加黄金。", text_w))
+	context_box.add_child(_wrap_label("攻击：1级弓箭塔单体点射｜2级弩箭塔高速高伤｜3级大炮塔范围溅射。防御：1级土基｜2级木构视野+6%｜3级石筑视野+12%。", 12, UIKit.COL_MUTED, text_w))
+	context_box.add_child(_wrap_label("防御建材同时加固共享城墙：每座木塔 +2%%、石塔 +4%% 城防上限（当前全塔 +%d%%）。" % int(round(Run.tower_wall_hp_bonus() * 100.0)), 12, UIKit.COL_GOLD, text_w))
 	var attack := Run.tower_attack(index)
 	var defense := Run.tower_defense(index)
-	var stats := UIKit.hbox(30)
+	var stats := UIKit.hbox(16)
 	context_box.add_child(stats)
-	stats.add_child(UIKit.stat_block(Run.tower_attack_label(attack), "攻击路线", UIKit.COL_GOLD, 28))
-	stats.add_child(UIKit.stat_block(Run.tower_defense_label(defense), "防御路线", UIKit.COL_BLUE, 28))
-	stats.add_child(UIKit.stat_block("塔位 %d" % (index + 1), "当前塔位", UIKit.COL_MUTED, 28))
+	stats.add_child(UIKit.stat_block(Run.tower_attack_label(attack), "攻击路线", UIKit.COL_GOLD, 24))
+	stats.add_child(UIKit.stat_block(Run.tower_defense_label(defense), "防御路线", UIKit.COL_BLUE, 24))
+	stats.add_child(UIKit.stat_block("塔位 %d" % (index + 1), "当前塔位", UIKit.COL_MUTED, 24))
 
 	var next_attack := Run.tower_attack_next(index)
 	if next_attack != "":
@@ -1384,8 +1402,9 @@ func _make_tower_context(index: int) -> void:
 		var defense_cost := Run.tower_defense_upgrade_cost(index)
 		var current_bonus := int(round(Run.tower_material_wall_hp_bonus(defense) * 100.0))
 		var next_bonus := int(round(Run.tower_material_wall_hp_bonus(next_defense) * 100.0))
+		context_box.add_child(_wrap_label("本塔城防加成 +%d%% → +%d%%" % [current_bonus, next_bonus], 12, UIKit.COL_GOLD, text_w))
 		var defense_button := UIKit.button(
-			"防御升级 → %s（本塔城防加成 +%d%% → +%d%%） · %s" % [Run.tower_defense_label(next_defense), current_bonus, next_bonus, UIKit.cost_text(defense_cost)],
+			"防御升级 → %s · %s" % [Run.tower_defense_label(next_defense), UIKit.cost_text(defense_cost)],
 			func() -> void: _upgrade_tower_defense(index),
 			0
 		)
@@ -1395,7 +1414,7 @@ func _make_tower_context(index: int) -> void:
 		var max_defense := UIKit.button("防御路线已到最高：石", Callable(), 0)
 		max_defense.disabled = true
 		context_box.add_child(max_defense)
-	context_box.add_child(UIKit.label("攻击决定伤害与射程；防御材质决定塔身材质与视野。", 12, UIKit.COL_MUTED))
+	context_box.add_child(_wrap_label("攻击决定伤害与射程；防御材质决定塔身材质与视野。", 12, UIKit.COL_MUTED, text_w))
 
 
 func _build_tower(index: int, type_id: String) -> void:
