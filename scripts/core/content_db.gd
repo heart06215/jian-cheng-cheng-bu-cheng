@@ -110,19 +110,62 @@ func codex_entry(id: String) -> Dictionary:
 	return get_entry("codex", id)
 
 
-## 宗祠议事只出战斗向起手卡：7 个流派各 1 张，避免开局就塞满纯数值。
-func prep_combat_cards(hero_weapon: String = "", hero_ranged: bool = false) -> Array:
+## 宗祠议事卡池：接入所有当前满足条件的战斗卡（2026-12-06 起不再限定 7 张起手卡）。
+## state 可传入 taken_ids / built_towers / tag_counts / support_abilities / tower_sacrifice。
+func prep_combat_cards(hero_weapon: String = "", hero_ranged: bool = false, state: Dictionary = {}) -> Array:
+	var taken_ids: Array = state.get("taken_ids", [])
+	var built_towers: Array = state.get("built_towers", [])
+	var tag_counts: Dictionary = state.get("tag_counts", {})
+	var support_abilities: Array = state.get("support_abilities", [])
+	var tower_sacrifice := bool(state.get("tower_sacrifice", false))
 	var result: Array = []
 	for entry: Variant in list_of("upgrades"):
 		if not (entry is Dictionary):
 			continue
 		var card: Dictionary = entry
-		if not bool(card.get("starter", false)):
+		if String(card.get("phase", "")) != "combat":
+			continue
+		var card_id := String(card.get("id", ""))
+		if taken_ids.has(card_id):
 			continue
 		var required_weapon := String(card.get("requires_weapon", ""))
 		if required_weapon != "" and required_weapon != hero_weapon:
 			continue
 		if bool(card.get("requires_melee", false)) and hero_ranged:
+			continue
+		if tower_sacrifice and (card.has("requires_tower") or bool(card.get("requires_tower_fire", false))):
+			continue
+		if card.has("requires_tower") and not built_towers.has(String(card["requires_tower"])):
+			continue
+		if card.has("requires_card") and not taken_ids.has(String(card["requires_card"])):
+			continue
+		var tags_ok := true
+		for tag: Variant in card.get("requires_tags", {}).keys():
+			if int(tag_counts.get(String(tag), 0)) < int(card["requires_tags"][tag]):
+				tags_ok = false
+				break
+		if not tags_ok:
+			continue
+		var conflicts := false
+		for conflict: Variant in card.get("conflicts_with", []):
+			if taken_ids.has(String(conflict)):
+				conflicts = true
+				break
+		if conflicts:
+			continue
+		if card.has("exclusive_group"):
+			var group := String(card["exclusive_group"])
+			var required := String(card.get("requires_card", ""))
+			var blocked := false
+			for taken_id: Variant in taken_ids:
+				var previous := upgrade(String(taken_id))
+				if String(previous.get("exclusive_group", "")) == group and String(taken_id) != required:
+					blocked = true
+					break
+			if blocked:
+				continue
+		var support_id := String(card.get("support", ""))
+		if support_id != "" and support_abilities.has(support_id):
 			continue
 		result.append(card)
 	return result

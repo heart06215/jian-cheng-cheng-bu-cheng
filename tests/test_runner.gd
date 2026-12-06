@@ -979,30 +979,40 @@ func _test_sol_ground_skills_assets() -> void:
 
 
 func _test_prep_combat_cards() -> void:
+	var all_combat: Array = Content.upgrades_for_phase("combat")
 	var cards: Array = Content.prep_combat_cards("bow", true)
-	check(cards.size() == 7, "宗祠起手池为七流派各一张")
-	var all_combat := true
+	check(cards.size() > 7, "宗祠议事接入全部符合条件的战斗卡")
 	var has_generic := false
 	var has_bow := false
+	var has_tower := false
+	var has_keystone := false
+	var has_locked := false
 	var starter_ids := ["ctl_trip", "frm_rise", "ars_range", "val_harvest", "bas_solid", "blast_martyr", "hunt_mark"]
 	for entry: Variant in cards:
 		if not (entry is Dictionary):
 			continue
 		var card: Dictionary = entry
-		var effects: Dictionary = card.get("effects", {})
 		var id := String(card.get("id", ""))
 		if id in starter_ids:
 			has_generic = true
 		if String(card.get("requires_weapon", "")) == "bow":
 			has_bow = true
-		for key: String in ["economy_yield", "reserve_bonus", "recruit_discount", "tower_discount"]:
-			if effects.has(key):
-				all_combat = false
-		if card.has("stock_gain") or String(card.get("requires_card", "")) != "":
-			all_combat = false
-	check(all_combat, "宗祠起手池不含生产/库存/进化卡")
-	check(has_generic, "宗祠起手包含七流派机制卡")
-	check(not has_bow, "起手卡不绑定特定武器")
+		if card.has("requires_tower"):
+			has_tower = true
+		if bool(card.get("keystone", false)):
+			has_keystone = true
+		if card.has("requires_card"):
+			has_locked = true
+	check(has_generic, "宗祠仍包含七流派基础卡")
+	check(has_bow, "宗祠会出当前武器专属卡")
+	check(not has_tower, "未建对应塔时不出塔专属卡")
+	check(not has_keystone, "流派层数不足时不出核心卡")
+	check(not has_locked, "前置卡未持有时不提前出进化卡")
+	check(cards.size() < all_combat.size(), "宗祠仍排除未满足条件的战斗卡")
+	var unlocked: Array = Content.prep_combat_cards("bow", true, {"taken_ids": ["bow_pierce_1"]})
+	check(unlocked.any(func(entry: Variant) -> bool: return entry is Dictionary and String(entry.get("id", "")) == "bow_pierce_2"), "前置卡持有后宗祠可出进化卡")
+	var tower_pool: Array = Content.prep_combat_cards("bow", true, {"built_towers": ["bow_tower"]})
+	check(tower_pool.any(func(entry: Variant) -> bool: return entry is Dictionary and String(entry.get("id", "")) == "tower_pierce_1"), "建塔后宗祠可出塔专属卡")
 	check(
 		Run.rng_tag("upgrade_0_0_0").seed != Run.rng_tag("upgrade_0_0_1").seed,
 		"连续开卡使用不同随机序列"

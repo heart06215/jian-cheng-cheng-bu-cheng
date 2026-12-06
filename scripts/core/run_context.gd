@@ -151,6 +151,27 @@ func bond_level(tag: String) -> int:
 	return int(bond_levels.get(tag, 0))
 
 
+## 宗祠议事：所有满足当前武器、塔、前置卡与流派条件的战斗卡。
+func prep_combat_cards() -> Array:
+	var hero_ranged := String(Content.weapon(hero_weapon).get("type", "melee")) == "ranged"
+	var taken_ids: Array = []
+	for entry: Variant in taken_upgrades:
+		if entry is Dictionary:
+			taken_ids.append(String(entry.get("id", "")))
+	var built_towers: Array = []
+	for index in tower_slots.size():
+		var attack_id := tower_attack(index)
+		if attack_id != "":
+			built_towers.append(attack_id)
+	return Content.prep_combat_cards(hero_weapon, hero_ranged, {
+		"taken_ids": taken_ids,
+		"built_towers": built_towers,
+		"tag_counts": card_tag_counts(),
+		"support_abilities": support_abilities.duplicate(),
+		"tower_sacrifice": grants.has("tower_sacrifice"),
+	})
+
+
 ## 每次拿卡后重算羁绊；只补发新跨过的等级，避免重复叠加。
 func refresh_bonds() -> void:
 	var counts := card_tag_counts()

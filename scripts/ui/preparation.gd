@@ -510,19 +510,7 @@ func _set_weapon(weapon_id: String) -> void:
 func _open_prep_cards() -> void:
 	if prep_cards_taken >= Run.prep_card_limit or modal_open:
 		return
-	var hero_ranged := String(Content.weapon(Run.hero_weapon).get("type", "melee")) == "ranged"
-	var pool: Array = Content.prep_combat_cards(Run.hero_weapon, hero_ranged)
-	if pool.is_empty():
-		return
-	var taken_ids: Array[String] = []
-	for entry: Variant in Run.taken_upgrades:
-		if entry is Dictionary:
-			taken_ids.append(String(entry.get("id", "")))
-	var available: Array = []
-	for card: Variant in pool:
-		if card is Dictionary and not taken_ids.has(String(card.get("id", ""))):
-			available.append(card)
-	pool = available
+	var pool: Array = Run.prep_combat_cards()
 	if pool.is_empty():
 		return
 	var rng := Run.rng_tag("prep_%d" % prep_cards_taken)
